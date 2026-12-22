@@ -1,5 +1,8 @@
 # Mac SE Modern Input Custom Video Card
 
+> **Changing direction (2026-12-22):** this is becoming a Wi-Fi art display for the Mac SE's CRT. See [DESIGN.md](DESIGN.md).
+> The HDMI video card described below is archived at the tag [`hdmi-final`](https://github.com/andyhomecode/mac-se-monitor/tree/hdmi-final).
+
 ## Project Overview
 
 This project aims to create a custom video card for classic Macintosh SE, allowing modern HDMI video input to be displayed on the original monochrome Mac CRT monitor. Finally, I'll be able to watch youtubes on a low resolution monochrome curved monitor. 
@@ -253,6 +256,7 @@ the Dock has an HDMI connector on it too.
 
 ## TODO
 
+- OUTSTANDING (2026-12-22): check how the scale/crop switch on J16 is wired (to high or to ground? external resistor?). The comment in `main.v` says pull-down, but `macse-tang-20k.cst` sets `PULL_MODE=UP`. Also remove the leftover `assign J16 = scale_crop;` in `main.v`. Check at the machine before flashing.
 - Adjust brightness threshold for better grayscale/monochrome appearance
 - 3D print a holder board to mount the FPGA inside the Mac
 - Add ROM for Mac logo (with QR?) and display when HDMI inactive (screensaver)
