@@ -80,6 +80,15 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
   - *Move or squash the pictures:* slides, stretches, rotates, page turns. The FPGA reads from a different address.
   - Loading the next frame during a transition would take a third buffer: about 33 of 46 block RAMs.
 - **Sprites:** toasters or a plane gliding at 60 fps over a still background, for almost no data.
+- **Guest mode: share a screen to the SE.** Not started; needs a "live" mode on the ESP32 that shows frames
+  as they arrive (about 5 Mbit/s at 30 fps, uncompressed).
+  - Mac: [UxPlay](https://github.com/FDH2/UxPlay) on the server is an AirPlay receiver, can act as a second
+    display, and can hand the video to our program (`-vrtp`). Linux: send plain video with ffmpeg or GStreamer.
+  - Hard parts: text is unreadable when 1080p is shrunk to 512 × 342 (use big type, or zoom near the pointer);
+    Atkinson shimmers on moving video (fixed pattern where it moves) and needs to be in C, not Python.
+  - Or the server runs its own 512 × 342 desktop, so nothing is shrunk. [Trammell
+    Hudson](https://trmm.net/Mac-SE_video/) drove an SE's CRT from a virtual Linux screen this way.
+  - First test: UxPlay into the PC preview window. No hardware needed.
 - **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
 - **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
 

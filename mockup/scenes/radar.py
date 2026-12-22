@@ -3,7 +3,7 @@ The scroll bar is the timeline."""
 import datetime as dt
 import numpy as np
 from PIL import ImageFilter
-from screen import W, H, canvas, bits, bayer
+from screen import W, H, canvas, bits, atkinson
 import feeds
 import macui
 
@@ -30,6 +30,9 @@ class Radar:
             d.line([xy(*p) for p in ring], 1)
         self.lines = bits(im)
         self.halo = bits(im.convert("L").filter(ImageFilter.MaxFilter(3)))
+        area = lambda level: np.mean([(d >= level).mean() for _, d in self.shots[-3:]])
+        what = "Pouring" if area(40) > .02 else "Raining" if area(25) > .05 else "Showers" if area(15) > .01 else "Dry"
+        self.info = (what, f"{len(self.shots)} pictures", "last 3 hours")
         self.cache = {}
         self.frames = len(self.shots) * self.REPEAT + self.HOLD
 
@@ -48,14 +51,11 @@ class Radar:
 
     def _draw(self, k):
         t, dbz = self.shots[k]
-        gray = np.where(dbz >= 10, np.clip((dbz - 10) / 40, 0, 1) * .85 + .12, 0)
-        f = bayer(gray, 4)
-        f = f & ~self.halo | self.lines     # map lines stay readable over heavy rain
-        n = len(self.shots)
-        im, d = canvas()
-        macui.title_bar(d, 0, 0, W, t.astimezone().strftime("New York Radar, %a %-I:%M %p"))
-        macui.scroll_bar(d, 0, H - macui.SCROLL_H, W, k / max(n - 1, 1))
-        ui = bits(im)
-        f[:macui.TITLE_H], f[-macui.SCROLL_H:] = ui[:macui.TITLE_H], ui[-macui.SCROLL_H:]
-        f[:, 0] = f[:, -1] = True           # window edges
+        # Atkinson drops faint grays, so start a little above nothing.
+        rain = atkinson(np.where(dbz >= 10, np.clip((dbz - 10) / 40, 0, 1) * .75 + .18, 0))
+        f = macui.desktop(("File", "Edit", "Weather", "Special"), icons=False)
+        inside = macui.window(f, 0, macui.MENU_H - 1, W, H - macui.MENU_H + 1,
+                              t.astimezone().strftime("New York Radar, %a %-I:%M %p"),
+                              info=self.info, scroll=k / max(len(self.shots) - 1, 1))
+        f[inside] = (rain & ~self.halo | self.lines)[inside]   # map lines stay readable over heavy rain
         return macui.round_corners(f)

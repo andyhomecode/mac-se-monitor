@@ -47,18 +47,31 @@ def bayer(gray, n=4):
 
 
 def atkinson(gray):
-    """Atkinson dither of a 0..1 array. For stills: it crawls if redone per frame."""
-    g = np.pad(gray.astype(float), ((0, 2), (1, 2)))
+    """Atkinson dither of a 0..1 array: MacPaint's look, with clean blacks and whites.
+
+    Dither once and keep the result. Redone per frame on something moving, it crawls."""
     h, w = gray.shape
     out = np.zeros((h, w), bool)
+    # three rows of error, with room at both ends
+    row, nxt, after = [0.0] * (w + 4), [0.0] * (w + 4), [0.0] * (w + 4)
+    busy = 0                        # rows of leftover error still to work through
     for y in range(h):
-        for x in range(1, w + 1):
-            on = g[y, x] >= 0.5
-            out[y, x - 1] = on
-            e = (g[y, x] - on) / 8
-            g[y, x + 1] += e; g[y, x + 2] += e
-            g[y + 1, x - 1] += e; g[y + 1, x] += e; g[y + 1, x + 1] += e
-            g[y + 2, x] += e
+        line = gray[y]
+        if busy or line.any():
+            busy = 2 if line.any() else busy - 1
+            g, lit = line.tolist(), []
+            for x in range(w):
+                v = g[x] + row[x + 1]
+                if v >= 0.5:
+                    lit.append(x)
+                    v -= 1
+                if v:
+                    e = v / 8
+                    row[x + 2] += e; row[x + 3] += e
+                    nxt[x] += e; nxt[x + 1] += e; nxt[x + 2] += e
+                    after[x + 1] += e
+            out[y, lit] = True
+        row, nxt, after = nxt, after, [0.0] * (w + 4)
     return out
 
 

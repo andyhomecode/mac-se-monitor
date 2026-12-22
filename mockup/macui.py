@@ -1,8 +1,10 @@
 """Bits of the 1984 Mac, shared by the scenes. Drawn from scratch to its proportions."""
 import numpy as np
-from screen import font
+from PIL import Image, ImageDraw
+from screen import W, H, bits, canvas, font
+import art
 
-TITLE_H, SCROLL_H = 19, 16
+MENU_H, TITLE_H, INFO_H, SCROLL_H = 20, 19, 18, 16
 
 
 def title_bar(d, x, y, w, title):
@@ -33,6 +35,65 @@ def scroll_bar(d, x, y, w, where):
                    (back + 3 * way, y + 9), (back, y + 9), (back, y + 11)], 1, 0)
     tx = x + s + round(where * (w - 3 * s))
     d.rectangle((tx, y, tx + s - 1, y + s - 1), 1, 0)
+
+
+def desktop(menus=("File", "Edit", "View", "Special"), icons=True):
+    """Gray desktop, menu bar, disk and Trash. A new frame each time, yours to draw on."""
+    y, x = np.mgrid[0:H, 0:W]
+    f = (x + y) % 2 == 0                                    # the 50% gray everyone remembers
+    im, d = canvas()
+    d.rectangle((0, 0, W, MENU_H - 2), 1)
+    mx = 40
+    for m in menus:
+        d.text((mx, 3), m, 0, font(12))
+        mx += int(d.textlength(m, font(12))) + 14
+    f[:MENU_H] = bits(im)[:MENU_H]
+    art.stamp(f, art.TINY_MAC, 17, 2)
+    if icons:
+        icon(f, art.DISK, "Macintosh SE", 462, 30)
+        icon(f, art.TRASH, "Trash", 462, 288)
+    return round_corners(f)
+
+
+def icon(f, pic, label, cx, y):
+    """An icon centred on cx, with its name on white underneath."""
+    art.stamp(f, pic, cx - 16, y)
+    im, d = canvas()
+    w = int(d.textlength(label, font(12)))
+    d.rectangle((0, 0, w + 3, 13), 1)
+    d.text((2, 0), label, 0, font(12))
+    f[y + 33:y + 47, cx - w // 2 - 2:cx - w // 2 + w + 2] = bits(im)[:14, :w + 4]
+
+
+def window(f, x, y, w, h, title, info=None, scroll=None, active=True):
+    """Draw a window on a frame and return the slice that is its inside.
+
+    info: words spread across a strip under the title, as in a Finder window.
+    scroll: 0..1 adds a scroll bar along the bottom."""
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    d.line((x + 2, y + h, x + w, y + h, x + w, y + 2), 0)   # shadow
+    d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
+    top, bottom = y + TITLE_H, y + h - 1
+    if active:
+        title_bar(d, x, y, w, title)
+    else:
+        d.rectangle((x, y, x + w - 1, y + TITLE_H - 1), 1, 0)
+        d.text((x + (w - int(d.textlength(title, font(12)))) // 2, y + 3), title, 0, font(12))
+    if info:
+        sizes = [int(d.textlength(s, font(12))) for s in info]
+        for i, (s, n) in enumerate(zip(info, sizes)):
+            left, right = x + 10, x + w - 10 - n
+            d.text((left + (right - left) * i // max(len(info) - 1, 1), top + 1), s, 0, font(12))
+        d.line((x, top + INFO_H - 3, x + w - 1, top + INFO_H - 3), 0)
+        d.line((x, top + INFO_H - 1, x + w - 1, top + INFO_H - 1), 0)
+        top += INFO_H
+    if scroll is not None:
+        scroll_bar(d, x, y + h - SCROLL_H, w, scroll)
+        bottom = y + h - SCROLL_H
+    f[:] = np.asarray(im)
+    return np.s_[top:bottom, x + 1:x + w - 1]
 
 
 def alert(d, w, h):

@@ -1,8 +1,8 @@
-"""The airliner on approach to LGA flies past, then a dialog says who it is, until it clicks OK."""
+"""The airliner on approach to LGA flies past its window, then a dialog says who it is, until it clicks OK."""
 import datetime as dt
 import numpy as np
 from PIL import Image, ImageDraw
-from screen import W, H, canvas, bits, font, bayer
+from screen import W, H, canvas, bits, font, atkinson
 import feeds
 import macui
 import sky
@@ -58,11 +58,13 @@ class Plane:
         self.ink, self.mask = jet()
         self.sky, self.city = self._sky(when or dt.datetime.now().astimezone()), self._city()
         self.boxes, self.box_at = self._dialog()
+        self.desk = macui.desktop(("File", "Edit", "Airport", "Special"), icons=False)
+        self.inside = macui.window(self.desk, 9, 27, W - 19, H - 35, "Approach to LaGuardia")
 
     def _sky(self, now):
         """Looking north from New York at the stars really up there now, day or night."""
-        glow = np.clip((np.arange(H) - 225) / 330, 0, 1)[:, None] * np.ones((1, W))
-        out = bayer(glow, 8)
+        glow = np.clip((np.arange(H) - 215) / 300, 0, 1)[:, None] * np.ones((1, W))
+        out = atkinson(glow)         # done once: the sky holds still
         stars = np.zeros((H, W), bool)
         sky.draw(stars, *sky.looking_north(now, 312, 4.6, 4.9))
         out[:245] |= stars[:245]
@@ -117,14 +119,19 @@ class Plane:
         up, down = im.copy(), im
         macui.button(ImageDraw.Draw(up), w - 86, h - 36, 62, "OK")
         macui.button(d, w - 86, h - 36, 62, "OK", pressed=True)
-        return [bits(q)[:h, :w] for q in (up, down)], ((W - w) // 2, 64)
+        return [bits(q)[:h, :w] for q in (up, down)], ((W - w) // 2, 84)
 
     def frame(self, i):
         f = self.sky.copy()
         ink, mask = self.city
         s = min(i // 3, W)                                          # the city drifts past
         f = np.where(mask[:, s:s + W], ink[:, s:s + W], f)
-        self._blit(f, W + 20 - i * self.SPEED, 60 + i // 8, i)
+        self._blit(f, W + 20 - i * self.SPEED, 72 + i // 8, i)
+        view = f
+        f = self.desk.copy()
+        rows, cols = self.inside
+        drop = H - rows.stop                                        # the picture's foot is the window's
+        f[self.inside] = view[rows.start + drop:H, cols]
         # dialog zooms open once the jet's gone by, the way Finder windows did
         open_at = (W + 20 + JW) // self.SPEED - 20
         click, shut = self.frames - 20, self.frames - 13

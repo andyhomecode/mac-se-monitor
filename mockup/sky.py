@@ -54,19 +54,19 @@ def around(ra0, dec0, cx, cy, px_per_deg, faintest):
     return x[near], y[near], mag[near]
 
 
-def altaz(t, where=NYC):
-    """(altitude, azimuth, mag) of every star, in degrees."""
-    ra, dec, mag = STARS.T
+def where_is(ra, dec, t, where=NYC):
+    """(altitude, azimuth) in degrees, seen from New York."""
     sidereal = 280.46062 + 360.98564737 * (t.timestamp() / 86400 + 2440587.5 - 2451545.0) + where[1]
     h, d, lat = np.radians(sidereal - ra), np.radians(dec), np.radians(where[0])
     alt = np.arcsin(np.sin(lat) * np.sin(d) + np.cos(lat) * np.cos(d) * np.cos(h))
     az = np.arctan2(-np.cos(d) * np.sin(h), np.sin(d) * np.cos(lat) - np.cos(d) * np.cos(h) * np.sin(lat))
-    return np.degrees(alt), np.degrees(az) % 360, mag
+    return np.degrees(alt), np.degrees(az) % 360
 
 
 def looking_north(t, horizon, px_per_deg, faintest):
     """The view north from New York. The Big Dipper and Cassiopeia never set."""
-    alt, az, mag = altaz(t)
+    ra, dec, mag = STARS.T
+    alt, az = where_is(ra, dec, t)
     a, z = np.radians(alt), np.radians(az)
     c = np.cos(a) * np.cos(z)
     k = 2 / (1 + np.maximum(c, -.5)) * np.degrees(1) * px_per_deg

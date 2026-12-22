@@ -1,7 +1,7 @@
 # Mac SE art display
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT: the moon, the
-weather radar, whoever is flying into LaGuardia, flying toasters. A server draws the pictures, an
+weather radar, whoever is flying into LaGuardia, flying toasters, engraved hands. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
@@ -39,6 +39,10 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 - Radar: NWS NEXRAD, through the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
 - Toasters: after After Dark, by Berkeley Systems
+- Icons: drawn for this project, in the spirit of Susan Kare's
+- Engraved hands, public domain, from Wikimedia Commons:
+  [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;
+  [pointing hand](https://commons.wikimedia.org/wiki/File:Right_Index_1_from_Cincinnati_Type_Foundry_1882.png), Cincinnati Type Foundry, 1882
 
 ## What's here
 

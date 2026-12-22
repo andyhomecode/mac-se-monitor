@@ -113,15 +113,23 @@ Long, unshielded wires ruined the HDMI signals, so:
   that to 30, which is visible. Make grays with still patterns.
 - **30 fps animation is fine:** each frame is shown twice, so lit pixels still
   flash at 60.
-- **Dithering:** fixed ordered (Bayer) patterns for anything moving. Atkinson or
-  other error diffusion for stills only; it crawls when recalculated per frame.
+- **Dithering:** Atkinson, as on the original Mac, wherever possible. Dither a picture once,
+  then move the result; recalculated on every frame, it crawls. Radar is the exception:
+  each picture really is new. Atkinson drops the faintest grays, so lift them first.
 - **Style:** don't imitate LEDs. Chicago type, Kare-style icons, dithered radar,
   HyperCard wipes and dissolves.
 
 ### Look
 
-- `mockup/macui.py` has the shared Mac parts: striped title bar, scroll bar, alert
-  box, default button, rounded screen corners. Use them so the scenes match.
+- `mockup/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
+  scroll bars, alert box, buttons, check boxes, rounded screen corners. Use them so the
+  scenes match. Toasters stay full screen, since they're a screen saver.
+- No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
+- `mockup/art.py` has our own icons, Kare-like.
+- No homemade dogcow: tried and dropped 2026-12-22. Only the actual pixel design would do.
+- 19th-century engravings suit the screen and the era: everyone pasted them into MacPaint
+  around 1990. Take them from scans of the original books, which are out of copyright,
+  not from modern clip-art collections. They're in `mockup/data/cuts/`; list sources in the README.
 - The moon is NASA's map of it, lit for tonight's phase. Its libration and tilt
   aren't modelled; north is up.
 - Stars are real, in their real places (`mockup/sky.py`): around the moon, and

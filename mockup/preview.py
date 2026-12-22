@@ -24,12 +24,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from screen import W, H, FRAME_BYTES, pack
 from scenes.moon import Moon
+from scenes.notice import Notice
 from scenes.plane import Plane
 from scenes.radar import Radar
 from scenes.toasters import Toasters
 
-SCENES = {"moon": Moon, "radar": Radar, "plane": Plane, "toasters": Toasters}
-SECONDS = {"moon": 8, "radar": 15, "plane": 11, "toasters": 21}
+SCENES = {"moon": Moon, "radar": Radar, "plane": Plane, "toasters": Toasters, "notice": Notice}
+SECONDS = {"moon": 8, "radar": 15, "plane": 11, "toasters": 21, "notice": 10}
 OUT = os.path.join(HERE, "out")
 _order = np.random.default_rng(1984).permutation(W * H).reshape(H, W) / (W * H)
 
@@ -128,7 +129,7 @@ def window(names, make):
 
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("scenes", nargs="*", metavar="scene", help="moon, radar, plane, toasters (default: all)")
+ap.add_argument("scenes", nargs="*", metavar="scene", help="moon, radar, plane, toasters, notice (default: all)")
 ap.add_argument("--out", action="store_true")
 ap.add_argument("--sample", action="store_true")
 ap.add_argument("--when", type=lambda s: dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc),
