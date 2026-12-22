@@ -1,0 +1,105 @@
+# Plan and notes
+
+What's next, what's done, and what we've learned. The design itself is in
+[DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
+
+Last updated 2026-12-22.
+
+**Priority: the core first.** Get any picture from the server to the CRT, reliably.
+More scenes, nicer graphics and new data sources come last. The four mockup scenes
+are enough to test with.
+
+## Where things stand
+
+| Part | Status |
+|---|---|
+| Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
+| SPI receiver, two frame buffers | Not started |
+| ESP32 player | Not started |
+| Server | Not started. The mockup can draw frames and write raw clips |
+| Carrier board | Schematic and wiring list done. Not built |
+| Parts | All ordered or on hand, as of 2026-12-22 |
+
+## Before the parts arrive
+
+Nothing here needs hardware.
+
+- [x] **1. Set up tools.** OSS CAD Suite (2026-12-22) is in `~/tools/oss-cad-suite`: simulator, builder and
+      USB loader. PlatformIO was already here.
+- [ ] **2. Write down the SPI protocol.** How a frame starts and ends, how to
+      say "show it", and what happens to a broken one. Keep it tiny.
+- [ ] **3. FPGA core, in simulation.** SPI receiver, two buffers, swap at vertical sync,
+      ready signal.
+      *Done when:* mockup frames sent into the simulated SPI pins come out of the video pin
+      pixel for pixel, sync timing matches the current design, a swap never tears, and a
+      cut-off frame leaves the old picture up.
+- [x] **4. Nano project.** `fpga/`: the Happy Mac alone, with new pins, clock and memory. Builds in 15 s, meets
+      timing (120 MHz possible, 15.66 needed), and uses 1% of the logic and 10 of 46 block RAMs.
+      In simulation all 175,104 pixels are right. Not yet run on a real board.
+- [ ] **5. Clip format.** Measure compression on the real clips (plane and toasters are about 7 MB raw,
+      nearly all of the ESP32's PSRAM).
+      *Done when:* it's written down, and a decoder gives back identical frames.
+- [ ] **6. ESP32 player.** Wi-Fi, fetch a clip, hold it in PSRAM, send frames on time, fall back when
+      the server's gone.
+      *Done when:* it compiles, and its clip decoder passes tests on the PC.
+- [ ] **7. Smallest useful server.** Serves one clip, then a rotation.
+      *Done when:* a pretend ESP32 on the PC can fetch and play from it.
+
+## When the parts arrive
+
+Each step uses only things already proven by the one before.
+
+- [ ] **8. Nano alone, on USB.** Happy Mac build. Scope hsync, vsync and video against
+      `reference-docs/oscope-saves/`.
+- [ ] **9. ESP32 alone, on USB.** Check PSRAM size, 5 V input, printed pin labels, Wi-Fi.
+- [ ] **10. ESP32 to Nano, short jumpers, no Mac.** Test patterns at 10 MHz, then faster. Needs a way to
+      see errors, such as a checksum light on the Nano.
+- [ ] **11. Build the carrier board** and do the checks in WIRING.md.
+- [ ] **12. On the CRT.** Happy Mac first, then a still, then 30 fps.
+- [ ] **13. Inside the case.** Wi-Fi with it closed, J12's 5 V under load, then a week of running.
+
+## Later
+
+- Smart outlet, night schedule, maybe an occupancy sensor
+- Moving images around against burn-in
+- More scenes and data sources, and a live test of the plane feed
+
+## Open questions
+
+- Does the ESP32 pull clips, or does the server push them?
+- Can J12's 5 V supply both boards, including Wi-Fi peaks?
+- What should the ESP32 show when it has no clip at all?
+
+## Decisions
+
+All 2026-12-22.
+
+- **Not HDMI.** Modern desktops look bad in 1-bit, so we draw every pixel. The old version is at tag `hdmi-final`.
+- **Server draws, ESP32 plays, FPGA displays.** Looks change without reflashing anything.
+- **SPI, one data line,** starting at 10 MHz. Fast enough for 30 fps.
+- **Tang Nano 20K** instead of the Primer: same block RAM, simple headers.
+- **Hand-wired perfboard,** not a custom PCB.
+- **Straight to the Nano.** An earlier plan tested the link on the Primer first.
+- **One repo.** `andysbullshitdisplay` stays as it is, for inspiration only.
+- **Open-source FPGA tools** (Yosys, nextpnr, Apicula) instead of Gowin's. Free Gowin Education for Linux is the fallback.
+- **Power from the Mac's 5 V,** with jumper JP1 to break it for USB.
+- **Smart outlet for blanking.** Short blanks are black frames; the syncs never stop.
+
+## Keeping the docs
+
+When updating the README and other docs, **keep the interesting parts**: how the FPGA talks to the Mac's
+analog board, the research, the testing, the oscilloscope traces, the photos, the mistakes. Move them
+if they're in the way, but don't cut them. They live in `docs/`. Add new traces and findings as we go.
+
+## Notes
+
+- 27 MHz × 29 / 50 gives 15.66 MHz, within 0.05% of the Mac's pixel clock.
+- The 2025 video code lost the last two pixels of every line. Fixed in `fpga/src/mac_video.v`.
+
+- J12 pins 6 and 7 are −5 V and −12 V, not "nc" as the old README said. That's from the
+  SE/30 diagram and Trammell Hudson's measurements on an SE.
+- The Nano has no diode between USB and its 5 V pin.
+- Nano pins 71–76 and 86 are shared with its USB chip.
+- GPIO35–37 on the ESP32 belong to the PSRAM.
+- `main.v` still has a leftover `assign J16 = scale_crop;`. It goes away with the HDMI code.
+- Lessons from the HDMI version are in [docs/driving-the-mac-crt.md](docs/driving-the-mac-crt.md).

@@ -8,3 +8,6 @@ mockup/out/
 __pycache__/
 
 .DS_Store
+
+# FPGA build output
+fpga/build/

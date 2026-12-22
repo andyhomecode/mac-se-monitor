@@ -1,6 +1,6 @@
 # Mac SE art display: design
 
-Started 2026-12-22. Status: **step 1, PC mockup, in progress** (`mockup/`).
+Started 2026-12-22. For status and next steps, see [PLAN.md](PLAN.md).
 
 An art piece on the original Macintosh SE CRT: one full-screen scene at a time,
 some showing live data, some just nice to look at. It replaces the HDMI video
@@ -136,23 +136,6 @@ Long, unshielded wires ruined the HDMI signals, so:
 - `~/code/led-weather`: radar fetching, and the same send-a-clip,
   play-it-locally plan.
 
-## Plan
+## Plan, status and open questions
 
-1. **Mock up scenes on the PC** as 512 × 342 1-bit images: one still, one
-   data-driven, one animated. If the HDMI rig still works, an 800 × 480 pure
-   black-and-white image, full screen in crop mode, should show them on the real tube.
-2. **Prove the ESP32-to-FPGA link** on the bench with the current Primer and
-   very short wires.
-3. **Move to the Nano** and check the Mac timing on the oscilloscope before
-   connecting it to the Mac.
-4. **Build the perfboard**, install it, test Wi-Fi with the case closed.
-5. **Smart outlet**, then maybe the occupancy sensor.
-
-## Open questions
-
-- Which scenes after the first three (moon, radar, plane, toasters)?
-- Clip format, and whether to compress.
-- How clips travel: ESP32 pulls over HTTP, or the server pushes?
-- Can J12's 5 V supply both boards, including the ESP32's Wi-Fi current peaks?
-- The J16 switch question in the README's TODO only matters if the HDMI version
-  is used again.
+Those are in [PLAN.md](PLAN.md).

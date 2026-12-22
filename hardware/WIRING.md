@@ -84,5 +84,5 @@ Don't join the two boards' 3V3 pins.
 From the [Nano 20K schematic, rev 1.30](https://download.kamami.pl/p1188735-Tang_Nano_20K_3921_Schematics.pdf),
 [Sipeed's pin map](https://wiki.sipeed.com/hardware/en/tang/tang-nano-20k/nano-20k.html), and
 [Espressif's DevKitC-1 schematic](https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20221130.pdf).
-J12's supply pins are from the SE/30 diagram in `reference-docs/`, so measure them on the
-SE before connecting.
+J12's supply pins are from [Trammell Hudson's measurements](https://trmm.net/Mac-SE_video/) on an SE, and
+agree with the SE/30 diagram in `reference-docs/`. Measure yours before connecting anyway.

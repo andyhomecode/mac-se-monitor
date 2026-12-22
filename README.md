@@ -7,7 +7,8 @@ ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
 **Status:** the FPGA drives the CRT. The scenes run as a mockup on a PC. The Wi-Fi
-part isn't built. The plan is in [DESIGN.md](DESIGN.md).
+part isn't built. See [DESIGN.md](DESIGN.md) for how it works and [PLAN.md](PLAN.md) for
+what's next.
 
 > It started as an HDMI video card. That version worked, and it's archived, with
 > its full build log, at the tag
@@ -42,8 +43,10 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 ## What's here
 
 - `mockup/`: scenes, their data, and the PC preview
-- `Gowin/macse-tang-20k/`: the FPGA project (Tang Primer 20K). `main.v` still has the
-  HDMI input, which the SPI receiver will replace
+- `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
+  with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) in `~/tools/`
+- `docs/`: how the Mac's video works, and the build log
+- `Gowin/macse-tang-20k/`: the 2025 FPGA project (Tang Primer 20K), kept for reference
 - `bram_initializer/`: turns a 512 × 342 BMP into the FPGA's power-on picture
 - `hardware/`: schematic and [wiring list](hardware/WIRING.md) for the new board
 - `baseplate/`: 3D-printed plate that holds the boards in the Mac
@@ -51,48 +54,23 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
   the working video signals
 - `photos/`: the happy Mac, and the wiring
 
-## Mac video wiring
+## How to drive a Mac SE's CRT
 
-This is the old Primer wiring. The new board is in [hardware/WIRING.md](hardware/WIRING.md).
-J12 pins marked ! carry voltages that would kill it; an earlier version of this list called
-6 and 7 "nc".
+![Test pattern on the SE](photos/2025-04-26-test-pattern-1.jpg)
 
-3.3 V from the FPGA works on the analog board's inputs.
+The analog board wants just three digital signals, and 3.3 V from an FPGA is enough.
 
-```plaintext
-- GPIO wiring
-    Active      P6  T6  mac_pixel_clock
-    HSYNC       T7  R8  VSYNC
-    VIDEO       P8  T8
-                T9  P9
-                gnd gnd
-                3v3 3v3
+- **[Driving the Mac's CRT](docs/driving-the-mac-crt.md):** the connector, the timing, oscilloscope traces, and what went wrong
+- **[Build log](docs/build-log.md):** how it got here, late nights included
+- **[Wiring for the new board](hardware/WIRING.md)**
 
-
-- Mac J-12 Connector from Analog board to Digital board
-    gnd         1   8   gnd
-    gnd         2   9   video
-    gnd         3   10  HSYNC
-    gnd         4   11  VSYNC
-    gnd         5   12  +5v
-    -5v  !      6   13  +5v
-    -12v !      7   14  +12v !
-```
-
-![Mac Classic II timing diagram](reference-docs/mac_classic_ii_timing.png)
-
-## Learned the hard way
-
-- The Tang Primer needs a plain USB-A to USB-C cable to program it. C to C doesn't work.
-- Pin R9 is FASTRD_N, used to read the boot flash. A signal on it stops the FPGA
-  from booting.
-- Long unshielded wires next to each other ruin fast signals.
-- The picture sat too far right until `H_ACTIVE_START` went from 192 to 185.
+![vsync, hsync and video on the oscilloscope](docs/images/scope-syncs-and-video.png)
 
 ## TODO
 
-- OUTSTANDING (2026-12-22): check how the scale/crop switch on J16 is wired (to high or to ground? external resistor?). The comment in `main.v` says pull-down, but `macse-tang-20k.cst` sets `PULL_MODE=UP`. Also remove the leftover `assign J16 = scale_crop;` in `main.v`. Check at the machine before flashing.
-- Everything in [DESIGN.md](DESIGN.md)
+- Only if the HDMI version is used again: check how its scale/crop switch on J16 is wired. The comment in
+  `main.v` says pull-down, but `macse-tang-20k.cst` sets `PULL_MODE=UP`.
+- Everything in [PLAN.md](PLAN.md)
 
 ## Disclaimer
 

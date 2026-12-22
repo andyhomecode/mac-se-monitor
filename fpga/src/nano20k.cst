@@ -1,0 +1,13 @@
+// Tang Nano 20K. Pin choices are explained in hardware/WIRING.md.
+IO_LOC "clk27" 4;
+IO_PORT "clk27" IO_TYPE=LVCMOS33 PULL_MODE=NONE;
+IO_LOC "mac_video" 42;
+IO_PORT "mac_video" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC "mac_hsync" 41;
+IO_PORT "mac_hsync" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC "mac_vsync" 48;
+IO_PORT "mac_vsync" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC "led_alive" 15;
+IO_PORT "led_alive" IO_TYPE=LVCMOS33 DRIVE=8;
+IO_LOC "led_locked" 16;
+IO_PORT "led_locked" IO_TYPE=LVCMOS33 DRIVE=8;
