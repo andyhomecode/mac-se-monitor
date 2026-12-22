@@ -20,13 +20,14 @@ SS = 3                      # supersampling
 
 class Moon:
     name, fps, frames = "moon", 1, 1
+    box = 12, 30, 309, 303              # where its window is, for zooming
 
     def __init__(self, sample=False, when=None):
         now = when or dt.datetime.now().astimezone()
         m = feeds.moon(now)
         disc, gray = self._globe(np.radians(m["elongation"]))
-        self.im = f = macui.desktop()
-        inside = macui.window(f, 12, 30, 309, 303, "Moon")
+        self.im = f = macui.desktop(open="moon")
+        inside = macui.window(f, *self.box, "Moon")
 
         night = np.zeros((H, W), bool)
         ra, dec = sky.moon_place(now)
@@ -38,22 +39,22 @@ class Moon:
         self._info(f, m, *sky.where_is(ra, dec, now))
 
     def _info(self, f, m, alt, az):
-        x, y, w, h = 296, 92, 206, 172
+        x, y, w, h = 296, 127, 204, 154
         macui.window(f, x, y, w, h, "Moon Info")
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
-        d.text((x + 56, y + 36), "Moon", 0, font(24))
+        d.text((x + 56, y + 30), "Moon", 0, font(24))
         points = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
         where = f"{alt:.0f}\u00b0 up, {points[round(az / 45) % 8]}" if alt > 0 else "below the horizon"
         for i, (label, value) in enumerate((("Kind:", m["name"].lower()), ("Lit:", f"{m['lit'] * 100:.0f}%"),
                                             ("Where:", where),
                                             ("Full:", m["next_full"].astimezone().strftime("%a, %b %-d")))):
-            ty = y + 76 + i * 20
+            ty = y + 66 + i * 20
             d.text((x + 54 - int(d.textlength(label, font(12))), ty), label, 0, font(12))
             d.text((x + 60, ty), value, 0, font(12))
         f[:] = np.asarray(im)
-        art.stamp(f, self._icon(m["elongation"]), x + 14, y + 32)
+        art.stamp(f, self._icon(m["elongation"]), x + 14, y + 27)
 
     def _icon(self, elongation):
         """The phase as a 32 x 32 icon: white where lit, gray where not."""

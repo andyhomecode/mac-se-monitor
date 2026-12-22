@@ -25,6 +25,7 @@ def _cut(name):
 
 class Notice:
     name, fps = "notice", 20
+    box = 8, 28, W - 17, H - 36
 
     def __init__(self, sample=False, when=None):
         m = feeds.moon(when or dt.datetime.now(dt.timezone.utc))
@@ -33,8 +34,8 @@ class Notice:
                       ("Take Notice", "Full moon", full.strftime("%A, %b %-d."))]
         self.frames = self.fps * EACH * len(self.cards)
 
-        self.page = macui.desktop(("File", "Edit", "Goodies", "Font", "Style"), icons=False)
-        self.inside = macui.window(self.page, 8, 28, W - 17, H - 36, "Clip Art")
+        self.page = macui.desktop(("File", "Edit", "Goodies", "Font", "Style"), open="notice")
+        self.inside = macui.window(self.page, *self.box, "Clip Art")
         # Level the card by turning the whole engraving, then dither it once.
         t = np.radians(TILT)
         c, s = np.cos(t) / SCALE, np.sin(t) / SCALE

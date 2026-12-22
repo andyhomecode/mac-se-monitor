@@ -3,6 +3,7 @@ import datetime as dt
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, canvas, bits, font, atkinson
+import art
 import feeds
 import macui
 import sky
@@ -43,6 +44,7 @@ def jet():
 
 class Plane:
     name, fps, frames = "plane", 30, 30 * 11
+    box = 9, 27, W - 19, H - 35
     SPEED = 4      # pixels per frame
 
     def __init__(self, sample=False, when=None):
@@ -58,8 +60,8 @@ class Plane:
         self.ink, self.mask = jet()
         self.sky, self.city = self._sky(when or dt.datetime.now().astimezone()), self._city()
         self.boxes, self.box_at = self._dialog()
-        self.desk = macui.desktop(("File", "Edit", "Airport", "Special"), icons=False)
-        self.inside = macui.window(self.desk, 9, 27, W - 19, H - 35, "Approach to LaGuardia")
+        self.desk = macui.desktop(("File", "Edit", "Airport", "Special"), open="plane")
+        self.inside = macui.window(self.desk, *self.box, "Approach to LaGuardia")
 
     def _sky(self, now):
         """Looking north from New York at the stars really up there now, day or night."""
@@ -108,11 +110,8 @@ class Plane:
         w = int(max([d.textlength(flight, font(24))] + [d.textlength(s, font(12)) for s in lines])) + 100
         w, h = max(w, 270), 140
         macui.alert(d, w, h)
-        icon = Image.new("1", (32, 32), 1)                          # jet from above
-        i = ImageDraw.Draw(icon)
-        i.polygon([(16, 0), (18, 3), (18, 11), (31, 20), (31, 23), (18, 18), (18, 26), (23, 30), (23, 31),
-                   (16, 29), (9, 31), (9, 30), (14, 26), (14, 18), (1, 23), (1, 20), (14, 11), (14, 3)], 0)
-        im.paste(icon, (22, 20))
+        ink, mask = art.JET
+        im.paste(Image.fromarray(ink | ~mask), (22, 20))
         d.text((72, 14), flight, 0, font(24))
         for k, s in enumerate(lines):
             d.text((72, 46 + k * 18), s, 0, font(12))

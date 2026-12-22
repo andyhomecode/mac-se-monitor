@@ -4,6 +4,10 @@ from PIL import Image, ImageDraw
 from screen import W, H, bits, canvas, font
 import art
 
+# The icons down the right side. The first word is the scene each one opens.
+ICONS = [("disk", art.DISK, "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
+         ("plane", art.JET, "Airport"), ("notice", art.HAND, "Clip Art"), ("trash", art.TRASH, "Trash")]
+ICON_X = 456                                                 # their centre line
 MENU_H, TITLE_H, INFO_H, SCROLL_H = 20, 19, 18, 16
 
 
@@ -37,8 +41,10 @@ def scroll_bar(d, x, y, w, where):
     d.rectangle((tx, y, tx + s - 1, y + s - 1), 1, 0)
 
 
-def desktop(menus=("File", "Edit", "View", "Special"), icons=True):
-    """Gray desktop, menu bar, disk and Trash. A new frame each time, yours to draw on."""
+def desktop(menus=("File", "Edit", "View", "Special"), open=None, picked=None):
+    """Gray desktop, menu bar and icons. A new frame each time, yours to draw on.
+
+    open: the scene whose window is open, so its icon goes gray. picked: the one being clicked."""
     y, x = np.mgrid[0:H, 0:W]
     f = (x + y) % 2 == 0                                    # the 50% gray everyone remembers
     im, d = canvas()
@@ -49,20 +55,28 @@ def desktop(menus=("File", "Edit", "View", "Special"), icons=True):
         mx += int(d.textlength(m, font(12))) + 14
     f[:MENU_H] = bits(im)[:MENU_H]
     art.stamp(f, art.TINY_MAC, 17, 2)
-    if icons:
-        icon(f, art.DISK, "Macintosh SE", 462, 30)
-        icon(f, art.TRASH, "Trash", 462, 288)
+    for name, (ink, mask), label in ICONS:
+        if name == open:
+            m = np.pad(mask, 1)
+            inner = m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:]
+            ink = (np.indices(ink.shape).sum(0) % 2 == 0) & inner      # gray, with a black edge
+        icon(f, (ink ^ (name == picked), mask), label, ICON_X, icon_box(name)[1], name == picked)
     return round_corners(f)
 
 
-def icon(f, pic, label, cx, y):
+def icon_box(name):
+    k = [n for n, _, _ in ICONS].index(name)
+    return ICON_X - 16, 26 + round(k * 51.6), 32, 32
+
+
+def icon(f, pic, label, cx, y, picked=False):
     """An icon centred on cx, with its name on white underneath."""
     art.stamp(f, pic, cx - 16, y)
     im, d = canvas()
     w = int(d.textlength(label, font(12)))
     d.rectangle((0, 0, w + 3, 13), 1)
     d.text((2, 0), label, 0, font(12))
-    f[y + 33:y + 47, cx - w // 2 - 2:cx - w // 2 + w + 2] = bits(im)[:14, :w + 4]
+    f[y + 33:y + 47, cx - w // 2 - 2:cx - w // 2 + w + 2] = bits(im)[:14, :w + 4] ^ picked
 
 
 def window(f, x, y, w, h, title, info=None, scroll=None, active=True):

@@ -19,6 +19,7 @@ def xy(lon, lat):
 
 class Radar:
     name, fps = "radar", 12
+    box = 0, macui.MENU_H - 1, W, H - macui.MENU_H + 1
     REPEAT = 2    # screen frames per radar frame
     HOLD = 14     # extra frames on the newest one
 
@@ -53,8 +54,8 @@ class Radar:
         t, dbz = self.shots[k]
         # Atkinson drops faint grays, so start a little above nothing.
         rain = atkinson(np.where(dbz >= 10, np.clip((dbz - 10) / 40, 0, 1) * .75 + .18, 0))
-        f = macui.desktop(("File", "Edit", "Weather", "Special"), icons=False)
-        inside = macui.window(f, 0, macui.MENU_H - 1, W, H - macui.MENU_H + 1,
+        f = macui.desktop(("File", "Edit", "Weather", "Special"), open="radar")
+        inside = macui.window(f, *self.box,
                               t.astimezone().strftime("New York Radar, %a %-I:%M %p"),
                               info=self.info, scroll=k / max(len(self.shots) - 1, 1))
         f[inside] = (rain & ~self.halo | self.lines)[inside]   # map lines stay readable over heavy rain

@@ -72,7 +72,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 
 - **Real grays.** Light a pixel for part of its time slot, so it glows dimmer: no flicker, no dither. An SE
   never could. Unknown: whether its video circuit is fast enough. A scope experiment.
-- **Transitions at 60 fps** (we want these: first after the core works), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
+- **Transitions at 60 fps** (we want these: first after the core works; the look is settled in
+  `mockup/transitions.py`: window zooms, plus HyperCard effects for full-screen scenes, no fades), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
   [Decker](https://beyondloom.com/decker/transitions.html#gallery), a modern take on HyperCard. Each of its
   transitions is a small function of the old picture, the new one, and how far along it is (0 to 1). For us they fall into two kinds:
   - *Choose, per pixel, old or new:* wipes, boxes, blinds, slits, dissolve, melt, circle, clock, star, heart. The
@@ -86,9 +87,16 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
     display, and can hand the video to our program (`-vrtp`). Linux: send plain video with ffmpeg or GStreamer.
   - Hard parts: text is unreadable when 1080p is shrunk to 512 × 342 (use big type, or zoom near the pointer);
     Atkinson shimmers on moving video (fixed pattern where it moves) and needs to be in C, not Python.
-  - Or the server runs its own 512 × 342 desktop, so nothing is shrunk. [Trammell
-    Hudson](https://trmm.net/Mac-SE_video/) drove an SE's CRT from a virtual Linux screen this way.
   - First test: UxPlay into the PC preview window. No hardware needed.
+- **The server's own 512 × 342 desktop.** Not started; simpler than guest mode, so try it first. Xvfb gives Linux
+  a virtual screen of exactly that size, and our program grabs it and sends it to the ESP32 (same "live" mode).
+  - Nothing is shrunk, so bitmap fonts stay sharp. With a 1-bit theme only photos and video need dithering, and
+    a still screen sends nothing.
+  - Hands-off, it's another scene: a terminal, now playing, a text adventure. Hands-on, control it over VNC.
+  - Limits: laptop windows can't be dragged onto it (that's guest mode), big modern apps won't fit, the mouse
+    will lag a little, and the server still has to rotate scenes against burn-in.
+  - [Trammell Hudson](https://trmm.net/Mac-SE_video/) drove an SE's CRT from a virtual Linux screen this way.
+  - First test: a terminal in a bitmap font, in the PC preview window. No hardware needed.
 - **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
 - **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
 

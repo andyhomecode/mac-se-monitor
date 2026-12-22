@@ -19,6 +19,7 @@ what's next.
 
     python3 mockup/preview.py              # all the scenes, in a window
     python3 mockup/preview.py radar        # just one
+    python3 mockup/preview.py --show       # one movie of the whole show, mockup/out/show.mp4
     python3 mockup/preview.py --out        # PNG, MP4 and raw clips in mockup/out/
 
 Keys: space pauses, left/right change scene, s saves a picture, z changes size,

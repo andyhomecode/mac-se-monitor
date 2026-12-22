@@ -117,13 +117,17 @@ Long, unshielded wires ruined the HDMI signals, so:
   then move the result; recalculated on every frame, it crawls. Radar is the exception:
   each picture really is new. Atkinson drops the faintest grays, so lift them first.
 - **Style:** don't imitate LEDs. Chicago type, Kare-style icons, dithered radar,
-  HyperCard wipes and dissolves.
+  window zooms and HyperCard wipes. No fades or dissolves.
 
 ### Look
 
 - `mockup/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
   scroll bars, alert box, buttons, check boxes, rounded screen corners. Use them so the
   scenes match. Toasters stay full screen, since they're a screen saver.
+- **Info displays are windows on one shared desktop,** each with an icon. To change scene, the
+  window shrinks to its icon in flickering outlines, the next icon blinks, and its window
+  zooms open. Full-screen scenes use HyperCard-style effects: iris, barn door, wipe, blinds,
+  checkerboard. See `mockup/transitions.py`; every change passes through the desktop.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
 - `mockup/art.py` has our own icons, Kare-like.
 - No homemade dogcow: tried and dropped 2026-12-22. Only the actual pixel design would do.

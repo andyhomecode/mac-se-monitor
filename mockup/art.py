@@ -38,13 +38,39 @@ def _trash(shape, line):
         line([(x, 10), (x + (x > 15) - (x < 15) + 0, 26)])
 
 
+def _radar(shape, line):
+    shape([(1, 3), (30, 3), (30, 28), (1, 28)])
+    line([(4, 25), (9, 20), (13, 23), (19, 17), (27, 15)])                  # coast
+    for x, y in ((12, 6), (18, 6), (9, 9), (24, 9)):                        # cloud
+        shape((x - 5, y, x + 5, y + 8), 1, "ellipse")
+    line([(9, 13), (24, 13)], 1, 5)
+    for x in (10, 15, 20, 25):                                              # rain
+        line([(x, 18), (x - 2, 21)])
+
+
+def _jet(shape, line):
+    shape([(16, 0), (18, 3), (18, 11), (31, 20), (31, 23), (18, 18), (18, 26), (23, 30), (23, 31),
+           (16, 29), (9, 31), (9, 30), (14, 26), (14, 18), (1, 23), (1, 20), (14, 11), (14, 3)], 0)
+
+
+def _hand(shape, line):
+    shape([(0, 8), (6, 8), (6, 25), (0, 25)], 0)                            # cuff
+    shape([(6, 10), (13, 7), (29, 9), (31, 11), (29, 13), (18, 14), (20, 17), (19, 20), (18, 23),
+           (14, 25), (6, 23)])
+    line([(13, 14), (18, 14)]); line([(13, 17), (19, 17)]); line([(13, 20), (18, 20)])
+
+
 def _from_text(rows):
     """X black, . white, space see-through."""
     a = np.array([list(r.ljust(max(map(len, rows)))) for r in rows])
     return a == ".", a != " "
 
 
-DISK, TRASH = _draw(32, 32, _disk), _draw(32, 32, _trash)
+DISK, TRASH, JET = _draw(32, 32, _disk), _draw(32, 32, _trash), _draw(32, 32, _jet)
+RADAR, HAND = _draw(32, 32, _radar), _draw(32, 32, _hand)
+MOON = _from_text(["".join("X" if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 196 and (x - 21) ** 2 + (y - 11) ** 2 >= 130
+                           else "." if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 225 else " " for x in range(32))
+                   for y in range(32)])
 TINY_MAC = _from_text([" XXXXXXXXX ", "X.........X", "X.XXXXXXX.X", "X.X.....X.X", "X.X.X.X.X.X", "X.X.....X.X",
                        "X.X.XXX.X.X", "X.X.....X.X", "X.XXXXXXX.X", "X.........X", "X.....XXX.X", "X.........X",
                        "XXXXXXXXXXX", " X.......X ", " XXXXXXXXX "])

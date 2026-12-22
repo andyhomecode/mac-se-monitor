@@ -23,6 +23,7 @@ def sprite(sheet, col, row):
 
 class Toasters:
     name, fps = "toasters", 30
+    box, enter, leave = None, "iris", "venetian blinds"     # full screen, so no window to zoom
     frames = 320             # slow ones cross the wrapped sky once, fast ones twice
 
     def __init__(self, sample=False, when=None):

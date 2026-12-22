@@ -4,6 +4,7 @@
   python3 mockup/preview.py                 all scenes, in a window
   python3 mockup/preview.py radar           just one
   python3 mockup/preview.py --out           write PNG, MP4 and clip files to mockup/out/
+  python3 mockup/preview.py --show          write the whole show, changes and all, to mockup/out/show.mp4
   python3 mockup/preview.py --sample        use the made-up plane
   python3 mockup/preview.py radar --when 2026-11-27T12:00    an old storm (UTC)
 
@@ -22,6 +23,7 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import transitions
 from screen import W, H, FRAME_BYTES, pack
 from scenes.moon import Moon
 from scenes.notice import Notice
@@ -32,12 +34,6 @@ from scenes.toasters import Toasters
 SCENES = {"moon": Moon, "radar": Radar, "plane": Plane, "toasters": Toasters, "notice": Notice}
 SECONDS = {"moon": 8, "radar": 15, "plane": 11, "toasters": 21, "notice": 10}
 OUT = os.path.join(HERE, "out")
-_order = np.random.default_rng(1984).permutation(W * H).reshape(H, W) / (W * H)
-
-
-def dissolve(a, b, k):
-    """HyperCard's dissolve, k from 0 to 1."""
-    return np.where(_order < k, b, a)
 
 
 def write(scene):
@@ -53,13 +49,36 @@ def write(scene):
     assert os.path.getsize(base + ".clip") == FRAME_BYTES * len(frames)
     print(f"{scene.name}: {len(frames)} frames, {FRAME_BYTES * len(frames) / 1e6:.2f} MB raw")
     if len(frames) > 1:
-        p = subprocess.Popen(
-            ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}",
-             "-r", str(scene.fps), "-i", "-", "-vf", "scale=iw*2:ih*2:flags=neighbor",
-             "-pix_fmt", "yuv420p", "-crf", "12", base + ".mp4"], stdin=subprocess.PIPE)
-        p.communicate(b"".join((f * np.uint8(255)).tobytes() for f in frames))
-        if p.returncode:
-            raise SystemExit("ffmpeg failed")
+        movie(base + ".mp4", frames, scene.fps)
+
+
+def show(scenes, seconds=5, fps=60):
+    """One movie of every scene in turn, with the changes between them. Ends where it began."""
+    def play():
+        for k, s in enumerate(scenes):
+            n = seconds if s.frames > 1 else 3
+            for i in range(n * fps):
+                f = s.frame(i * s.fps // fps % s.frames)
+                yield f
+            new = scenes[(k + 1) % len(scenes)]
+            for g in transitions.change(s, f, new, new.frame(0)):
+                yield from [g] * (fps // transitions.FPS)
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, "show.mp4")
+    movie(path, play(), fps)
+    print("wrote", path)
+
+
+def movie(path, frames, fps):
+    p = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W}x{H}",
+         "-r", str(fps), "-i", "-", "-vf", "scale=iw*2:ih*2:flags=neighbor",
+         "-pix_fmt", "yuv420p", "-crf", "12", path], stdin=subprocess.PIPE)
+    for f in frames:
+        p.stdin.write((f * np.uint8(255)).tobytes())
+    p.communicate()
+    if p.returncode:
+        raise SystemExit("ffmpeg failed")
 
 
 def window(names, make):
@@ -76,10 +95,14 @@ def window(names, make):
     label.image = None
     print("fetching...")
     st = dict(scenes=[make(n) for n in names], k=0, i=0, zoom=2, paused=False, start=time.time(),
-              shown=np.zeros((H, W), bool), old=None, fade=0, due=time.time())
+              shown=np.zeros((H, W), bool), change=None, due=time.time())
 
     def go(step):
-        st.update(k=(st["k"] + step) % len(names), i=0, start=time.time(), old=st["shown"], fade=0)
+        old = st["scenes"][st["k"]]
+        was = old.frame(0) if st["change"] else st["shown"]       # already changing: skip ahead
+        st.update(k=(st["k"] + step) % len(names), i=0)
+        new = st["scenes"][st["k"]]
+        st["change"] = transitions.change(old, was, new, new.frame(0)) if len(names) > 1 else None
 
     def key(e):
         k = e.keysym.lower()
@@ -97,14 +120,14 @@ def window(names, make):
     def tick():
         t0 = time.time()
         s = st["scenes"][st["k"]]
-        f = s.frame(st["i"] % s.frames)
-        delay = 1 / max(s.fps, 10)
-        if st["old"] is not None:           # changing scenes: hold the new one's first frame
-            st["fade"] += 1
-            f, delay = dissolve(st["old"], f, st["fade"] / 20), 1 / 30
-            if st["fade"] >= 20:
-                st.update(old=None, start=time.time())
-        elif not st["paused"]:
+        f = next(st["change"], None) if st["change"] else None
+        delay = 1 / transitions.FPS
+        if f is None:
+            if st["change"]:
+                st.update(change=None, start=time.time())
+            f = s.frame(st["i"] % s.frames)
+            delay = 1 / max(s.fps, 10)
+        if not st["change"] and not st["paused"]:
             st["i"] += 1
             if len(names) > 1 and time.time() - st["start"] > SECONDS[s.name]:
                 go(1)
@@ -131,6 +154,7 @@ def window(names, make):
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("scenes", nargs="*", metavar="scene", help="moon, radar, plane, toasters, notice (default: all)")
 ap.add_argument("--out", action="store_true")
+ap.add_argument("--show", action="store_true")
 ap.add_argument("--sample", action="store_true")
 ap.add_argument("--when", type=lambda s: dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc),
                 help="UTC time for the moon and radar")
@@ -141,7 +165,9 @@ if __name__ == "__main__":
     if set(names) - set(SCENES):
         ap.error("scenes are: " + ", ".join(SCENES))
     make = lambda n: SCENES[n](sample=a.sample, when=a.when)
-    if a.out:
+    if a.show:
+        show([make(n) for n in names])
+    elif a.out:
         for n in names:
             write(make(n))
     else:
