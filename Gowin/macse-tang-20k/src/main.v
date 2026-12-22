@@ -1,6 +1,7 @@
 /*
-Andy's amazing Mac SE Monitor HDMI Video Card
+Andy's amazing Mac SE Monitor FPGA HDMI Video Card
 2025 08 01
+AKA: Baby's first Field Programmable Gate Array project!
 
 
                              __________________________
@@ -60,14 +61,17 @@ module main(
     // connected to C7, silicon button S4
     // (it's S4 on board silkscreen, but S5 in schematic, Obi-Wan)
     // Note: will move to a general purpose io pin for wiring to a switch
-    input scale_crop,  
+    input scale_crop,  // J16 with a pull down, so switch goes to high.
 
+    // can't have an electronics project without some LEDs, am I right?
     output RBG_CLOCK_LED3_N14,  // for incoming HDMI pixel clock divider
     output HDMI_ACTIVE_LED2_N16, // for incoming HDMI active
 
+
+
+
     // couple of outputs for the o'scope
     output J14,
-    output J16,
     output M14,
     output M15,
     output T12,
