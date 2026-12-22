@@ -64,6 +64,23 @@ Each step uses only things already proven by the one before.
 - Moving images around against burn-in
 - More scenes and data sources, and a live test of the plane feed
 
+### Things the spare FPGA room could do
+
+The core needs about 22 of 46 block RAMs and very little logic. None of these need new hardware.
+
+- **Real grays.** Light a pixel for part of its time slot, so it glows dimmer: no flicker, no dither. An SE
+  never could. Unknown: whether its video circuit is fast enough. A scope experiment, and first in line.
+- **Transitions at 60 fps,** done by the FPGA from the two frames it already holds. Inspiration: the gallery in
+  [Decker](https://beyondloom.com/decker/transitions.html#gallery), a modern take on HyperCard. Each of its
+  transitions is a small function of the old picture, the new one, and how far along it is (0 to 1). For us they fall into two kinds:
+  - *Choose, per pixel, old or new:* wipes, boxes, blinds, slits, dissolve, melt, circle, clock, star, heart. The
+    FPGA only needs a rule on x, y and time. Wipes, boxes and blinds are just comparisons, so start there.
+  - *Move or squash the pictures:* slides, stretches, rotates, page turns. The FPGA reads from a different address.
+  - Loading the next frame during a transition would take a third buffer: about 33 of 46 block RAMs.
+- **Sprites:** toasters or a plane gliding at 60 fps over a still background, for almost no data.
+- **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
+- **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
+
 ## Open questions
 
 - Does the ESP32 pull clips, or does the server push them?

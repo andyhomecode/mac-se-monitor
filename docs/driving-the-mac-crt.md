@@ -93,6 +93,10 @@ memory:
 
 ![Happy Mac](../photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
+He's a negative here. The picture was black on white with 1 for white, and that day's code sent it out
+as is, so the 1s went out high and stayed dark. This photo is how we know that **low is lit**. The code has
+inverted it since May 2025.
+
 ## A two-pixel bug
 
 Found in simulation in December 2026. The 2025 video code asked its memory for each pixel two clocks too late,
