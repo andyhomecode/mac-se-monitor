@@ -97,6 +97,15 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
     will lag a little, and the server still has to rotate scenes against burn-in.
   - [Trammell Hudson](https://trmm.net/Mac-SE_video/) drove an SE's CRT from a virtual Linux screen this way.
   - First test: a terminal in a bitmap font, in the PC preview window. No hardware needed.
+- **Button control:** a small Bluetooth keyboard with labelled keys: Moon, Radar, Airport, Clip Art, and so on. Not started.
+  - A key press shrinks the open window to its icon, then the chosen icon blinks and its window zooms open.
+  - **Buy one that says Bluetooth LE (4.0 or later).** The ESP32-S3 has no Bluetooth Classic, so older keyboards can't
+    pair with it. The server could take either kind, if it has Bluetooth and is within range.
+  - Pair it with the display's ESP32 if the server is far away; it passes key presses to the server over Wi-Fi.
+    Bluetooth and Wi-Fi share one radio there, so check that clips still load well.
+  - Keys should act at once, so the ESP32 must be able to drop a clip partway through. **Allow for "interrupt" in
+    the clip protocol.**
+  - First test: the keyboard paired with a PC, changing scenes in the preview. No display hardware needed.
 - **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
 - **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
 
