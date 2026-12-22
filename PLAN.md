@@ -27,7 +27,9 @@ Nothing here needs hardware.
 - [x] **1. Set up tools.** OSS CAD Suite (2026-12-22) is in `~/tools/oss-cad-suite`: simulator, builder and
       USB loader. PlatformIO was already here.
 - [ ] **2. Write down the SPI protocol.** How a frame starts and ends, how to
-      say "show it", and what happens to a broken one. Keep it tiny.
+      say "show it", and what happens to a broken one. Keep it tiny. **"Show it" carries a transition number
+      and a length in frames** from the start, so transitions fit later without changing the protocol. 0 is
+      a plain cut, and the only one the core needs; a number it doesn't know should also be a cut.
 - [ ] **3. FPGA core, in simulation.** SPI receiver, two buffers, swap at vertical sync,
       ready signal.
       *Done when:* mockup frames sent into the simulated SPI pins come out of the video pin
@@ -69,8 +71,8 @@ Each step uses only things already proven by the one before.
 The core needs about 22 of 46 block RAMs and very little logic. None of these need new hardware.
 
 - **Real grays.** Light a pixel for part of its time slot, so it glows dimmer: no flicker, no dither. An SE
-  never could. Unknown: whether its video circuit is fast enough. A scope experiment, and first in line.
-- **Transitions at 60 fps,** done by the FPGA from the two frames it already holds. Inspiration: the gallery in
+  never could. Unknown: whether its video circuit is fast enough. A scope experiment.
+- **Transitions at 60 fps** (we want these: first after the core works), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
   [Decker](https://beyondloom.com/decker/transitions.html#gallery), a modern take on HyperCard. Each of its
   transitions is a small function of the old picture, the new one, and how far along it is (0 to 1). For us they fall into two kinds:
   - *Choose, per pixel, old or new:* wipes, boxes, blinds, slits, dissolve, melt, circle, clock, star, heart. The
@@ -107,6 +109,9 @@ All 2026-12-22.
 When updating the README and other docs, **keep the interesting parts**: how the FPGA talks to the Mac's
 analog board, the research, the testing, the oscilloscope traces, the photos, the mistakes. Move them
 if they're in the way, but don't cut them. They live in `docs/`. Add new traces and findings as we go.
+
+Before adding a photo, shrink it to about 1400 pixels and strip its metadata. Phone photos are 4 MB each and
+carry GPS coordinates, and this repo is public.
 
 ## Notes
 
