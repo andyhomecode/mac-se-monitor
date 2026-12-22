@@ -49,7 +49,6 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 - `Gowin/macse-tang-20k/`: the 2025 FPGA project (Tang Primer 20K), kept for reference
 - `bram_initializer/`: turns a 512 × 342 BMP into the FPGA's power-on picture
 - `hardware/`: schematic and [wiring list](hardware/WIRING.md) for the new board
-- `baseplate/`: 3D-printed plate that holds the boards in the Mac
 - `reference-docs/`: Mac SE schematics and timing, Gowin manuals, scope captures of
   the working video signals
 - `photos/`: the happy Mac, and the wiring
