@@ -1,6 +1,6 @@
 # Mac SE art display: design
 
-Started 2026-12-22. Status: **design only, nothing built yet.**
+Started 2026-12-22. Status: **step 1, PC mockup, in progress** (`mockup/`).
 
 An art piece on the original Macintosh SE CRT: one full-screen scene at a time,
 some showing live data, some just nice to look at. It replaces the HDMI video
@@ -116,11 +116,21 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Style:** don't imitate LEDs. Chicago type, Kare-style icons, dithered radar,
   HyperCard wipes and dissolves.
 
+### Look
+
+- `mockup/macui.py` has the shared Mac parts: striped title bar, scroll bar, alert
+  box, default button, rounded screen corners. Use them so the scenes match.
+- The moon is NASA's map of it, lit for tonight's phase. Its libration and tilt
+  aren't modelled; north is up.
+- Stars are real, in their real places (`mockup/sky.py`): around the moon, and
+  looking north from New York behind the plane.
+
 ## Reuse
 
 - `~/code/andysbullshitdisplay`: lots of data feeds, and a PC build (`host/`)
   that runs them. They're written for 8 characters, so we'd want the data
-  underneath, not the finished text. Not yet checked how easily that separates.
+  underneath, not the finished text. **Decided 2026-12-22:** leave that project alone
+  and use it as inspiration; this repo has its own small feeds in `mockup/feeds.py`.
 - `~/code/led-weather`: radar fetching, and the same send-a-clip,
   play-it-locally plan.
 
@@ -138,7 +148,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 
 ## Open questions
 
-- Which scenes?
+- Which scenes after the first three (moon, radar, plane, toasters)?
 - Clip format, and whether to compress.
 - How clips travel: ESP32 pulls over HTTP, or the server pushes?
 - Can J12's 5 V supply both boards, including the ESP32's Wi-Fi current peaks?
