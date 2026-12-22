@@ -47,7 +47,7 @@ Changing how something looks should only ever mean changing server code.
   same block RAM, on simple pin headers. No need for more LUTs: buffering uses
   block RAM, and the long buffer is in the ESP32. The Nano's 8 MB of in-chip
   SDRAM stays unused.
-- **ESP32-S3 with PSRAM** and an external antenna connector, so the antenna can
+- **ESP32-S3 N16R8** (16 MB flash, 8 MB PSRAM; two clone boards) with an external antenna connector, so the antenna can
   sit away from the CRT and the metal chassis.
 - **74AHCT125** buffer: 3.3 V to 5 V for video, hsync and vsync. (The FPGA
   drove the Mac directly at 3.3 V before and it worked; this is for margin and
@@ -64,7 +64,9 @@ Changing how something looks should only ever mean changing server code.
 | J12 | both modules | +5 V |
 
 J12 pins (from the README): grounds 1–5 and 8, video 9, hsync 10, vsync 11,
-+5 V 12 and 13, +12 V 14.
++5 V 12 and 13, +12 V 14. **Pins 6 and 7 are −5 V and −12 V.**
+
+Pins are chosen: see [hardware/WIRING.md](hardware/WIRING.md) for the schematic and wiring list.
 
 ### Wiring rules
 
@@ -77,8 +79,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - Keep it all away from the CRT's high voltage.
 - Avoid the Nano's boot and flash pins. On the Primer, the HDMI clock on R9
   (FASTRD_N) stopped the FPGA booting.
-- Don't connect USB while J12 powers the boards until we've checked that the two
-  5 V supplies can't feed each other.
+- Never connect USB while J12 powers the boards: the Nano has no diode between them.
+  Take jumper JP1 off first.
 
 ## FPGA changes
 
@@ -152,8 +154,5 @@ Long, unshielded wires ruined the HDMI signals, so:
 - Clip format, and whether to compress.
 - How clips travel: ESP32 pulls over HTTP, or the server pushes?
 - Can J12's 5 V supply both boards, including the ESP32's Wi-Fi current peaks?
-- Which Nano pins are safe, and are they all 3.3 V?
-- What do the sync lines do between power-on and the FPGA being configured? Do
-  the buffer inputs need pull resistors?
 - The J16 switch question in the README's TODO only matters if the HDMI version
   is used again.

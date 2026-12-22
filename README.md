@@ -45,12 +45,17 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 - `Gowin/macse-tang-20k/`: the FPGA project (Tang Primer 20K). `main.v` still has the
   HDMI input, which the SPI receiver will replace
 - `bram_initializer/`: turns a 512 × 342 BMP into the FPGA's power-on picture
+- `hardware/`: schematic and [wiring list](hardware/WIRING.md) for the new board
 - `baseplate/`: 3D-printed plate that holds the boards in the Mac
 - `reference-docs/`: Mac SE schematics and timing, Gowin manuals, scope captures of
   the working video signals
 - `photos/`: the happy Mac, and the wiring
 
 ## Mac video wiring
+
+This is the old Primer wiring. The new board is in [hardware/WIRING.md](hardware/WIRING.md).
+J12 pins marked ! carry voltages that would kill it; an earlier version of this list called
+6 and 7 "nc".
 
 3.3 V from the FPGA works on the analog board's inputs.
 
@@ -70,8 +75,8 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
     gnd         3   10  HSYNC
     gnd         4   11  VSYNC
     gnd         5   12  +5v
-    nc          6   13  +5v
-    nc          7   14  +12v (probably will use this to power project)
+    -5v  !      6   13  +5v
+    -12v !      7   14  +12v !
 ```
 
 ![Mac Classic II timing diagram](reference-docs/mac_classic_ii_timing.png)
