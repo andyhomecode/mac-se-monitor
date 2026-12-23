@@ -26,6 +26,7 @@ sys.path.insert(0, HERE)
 import transitions
 from screen import W, H, FRAME_BYTES, pack
 from scenes.adventure import Adventure
+from scenes.atc import ATC
 from scenes.gazette import Gazette
 from scenes.moof import Moof
 from scenes.moon import Moon
@@ -35,14 +36,13 @@ from scenes.radar import Radar
 from scenes.ransom import Ransom
 from scenes.stocks import Stocks
 from scenes.toasters import Toasters
-from scenes.traffic import Traffic
 from scenes.train import Train
 
 SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane": Plane, "train": Train,
           "notice": Notice, "ransom": Ransom, "toasters": Toasters, "adventure": Adventure,
-          "traffic": Traffic, "stocks": Stocks}
-SECONDS = {"moon": 8, "gazette": 15, "radar": 15, "moof": 18, "plane": 11, "train": 20,
-           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "traffic": 56, "stocks": 18}
+          "atc": ATC, "stocks": Stocks}
+SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "moof": 18, "plane": 11, "train": 20,
+           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "atc": 56, "stocks": 18}
 OUT = os.path.join(HERE, "out")
 
 
@@ -62,7 +62,7 @@ def write(scene):
         movie(base + ".mp4", frames, scene.fps)
 
 
-SHOW = {"traffic": 25}                                      # seconds in --show, if not 5: long enough to zoom in
+SHOW = {"atc": 25, "radar": 28}                             # seconds in --show, if not 5: long enough to get around
 
 
 def show(scenes, seconds=5, fps=60):

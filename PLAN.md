@@ -3,7 +3,7 @@
 What's next, what's done, and what we've learned. The design itself is in
 [DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
 
-Last updated 2026-12-22.
+Last updated 2026-12-23.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
 More scenes, nicer graphics and new data sources come last. The four first scenes
@@ -40,6 +40,7 @@ Nothing here needs hardware.
       In simulation all 175,104 pixels are right. Not yet run on a real board.
 - [ ] **5. Clip format.** A clip needs a "play once, then go on to this one" mark, for the way into a scene. Measure compression on the real clips (plane and toasters are about 7 MB raw,
       nearly all of the ESP32's PSRAM).
+      It also needs an "interrupt": drop the current clip partway through, for keys and alerts.
       *Done when:* it's written down, and a decoder gives back identical frames.
 - [ ] **6. ESP32 player.** Wi-Fi, fetch a clip, hold it in PSRAM, send frames on time, fall back when
       the server's gone.
@@ -47,45 +48,78 @@ Nothing here needs hardware.
 - [ ] **7. Smallest useful server.** Serves one clip, then a rotation.
       *Done when:* a pretend ESP32 on the PC can fetch and play from it.
 
-## The remote
+## Server structure
 
-A tiny beige keyboard with one key per scene. It controls this display **and**
-[Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay). It can be built before the CRT
-works: the PC preview and the other display are enough to test with. Goes in `remote/`. Idea and
-decisions 2026-12-22; nothing built.
+Most of the data sources on [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay) will
+come to this server later. Before adding any, split the server into four parts. Decided 2026-12-23; nothing built.
 
-- **Brain: the spare ESP32-S3, on Wi-Fi, powered over USB.** Not Bluetooth: a Bluetooth keyboard talks to one
-  device at a time, and there are two. A cord also means no battery and no waiting for it to wake up. The original
-  keyboards had a cord too; use a coiled one.
-- **It only says which key was pressed,** as a tiny message to the whole home network. Each display decides what that
-  means, so either works without the other. Such messages can get lost, so send each three times, numbered so
-  repeats are ignored. Anyone on the network could send one, which is fine for changing scenes.
+- **Feeds** get the data. One small file per source, instead of one big `feeds.py`. Each says how often to refresh
+  and when its data is too old to show. They run in the background and keep the last good answer on disk, so a
+  scene never waits for the network.
+- **Scenes** only draw, from the saved data. Each describes itself: name, icon, length, how often to show it, and
+  whether it has anything to say right now. Today that's spread over lists in `preview.py` and `macui.py`.
+- **The director** picks what's next: alerts first, then key presses, then a weighted random pick. It also handles
+  night hours and burn-in. The PC preview uses the same director as the real display.
+- **The clip maker** draws clips ahead of time, so the next one is ready when it's needed.
+
+This server gets its own copy of every feed and shares no code with the other project. The ntfy topic and any keys
+(MTA buses need one) go in a private settings file here, ignored by git. Today the topic is read from the other project.
+
+**About 10 new scenes, not 40.** Most sources share a layout:
+
+| Scene | Shows |
+|---|---|
+| Control Panel | Weather, air quality, UV, tides |
+| Departures board | Trains, buses, Citi Bike |
+| Mission Control | Space station, launches, asteroids, Voyager |
+| Scrapbook and Gazette pages | News, Wikipedia, word of the day |
+| Alert box | Weather warnings, earthquakes, urgent messages. Can interrupt anything |
+
+The desktop is already full at 12 icons, so new ones go in folders that open.
+
+In this order:
+
+- [ ] **S1. Split up the feeds,** with background fetching and saved answers.
+      *Done when:* the preview runs with the network unplugged, on the last good data.
+- [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes.
+      *Done when:* adding a scene means adding one file.
+- [ ] **S3. Move the rest of the 12 scenes over.** *Done when:* they look the same as before.
+- [ ] **S4. Add new sources,** a group at a time. The other project's recorded replies can serve as test data.
+
+Step 7, the smallest useful server, doesn't have to wait for this.
+
+## The keyboard
+
+A small Bluetooth keyboard that switches the display to a particular scene: one key per scene, plus Next and
+Sleep. For this display only. Decided 2026-12-23, replacing the wired remote for two displays; nothing built.
+
+- **Connect it to the thinkcentre if it's in range.** The director lives there, any Bluetooth keyboard works, and
+  keys can change meaning without reflashing anything.
+- **Otherwise, to the Mac's ESP32,** which passes the key press on to the server. The ESP32-S3 only does Bluetooth
+  LE, so the keyboard would have to be an LE one. It would also share the radio with Wi-Fi, inside a metal chassis.
+- **It should feel instant.** The ESP32 drops the current clip partway through (the "interrupt" in step 5). If there's
+  room, it keeps a few favorite clips in memory so they start at once.
+
+Keys to start with: Moon, Radar, Airport, Clip Art, Toasters, Next, and a wide Sleep that blanks the screen.
+
+- [ ] **K1. Range test.** Pair any Bluetooth keyboard with the thinkcentre and type from where the Mac will sit.
+      *Done when:* we know which of the two it connects to.
+- [ ] **K2. Keys in the preview.** *Done when:* a key press zooms the right window open. Needs the director (S2).
+- [ ] **K3. Keys on the CRT,** once clips play there.
+
+### If we build our own
+
+Optional: a bought keyboard does the job. The spare ESP32-S3 can act as a Bluetooth LE keyboard, which works with either end.
+
 - **Wiring:** each switch goes from its own pin to ground. GPIO 4, 5, 6, 7, 15, 16, 17 and 18 are free. No circuit board.
+- **Power:** a coiled USB cord, like the original keyboards had, saves a battery and waiting for it to wake up.
 - **Case and caps:** our own design in the spirit of the early Mac keyboards, in OpenSCAD, for the Prusa Mini+
   (one color, 180 mm bed). MX-style switches. Inspiration: [ASK60](https://geekhack.org/index.php?topic=103683.0).
+  Goes in `remote/`.
 - **Two-color keycaps on a one-color printer:** print them face down with flat tops. The icons go in the first layer in black, then
   pause, change filament, and the beige prints around and over them. All the caps on one plate, so it's
   one or two changes in total. Redraw the icons at 16 x 16, 0.8 mm per pixel.
-
-| Key | Mac SE | Bullshit Display (first guess) |
-|---|---|---|
-| Moon | Moon | Moon phase |
-| Radar | Radar | Weather |
-| Airport | Airport | Plane on approach |
-| Clip Art | Clip Art | Magic 8 Ball |
-| Toasters | Toasters | Something useless |
-| Next | Next scene | Next item |
-| Sleep (wide) | Blank the screen | Dim |
-
-- [ ] **R1. Keys in the preview.** `preview.py` obeys the messages, sent from a script. *Done when:* a key message zooms
-      the right window open.
-- [ ] **R2. Breadboard remote.** The spare ESP32 and two switches change scenes in the preview.
-- [ ] **R3. One keycap,** to test the fit on the switch, the icon size and the filament change.
-- [ ] **R4. The Bullshit Display listens.** A change in that repo.
-- [ ] **R5. Case, all the caps, and wiring.**
-
-The Mac's ESP32 must also act at once, so **the clip protocol (steps 5 to 7) needs an "interrupt":** drop
-the current clip partway through.
+- Print one keycap first, to test the fit on the switch, the icon size and the filament change.
 
 ## When the parts arrive
 
@@ -104,7 +138,7 @@ Each step uses only things already proven by the one before.
 
 - Smart outlet, night schedule, maybe an occupancy sensor
 - Moving images around against burn-in
-- More scenes and data sources, and a live test of the plane feed
+- More scenes and data sources (see Server structure), and a live test of the plane feed
 
 ### Things the spare FPGA room could do
 
@@ -142,13 +176,14 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 
 ## Open questions
 
-- Does the ESP32 pull clips, or does the server push them?
+- Does the ESP32 pull clips, or does the server push them? Either way, a key press has to get through at once.
+- Does the keyboard connect to the thinkcentre or the ESP32? (K1 decides.)
 - Can J12's 5 V supply both boards, including Wi-Fi peaks?
 - What should the ESP32 show when it has no clip at all?
 
 ## Decisions
 
-All 2026-12-22.
+2026-12-22 unless marked.
 
 - **Not HDMI.** Modern desktops look bad in 1-bit, so we draw every pixel. The old version is at tag `hdmi-final`.
 - **Server draws, ESP32 plays, FPGA displays.** Looks change without reflashing anything.
@@ -160,6 +195,8 @@ All 2026-12-22.
 - **Open-source FPGA tools** (Yosys, nextpnr, Apicula) instead of Gowin's. Free Gowin Education for Linux is the fallback.
 - **Power from the Mac's 5 V,** with jumper JP1 to break it for USB.
 - **Smart outlet for blanking.** Short blanks are black frames; the syncs never stop.
+- **Structure before sources** (2026-12-23). Feeds, scenes, director and clip maker come before any new data source.
+- **Bluetooth keyboard, for this display only** (2026-12-23), instead of a wired remote for two displays.
 
 ## Keeping the docs
 

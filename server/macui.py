@@ -9,7 +9,7 @@ COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON,
             ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Clip Art"), ("trash", art.original("trash"), "Trash")],
            [("moof", art.as_icon(art.cairo("z")), "Clarus"), ("gazette", art.NEWS, "Gazette"),
             ("ransom", art.original("document"), "Untitled"), ("adventure", art.original("mac"), "Adventure"),
-            ("traffic", art.SCOPE, "Traffic"), ("stocks", art.CHART, "S&P 500")]]
+            ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "S&P 500")]]
 ICONS = [i for column in COLUMNS for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
 MENU_H, TITLE_H, INFO_H, SCROLL_H = 20, 19, 18, 16

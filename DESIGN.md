@@ -135,10 +135,10 @@ Long, unshielded wires ruined the HDMI signals, so:
   - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon, adventure).
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
-  - *Loading box:* a picture, a progress bar and the wristwatch (traffic, airport, toasters, train).
+  - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters, train).
 - Full-screen scenes arrive with HyperCard-style effects: iris, barn door, wipe, blinds, checkerboard. They leave as if
   someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
-- **Traffic is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. Up close it's
+- **ATC is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. Up close it's
   only airliners using that airport, going by the route on file for the flight number; no route on file means it's shown.
 - The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.

@@ -48,7 +48,9 @@ attributes, listed at the top of `server/transitions.py`. Fetching goes in `serv
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
 - S&P 500: Yahoo Finance's chart endpoint, free but undocumented
 - Air traffic: the [OpenSky Network](https://opensky-network.org/), without an account for now (400 looks a day)
-- Traffic map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
+- Airport delays: the [FAA](https://nasstatus.faa.gov/)
+- Radar for Japan: the [Japan Meteorological Agency](https://www.jma.go.jp/bosai/nowc/); its map: [Natural Earth](https://www.naturalearthdata.com/)
+- ATC map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
 - Clip Art's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `$NTFY_TOPIC` or its `secrets.h`
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA

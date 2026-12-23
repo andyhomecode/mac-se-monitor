@@ -1,12 +1,17 @@
 """Where the data comes from. Plain data only; the scenes decide how it looks."""
 import datetime as dt
+import http.client
 import json
 import math
 import os
 import re
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -19,6 +24,30 @@ def get(url, timeout=20):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible)"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return r.read()
+
+
+_open = threading.local()
+
+
+def get_many(url, timeout=8):
+    """get(), for a run of pictures from one place. Keeps the connection open, because opening one can take seconds."""
+    at = urllib.parse.urlsplit(url)
+    lines = _open.__dict__.setdefault("lines", {})
+    for last in (False, True):                              # the other end may have hung up since last time
+        try:
+            if at.netloc not in lines:
+                lines[at.netloc] = http.client.HTTPSConnection(at.netloc, timeout=timeout)
+            line = lines[at.netloc]
+            line.request("GET", at.path + ("?" + at.query if at.query else ""), headers={"User-Agent": "Mozilla/5.0 (compatible)"})
+            r = line.getresponse()
+            body = r.read()
+            if r.status != 200:
+                raise ValueError(f"HTTP {r.status}")
+            return body
+        except (OSError, http.client.HTTPException) as e:
+            lines.pop(at.netloc).close()
+            if last:
+                raise OSError(str(e) or type(e).__name__) from e
 
 
 # ---- moon: computed, no network ---------------------------------------------
@@ -88,8 +117,8 @@ def radar(bbox, size, end=None, hours=3, step=10):
         path = os.path.join(folder, t.strftime("%Y%m%dT%H%M") + ".png")
         try:
             if not os.path.exists(path):
-                png = get(WMS.format(bbox=",".join(map(str, bbox)), w=size[0], h=size[1],
-                                     t=t.strftime("%Y-%m-%dT%H:%M:00Z")))
+                png = get_many(WMS.format(bbox=",".join(map(str, bbox)), w=size[0], h=size[1],
+                                          t=t.strftime("%Y-%m-%dT%H:%M:00Z")))
                 if not png.startswith(b"\x89PNG"):
                     raise ValueError("not a PNG")
                 with open(path, "wb") as f:
@@ -111,6 +140,70 @@ def state_rings():
         g = f["geometry"]
         for poly in g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]:
             yield from poly
+
+
+# ---- Japan's radar, from the Japan Meteorological Agency ----------------------------
+# Web map tiles. At zoom 4 a pixel is about 8 km and four tiles cover the country. Its colors are steps of rain,
+# in mm an hour; here each is turned into the dBZ of a typical rain that heavy, to match the American pictures.
+
+JMA = "https://www.jma.go.jp/bosai/jmatile/data/nowc/"
+JMA_ZOOM, JMA_X, JMA_Y = 4, (13, 14), (5, 6)
+JMA_RAIN = {(242, 242, 255): 18, (160, 210, 255): 29, (33, 140, 255): 36, (0, 65, 255): 42,
+            (250, 245, 0): 45, (255, 153, 0): 49, (255, 40, 0): 52, (180, 0, 104): 55}
+
+
+def japan_radar(bbox, size, step=10):
+    """The last three hours, in the same form as radar()."""
+    folder = os.path.join(CACHE, "jma")
+    os.makedirs(folder, exist_ok=True)
+    for name in os.listdir(folder):                         # it's only ever asked for the latest
+        if time.time() - os.path.getmtime(os.path.join(folder, name)) > 86400:
+            os.remove(os.path.join(folder, name))
+    try:
+        times = sorted(t["validtime"] for t in json.loads(get(JMA + "targetTimes_N1.json")) if t["basetime"] == t["validtime"])
+    except (OSError, ValueError, KeyError) as e:
+        print("Japan radar:", e)
+        return []
+
+    def tile(t, x, y):
+        path = os.path.join(folder, f"{t}_{x}_{y}.png")
+        if not os.path.exists(path):
+            png = get_many(f"{JMA}{t}/none/{t}/surf/hrpns/{JMA_ZOOM}/{x}/{y}.png")
+            if not png.startswith(b"\x89PNG"):
+                raise ValueError("not a PNG")
+            with open(path, "wb") as f:
+                f.write(png)
+        return np.asarray(Image.open(path).convert("RGBA"))
+
+    # which pixel of the joined tiles is under each pixel of the screen
+    west, south, east, north = bbox
+    w, h = size
+    world = 256 * 2 ** JMA_ZOOM
+    lon = west + (np.arange(w) + .5) / w * (east - west)
+    lat = np.radians(north - (np.arange(h) + .5) / h * (north - south))
+    cols = ((lon + 180) / 360 * world).astype(int) - JMA_X[0] * 256
+    rows = ((1 - np.arcsinh(np.tan(lat)) / np.pi) / 2 * world).astype(int) - JMA_Y[0] * 256
+    out = []
+    with ThreadPoolExecutor(4) as pool:
+        for t in (t for t in times if int(t[10:12]) % step == 0):
+            try:
+                tiles = [list(pool.map(lambda x: tile(t, x, y), JMA_X)) for y in JMA_Y]
+            except (OSError, ValueError) as e:
+                print(f"Japan radar {t[8:12]}: {e}")
+                continue
+            im = np.vstack([np.hstack(row) for row in tiles])
+            im = im[np.ix_(rows, cols)]
+            dbz = np.full((h, w), -99.0)
+            for color, level in JMA_RAIN.items():
+                dbz[(im[..., :3] == color).all(-1) & (im[..., 3] > 0)] = level
+            out.append((dt.datetime.strptime(t, "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc), dbz))
+    return out
+
+
+def japan_rings():
+    """Coastlines and borders around Japan, as lines of (lon, lat)."""
+    with open(os.path.join(DATA, "japan.json")) as f:
+        return json.load(f)["lines"]
 
 
 # ---- plane: whoever is on approach to LGA over Brooklyn --------------------------
@@ -331,6 +424,83 @@ def traffic(box, sample=False):
         out.append(dict(name=(name or "").strip(), lon=lon, lat=lat, alt=max(alt, 0) * 3.28084, knots=speed * 1.94384,
                         track=track, climb=(climb or 0) * 196.85, squawk=squawk or "", age=d["time"] - seen))
     return dict(time=dt.datetime.fromtimestamp(d["time"], dt.timezone.utc), planes=out, live=True)
+
+
+# ---- airport delays: the FAA's national airport status -------------------------------
+# As in andysbullshitdisplay, src/feeds/airports.cpp: the first, most serious entry for each airport wins.
+
+FAA = "https://nasstatus.faa.gov/api/airport-status-information"
+FAA_WAIT = 300
+SAMPLE_DELAYS = [dict(code="LGA", what="Ground stop until 5:15 pm", why="Thunderstorms"),
+                 dict(code="EWR", what="Departures 16 to 30 min late", why="Low ceilings")]
+
+
+def _minutes(words):
+    """"1 hour and 19 minutes" -> 79, or None."""
+    n = [int(k) * (60 if unit == "h" else 1) for k, unit in re.findall(r"(\d+)\s*([hm])", words or "", re.I)]
+    return sum(n) if n else None
+
+
+def _closed(notam, now):
+    """Is it really shut, now? Many of these only shut it to private jets, or only at night."""
+    m = re.search(r"AD AP CLSD\b(.*?)(?:(\d{10})-(\d{10}))?\s*$", notam or "")
+    if not m or re.match(r"\s*(TO|EXC)\b", m[1]):
+        return False
+    if m[2] and not m[2] <= now.strftime("%y%m%d%H%M") <= m[3]:
+        return False
+    hours = re.search(r"\b(\d{4})-(\d{4})\b", m[1])
+    if not hours:
+        return True
+    a, b, t = hours[1], hours[2], now.strftime("%H%M")
+    return a <= t <= b if a <= b else t >= a or t <= b      # some run past midnight
+
+
+def read_delays(xml, codes, now):
+    """[dict(code, what, why)] for the airports in codes that have trouble, in that order. now is UTC."""
+    found = {}
+    for group in ET.fromstring(xml).iter("Delay_type"):
+        kind = group.findtext("Name") or ""
+        for e in group.iter():
+            code, why = e.findtext("ARPT"), e.findtext("Reason") or ""
+            if code not in codes or code in found:
+                continue
+            if "Ground Stop" in kind:
+                end = e.findtext("End_Time")
+                what = "Ground stop" + (f" until {re.sub(r' E[SD]?T$', '', end.strip())}" if end else "")
+            elif "Ground Delay" in kind:
+                n = _minutes(e.findtext("Avg"))
+                what = "Delays" + (f" average {n // 60} h {n % 60:02d} min" if n and n >= 60 else f" average {n} min" if n else "")
+            elif "Closure" in kind:
+                if not _closed(why, now):
+                    continue
+                what, why = "Closed", ""                    # the reason's in NOTAM code
+            else:
+                late = e.find("Arrival_Departure")
+                if late is None:
+                    continue
+                a, b = _minutes(late.findtext("Min")), _minutes(late.findtext("Max"))
+                what = f"{late.get('Type', 'Flight')}s " + (f"{a} to {b} min late" if a and b else "late")
+            why = why.split(":", 1)[-1].strip()             # "WX:Low Ceilings"
+            found[code] = dict(code=code, what=what, why=why[:1].upper() + why[1:].lower())
+    return [found[c] for c in codes if c in found]
+
+
+def airport_delays(codes, sample=False):
+    if sample:
+        return SAMPLE_DELAYS
+    path = os.path.join(CACHE, "faa.xml")
+    try:
+        if not os.path.exists(path) or time.time() - os.path.getmtime(path) > FAA_WAIT:
+            found = get(FAA, 10)
+            ET.fromstring(found)                            # don't keep a bad answer
+            os.makedirs(CACHE, exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(found)
+        with open(path, "rb") as f:
+            return read_delays(f.read(), codes, dt.datetime.now(dt.timezone.utc))
+    except (OSError, ValueError, ET.ParseError) as e:       # better to say nothing than something stale
+        print("airport delays:", e)
+        return []
 
 
 # ---- stocks: the S&P 500, from the endpoint behind Yahoo Finance's own site ----------
