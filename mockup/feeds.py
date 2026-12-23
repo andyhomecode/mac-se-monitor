@@ -5,6 +5,7 @@ import math
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from zoneinfo import ZoneInfo
 
@@ -122,6 +123,37 @@ SAMPLE_PLANE = dict(flight="AAL1389", airline="American", type="Airbus A321", al
                     origin="MIA", city="Miami", live=False)
 
 
+ROUTES_KEEP = 7 * 86400                                     # seconds; airlines rarely move a flight number
+
+
+def routes(callsigns):
+    """{callsign: [(airport code, city), ...]} in flying order. Empty if there's no route on file or no answer."""
+    path = os.path.join(CACHE, "routes.json")
+    known = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            known = json.load(f)
+    now, down = time.time(), 0
+    for cs in callsigns:
+        if (cs in known and now - known[cs][0] < ROUTES_KEEP) or down >= 2:     # two failures: stop asking
+            continue
+        try:
+            stops = json.loads(get(f"{ROUTES}{cs[:2]}/{cs}.json", 5)).get("_airports") or []
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                down += 1
+                continue
+            stops = []
+        except (OSError, ValueError):
+            down += 1
+            continue
+        known[cs] = [now, [(s.get("iata") or "", s.get("location") or "") for s in stops]]
+    os.makedirs(CACHE, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(known, f)
+    return {cs: known[cs][1] if cs in known else [] for cs in callsigns}
+
+
 def plane():
     """The northern-most airliner on approach, or None."""
     best = None
@@ -140,16 +172,15 @@ def plane():
     p = dict(flight=cs, airline=NAMES["airlines"].get(cs[:3], ""), alt=int(best["alt"]),
              type=NAMES["aircraft"].get(best.get("t", ""), best.get("t", "")),
              origin="", city="", live=True)
-    try:
-        stops = json.loads(get(f"{ROUTES}{cs[:2]}/{cs}.json", 8)).get("_airports") or []
-    except (OSError, ValueError):
+    stops = routes([cs])[cs]
+    if not stops:
         return p  # no route on file: still a plane
-    codes = [s.get("iata") for s in stops]
+    codes = [code for code, _ in stops]
     if "LGA" not in codes:
         return None if {"JFK", "EWR"} & set(codes) else p
     i = len(codes) - 1 - codes[::-1].index("LGA")
     if i > 0:
-        p.update(origin=codes[i - 1] or "", city=stops[i - 1].get("location") or "")
+        p.update(origin=codes[i - 1], city=stops[i - 1][1])
     return p
 
 

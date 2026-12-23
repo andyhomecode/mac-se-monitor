@@ -1,10 +1,12 @@
-"""Little pictures, drawn for this project in the spirit of Susan Kare's.
+"""Little pictures: Susan Kare's originals wherever there is one, and our own in their spirit where there isn't.
 
 Each is (ink, mask): ink is True where white, mask is True where the picture covers
 what's behind it."""
+import functools
+import os
 import numpy as np
 from PIL import Image, ImageDraw
-from screen import font
+from screen import DATA, font
 
 
 def _draw(w, h, paint):
@@ -24,21 +26,6 @@ def _draw(w, h, paint):
     return np.asarray(ink).copy(), np.asarray(mask).copy()
 
 
-def _disk(shape, line):
-    shape([(1, 9), (30, 9), (30, 22), (1, 22)])
-    line([(2, 23), (31, 23), (31, 10)])
-    line([(4, 19), (8, 19)]); line([(4, 12), (4, 12)])
-    line([(12, 14), (27, 14)]); line([(12, 16), (27, 16)])
-
-
-def _trash(shape, line):
-    shape([(6, 6), (25, 6), (24, 30), (7, 30)])
-    shape([(4, 3), (27, 3), (27, 6), (4, 6)])
-    line([(12, 2), (12, 1), (19, 1), (19, 2)])
-    for x in (11, 15, 19):
-        line([(x, 10), (x + (x > 15) - (x < 15) + 0, 26)])
-
-
 def _radar(shape, line):
     shape([(1, 3), (30, 3), (30, 28), (1, 28)])
     line([(4, 25), (9, 20), (13, 23), (19, 17), (27, 15)])                  # coast
@@ -52,13 +39,6 @@ def _radar(shape, line):
 def _jet(shape, line):
     shape([(16, 0), (18, 3), (18, 11), (31, 20), (31, 23), (18, 18), (18, 26), (23, 30), (23, 31),
            (16, 29), (9, 31), (9, 30), (14, 26), (14, 18), (1, 23), (1, 20), (14, 11), (14, 3)], 0)
-
-
-def _hand(shape, line):
-    shape([(0, 8), (6, 8), (6, 25), (0, 25)], 0)                            # cuff
-    shape([(6, 10), (13, 7), (29, 9), (31, 11), (29, 13), (18, 14), (20, 17), (19, 20), (18, 23),
-           (14, 25), (6, 23)])
-    line([(13, 14), (18, 14)]); line([(13, 17), (19, 17)]); line([(13, 20), (18, 20)])
 
 
 def _scope(shape, line):
@@ -87,28 +67,65 @@ def _news(shape, line):
         line([(6, y), (15, y)]); line([(18, y), (25, y)])
 
 
-def _note(shape, line):
-    shape([(5, 1), (20, 1), (27, 8), (27, 30), (5, 30)])
-    line([(20, 1), (20, 8), (27, 8)])
-
-
-def _terminal(shape, line):
-    shape([(1, 4), (30, 4), (30, 27), (1, 27)])
-    shape([(4, 7), (27, 7), (27, 24), (4, 24)], 0)
-    line([(7, 10), (10, 13), (7, 16)], 1)
-    line([(13, 17), (18, 17)], 1)
-
-
 def _from_text(rows):
     """X black, . white, space see-through."""
     a = np.array([list(r.ljust(max(map(len, rows)))) for r in rows])
     return a == ".", a != " "
 
 
-DISK, TRASH, JET = _draw(32, 32, _disk), _draw(32, 32, _trash), _draw(32, 32, _jet)
-RADAR, HAND = _draw(32, 32, _radar), _draw(32, 32, _hand)
-SCOPE, CHART = _draw(32, 32, _scope), _draw(32, 32, _chart)
-NEWS, NOTE, TERMINAL = _draw(32, 32, _news), _draw(32, 32, _note), _draw(32, 32, _terminal)
+JET, RADAR = _draw(32, 32, _jet), _draw(32, 32, _radar)
+SCOPE, CHART, NEWS = _draw(32, 32, _scope), _draw(32, 32, _chart), _draw(32, 32, _news)
+# "STOCKS" in eight bars, top to bottom. Each bar lists where it's inked, across a letter 44 wide.
+_O = [[(5, 39)], [(0, 44)]] + [[(0, 16), (28, 44)]] * 4 + [[(0, 44)], [(5, 39)]]
+_LETTERS = {
+    "S": [[(5, 44)], [(0, 44)], [(0, 16)], [(0, 40)], [(4, 44)], [(28, 44)], [(0, 44)], [(0, 39)]],
+    "T": [[(0, 44)]] * 2 + [[(14, 30)]] * 6,
+    "O": _O,
+    "C": _O[:3] + [[(0, 16)]] * 2 + _O[5:],
+    "K": [[(0, 16), (28 - 4 * k, 45 - 4 * k)] for k in (0, 1, 2, 3, 3, 2, 1, 0)]}
+
+
+def stocks_logo(t):
+    """A 1980s corporate logo, all stripes, t seconds after it appears. It's finished by 1.2.
+
+    The market climbs through a globe while the name races in, a bar at a time."""
+    w, h = 424, 184
+    black = np.zeros((h, w), bool)
+    # The globe: 13 stripes, thin above the chart line and fat below it. The chart scrolls through, slowing down.
+    r, cx = 52, w // 2
+    x = np.arange(w)
+    ago = 300 * (1 - min(t / 1.05, 1)) ** 2
+    line = np.interp(x - cx - ago, [-352, -325, -300, -270, -240, -215, -190, -160, -135, -110, -80, -52, -30, -16, 2, 14, 52],
+                     [104, 90, 100, 74, 92, 66, 84, 60, 94, 72, 98, 86, 58, 70, 38, 50, 8])
+    for y in range(2 * r):
+        fat = np.where(line < y // 8 * 8 + 4, 6, 2)
+        inside = (x + .5 - cx) ** 2 + (y + .5 - r) ** 2 < r * r
+        black[y] = inside & (abs(y % 8 + .5 - 4) < fat / 2)
+    # The name, leaning forward. Each bar starts a little after the one above, overshoots, and springs back.
+    top, left = 2 * r + 14, 78
+    for y in range(64):
+        bar, lean = y // 8, round((63 - y) * .35)
+        if y % 8 > 5:
+            continue
+        k = min(max((t - .045 * bar) / .36, 0), 1) - 1
+        off = round(440 * (k * k * (2.2 * k + 1.2)))        # 440 left of home at first, then a bit past it
+        start = left + lean + off
+        row = np.zeros(w, bool)
+        for n, letter in enumerate("STOCKS"):
+            for a, b in _LETTERS[letter][bar]:
+                row[max(start + n * 50 + a, 0):max(start + n * 50 + b, 0)] = True
+        shine = left + lean + (t - .78) / .36 * 330         # a glint runs along it at the end
+        row[(x > shine) & (x < shine + 9)] = False
+        if y % 8 < 2 + bar // 2:                            # speed lines, streaming back; longer near the ground
+            tail = 26 + 5 * bar + 400 * k * k               # and longest while it's moving
+            streak = (x < start - 5) & (x >= start - tail)
+            if t < 1.15:
+                streak &= (x + int(t * 260) + bar * 23) % 46 > 7
+            row |= streak
+        black[top + y] = row
+    return ~black, np.ones_like(black)
+
+
 MOON = _from_text(["".join("X" if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 196 and (x - 21) ** 2 + (y - 11) ** 2 >= 130
                            else "." if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 225 else " " for x in range(32))
                    for y in range(32)])
@@ -119,6 +136,24 @@ TINY_MAC = _from_text([" XXXXXXXXX ", "X.........X", "X.XXXXXXX.X", "X.X.....X.X
 
 POINTER = _from_text(["X", "XX", "X.X", "X..X", "X...X", "X....X", "X.....X", "X......X", "X.......X", "X........X",
                       "X.....XXXXX", "X..X..X", "X.X X..X", "XX  X..X", "X    X..X", "     X..X", "      XX"])
+
+
+@functools.lru_cache(None)
+def original(name):
+    """An icon off Apple's 1984 system disk. The names are in getfonts.py."""
+    path = os.path.join(DATA, "icons.npz")
+    if not os.path.exists(path):
+        raise SystemExit("The Mac icons aren't here yet. Get them with: python3 mockup/getfonts.py")
+    with np.load(path) as z:
+        return tuple(z[name])
+
+
+def macpaint_document():
+    """Not on the system disk, so it's read off a poster of Kare's icons. Everything but its cut corner is solid."""
+    ink = np.asarray(Image.open(os.path.join(DATA, "macpaint_document.png")).convert("1"), bool)
+    around = Image.fromarray(np.pad(ink, 1, constant_values=True)).convert("L")
+    ImageDraw.floodfill(around, (0, 0), 128)
+    return ink, np.asarray(around)[1:-1, 1:-1] != 128
 
 
 def cairo(char, times=1, night=False):
@@ -132,6 +167,10 @@ def cairo(char, times=1, night=False):
     mask = np.asarray(around)[1:-1, 1:-1] != 128            # what the lines enclose, lines included
     big = lambda a: a.repeat(times, 0).repeat(times, 1)
     return big(line if night else mask & ~line), big(mask)
+
+
+def bigger(pic, times=2):
+    return tuple(a.repeat(times, 0).repeat(times, 1) for a in pic)
 
 
 def as_icon(pic):

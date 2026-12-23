@@ -1,4 +1,4 @@
-"""Tonight's moon in a window, with its Get Info box.
+"""Tonight's moon in a window, with its Get Info box. Then it fills the screen.
 
 The moon is from NASA's map of it, in front of the stars that are really there.
 
@@ -14,7 +14,8 @@ import feeds
 import macui
 import sky
 
-R, CX, CY = 128, 166, 188          # radius, and centre on the screen
+R, CX, CY = 128, 166, 188          # radius, and centre on the screen, in the window
+BIG = 160, W // 2, H // 2     # and full screen
 SS = 3                      # supersampling
 
 
@@ -25,18 +26,24 @@ class Moon:
     def __init__(self, sample=False, when=None):
         now = when or dt.datetime.now().astimezone()
         m = feeds.moon(now)
-        disc, gray = self._globe(np.radians(m["elongation"]))
-        self.im = f = macui.desktop(open="moon")
+        ra, dec = sky.moon_place(now)
+        self.windowed = f = macui.desktop(open="moon")
         inside = macui.window(f, *self.box, "Moon")
 
-        night = np.zeros((H, W), bool)
-        ra, dec = sky.moon_place(now)
-        sky.draw(night, *sky.around(ra, dec, CX, CY, 8, 5.2))
-        y, x = np.mgrid[0:H, 0:W]
-        night[np.hypot(x + .5 - CX, y + .5 - CY) < R + 4] = False   # a little air round the moon
-        night |= atkinson(gray) & disc
-        f[inside] = night[inside]
+        f[inside] = self._night(ra, dec, m["elongation"], R, CX, CY)[inside]
         self._info(f, m, *sky.where_is(ra, dec, now))
+        self.im = self._night(ra, dec, m["elongation"], *BIG)
+        macui.caption(self.im, m["name"].capitalize(), 12, H - 32)
+        macui.caption(self.im, f"{m['lit'] * 100:.0f}% lit", 12, H - 20)
+
+    def _night(self, ra, dec, elongation, r, cx, cy):
+        """The moon, and the stars around it."""
+        disc, gray = self._globe(np.radians(elongation), r, cx, cy)
+        night = np.zeros((H, W), bool)
+        sky.draw(night, *sky.around(ra, dec, cx, cy, 8, 5.2))
+        y, x = np.mgrid[0:H, 0:W]
+        night[np.hypot(x + .5 - cx, y + .5 - cy) < r + 4] = False   # a little air round the moon
+        return night | atkinson(gray) & disc
 
     def _info(self, f, m, alt, az):
         x, y, w, h = 296, 127, 204, 154
@@ -66,10 +73,10 @@ class Moon:
         ink = np.where(lit, True, (x + y) % 2 == 0) & (r < 1)
         return ink, r < 1.08
 
-    def _globe(self, e):
-        n = 2 * R * SS
+    def _globe(self, e, r, cx, cy):
+        n = 2 * r * SS
         y, x = np.mgrid[0:n, 0:n]
-        x, y = (x + .5) / (R * SS) - 1, 1 - (y + .5) / (R * SS)
+        x, y = (x + .5) / (r * SS) - 1, 1 - (y + .5) / (r * SS)
         on = x * x + y * y < 1
         z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1))
         tex = np.asarray(Image.open(os.path.join(DATA, "moon_1k.jpg")), float) / 255
@@ -81,12 +88,12 @@ class Moon:
         a = np.clip((a - lo) / (hi - lo), 0, 1) * .8 + .2
         light = np.clip((x * np.sin(e) - z * np.cos(e)) * 3, 0, 1) ** .6
         g = np.where(on, a * light + .05 * (1 - light), 0)      # .05: earthshine
-        small = lambda q: q.reshape(2 * R, SS, 2 * R, SS).mean((1, 3))
+        small = lambda q: q.reshape(2 * r, SS, 2 * r, SS).mean((1, 3))
         g, cover = small(g), small(on.astype(float))
         blur = sum(np.roll(g, s, ax) for s, ax in ((1, 0), (-1, 0), (1, 1), (-1, 1))) / 4
         g = np.clip(g + .8 * (g - blur), 0, 1)                  # sharpen: dither eats detail
         gray, disc = np.zeros((H, W)), np.zeros((H, W), bool)
-        at = np.s_[CY - R:CY + R, CX - R:CX + R]
+        at = np.s_[cy - r:cy + r, cx - r:cx + r]
         gray[at], disc[at] = g, cover > .5
         return disc, gray
 

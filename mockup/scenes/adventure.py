@@ -1,7 +1,9 @@
-"""A very small text adventure that plays itself, in Monaco, the first Mac's fixed-width font."""
+"""A very small text adventure that plays itself, in Monaco, the first Mac's fixed-width font.
+
+It opens in a window, then fills the screen, white on black."""
 import numpy as np
 from PIL import Image, ImageDraw
-from screen import W, H, font
+from screen import W, H, canvas, font
 import macui
 
 # Lines starting with > are typed by the player.
@@ -54,10 +56,15 @@ class Adventure:
 
     def __init__(self, sample=False, when=None):
         self.desk = macui.desktop(("File", "Edit", "Commands", "Font"), open="adventure")
-        self.inside = macui.window(self.desk, *self.box, "Beige Box")
-        self.font = font(9, "Monaco")
-        rows, _ = self.inside
-        self.rows = (rows.stop - rows.start - 8) // self.font.line
+        rows, cols = macui.window(self.desk, *self.box, "Beige Box")
+        im = Image.fromarray(self.desk)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        self.font = font(12, "Monaco")
+        for k, line in enumerate(STORY.split("\n")[:2] + ["", "Best played in the dark."]):
+            d.text((cols.start + 9, rows.start + 8 + k * self.font.line), line, 0, self.font)
+        self.windowed = np.asarray(im)
+        self.rows = (H - 16) // self.font.line
         self.shots = []                                     # (finished lines, the one being typed) per frame
         done = []
         for line in STORY.split("\n"):
@@ -76,14 +83,11 @@ class Adventure:
         done, typing = self.shots[i]
         lines = list(done) + ([typing] if typing is not None else [])
         lines = lines[-self.rows:]
-        im = Image.fromarray(self.desk)
-        d = ImageDraw.Draw(im)
-        d.fontmode = "1"
-        rows, cols = self.inside
-        x, y = cols.start + 7, rows.start + 5
+        im, d = canvas()
+        x, y = 10, 8
         for k, line in enumerate(lines):
-            d.text((x, y + k * self.font.line), line, 0, self.font)
+            d.text((x, y + k * self.font.line), line, 1, self.font)
         if typing is not None and (i // 4 % 2 == 0 or len(typing) > 2):
             cx, cy = x + int(d.textlength(typing, self.font)), y + (len(lines) - 1) * self.font.line
-            d.rectangle((cx, cy, cx + 5, cy + self.font.height - 1), 0)
+            d.rectangle((cx, cy, cx + 5, cy + self.font.height - 1), 1)
         return np.asarray(im)

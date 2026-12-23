@@ -42,7 +42,7 @@ SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane
           "notice": Notice, "ransom": Ransom, "toasters": Toasters, "adventure": Adventure,
           "traffic": Traffic, "stocks": Stocks}
 SECONDS = {"moon": 8, "gazette": 15, "radar": 15, "moof": 18, "plane": 11, "train": 20,
-           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "traffic": 20, "stocks": 18}
+           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "traffic": 56, "stocks": 18}
 OUT = os.path.join(HERE, "out")
 
 
@@ -62,11 +62,14 @@ def write(scene):
         movie(base + ".mp4", frames, scene.fps)
 
 
+SHOW = {"traffic": 25}                                      # seconds in --show, if not 5: long enough to zoom in
+
+
 def show(scenes, seconds=5, fps=60):
     """One movie of every scene in turn, with the changes between them. Ends where it began."""
     def play():
         for k, s in enumerate(scenes):
-            n = seconds if s.frames > 1 else 3
+            n = SHOW.get(s.name, seconds) if s.frames > 1 else 3
             for i in range(n * fps):
                 f = s.frame(i * s.fps // fps % s.frames)
                 yield f
@@ -112,7 +115,10 @@ def window(names, make):
         was = old.frame(0) if st["change"] else st["shown"]       # already changing: skip ahead
         st.update(k=(st["k"] + step) % len(names), i=0)
         new = st["scenes"][st["k"]]
-        st["change"] = transitions.change(old, was, new, new.frame(0)) if len(names) > 1 else None
+        st["change"] = transitions.change(old, was, new, new.frame(0))
+
+    first = st["scenes"][0]
+    st["change"] = transitions.opening(first, first.frame(0))
 
     def key(e):
         k = e.keysym.lower()

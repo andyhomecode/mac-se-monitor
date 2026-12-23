@@ -18,7 +18,7 @@ what's next.
 
 ## Mockup
 
-    python3 mockup/getfonts.py             # once: get the 1984 Mac fonts
+    python3 mockup/getfonts.py             # once: get the 1984 Mac fonts and icons
     python3 mockup/preview.py              # all the scenes, in a window
     python3 mockup/preview.py radar        # just one
     python3 mockup/preview.py --show       # one movie of the whole show, mockup/out/show.mp4
@@ -37,7 +37,8 @@ unpacks them into `mockup/data/fonts.npz`. In a scene: `font(12)` is Chicago, `f
 `font(24, "New York", "bold")`, and `art.cairo("z")` is the dogcow.
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
-`mockup/scenes/`, and list it in `preview.py`. Fetching goes in `mockup/feeds.py`.
+`mockup/scenes/`, and list it in `preview.py`. How it opens (window, dialog, loading box) is a few
+attributes, listed at the top of `mockup/transitions.py`. Fetching goes in `mockup/feeds.py`.
 
 ### Where things come from
 
@@ -51,7 +52,8 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
 - Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
 - Toasters: after After Dark, by Berkeley Systems
-- Icons: drawn for this project, in the spirit of Susan Kare's
+- Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document is from a
+  poster of her icons. The rest were drawn for this project in their spirit.
 - Engraved hands, public domain, from Wikimedia Commons:
   [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;
   [pointing hand](https://commons.wikimedia.org/wiki/File:Right_Index_1_from_Cincinnati_Type_Foundry_1882.png), Cincinnati Type Foundry, 1882

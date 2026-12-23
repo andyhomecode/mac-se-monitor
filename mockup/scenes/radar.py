@@ -1,5 +1,4 @@
-"""The last few hours of rain and snow around New York, in a Mac window.
-The scroll bar is the timeline."""
+"""The last few hours of rain and snow around New York, full screen."""
 import datetime as dt
 import numpy as np
 from PIL import ImageFilter
@@ -19,7 +18,8 @@ def xy(lon, lat):
 
 class Radar:
     name, fps = "radar", 12
-    box = 0, macui.MENU_H - 1, W, H - macui.MENU_H + 1
+    box, enter = None, "iris"
+    title, dialog = "Weather Radar", True
     REPEAT = 2    # screen frames per radar frame
     HOLD = 14     # extra frames on the newest one
 
@@ -33,7 +33,7 @@ class Radar:
         self.halo = bits(im.convert("L").filter(ImageFilter.MaxFilter(3)))
         area = lambda level: np.mean([(d >= level).mean() for _, d in self.shots[-3:]])
         what = "Pouring" if area(40) > .02 else "Raining" if area(25) > .05 else "Showers" if area(15) > .01 else "Dry"
-        self.info = (what, f"{len(self.shots)} pictures", "last 3 hours")
+        self.what = what
         self.cache = {}
         self.frames = len(self.shots) * self.REPEAT + self.HOLD
 
@@ -54,9 +54,6 @@ class Radar:
         t, dbz = self.shots[k]
         # Atkinson drops faint grays, so start a little above nothing.
         rain = atkinson(np.where(dbz >= 10, np.clip((dbz - 10) / 40, 0, 1) * .75 + .18, 0))
-        f = macui.desktop(("File", "Edit", "Weather", "Special"), open="radar")
-        inside = macui.window(f, *self.box,
-                              t.astimezone().strftime("New York Radar, %a %-I:%M %p"),
-                              info=self.info, scroll=k / max(len(self.shots) - 1, 1))
-        f[inside] = (rain & ~self.halo | self.lines)[inside]   # map lines stay readable over heavy rain
-        return macui.round_corners(f)
+        f = rain & ~self.halo | self.lines                  # map lines stay readable over heavy rain
+        macui.caption(f, t.astimezone().strftime(f"{self.what}. %a %-I:%M %p"), W - 12, H - 20, right=True)
+        return f

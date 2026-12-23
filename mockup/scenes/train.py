@@ -14,7 +14,8 @@ SCALE = 2
 class Train:
     name, fps, frames = "train", 20, 300
     box = None
-    enter, leave = "barn door", "wipe"
+    enter, title = "barn door", "Night Train"
+    loading = "All aboard\u2026", art.cairo("J", 2)
 
     def __init__(self, sample=False, when=None):
         rng = np.random.default_rng(1984)

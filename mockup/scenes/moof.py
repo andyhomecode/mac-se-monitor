@@ -31,8 +31,7 @@ class Moof:
         im = Image.fromarray(self.desk)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
-        d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
-        d.rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 1, 0, 2)
+        macui.alert(d, w, h, x, y)
         d.text((x + 20, y + 16), "LaserWriter Options", 0, font(12))
         d.text((x + w - 40, y + 18), "v1.1", 0, font(9, "Geneva"))
         d.line((x + 20, y + 35, x + w - 21, y + 35), 0)
@@ -82,9 +81,7 @@ class Moof:
             sx, sy = self.spots[what]
             to = (sx + 30, sy + 10) if what == "OK" else (sx + 5, sy + 5)
             if t < when:
-                k = np.clip((t - (when - .7)) / .6, 0, 1)
-                k = k * k * (3 - 2 * k)
-                at = tuple(round(a + (b - a) * k) for a, b in zip(at, to))
+                at = macui.glide(at, to, (t - (when - .7)) / .6)
                 break
             at = to
             if what != "OK":

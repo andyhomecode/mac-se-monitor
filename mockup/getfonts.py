@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Get the original Macintosh fonts, bit for bit, from Apple's April 1984 system disk (System 1.1).
+"""Get the original Macintosh fonts and icons, bit for bit, from Apple's April 1984 system disk (System 1.1).
 
-  python3 mockup/getfonts.py               download the disk image and pull out the fonts
+  python3 mockup/getfonts.py               download the disk image and pull out the fonts and icons
   python3 mockup/getfonts.py disk.img      use an image you already have
 
-Writes mockup/data/fonts.npz, which stays out of git: the fonts are Apple's."""
+Writes fonts.npz and icons.npz in mockup/data/, which stay out of git: they're Apple's."""
 import hashlib
 import os
 import struct
@@ -16,6 +16,13 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "data", "fonts.npz")
+ICONS_OUT = os.path.join(HERE, "data", "icons.npz")
+# ours: (file, resource type, id, size). ICN# and CURS come with a mask; ICON is a plain square.
+ICONS = {"floppy": ("Finder", b"ICN#", 129, 32), "trash": ("Finder", b"ICN#", 130, 32),
+         "folder": ("Finder", b"ICN#", 131, 32), "document": ("Finder", b"ICN#", 132, 32),
+         "application": ("Finder", b"ICN#", 133, 32), "mac": ("System", b"ICN#", 3, 32),
+         "note": ("System", b"ICON", 0, 32), "question": ("System", b"ICON", 2, 32),
+         "watch": ("System", b"CURS", 4, 16)}
 SHA256 = "b0a35cfb484dd91c70e5a5a16e382f1d1ec41b87b5f8ebeaddd8da643c8ce5ef"
 URL = "https://archive.org/download/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k/" + \
     urllib.parse.quote("Apple Mac OS (System 1.1 Finder 1.1g) (Macintosh System Disk) (Apr 1984) (3.5-400k)/System Disk.img")
@@ -78,6 +85,16 @@ def strike(b):
                 metrics=np.array([first, last, ascent, descent, leading]))
 
 
+def picture(b, n):
+    """(ink, mask) of an icon or cursor n pixels square. ink is True where white."""
+    size = n * n // 8
+    black = np.unpackbits(np.frombuffer(b, np.uint8, size)).reshape(n, n).astype(bool)
+    if len(b) < size * 2:
+        return ~black, np.ones((n, n), bool)
+    mask = np.unpackbits(np.frombuffer(b, np.uint8, size, size)).reshape(n, n).astype(bool)
+    return ~black, mask | black
+
+
 def main():
     if len(sys.argv) > 1:
         with open(sys.argv[1], "rb") as f:
@@ -98,6 +115,12 @@ def main():
     np.savez_compressed(OUT, **out)
     print("wrote", OUT)
     print(", ".join(sorted({k.split("/")[0] for k in out})))
+    forks = dict(files(disk))
+    found = {name: next(data for k, _, data in resources(forks[file], kind) if k == num)
+             for name, (file, kind, num, _) in ICONS.items()}
+    np.savez_compressed(ICONS_OUT, **{name: np.array(picture(data, ICONS[name][3])) for name, data in found.items()})
+    print("wrote", ICONS_OUT)
+    print(", ".join(ICONS))
 
 
 if __name__ == "__main__":

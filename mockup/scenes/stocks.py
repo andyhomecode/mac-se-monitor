@@ -1,7 +1,8 @@
 """The S&P 500 the way a 1984 Mac would chart it: a big quote, radio buttons, MacPaint patterns.
 
 The mouse picks today, then three months, then a year. The fill runs between the line and
-where that stretch began: diagonal stripes above it, dots below."""
+where that stretch began: diagonal stripes above it, dots below. Drawn in black on white, then
+swapped, because a white full screen would wear the tube."""
 import datetime as dt
 import numpy as np
 from PIL import Image, ImageDraw
@@ -12,9 +13,9 @@ import macui
 
 EACH = 6                                                    # seconds per view
 DRAW = 1.2                                                  # seconds the line takes to draw itself
-LEFT, RIGHT, TOP, FOOT = 20, 448, 112, 298                  # the plot
+LEFT, RIGHT, TOP, FOOT = 20, 456, 80, 302                  # the plot
 BUTTONS = ((22, "Today"), (112, "3 Months"), (222, "1 Year"))
-BUTTON_Y = 317
+BUTTON_Y = 322
 
 
 def ticks(lo, hi, most=5):
@@ -26,13 +27,11 @@ def ticks(lo, hi, most=5):
 class Stocks:
     name, fps = "stocks", 15
     frames = fps * EACH * len(BUTTONS)
-    box = 6, 24, W - 14, H - 30
+    box, enter = None, "wipe"
+    title, splash = "Stocks", staticmethod(art.stocks_logo)
 
     def __init__(self, sample=False, when=None):
         self.s = s = feeds.stocks(sample)
-        desk = macui.desktop(("File", "Edit", "Gallery", "Chart", "Format"), open="stocks")
-        macui.window(desk, *self.box, "Standard & Poor\u2019s 500" + ("" if s["live"] else " (made-up numbers)"))
-        self.desk = desk
         now = (s["time"], s["price"])
         self.extremes = lambda points: (min(min(p[2:], default=p[1]) for p in points), max(max(p[2:], default=p[1]) for p in points))
         low, high = self.extremes(s["day"] + [now])
@@ -56,32 +55,32 @@ class Stocks:
         """(everything but the line and its fill, everything)"""
         s = self.s
         small, chicago = font(9, "Geneva"), font(12)
-        im = Image.fromarray(self.desk)
+        im = Image.new("1", (W, H), 1)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
         # the quote
         big = font(36, "New York", "bold")
         price = f"{s['price']:,.2f}"
-        d.text((LEFT, 50), price, 0, big)
+        d.text((LEFT, 16), price, 0, big)
         x = LEFT + int(d.textlength(price, big)) + 16
         change = s["price"] - start
         percent = change / start * 100
         f = np.array(im)
         if round(percent, 2):
-            art.stamp(f, art.cairo("+" if change > 0 else "[", 2), x, 58)
+            art.stamp(f, art.cairo("+" if change > 0 else "[", 2), x, 24)
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
-        d.text((x + 34, 50), f"{percent:+.2f}%", 0, font(24))
-        d.text((x + 34, 78), f"{change:+,.2f} " + ("today" if s["time"].date() == dt.datetime.now(s["time"].tzinfo).date()
+        d.text((x + 34, 16), f"{percent:+.2f}%", 0, font(24))
+        d.text((x + 34, 44), f"{change:+,.2f} " + ("today" if s["time"].date() == dt.datetime.now(s["time"].tzinfo).date()
                else f"{s['time']:%A}" if k == 0 else "") if k == 0 else f"{change:+,.2f} in " + ("3 months", "a year")[k - 1],
                0, chicago)
         values = [p[1] for p in points]
         low, high = self.extremes(points)
-        for n, (label, value) in enumerate((("High", f"{high:,.0f}"), ("Low", f"{low:,.0f}"),
+        for n, (label, value) in enumerate((("S&P 500", "" if s["live"] else "made up"), ("High", f"{high:,.0f}"), ("Low", f"{low:,.0f}"),
                                             ("As of", f"{s['time']:%-I:%M %p}"))):
-            d.text((412, 56 + n * 13), label, 0, small)
-            d.text((492 - int(d.textlength(value, small)), 56 + n * 13), value, 0, small)
+            d.text((410, 14 + n * 13), label, 0, small)
+            d.text((496 - int(d.textlength(value, small)), 14 + n * 13), value, 0, small)
         for n, (bx, label) in enumerate(BUTTONS):
             macui.radio_button(d, bx, BUTTON_Y, label, n == k)
         # axes
@@ -134,7 +133,7 @@ class Stocks:
         _, x, y = best
         d.rectangle((x - 2, y, x + w + 1, y + 11), 1)
         d.text((x, y), since, 0, small)
-        return blank, np.array(im), len(xs)
+        return ~blank, ~np.array(im), len(xs)
 
     def frame(self, i):
         k, i = divmod(i, self.fps * EACH)
@@ -145,7 +144,6 @@ class Stocks:
             edge = LEFT + int(wide * t / DRAW)
             f[TOP - 4:FOOT, edge:RIGHT + 5] = blank[TOP - 4:FOOT, edge:RIGHT + 5]
         spot = lambda n: (BUTTONS[n % len(BUTTONS)][0] + 5, BUTTON_Y + 5)
-        go = np.clip((t - (EACH - 1.2)) / .8, 0, 1)         # on its way to the next button
-        go = go * go * (3 - 2 * go)
-        art.stamp(f, art.POINTER, *(round(a + (b - a) * go) for a, b in zip(spot(k), spot(k + 1))))
+        at = macui.glide(spot(k), spot(k + 1), (t - (EACH - 1.2)) / .8)         # on its way to the next button
+        art.stamp(f, art.POINTER, *at)
         return f

@@ -22,9 +22,9 @@ card this repo started as.
 
 | Part | Does | Doesn't |
 |---|---|---|
-| **thinkcentre** | Gets the data, renders finished 1-bit frames, picks the scenes, moves things around against burn-in, controls the smart outlet | |
+| **thinkcentre** | Gets the data, renders finished 1-bit frames, picks the scenes, hides the menu bar now and then against burn-in, controls the smart outlet | |
 | **ESP32-S3** | Receives clips over Wi-Fi, holds them in PSRAM, cuts them into frames, plays them on its own clock. Shows the last loop or a clock if the server is gone | Render scenes or process data |
-| **FPGA** | Receives frames over SPI into a back buffer, swaps at vertical sync, generates Mac video | Sprites or effects, at least at first |
+| **FPGA** | Receives frames over SPI into a back buffer, swaps at vertical sync, generates Mac video, wanders the picture against burn-in | Sprites or effects, at least at first |
 
 Changing how something looks should only ever mean changing server code.
 
@@ -94,7 +94,12 @@ Long, unshielded wires ruined the HDMI signals, so:
 
 ## Blanking and burn-in
 
-- **Moving things around:** the server's job.
+- **Small wandering:** the FPGA's job, always on (`fpga/src/mac_video.v`). The whole picture moves one pixel
+  every 2 min 16 s, between pictures, over 9 places across and 5 up. It softens edges and text; it
+  can't save solid white areas like the menu bar. Only the picture moves, never the syncs. It never goes lower than
+  the 2025 position, which already ends on the frame's last line.
+- **Bigger changes:** the server's job. Anything that looks good full screen fills it, on black with no menu
+  bar. In the mockup's rotation the menu bar is now lit about 40% of the time; it was about 80%.
 - **Short blanks:** send black frames, but **never stop hsync or vsync**. In
   compact Macs hsync also drives the high-voltage circuit, so stopping or
   glitching it can stress old parts.
@@ -123,13 +128,24 @@ Long, unshielded wires ruined the HDMI signals, so:
 
 - `mockup/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
   scroll bars, alert box, buttons, check boxes, rounded screen corners. Use them so the
-  scenes match. Toasters stay full screen, since they're a screen saver.
-- **Info displays are windows on one shared desktop,** each with an icon. To change scene, the
-  window shrinks to its icon in flickering outlines, the next icon blinks, and its window
-  zooms open. Full-screen scenes use HyperCard-style effects: iris, barn door, wipe, blinds,
-  checkerboard. See `mockup/transitions.py`; every change passes through the desktop.
+  scenes match.
+- **Every scene opens from one shared desktop.** Its icon blinks and something zooms open in flickering
+  outlines. `mockup/transitions.py` does all of it; a scene picks a way in with one attribute:
+  - *Window:* it stays in its window (Gazette, Clarus, Clip Art, Untitled).
+  - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon, adventure).
+  - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
+  - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
+  - *Loading box:* a picture, a progress bar and the wristwatch (traffic, airport, toasters, train).
+- Full-screen scenes arrive with HyperCard-style effects: iris, barn door, wipe, blinds, checkerboard. They leave as if
+  someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
+- **Traffic is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. Up close it's
+  only airliners using that airport, going by the route on file for the flight number; no route on file means it's shown.
+- The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
-- `mockup/art.py` has our own icons, Kare-like.
+- **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Only the moon,
+  radar, plane, newspaper, scope and chart are our own, in `mockup/art.py`.
+  More originals to draw on, as screenshots: `reference-docs/macicons/` (MacWrite, MacPaint, MacDraw, HyperCard, Font/DA Mover,
+  Disk First Aid, ResEdit and others).
 - **Fonts are the real 1984 bitmaps** (`mockup/getfonts.py`). Chicago for anything the Mac itself would say.
   Otherwise New York for reading, Geneva for small print, Monaco for fixed-width (Geneva isn't), London for
   mastheads, San Francisco for ransom notes, Cairo for pictures. Whole-number sizes only.

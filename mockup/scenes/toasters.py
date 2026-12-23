@@ -23,7 +23,8 @@ def sprite(sheet, col, row):
 
 class Toasters:
     name, fps = "toasters", 30
-    box, enter, leave = None, "iris", "venetian blinds"     # full screen, so no window to zoom
+    box, enter, title = None, "iris", "Flying Toasters"      # full screen, so no window to zoom
+    loading = "Warming up\u2026", None                       # the picture is a toaster, below
     frames = 320             # slow ones cross the wrapped sky once, fast ones twice
 
     def __init__(self, sample=False, when=None):
@@ -31,6 +32,7 @@ class Toasters:
         sheet = (im[..., 3] > 0) & (im[..., 0] > 128)
         self.wings = [sprite(sheet, c, 2) for c in range(4)]
         self.toast = sprite(sheet, 0, 3)
+        self.loading = self.loading[0], self.wings[0]
         rng = np.random.default_rng(1989)
         # back to front: (speed, toasters, slices)
         self.flock = [f for speed, n, t in ((1, 4, 3), (2, 4, 2)) for f in self._layer(rng, speed, n, t)]

@@ -1,13 +1,25 @@
 """Getting from one scene to the next the way a Mac did: no fades.
 
-Windows shrink to their icon and grow out of it, as flickering outlines.
-Full-screen scenes come and go with HyperCard-style effects. Everything passes
-through the desktop, so any scene can follow any other."""
+Windows shrink to their icon and grow out of it, as flickering outlines. Everything
+passes through the desktop, so any scene can follow any other.
+
+A scene says how it opens with a few attributes:
+  box      where its window is, or None if it hasn't got one
+  windowed a picture of the window, if the arrow should click its zoom box and fill the screen
+  title    its name, for dialogs. A full-screen scene needs one, to ask about quitting
+  dialog   True: ask first, in a dialog with a Full Screen check box
+  loading  (what it says, a picture): show a loading box first
+  splash   a logo, as a function of seconds, so it can move: show that first
+  enter    the effect for filling the screen
+Without windowed, dialog, loading or splash, a scene with a box stays in its window."""
 import numpy as np
-from screen import W, H
+from PIL import Image, ImageDraw
+from screen import W, H, font
+import art
 import macui
 
 FPS = 30
+SPLASH = 1.25                # seconds a logo shows
 STEPS, TRAIL = 11, 4         # how long a zoom takes, and how many outlines show at once
 _y, _x = np.mgrid[0:H, 0:W]
 # Each is a number from 0 to 1 per pixel: when that pixel changes from old to new.
@@ -46,24 +58,178 @@ def zoom(f, a, b, steps=STEPS):
         yield g
 
 
+def _paint(f):
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    return im, d
+
+
+def _with(f, pic, at):
+    g = f.copy()
+    art.stamp(g, pic, *at)
+    return g
+
+
+def _move(f, a, b, steps=16):
+    """The arrow crossing a still picture, then resting a moment."""
+    for n in range(1, steps + 6):
+        yield _with(f, art.POINTER, macui.glide(a, b, n / steps))
+
+
+def _icon(scene):
+    """The icon a scene opens from. Screen savers have none of their own, so they use the disk."""
+    return scene.name if scene.name in [i[0] for i in macui.ICONS] else "disk"
+
+
+def _middle(w, h):
+    return (W - w) // 2, (H - h) // 2 - 10, w, h
+
+
+def _effect(name, a, b):
+    for k in range(1, 16):
+        yield effect(name, a, b, k / 15)
+
+
+def dialog(home, title, start):
+    """Ask, in a box with the talking face; the arrow checks Full Screen and clicks OK."""
+    box = x, y, w, h = _middle(330, 136)
+    check, ok, cancel = (x + 74, y + 58), (x + w - 84, y + h - 38), (x + w - 172, y + h - 38)
+
+    def look(on=False, pressed=False):
+        im, d = _paint(home)
+        macui.alert(d, w, h, x, y)
+        d.text((x + 74, y + 18), title, 0, font(24))
+        macui.check_box(d, *check, "Full Screen", on)
+        macui.button(d, *cancel, 62, "Cancel", default=False)
+        macui.button(d, *ok, 62, "OK", pressed=pressed)
+        f = np.array(im)
+        art.stamp(f, art.original("note"), x + 24, y + 22)
+        return f
+    yield from zoom(home, start, box)
+    at, tick, press = (start[0] + 16, start[1] + 16), (check[0] + 5, check[1] + 5), (ok[0] + 34, ok[1] + 10)
+    yield from [_with(look(), art.POINTER, at)] * 12
+    yield from _move(look(), at, tick)
+    yield from [_with(look(True), art.POINTER, tick)] * 10
+    yield from _move(look(True), tick, press)
+    yield from [_with(look(True, True), art.POINTER, press)] * 6
+    yield from [home] * 2
+
+
+def quitting(was, title):
+    """Command-Q: a box pops up over whatever's there, and Quit gets clicked almost at once."""
+    words = f"Quit {title}?"
+    w = max(300, int(font(12).getlength(words)) + 110)
+    x, y, w, h = _middle(w, 104)
+
+    def look(pressed):
+        im, d = _paint(was)
+        macui.alert(d, w, h, x, y)
+        d.text((x + 74, y + 26), words, 0, font(12))
+        macui.button(d, x + w - 172, y + h - 38, 62, "Cancel", default=False)
+        macui.button(d, x + w - 84, y + h - 38, 62, "Quit", pressed=pressed)
+        f = np.array(im)
+        art.stamp(f, art.original("question"), x + 24, y + 20)
+        return f
+    yield from [look(False)] * 24
+    yield from [look(True)] * 5
+
+
+def _progress(f, bar, done):
+    """The bar (its rectangle's corners), filled in up to done, 0 to 1."""
+    x0, y0, x1, y1 = bar
+    gy, gx = np.mgrid[y0 + 2:y1 - 1, x0 + 2:x1 - 1]
+    f[y0 + 2:y1 - 1, x0 + 2:x1 - 1] = (gx - x0 - 2 >= (x1 - x0 - 3) * done) & ((gx + 2 * gy) % 4 != 0)
+
+
+def splash(home, logo, start):
+    """A program showing off its logo, which can move, while it loads."""
+    ph, pw = logo(0)[0].shape
+    box = x, y, w, h = (W - pw - 12) // 2, (H - ph - 40) // 2, pw + 12, ph + 40
+    im, d = _paint(home)
+    macui.alert(d, w, h, x, y)
+    still = np.array(im)
+    yield from zoom(home, start, box)
+    for i in range(round(SPLASH * FPS)):
+        f = still.copy()
+        art.stamp(f, logo(i / FPS), x + 6, y + 20)
+        yield f
+
+
+def loading(home, words, picture, start):
+    """A box with a picture, a bar that fills in fits and starts, and the wristwatch."""
+    box = x, y, w, h = _middle(330, 112)
+    ph, pw = picture[0].shape
+    im, d = _paint(home)
+    macui.alert(d, w, h, x, y)
+    d.text((x + 100, y + 28), words, 0, font(12))
+    bar = x + 100, y + 56, x + w - 26, y + 69
+    d.rectangle(bar, 1, 0)
+    still = np.array(im)
+    art.stamp(still, picture, x + 52 - pw // 2, y + (h - ph) // 2)
+    yield from zoom(home, start, box)
+    n = 60
+    for i in range(n + 6):
+        f = still.copy()
+        done = np.interp(i / n, (0, .15, .4, .45, .7, .9, 1), (0, .2, .28, .6, .66, .93, 1))    # disks were like that
+        _progress(f, bar, done)
+        art.stamp(f, art.original("watch"), x + w - 42, y + 26)
+        yield f
+
+
+def opening(new, now):
+    """From the desktop to a scene, whose first picture is now."""
+    name = _icon(new)
+    start, home = macui.icon_box(name), macui.desktop(open=name)
+    picked, plain = macui.desktop(picked=name), macui.desktop()
+    small, ask, load, logo = (getattr(new, a, None) for a in ("windowed", "dialog", "loading", "splash"))
+    at = start[0] + 16, start[1] + 16
+    for f in (picked, plain, picked):                      # double-click
+        yield from [_with(f, art.POINTER, at) if small is not None or ask else f] * 3
+    if ask:
+        yield from dialog(home, new.title, start)
+    elif logo:
+        yield from splash(home, logo, start)
+    elif load:
+        yield from loading(home, *load, start)
+    else:
+        yield from zoom(home, start, new.box)
+    if small is None:
+        if not new.box:
+            yield from _effect(new.enter, home, now)
+        return
+    zx, zy, zw, zh = macui.zoom_box(new.box)
+    to = zx + 5, zy + 5
+    yield from [_with(small, art.POINTER, at)] * 60        # a look at the window first
+    yield from _move(small, at, to)
+    f = small.copy()
+    f[zy + 1:zy + zh - 1, zx + 1:zx + zw - 1] ^= True
+    f = _with(f, art.POINTER, to)
+    yield from [f] * 5
+    yield from zoom(f, new.box, (0, 0, W, H))
+
+
+def closing(old, was):
+    """From a scene, last seen as was, to the desktop."""
+    home = macui.desktop()
+    small = getattr(old, "windowed", None)
+    if not old.box:
+        yield from quitting(was, old.title)
+        yield from zoom(home, (0, 0, W, H), macui.icon_box(_icon(old)))
+        return
+    if small is not None:                                  # back to its window first
+        yield from zoom(small, (0, 0, W, H), old.box)
+        yield from [small] * 8
+        was = small
+    x, y, w, h = old.box
+    f = was.copy()
+    f[y + 5:y + 14, x + 10:x + 19] ^= True                 # the close box, clicked
+    yield from [f] * 4
+    yield from zoom(home, old.box, macui.icon_box(old.name))
+
+
 def change(old, was, new, now):
     """Every frame between two scenes. was and now are pictures of old and new."""
-    home = macui.desktop()
-    if old.box:
-        x, y, w, h = old.box
-        f = was.copy()
-        f[y + 5:y + 14, x + 10:x + 19] ^= True             # the close box, clicked
-        yield from [f] * 4
-        yield from zoom(home, old.box, macui.icon_box(old.name))
-    else:
-        for k in range(1, 16):
-            yield effect(old.leave, was, home, k / 15)
-    yield from [home] * 10
-    if new.box:
-        picked = macui.desktop(picked=new.name)
-        for f in (picked, home, picked):                   # double-click
-            yield from [f] * 3
-        yield from zoom(macui.desktop(open=new.name), macui.icon_box(new.name), new.box)
-    else:
-        for k in range(1, 16):
-            yield effect(new.enter, home, now, k / 15)
+    yield from closing(old, was)
+    yield from [macui.desktop()] * 10
+    yield from opening(new, now)

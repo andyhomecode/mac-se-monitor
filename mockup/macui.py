@@ -5,10 +5,10 @@ from screen import W, H, bits, canvas, font
 import art
 
 # The icons, in columns from the right. The first word is the scene each one opens.
-COLUMNS = [[("disk", art.DISK, "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
-            ("plane", art.JET, "Airport"), ("notice", art.HAND, "Clip Art"), ("trash", art.TRASH, "Trash")],
+COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
+            ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Clip Art"), ("trash", art.original("trash"), "Trash")],
            [("moof", art.as_icon(art.cairo("z")), "Clarus"), ("gazette", art.NEWS, "Gazette"),
-            ("ransom", art.NOTE, "Untitled"), ("adventure", art.TERMINAL, "Adventure"),
+            ("ransom", art.original("document"), "Untitled"), ("adventure", art.original("mac"), "Adventure"),
             ("traffic", art.SCOPE, "Traffic"), ("stocks", art.CHART, "S&P 500")]]
 ICONS = [i for column in COLUMNS for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
@@ -22,10 +22,20 @@ def title_bar(d, x, y, w, title):
         d.line((x + 2, y + 4 + i * 2, x + w - 3, y + 4 + i * 2), 0)
     d.rectangle((x + 8, y + 3, x + 20, y + 15), 1)
     d.rectangle((x + 9, y + 4, x + 19, y + 14), 1, 0)
+    zx, zy, zw, zh = zoom_box((x, y, w, 0))
+    d.rectangle((zx - 1, zy - 1, zx + zw, zy + zh), 1)
+    d.rectangle((zx, zy, zx + zw - 1, zy + zh - 1), 1, 0)
+    d.rectangle((zx, zy, zx + 6, zy + 6), 1, 0)
     tw = int(d.textlength(title, font(12)))
     tx = x + (w - tw) // 2
     d.rectangle((tx - 7, y + 3, tx + tw + 6, y + 15), 1)
     d.text((tx, y + 3), title, 0, font(12))
+
+
+def zoom_box(box):
+    """Where a window's zoom box is: the square in its top right corner that makes it bigger."""
+    x, y, w, _ = box
+    return x + w - 20, y + 4, 11, 11
 
 
 def scroll_bar(d, x, y, w, where):
@@ -114,10 +124,30 @@ def window(f, x, y, w, h, title, info=None, scroll=None, active=True):
     return np.s_[top:bottom, x + 1:x + w - 1]
 
 
-def alert(d, w, h):
+def alert(d, w, h, x=0, y=0):
     """The modal dialog box: thin line, white gap, thick line."""
-    d.rectangle((0, 0, w - 1, h - 1), 1, 0)
-    d.rectangle((3, 3, w - 4, h - 4), 1, 0, 2)
+    d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
+    d.rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 1, 0, 2)
+
+
+def caption(f, text, x, y, right=False):
+    """Small white print on black, for full-screen pictures. x is its left end, or its right."""
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    small = font(9, "Geneva")
+    w = int(d.textlength(text, small))
+    x -= w * right
+    d.rectangle((x - 3, y - 1, x + w + 2, y + small.height), 0)
+    d.text((x, y), text, 1, small)
+    f[:] = np.asarray(im)
+
+
+def glide(a, b, k):
+    """Where the arrow is, k (0 to 1) of the way from a to b. It starts and stops gently."""
+    k = min(max(k, 0), 1)
+    k = k * k * (3 - 2 * k)
+    return tuple(round(p + (q - p) * k) for p, q in zip(a, b))
 
 
 def button(d, x, y, w, label, default=True, pressed=False):

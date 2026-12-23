@@ -6,9 +6,16 @@ impl/
 mockup/cache/
 mockup/out/
 mockup/data/fonts.npz
+mockup/data/icons.npz
 __pycache__/
+
+# Screenshots of other people's icons
+reference-docs/macicons/
 
 .DS_Store
 
 # FPGA build output
 fpga/build/
+
+# Scratch pictures
+temp/
