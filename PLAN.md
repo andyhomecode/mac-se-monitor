@@ -38,7 +38,7 @@ Nothing here needs hardware.
 - [x] **4. Nano project.** `fpga/`: the Happy Mac alone, with new pins, clock and memory. Builds in 15 s, meets
       timing (120 MHz possible, 15.66 needed), and uses 1% of the logic and 10 of 46 block RAMs.
       In simulation all 175,104 pixels are right. Not yet run on a real board.
-- [ ] **5. Clip format.** Measure compression on the real clips (plane and toasters are about 7 MB raw,
+- [ ] **5. Clip format.** A clip needs a "play once, then go on to this one" mark, for the way into a scene. Measure compression on the real clips (plane and toasters are about 7 MB raw,
       nearly all of the ESP32's PSRAM).
       *Done when:* it's written down, and a decoder gives back identical frames.
 - [ ] **6. ESP32 player.** Wi-Fi, fetch a clip, hold it in PSRAM, send frames on time, fall back when
@@ -46,6 +46,46 @@ Nothing here needs hardware.
       *Done when:* it compiles, and its clip decoder passes tests on the PC.
 - [ ] **7. Smallest useful server.** Serves one clip, then a rotation.
       *Done when:* a pretend ESP32 on the PC can fetch and play from it.
+
+## The remote
+
+A tiny beige keyboard with one key per scene. It controls this display **and**
+[Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay). It can be built before the CRT
+works: the PC preview and the other display are enough to test with. Goes in `remote/`. Idea and
+decisions 2026-12-22; nothing built.
+
+- **Brain: the spare ESP32-S3, on Wi-Fi, powered over USB.** Not Bluetooth: a Bluetooth keyboard talks to one
+  device at a time, and there are two. A cord also means no battery and no waiting for it to wake up. The original
+  keyboards had a cord too; use a coiled one.
+- **It only says which key was pressed,** as a tiny message to the whole home network. Each display decides what that
+  means, so either works without the other. Such messages can get lost, so send each three times, numbered so
+  repeats are ignored. Anyone on the network could send one, which is fine for changing scenes.
+- **Wiring:** each switch goes from its own pin to ground. GPIO 4, 5, 6, 7, 15, 16, 17 and 18 are free. No circuit board.
+- **Case and caps:** our own design in the spirit of the early Mac keyboards, in OpenSCAD, for the Prusa Mini+
+  (one color, 180 mm bed). MX-style switches. Inspiration: [ASK60](https://geekhack.org/index.php?topic=103683.0).
+- **Two-color keycaps on a one-color printer:** print them face down with flat tops. The icons go in the first layer in black, then
+  pause, change filament, and the beige prints around and over them. All the caps on one plate, so it's
+  one or two changes in total. Redraw the icons at 16 x 16, 0.8 mm per pixel.
+
+| Key | Mac SE | Bullshit Display (first guess) |
+|---|---|---|
+| Moon | Moon | Moon phase |
+| Radar | Radar | Weather |
+| Airport | Airport | Plane on approach |
+| Clip Art | Clip Art | Magic 8 Ball |
+| Toasters | Toasters | Something useless |
+| Next | Next scene | Next item |
+| Sleep (wide) | Blank the screen | Dim |
+
+- [ ] **R1. Keys in the preview.** `preview.py` obeys the messages, sent from a script. *Done when:* a key message zooms
+      the right window open.
+- [ ] **R2. Breadboard remote.** The spare ESP32 and two switches change scenes in the preview.
+- [ ] **R3. One keycap,** to test the fit on the switch, the icon size and the filament change.
+- [ ] **R4. The Bullshit Display listens.** A change in that repo.
+- [ ] **R5. Case, all the caps, and wiring.**
+
+The Mac's ESP32 must also act at once, so **the clip protocol (steps 5 to 7) needs an "interrupt":** drop
+the current clip partway through.
 
 ## When the parts arrive
 
@@ -97,15 +137,6 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
     will lag a little, and the server still has to rotate scenes against burn-in.
   - [Trammell Hudson](https://trmm.net/Mac-SE_video/) drove an SE's CRT from a virtual Linux screen this way.
   - First test: a terminal in a bitmap font, in the PC preview window. No hardware needed.
-- **Button control:** a small Bluetooth keyboard with labelled keys: Moon, Radar, Airport, Clip Art, and so on. Not started.
-  - A key press shrinks the open window to its icon, then the chosen icon blinks and its window zooms open.
-  - **Buy one that says Bluetooth LE (4.0 or later).** The ESP32-S3 has no Bluetooth Classic, so older keyboards can't
-    pair with it. The server could take either kind, if it has Bluetooth and is within range.
-  - Pair it with the display's ESP32 if the server is far away; it passes key presses to the server over Wi-Fi.
-    Bluetooth and Wi-Fi share one radio there, so check that clips still load well.
-  - Keys should act at once, so the ESP32 must be able to drop a clip partway through. **Allow for "interrupt" in
-    the clip protocol.**
-  - First test: the keyboard paired with a PC, changing scenes in the preview. No display hardware needed.
 - **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
 - **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
 

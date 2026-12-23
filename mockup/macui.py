@@ -4,10 +4,14 @@ from PIL import Image, ImageDraw
 from screen import W, H, bits, canvas, font
 import art
 
-# The icons down the right side. The first word is the scene each one opens.
-ICONS = [("disk", art.DISK, "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
-         ("plane", art.JET, "Airport"), ("notice", art.HAND, "Clip Art"), ("trash", art.TRASH, "Trash")]
-ICON_X = 456                                                 # their centre line
+# The icons, in columns from the right. The first word is the scene each one opens.
+COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
+            ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Clip Art"), ("trash", art.original("trash"), "Trash")],
+           [("moof", art.as_icon(art.cairo("z")), "Clarus"), ("gazette", art.NEWS, "Gazette"),
+            ("ransom", art.original("document"), "Untitled"), ("adventure", art.original("mac"), "Adventure"),
+            ("traffic", art.SCOPE, "Traffic"), ("stocks", art.CHART, "S&P 500")]]
+ICONS = [i for column in COLUMNS for i in column]
+ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
 MENU_H, TITLE_H, INFO_H, SCROLL_H = 20, 19, 18, 16
 
 
@@ -18,10 +22,20 @@ def title_bar(d, x, y, w, title):
         d.line((x + 2, y + 4 + i * 2, x + w - 3, y + 4 + i * 2), 0)
     d.rectangle((x + 8, y + 3, x + 20, y + 15), 1)
     d.rectangle((x + 9, y + 4, x + 19, y + 14), 1, 0)
+    zx, zy, zw, zh = zoom_box((x, y, w, 0))
+    d.rectangle((zx - 1, zy - 1, zx + zw, zy + zh), 1)
+    d.rectangle((zx, zy, zx + zw - 1, zy + zh - 1), 1, 0)
+    d.rectangle((zx, zy, zx + 6, zy + 6), 1, 0)
     tw = int(d.textlength(title, font(12)))
     tx = x + (w - tw) // 2
     d.rectangle((tx - 7, y + 3, tx + tw + 6, y + 15), 1)
     d.text((tx, y + 3), title, 0, font(12))
+
+
+def zoom_box(box):
+    """Where a window's zoom box is: the square in its top right corner that makes it bigger."""
+    x, y, w, _ = box
+    return x + w - 20, y + 4, 11, 11
 
 
 def scroll_bar(d, x, y, w, where):
@@ -60,13 +74,13 @@ def desktop(menus=("File", "Edit", "View", "Special"), open=None, picked=None):
             m = np.pad(mask, 1)
             inner = m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:]
             ink = (np.indices(ink.shape).sum(0) % 2 == 0) & inner      # gray, with a black edge
-        icon(f, (ink ^ (name == picked), mask), label, ICON_X, icon_box(name)[1], name == picked)
+        icon(f, (ink ^ (name == picked), mask), label, icon_box(name)[0] + 16, icon_box(name)[1], name == picked)
     return round_corners(f)
 
 
 def icon_box(name):
-    k = [n for n, _, _ in ICONS].index(name)
-    return ICON_X - 16, 26 + round(k * 51.6), 32, 32
+    c, k = next((c, k) for c, column in enumerate(COLUMNS) for k, i in enumerate(column) if i[0] == name)
+    return ICON_X - c * COLUMN_W - 16, 26 + round(k * 51.6), 32, 32
 
 
 def icon(f, pic, label, cx, y, picked=False):
@@ -110,10 +124,30 @@ def window(f, x, y, w, h, title, info=None, scroll=None, active=True):
     return np.s_[top:bottom, x + 1:x + w - 1]
 
 
-def alert(d, w, h):
+def alert(d, w, h, x=0, y=0):
     """The modal dialog box: thin line, white gap, thick line."""
-    d.rectangle((0, 0, w - 1, h - 1), 1, 0)
-    d.rectangle((3, 3, w - 4, h - 4), 1, 0, 2)
+    d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
+    d.rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 1, 0, 2)
+
+
+def caption(f, text, x, y, right=False):
+    """Small white print on black, for full-screen pictures. x is its left end, or its right."""
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    small = font(9, "Geneva")
+    w = int(d.textlength(text, small))
+    x -= w * right
+    d.rectangle((x - 3, y - 1, x + w + 2, y + small.height), 0)
+    d.text((x, y), text, 1, small)
+    f[:] = np.asarray(im)
+
+
+def glide(a, b, k):
+    """Where the arrow is, k (0 to 1) of the way from a to b. It starts and stops gently."""
+    k = min(max(k, 0), 1)
+    k = k * k * (3 - 2 * k)
+    return tuple(round(p + (q - p) * k) for p, q in zip(a, b))
 
 
 def button(d, x, y, w, label, default=True, pressed=False):
@@ -122,6 +156,21 @@ def button(d, x, y, w, label, default=True, pressed=False):
         d.rounded_rectangle((x - 4, y - 4, x + w + 3, y + h + 3), 9, 1, 0, 3)
     d.rounded_rectangle((x, y, x + w - 1, y + h - 1), 5, 0 if pressed else 1, 0)
     d.text((x + (w - int(d.textlength(label, font(12)))) // 2, y + 3), label, int(pressed), font(12))
+
+
+def check_box(d, x, y, label, on=False):
+    d.rectangle((x, y, x + 11, y + 11), 1, 0)
+    if on:
+        d.line((x, y, x + 11, y + 11), 0)
+        d.line((x, y + 11, x + 11, y), 0)
+    d.text((x + 18, y - 2), label, 0, font(12))
+
+
+def radio_button(d, x, y, label, on=False):
+    d.ellipse((x, y, x + 11, y + 11), 1, 0)
+    if on:
+        d.ellipse((x + 3, y + 3, x + 8, y + 8), 0)
+    d.text((x + 17, y - 2), label, 0, font(12))
 
 
 def round_corners(f, r=5):

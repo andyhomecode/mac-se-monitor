@@ -3,8 +3,11 @@ import datetime as dt
 import json
 import math
 import os
+import re
 import time
+import urllib.error
 import urllib.request
+from zoneinfo import ZoneInfo
 
 import numpy as np
 from PIL import Image
@@ -120,6 +123,37 @@ SAMPLE_PLANE = dict(flight="AAL1389", airline="American", type="Airbus A321", al
                     origin="MIA", city="Miami", live=False)
 
 
+ROUTES_KEEP = 7 * 86400                                     # seconds; airlines rarely move a flight number
+
+
+def routes(callsigns):
+    """{callsign: [(airport code, city), ...]} in flying order. Empty if there's no route on file or no answer."""
+    path = os.path.join(CACHE, "routes.json")
+    known = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            known = json.load(f)
+    now, down = time.time(), 0
+    for cs in callsigns:
+        if (cs in known and now - known[cs][0] < ROUTES_KEEP) or down >= 2:     # two failures: stop asking
+            continue
+        try:
+            stops = json.loads(get(f"{ROUTES}{cs[:2]}/{cs}.json", 5)).get("_airports") or []
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                down += 1
+                continue
+            stops = []
+        except (OSError, ValueError):
+            down += 1
+            continue
+        known[cs] = [now, [(s.get("iata") or "", s.get("location") or "") for s in stops]]
+    os.makedirs(CACHE, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(known, f)
+    return {cs: known[cs][1] if cs in known else [] for cs in callsigns}
+
+
 def plane():
     """The northern-most airliner on approach, or None."""
     best = None
@@ -138,14 +172,156 @@ def plane():
     p = dict(flight=cs, airline=NAMES["airlines"].get(cs[:3], ""), alt=int(best["alt"]),
              type=NAMES["aircraft"].get(best.get("t", ""), best.get("t", "")),
              origin="", city="", live=True)
-    try:
-        stops = json.loads(get(f"{ROUTES}{cs[:2]}/{cs}.json", 8)).get("_airports") or []
-    except (OSError, ValueError):
+    stops = routes([cs])[cs]
+    if not stops:
         return p  # no route on file: still a plane
-    codes = [s.get("iata") for s in stops]
+    codes = [code for code, _ in stops]
     if "LGA" not in codes:
         return None if {"JFK", "EWR"} & set(codes) else p
     i = len(codes) - 1 - codes[::-1].index("LGA")
     if i > 0:
-        p.update(origin=codes[i - 1] or "", city=stops[i - 1].get("location") or "")
+        p.update(origin=codes[i - 1], city=stops[i - 1][1])
     return p
+
+
+# ---- today in history: Wikipedia's hand-picked list ------------------------------
+
+HISTORY = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/%m/%d"
+SAMPLE_HISTORY = [dict(year=1984, title="Macintosh", picture=None,
+                       text="Apple introduced the Macintosh, a small beige computer with a mouse, on January 24.")]
+
+
+def on_this_day(day):
+    """[dict(year, title, text, picture)], the one Wikipedia illustrates first. picture: a file, or None."""
+    folder = os.path.join(CACHE, "history")
+    os.makedirs(folder, exist_ok=True)
+    base = os.path.join(folder, day.strftime("%m%d"))
+    if not os.path.exists(base + ".json"):
+        found = get(day.strftime(HISTORY))
+        json.loads(found)["selected"]                       # don't keep a bad answer
+        with open(base + ".json", "wb") as f:
+            f.write(found)
+    out = []
+    for e in json.load(open(base + ".json"))["selected"]:
+        shown = re.search(r" \([^()]*\b(pictured|shown|depicted)\)", e["text"])
+        pages = [p for p in e["pages"] if p.get("thumbnail")]
+        first = (pages or e["pages"] or [{}])[0]
+        out.append(dict(year=e["year"], text=e["text"].replace(shown[0], "") if shown else e["text"],
+                        title=first.get("titles", {}).get("normalized", ""), shown=bool(shown),
+                        picture=first.get("thumbnail", {}).get("source")))
+    out.sort(key=lambda e: (not e["shown"], not e["picture"]))      # stable: newest first after that
+    if out and out[0]["picture"]:
+        try:
+            if not os.path.exists(base + ".img"):
+                data = get(out[0]["picture"])
+                with open(base + ".img", "wb") as f:
+                    f.write(data)
+            out[0]["picture"] = base + ".img"
+        except OSError as e:
+            print("picture:", e)
+            out[0]["picture"] = None
+    return out
+
+
+# ---- traffic: everything in the air nearby, from the OpenSky Network ---------------
+# Without an account: 400 looks a day, 10 seconds apart at best. One look costs one credit
+# for any box under 25 square degrees. With an account, get a token (OAuth2 client
+# credentials) and send it as "Authorization: Bearer ..." from here.
+
+OPENSKY = "https://opensky-network.org/api/states/all?lamin={}&lomin={}&lamax={}&lomax={}"
+OPENSKY_WAIT = 30                                           # seconds before asking again
+_SKY = ("DAL2140 -73.936 40.706 1225 205 32 -960|SWA2570 -73.977 40.887 9975 265 262 2945|UAL1673 -74.183 40.64 1650 185 206 1800|"
+        "EDV5044 -73.884 40.560 1650 207 5 0|JBU1044 -74.164 40.938 2600 237 120 0|THY6013 -73.705 40.479 1625 210 267 0|"
+        "N5382F -73.605 40.693 5650 133 220 0|RPA4565 -73.776 40.762 3775 253 20 2560|FDX3622 -74.497 40.505 5625 254 314 0|"
+        "N207MH -74.018 40.719 900 90 10 0")
+
+
+def _sample_traffic():
+    out = []
+    for row in _SKY.split("|"):
+        name, *n = row.split()
+        lon, lat, alt, knots, track, climb = map(float, n)
+        out.append(dict(name=name, lon=lon, lat=lat, alt=alt, knots=knots, track=track, climb=climb,
+                        squawk="1200" if name[1].isdigit() else "", age=0))
+    return dict(time=dt.datetime.now(dt.timezone.utc), planes=out, live=False)
+
+
+def traffic(box, sample=False):
+    """dict(time, planes, live). box: (south, west, north, east). Feet, knots, feet a minute, degrees true.
+
+    age is how many seconds before `time` the plane was where it says."""
+    if sample:
+        return _sample_traffic()
+    path = os.path.join(CACHE, "opensky_%s.json" % "_".join(map(str, box)))
+    try:
+        if not os.path.exists(path) or time.time() - os.path.getmtime(path) > OPENSKY_WAIT:
+            found = get(OPENSKY.format(*box))
+            json.loads(found)["states"]                     # don't keep a bad answer
+            os.makedirs(CACHE, exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(found)
+    except (OSError, ValueError, KeyError) as e:            # 429 here means today's credits are gone
+        print("traffic:", e, "- using the last picture" if os.path.exists(path) else "- using made-up planes")
+        if not os.path.exists(path):
+            return _sample_traffic()
+    with open(path) as f:
+        d = json.load(f)
+    out = []
+    for s in d["states"] or []:
+        _, name, _, seen, _, lon, lat, alt, ground, speed, track, climb, _, high, squawk = s[:15]
+        if ground or None in (seen, lon, lat, speed, track) or speed < 15 or d["time"] - seen > 60:
+            continue
+        alt = alt if alt is not None else high or 0
+        out.append(dict(name=(name or "").strip(), lon=lon, lat=lat, alt=max(alt, 0) * 3.28084, knots=speed * 1.94384,
+                        track=track, climb=(climb or 0) * 196.85, squawk=squawk or "", age=d["time"] - seen))
+    return dict(time=dt.datetime.fromtimestamp(d["time"], dt.timezone.utc), planes=out, live=True)
+
+
+# ---- stocks: the S&P 500, from the endpoint behind Yahoo Finance's own site ----------
+# Free and keyless but undocumented, so it may break. Same source and rules as
+# andysbullshitdisplay, src/feeds/quotes.cpp: the change is worked out from the previous close.
+
+QUOTES = "https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range={}&interval={}"
+QUOTES_WAIT = 300
+
+
+def _sample_stocks():
+    rng = np.random.default_rng(500)
+    now = dt.datetime.now().astimezone().replace(hour=9, minute=30, second=0, microsecond=0)
+    walk = lambda n, size, end: (lambda w: end + w - w[-1])(np.cumsum(rng.normal(.04, 1, n)) * size)
+    year = [(now - dt.timedelta(days=364 - k), *[float(v)] * 3) for k, v in enumerate(walk(365, 45, 5000))]
+    day = [(now + dt.timedelta(minutes=5 * k), *[float(v)] * 3) for k, v in enumerate(walk(60, 5, 5000))]
+    return dict(price=5000., before=4980., time=day[-1][0], opens=now, closes=now + dt.timedelta(hours=6.5),
+                day=day, year=year, live=False)
+
+
+def stocks(sample=False):
+    """dict(price, before, time, opens, closes, day, year, live). day and year are [(time, price, low, high)].
+
+    before is the previous day's close. opens and closes are that trading day's hours."""
+    if sample:
+        return _sample_stocks()
+    got = []
+    for span, step in (("1d", "5m"), ("1y", "1d")):
+        path = os.path.join(CACHE, f"sp500_{span}.json")
+        try:
+            if not os.path.exists(path) or time.time() - os.path.getmtime(path) > QUOTES_WAIT:
+                found = get(QUOTES.format(span, step))
+                json.loads(found)["chart"]["result"][0]["timestamp"]        # don't keep a bad answer
+                os.makedirs(CACHE, exist_ok=True)
+                with open(path, "wb") as f:
+                    f.write(found)
+        except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
+            print("stocks:", e, "- using the last ones" if os.path.exists(path) else "- using made-up ones")
+            if not os.path.exists(path):
+                return _sample_stocks()
+        with open(path) as f:
+            r = json.load(f)["chart"]["result"][0]
+        zone = ZoneInfo(r["meta"]["exchangeTimezoneName"])
+        when = lambda t: dt.datetime.fromtimestamp(t, zone)
+        q = r["indicators"]["quote"][0]
+        got.append((r["meta"], [(when(t), *p) for t, *p in zip(r["timestamp"], q["close"], q["low"], q["high"]) if all(p)]))
+    (meta, day), (_, year) = got
+    hours = meta["tradingPeriods"][0][0]                    # the day shown; short before some holidays
+    return dict(price=meta["regularMarketPrice"], before=meta["chartPreviousClose"], time=when(meta["regularMarketTime"]),
+                opens=when(hours["start"]), closes=when(hours["end"]), day=day, year=year, live=True)

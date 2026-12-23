@@ -1,4 +1,4 @@
-"""The airliner on approach to LGA flies past its window, then a dialog says who it is, until it clicks OK."""
+"""The airliner on approach to LGA flies past, then a dialog says who it is, until it clicks OK."""
 import datetime as dt
 import numpy as np
 from PIL import Image, ImageDraw
@@ -7,6 +7,7 @@ import art
 import feeds
 import macui
 import sky
+import transitions
 
 JW, JH = 236, 92
 
@@ -44,7 +45,8 @@ def jet():
 
 class Plane:
     name, fps, frames = "plane", 30, 30 * 11
-    box = 9, 27, W - 19, H - 35
+    box, enter, title = None, "venetian blinds", "Airport"
+    loading = "Looking out the window\u2026", art.bigger(art.JET)
     SPEED = 4      # pixels per frame
 
     def __init__(self, sample=False, when=None):
@@ -60,8 +62,6 @@ class Plane:
         self.ink, self.mask = jet()
         self.sky, self.city = self._sky(when or dt.datetime.now().astimezone()), self._city()
         self.boxes, self.box_at = self._dialog()
-        self.desk = macui.desktop(("File", "Edit", "Airport", "Special"), open="plane")
-        self.inside = macui.window(self.desk, *self.box, "Approach to LaGuardia")
 
     def _sky(self, now):
         """Looking north from New York at the stars really up there now, day or night."""
@@ -126,11 +126,6 @@ class Plane:
         s = min(i // 3, W)                                          # the city drifts past
         f = np.where(mask[:, s:s + W], ink[:, s:s + W], f)
         self._blit(f, W + 20 - i * self.SPEED, 72 + i // 8, i)
-        view = f
-        f = self.desk.copy()
-        rows, cols = self.inside
-        drop = H - rows.stop                                        # the picture's foot is the window's
-        f[self.inside] = view[rows.start + drop:H, cols]
         # dialog zooms open once the jet's gone by, the way Finder windows did
         open_at = (W + 20 + JW) // self.SPEED - 20
         click, shut = self.frames - 20, self.frames - 13
@@ -142,9 +137,7 @@ class Plane:
             cx, cy = x + b.shape[1] / 2, y + b.shape[0] / 2
             for kk in (k, max(k - .25, .05)):
                 hw, hh = b.shape[1] / 2 * kk, b.shape[0] / 2 * kk
-                x0, x1, y0, y1 = int(cx - hw), int(cx + hw), int(cy - hh), int(cy + hh)
-                f[y0, x0:x1] ^= True; f[y1, x0:x1] ^= True
-                f[y0:y1, x0] ^= True; f[y0:y1, x1] ^= True
+                transitions.outline(f, cx - hw, cy - hh, 2 * hw, 2 * hh, i % 2 == 0)
         return f
 
     def _blit(self, f, x, y, i):
