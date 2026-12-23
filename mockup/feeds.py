@@ -184,6 +184,62 @@ def plane():
     return p
 
 
+# ---- message: the latest one sent to our ntfy.sh topic ------------------------------
+# The same topic and rules as andysbullshitdisplay, src/feeds/ntfy.cpp, so one message shows on both.
+# Anyone who knows the topic can post to it, so never print it, save it, or put it in this repo.
+
+NTFY = "https://ntfy.sh/{}/json?poll=1&since=12h"
+NTFY_SECRETS = os.path.expanduser("~/code/andysbullshitdisplay/include/secrets.h")
+NTFY_SHOW, NTFY_URGENT_SHOW = 12 * 3600, 3600               # seconds a message stays up
+NTFY_URGENT = 5                                             # ntfy's top priority
+NTFY_LONGEST = 160
+SAMPLE_MESSAGE = dict(title="", text="Dinner\u2019s ready", urgent=False)
+
+
+def _ntfy_topic():
+    """$NTFY_TOPIC, or else the one in the other display's secrets.h. None if there isn't one."""
+    topic = os.environ.get("NTFY_TOPIC", "")
+    if not topic and os.path.exists(NTFY_SECRETS):
+        with open(NTFY_SECRETS) as f:
+            found = re.search(r'^#define\s+NTFY_TOPIC\s+"(.*)"', f.read(), re.M)
+        topic = found[1] if found else ""
+    return topic if re.fullmatch(r"[A-Za-z0-9_-]+", topic) and topic != "your-topic-name" else None
+
+
+def pick_message(reply, now):
+    """The message to show, from ntfy's reply: a line of JSON per event, oldest first. None if there isn't one.
+
+    An urgent one wins for an hour. Otherwise it's the very latest, or nothing if that's been deleted."""
+    events, last = [json.loads(line) for line in reply.splitlines() if line.strip()], {}
+    for e in events:
+        if e.get("event") in ("message", "message_delete"):
+            last[e.get("sequence_id") or e.get("id")] = e   # a deletion has its message's, and takes its place in line
+    newest = list(last.values())[::-1]
+    urgent = [e for e in newest if e["event"] == "message" and e.get("priority", 3) >= NTFY_URGENT]
+    for e, keep in [(e, NTFY_URGENT_SHOW) for e in urgent[:1]] + \
+                   [(e, NTFY_SHOW) for e in newest[:1] if e["event"] == "message" and e not in urgent]:
+        title, text = (" ".join((e.get(k) or "").split()) for k in ("title", "message"))
+        if text and now - e.get("time", 0) <= keep:
+            if len(text) > NTFY_LONGEST:
+                text = text[:NTFY_LONGEST - 1] + "\u2026"
+            return dict(title=title, text=text, urgent=keep == NTFY_URGENT_SHOW, sent=e["time"])
+    return None
+
+
+def message(sample=False):
+    """dict(title, text, urgent, sent) or None. title may be empty; sent is a Unix time, missing from the sample."""
+    if sample:
+        return SAMPLE_MESSAGE
+    topic = _ntfy_topic()
+    if not topic:
+        return None
+    try:
+        return pick_message(get(NTFY.format(topic), 5).decode(), time.time())
+    except (OSError, ValueError) as e:
+        print("message:", type(e).__name__)                 # not the details, which could name the topic
+        return None
+
+
 # ---- today in history: Wikipedia's hand-picked list ------------------------------
 
 HISTORY = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/%m/%d"

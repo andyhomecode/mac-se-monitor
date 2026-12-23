@@ -49,6 +49,8 @@ attributes, listed at the top of `mockup/transitions.py`. Fetching goes in `mock
 - S&P 500: Yahoo Finance's chart endpoint, free but undocumented
 - Air traffic: the [OpenSky Network](https://opensky-network.org/), without an account for now (400 looks a day)
 - Traffic map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
+- Clip Art's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
+  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `$NTFY_TOPIC` or its `secrets.h`
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
 - Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
 - Toasters: after After Dark, by Berkeley Systems

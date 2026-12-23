@@ -149,6 +149,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Fonts are the real 1984 bitmaps** (`mockup/getfonts.py`). Chicago for anything the Mac itself would say.
   Otherwise New York for reading, Geneva for small print, Monaco for fixed-width (Geneva isn't), London for
   mastheads, San Francisco for ransom notes, Cairo for pictures. Whole-number sizes only.
+- **Emoji become Cairo pictures** (`mockup/emoji.py`): Cairo was the emoji of 1984. The thumbs, heart
+  and crying eye are ours, drawn to match. Ones with nothing close are dropped.
 - The dogcow is the actual pixel design, `z` in Cairo. (A homemade one was tried and dropped 2026-12-22.)
 - 19th-century engravings suit the screen and the era: everyone pasted them into MacPaint
   around 1990. Take them from scans of the original books, which are out of copyright,

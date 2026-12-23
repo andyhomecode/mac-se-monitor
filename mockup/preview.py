@@ -114,6 +114,8 @@ def window(names, make):
         old = st["scenes"][st["k"]]
         was = old.frame(0) if st["change"] else st["shown"]       # already changing: skip ahead
         st.update(k=(st["k"] + step) % len(names), i=0)
+        if getattr(st["scenes"][st["k"]], "fresh", False):
+            st["scenes"][st["k"]] = make(names[st["k"]])
         new = st["scenes"][st["k"]]
         st["change"] = transitions.change(old, was, new, new.frame(0))
 
