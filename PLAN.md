@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-22.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-More scenes, nicer graphics and new data sources come last. The four mockup scenes
+More scenes, nicer graphics and new data sources come last. The four first scenes
 are enough to test with.
 
 ## Where things stand
@@ -16,7 +16,7 @@ are enough to test with.
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Server | Not started. The mockup can draw frames and write raw clips |
+| Server | `server/` fetches the data, draws the scenes and previews them on a PC, and can write raw clips. Serving them over Wi-Fi isn't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -32,7 +32,7 @@ Nothing here needs hardware.
       a plain cut, and the only one the core needs; a number it doesn't know should also be a cut.
 - [ ] **3. FPGA core, in simulation.** SPI receiver, two buffers, swap at vertical sync,
       ready signal.
-      *Done when:* mockup frames sent into the simulated SPI pins come out of the video pin
+      *Done when:* frames from `server/` sent into the simulated SPI pins come out of the video pin
       pixel for pixel, sync timing matches the current design, a swap never tears, and a
       cut-off frame leaves the old picture up.
 - [x] **4. Nano project.** `fpga/`: the Happy Mac alone, with new pins, clock and memory. Builds in 15 s, meets
@@ -113,7 +113,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Real grays.** Light a pixel for part of its time slot, so it glows dimmer: no flicker, no dither. An SE
   never could. Unknown: whether its video circuit is fast enough. A scope experiment.
 - **Transitions at 60 fps** (we want these: first after the core works; the look is settled in
-  `mockup/transitions.py`: window zooms, plus HyperCard effects for full-screen scenes, no fades), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
+  `server/transitions.py`: window zooms, plus HyperCard effects for full-screen scenes, no fades), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
   [Decker](https://beyondloom.com/decker/transitions.html#gallery), a modern take on HyperCard. Each of its
   transitions is a small function of the old picture, the new one, and how far along it is (0 to 1). For us they fall into two kinds:
   - *Choose, per pixel, old or new:* wipes, boxes, blinds, slits, dissolve, melt, circle, clock, star, heart. The

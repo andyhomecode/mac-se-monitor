@@ -2,11 +2,11 @@
 impl/
 *.gprj.user.bak
 
-# Mockup
-mockup/cache/
-mockup/out/
-mockup/data/fonts.npz
-mockup/data/icons.npz
+# Server
+server/cache/
+server/out/
+server/data/fonts.npz
+server/data/icons.npz
 __pycache__/
 
 # Screenshots of other people's icons

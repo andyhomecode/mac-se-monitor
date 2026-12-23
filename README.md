@@ -7,7 +7,7 @@ ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
-**Status:** the FPGA drives the CRT. The scenes run as a mockup on a PC. The Wi-Fi
+**Status:** the FPGA drives the CRT. The server draws the scenes, but only previews them on a PC so far. The Wi-Fi
 part isn't built. See [DESIGN.md](DESIGN.md) for how it works and [PLAN.md](PLAN.md) for
 what's next.
 
@@ -16,13 +16,13 @@ what's next.
 > [`hdmi-final`](https://github.com/andyhomecode/mac-se-monitor/tree/hdmi-final).
 > [Video of it running](https://youtube.com/shorts/68_aQ-0gMAc).
 
-## Mockup
+## Server
 
-    python3 mockup/getfonts.py             # once: get the 1984 Mac fonts and icons
-    python3 mockup/preview.py              # all the scenes, in a window
-    python3 mockup/preview.py radar        # just one
-    python3 mockup/preview.py --show       # one movie of the whole show, mockup/out/show.mp4
-    python3 mockup/preview.py --out        # PNG, MP4 and raw clips in mockup/out/
+    python3 server/getfonts.py             # once: get the 1984 Mac fonts and icons
+    python3 server/preview.py              # all the scenes, in a window
+    python3 server/preview.py radar        # just one
+    python3 server/preview.py --show       # one movie of the whole show, server/out/show.mp4
+    python3 server/preview.py --out        # PNG, MP4 and raw clips in server/out/
 
 Keys: space pauses, left/right change scene, s saves a picture, z changes size,
 r fetches again, q quits. `--sample` uses a made-up plane, and `--when
@@ -33,12 +33,12 @@ Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`.
 The fonts are the original bitmaps, read straight out of Apple's April 1984 system disk (System 1.1):
 Chicago, New York, Geneva, Monaco, London, San Francisco, Cairo and the rest. They're
 Apple's, so they aren't in this repo; `getfonts.py` downloads the disk image from archive.org and
-unpacks them into `mockup/data/fonts.npz`. In a scene: `font(12)` is Chicago, `font(9, "Monaco")`,
+unpacks them into `server/data/fonts.npz`. In a scene: `font(12)` is Chicago, `font(9, "Monaco")`,
 `font(24, "New York", "bold")`, and `art.cairo("z")` is the dogcow.
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
-`mockup/scenes/`, and list it in `preview.py`. How it opens (window, dialog, loading box) is a few
-attributes, listed at the top of `mockup/transitions.py`. Fetching goes in `mockup/feeds.py`.
+`server/scenes/`, and list it in `preview.py`. How it opens (window, dialog, loading box) is a few
+attributes, listed at the top of `server/transitions.py`. Fetching goes in `server/feeds.py`.
 
 ### Where things come from
 
@@ -62,7 +62,7 @@ attributes, listed at the top of `mockup/transitions.py`. Fetching goes in `mock
 
 ## What's here
 
-- `mockup/`: scenes, their data, and the PC preview
+- `server/`: gets the data and draws the scenes, with a preview for the PC. It will send them to the ESP32
 - `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
   with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) in `~/tools/`
 - `docs/`: how the Mac's video works, and the build log
