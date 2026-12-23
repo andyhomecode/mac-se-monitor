@@ -1,7 +1,8 @@
 # Mac SE art display
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT: the moon, the
-weather radar, whoever is flying into LaGuardia, flying toasters, engraved hands. A server draws the pictures, an
+weather radar, whoever is flying into LaGuardia, all the air traffic around New York, flying toasters, engraved hands, today in history,
+the S&P 500, and Clarus the dogcow. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
@@ -17,6 +18,7 @@ what's next.
 
 ## Mockup
 
+    python3 mockup/getfonts.py             # once: get the 1984 Mac fonts
     python3 mockup/preview.py              # all the scenes, in a window
     python3 mockup/preview.py radar        # just one
     python3 mockup/preview.py --show       # one movie of the whole show, mockup/out/show.mp4
@@ -26,9 +28,13 @@ Keys: space pauses, left/right change scene, s saves a picture, z changes size,
 r fetches again, q quits. `--sample` uses a made-up plane, and `--when
 2026-11-27T12:00` (UTC) replays old radar.
 
-Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`. It uses
-ChicagoFLF from `~/ChicagoFLF.ttf` or `$CHICAGO_TTF`, which isn't included here;
-without it you get DejaVu Sans.
+Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`.
+
+The fonts are the original bitmaps, read straight out of Apple's April 1984 system disk (System 1.1):
+Chicago, New York, Geneva, Monaco, London, San Francisco, Cairo and the rest. They're
+Apple's, so they aren't in this repo; `getfonts.py` downloads the disk image from archive.org and
+unpacks them into `mockup/data/fonts.npz`. In a scene: `font(12)` is Chicago, `font(9, "Monaco")`,
+`font(24, "New York", "bold")`, and `art.cairo("z")` is the dogcow.
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 `mockup/scenes/`, and list it in `preview.py`. Fetching goes in `mockup/feeds.py`.
@@ -39,6 +45,11 @@ To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
 - Radar: NWS NEXRAD, through the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
+- S&P 500: Yahoo Finance's chart endpoint, free but undocumented
+- Air traffic: the [OpenSky Network](https://opensky-network.org/), without an account for now (400 looks a day)
+- Traffic map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
+- Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
+- Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
 - Toasters: after After Dark, by Berkeley Systems
 - Icons: drawn for this project, in the spirit of Susan Kare's
 - Engraved hands, public domain, from Wikimedia Commons:

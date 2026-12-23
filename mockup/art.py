@@ -4,6 +4,7 @@ Each is (ink, mask): ink is True where white, mask is True where the picture cov
 what's behind it."""
 import numpy as np
 from PIL import Image, ImageDraw
+from screen import font
 
 
 def _draw(w, h, paint):
@@ -60,6 +61,44 @@ def _hand(shape, line):
     line([(13, 14), (18, 14)]); line([(13, 17), (19, 17)]); line([(13, 20), (18, 20)])
 
 
+def _scope(shape, line):
+    shape((1, 1, 30, 30), 0, "ellipse")
+    line([(15, 15), (24, 6)], 1)
+    for x, y in ((8, 11), (20, 21), (11, 22), (21, 13)):
+        line([(x, y), (x + 1, y)], 1); line([(x, y + 1), (x + 1, y + 1)], 1)
+    for x, y in ((15, 4), (15, 27), (4, 15), (27, 15), (15, 15)):
+        line([(x, y), (x, y)], 1)
+
+
+def _chart(shape, line):
+    shape([(1, 3), (30, 3), (30, 28), (1, 28)])
+    line([(5, 6), (5, 24), (27, 24)])
+    line([(7, 20), (11, 16), (14, 18), (19, 11), (22, 13), (26, 7)], 0, 2)
+
+
+def _news(shape, line):
+    shape([(3, 1), (28, 1), (28, 30), (3, 30)])
+    line([(6, 5), (25, 5)], 0, 3)
+    line([(6, 9), (25, 9)])
+    shape([(6, 12), (15, 12), (15, 20), (6, 20)], 0)
+    for y in (12, 14, 16, 18, 20):
+        line([(18, y), (25, y)])
+    for y in (23, 25, 27):
+        line([(6, y), (15, y)]); line([(18, y), (25, y)])
+
+
+def _note(shape, line):
+    shape([(5, 1), (20, 1), (27, 8), (27, 30), (5, 30)])
+    line([(20, 1), (20, 8), (27, 8)])
+
+
+def _terminal(shape, line):
+    shape([(1, 4), (30, 4), (30, 27), (1, 27)])
+    shape([(4, 7), (27, 7), (27, 24), (4, 24)], 0)
+    line([(7, 10), (10, 13), (7, 16)], 1)
+    line([(13, 17), (18, 17)], 1)
+
+
 def _from_text(rows):
     """X black, . white, space see-through."""
     a = np.array([list(r.ljust(max(map(len, rows)))) for r in rows])
@@ -68,12 +107,42 @@ def _from_text(rows):
 
 DISK, TRASH, JET = _draw(32, 32, _disk), _draw(32, 32, _trash), _draw(32, 32, _jet)
 RADAR, HAND = _draw(32, 32, _radar), _draw(32, 32, _hand)
+SCOPE, CHART = _draw(32, 32, _scope), _draw(32, 32, _chart)
+NEWS, NOTE, TERMINAL = _draw(32, 32, _news), _draw(32, 32, _note), _draw(32, 32, _terminal)
 MOON = _from_text(["".join("X" if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 196 and (x - 21) ** 2 + (y - 11) ** 2 >= 130
                            else "." if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 225 else " " for x in range(32))
                    for y in range(32)])
 TINY_MAC = _from_text([" XXXXXXXXX ", "X.........X", "X.XXXXXXX.X", "X.X.....X.X", "X.X.X.X.X.X", "X.X.....X.X",
                        "X.X.XXX.X.X", "X.X.....X.X", "X.XXXXXXX.X", "X.........X", "X.....XXX.X", "X.........X",
                        "XXXXXXXXXXX", " X.......X ", " XXXXXXXXX "])
+
+
+POINTER = _from_text(["X", "XX", "X.X", "X..X", "X...X", "X....X", "X.....X", "X......X", "X.......X", "X........X",
+                      "X.....XXXXX", "X..X..X", "X.X X..X", "XX  X..X", "X    X..X", "     X..X", "      XX"])
+
+
+def cairo(char, times=1, night=False):
+    """A picture from Cairo, the 1984 dingbat font, trimmed to size. "z" is the dogcow.
+
+    Black lines filled in white, or white lines filled in black if night."""
+    line = font(18, "Cairo").picture(char)
+    line = line[np.ix_(line.any(1), line.any(0))]
+    around = Image.fromarray(np.pad(line, 1)).convert("L")
+    ImageDraw.floodfill(around, (0, 0), 128)
+    mask = np.asarray(around)[1:-1, 1:-1] != 128            # what the lines enclose, lines included
+    big = lambda a: a.repeat(times, 0).repeat(times, 1)
+    return big(line if night else mask & ~line), big(mask)
+
+
+def as_icon(pic):
+    """Centred on 32 x 32, standing on the bottom, with a white edge so it shows on gray."""
+    ink, mask = np.zeros((32, 32), bool), np.zeros((32, 32), bool)
+    h, w = pic[0].shape
+    at = np.s_[31 - h:31, (32 - w) // 2:(32 - w) // 2 + w]
+    ink[at], mask[at] = pic
+    m = np.pad(mask, 1)
+    fat = m[1:-1, 1:-1] | m[:-2, 1:-1] | m[2:, 1:-1] | m[1:-1, :-2] | m[1:-1, 2:]
+    return ink | (fat & ~mask), fat
 
 
 def stamp(f, pic, x, y):

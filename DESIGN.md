@@ -116,7 +116,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Dithering:** Atkinson, as on the original Mac, wherever possible. Dither a picture once,
   then move the result; recalculated on every frame, it crawls. Radar is the exception:
   each picture really is new. Atkinson drops the faintest grays, so lift them first.
-- **Style:** don't imitate LEDs. Chicago type, Kare-style icons, dithered radar,
+- **Style:** don't imitate LEDs. Original Mac bitmap fonts, Kare-style icons, dithered radar,
   window zooms and HyperCard wipes. No fades or dissolves.
 
 ### Look
@@ -130,7 +130,10 @@ Long, unshielded wires ruined the HDMI signals, so:
   checkerboard. See `mockup/transitions.py`; every change passes through the desktop.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
 - `mockup/art.py` has our own icons, Kare-like.
-- No homemade dogcow: tried and dropped 2026-12-22. Only the actual pixel design would do.
+- **Fonts are the real 1984 bitmaps** (`mockup/getfonts.py`). Chicago for anything the Mac itself would say.
+  Otherwise New York for reading, Geneva for small print, Monaco for fixed-width (Geneva isn't), London for
+  mastheads, San Francisco for ransom notes, Cairo for pictures. Whole-number sizes only.
+- The dogcow is the actual pixel design, `z` in Cairo. (A homemade one was tried and dropped 2026-12-22.)
 - 19th-century engravings suit the screen and the era: everyone pasted them into MacPaint
   around 1990. Take them from scans of the original books, which are out of copyright,
   not from modern clip-art collections. They're in `mockup/data/cuts/`; list sources in the README.

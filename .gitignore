@@ -5,6 +5,7 @@ impl/
 # Mockup
 mockup/cache/
 mockup/out/
+mockup/data/fonts.npz
 __pycache__/
 
 .DS_Store

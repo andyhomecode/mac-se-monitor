@@ -5,7 +5,7 @@
   python3 mockup/preview.py radar           just one
   python3 mockup/preview.py --out           write PNG, MP4 and clip files to mockup/out/
   python3 mockup/preview.py --show          write the whole show, changes and all, to mockup/out/show.mp4
-  python3 mockup/preview.py --sample        use the made-up plane
+  python3 mockup/preview.py --sample        use made-up planes and prices, and no news
   python3 mockup/preview.py radar --when 2026-11-27T12:00    an old storm (UTC)
 
 In the window: space pauses, left/right change scene, s saves a picture,
@@ -25,14 +25,24 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import transitions
 from screen import W, H, FRAME_BYTES, pack
+from scenes.adventure import Adventure
+from scenes.gazette import Gazette
+from scenes.moof import Moof
 from scenes.moon import Moon
 from scenes.notice import Notice
 from scenes.plane import Plane
 from scenes.radar import Radar
+from scenes.ransom import Ransom
+from scenes.stocks import Stocks
 from scenes.toasters import Toasters
+from scenes.traffic import Traffic
+from scenes.train import Train
 
-SCENES = {"moon": Moon, "radar": Radar, "plane": Plane, "toasters": Toasters, "notice": Notice}
-SECONDS = {"moon": 8, "radar": 15, "plane": 11, "toasters": 21, "notice": 10}
+SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane": Plane, "train": Train,
+          "notice": Notice, "ransom": Ransom, "toasters": Toasters, "adventure": Adventure,
+          "traffic": Traffic, "stocks": Stocks}
+SECONDS = {"moon": 8, "gazette": 15, "radar": 15, "moof": 18, "plane": 11, "train": 20,
+           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "traffic": 20, "stocks": 18}
 OUT = os.path.join(HERE, "out")
 
 
@@ -152,7 +162,7 @@ def window(names, make):
 
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("scenes", nargs="*", metavar="scene", help="moon, radar, plane, toasters, notice (default: all)")
+ap.add_argument("scenes", nargs="*", metavar="scene", help=", ".join(SCENES) + " (default: all)")
 ap.add_argument("--out", action="store_true")
 ap.add_argument("--show", action="store_true")
 ap.add_argument("--sample", action="store_true")
