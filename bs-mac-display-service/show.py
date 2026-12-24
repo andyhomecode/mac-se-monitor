@@ -29,7 +29,7 @@ from scenes.debt import Debt
 from scenes.departures import Departures
 from scenes.dsn import DSN
 from scenes.gazette import Gazette
-from scenes.genki import Hiragana, Numbers, Phrases, Vocabulary
+from scenes.genki import Hiragana, Numbers, Phrases, SayIt, Vocabulary
 from scenes.horoscope import Horoscope
 from scenes.harbor import Harbor
 from scenes.hurricanes import Hurricanes
@@ -75,7 +75,7 @@ SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
-          "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "phrases": Phrases, "ransom": Ransom,
+          "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
 SECONDS = {"moon": 8, "radar": 29, "plane": 11,
            "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}

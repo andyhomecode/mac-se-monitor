@@ -261,7 +261,7 @@ def letter(char):
     return ink, mask
 
 
-NUMBERS, HIRAGANA, VOCABULARY, PHRASES = map(letter, "数あ語話")
+NUMBERS, HIRAGANA, VOCABULARY, SAY_IT, PHRASES = map(letter, "数あ語英話")
 
 
 @draw

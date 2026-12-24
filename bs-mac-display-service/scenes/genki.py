@@ -287,6 +287,7 @@ class Hiragana(Lesson):
 # -- vocabulary ---------------------------------------------------------------------
 
 class Vocabulary(Lesson):
+    """The hiragana first, and then what it means."""
     name, title, each = "vocabulary", "Vocabulary", 8
     loading = "Shuffling the cards\u2026", art.bigger(icons.VOCABULARY)
     cards = lessons.WORDS
@@ -318,11 +319,14 @@ class Vocabulary(Lesson):
             if kan:
                 japanese(f, 330, 84 + tall, kan, 262, 90, 0, .5)
         else:
-            tall = japanese(f, w // 2, 30 if kan else 90, plain, w - 40, 100, 0, .5)
-            if kan:
-                japanese(f, w // 2, 44 + tall, kan, w - 40, 120, 0, .5)
+            self._front(f, n, w, h)
         self.sides[n, back] = f
         return f
+
+    def _front(self, f, n, w, h):
+        text = lessons.written(self.cards[n][1])
+        size = size_for([text], w - 40, 150)
+        japanese(f, w // 2, h // 2 - round(size * .57), text, w - 40, size, 0, .5)
 
     def _card(self, n, t):
         x, y, w, h = self.CARD
@@ -359,6 +363,21 @@ class Vocabulary(Lesson):
             yy = lines(d, x + 16, y + 38 + len(rows) * tall, w - 32, lessons.romaji(sentence), font(24, "New York"), 0, 2)
             d.line((x + 16, yy + 4, x + w - 17, yy + 4), 0)
             paragraph(d, x + 16, yy + 9, that, w - 32, y + h - yy - 12, (36, 24), 0)
+
+
+
+class SayIt(Vocabulary):
+    """The same cards the other way around: a picture and the English, and you say it in Japanese."""
+    name, title = "sayit", "Say It in Japanese"
+    loading = "Shuffling them again\u2026", art.bigger(icons.SAY_IT)
+    first = len(lessons.WORDS) // 2                         # so the two don't ask the same words one after the other
+
+    def _front(self, f, n, w, h):
+        pic, _, _, means, *_ = self.cards[n]
+        p = picture(pic, 260, 192)
+        art.stamp(f, p, w // 2 - p[0].shape[1] // 2, 108 - p[0].shape[0] // 2)
+        with pen(f) as d:
+            large(d, w // 2, 216, means, w - 40, (72, 48, 36), 0, .5)
 
 
 # -- phrases ------------------------------------------------------------------------

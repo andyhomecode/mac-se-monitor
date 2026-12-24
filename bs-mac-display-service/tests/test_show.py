@@ -394,7 +394,7 @@ class Scenes(WithFolder):
         for c in getkanji.letters():                        # every letter in the lessons is in the font
             if c.strip():
                 self.assertFalse(np.array_equal(kanji.large(c, 40), nothing), c)
-        for name in ("numbers", "hiragana", "vocabulary", "phrases"):
+        for name in ("numbers", "hiragana", "vocabulary", "sayit", "phrases"):
             s = show.SCENES[name](sample=True)
             with mock.patch("scenes.genki.words", wraps=genki.words) as said, mock.patch("scenes.genki.japanese", wraps=genki.japanese) as wrote:
                 for n in range(s.many):
@@ -406,6 +406,14 @@ class Scenes(WithFolder):
             self.assertTrue(wrote.called)
         for text in [v[3] for v in lessons.KANA.values()] + [p[4] for p in lessons.PHRASES] + [note for _, note in lessons.NUMBERS if note]:
             self.assertFalse(kanji.needed(text), text)
+
+    def test_cards_both_ways_around(self):
+        a, b = (show.SCENES[name](sample=True) for name in ("vocabulary", "sayit"))
+        self.assertFalse(np.array_equal(a._side(0, False), b._side(0, False)))
+        self.assertTrue(np.array_equal(a._side(0, True), b._side(0, True)))    # the same answer
+        with mock.patch("scenes.genki.japanese") as wrote:                     # it doesn't give it away
+            b._side(1, False)
+            wrote.assert_not_called()
 
     def test_keys_where_theres_nothing_to_pick(self):
         s = show.Show(["moon", "toasters"], sample=True)

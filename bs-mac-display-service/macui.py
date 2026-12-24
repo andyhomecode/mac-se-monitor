@@ -29,7 +29,7 @@ FOLDERS = {
     "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
              ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
-              ("phrases", icons.PHRASES, "Phrases")]}
+              ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
 COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name != "Genki"])
 COLUMNS[1].append(("Genki", art.original("folder"), "Genki"))                    # the third is full
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
