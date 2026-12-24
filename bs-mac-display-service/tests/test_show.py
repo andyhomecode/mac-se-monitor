@@ -268,6 +268,51 @@ class Choices(WithFolder):
         s._switch(1, s._ready("ransom"))
         self.assertEqual(s.names[s._next(1)[0]], "toasters")
 
+    def _critical(self):
+        from scenes import alert
+        return [(b[1], b[3]) for b in alert.critical()]
+
+    def test_what_is_critical(self):
+        now = int(time.time())
+        quake = lambda mag, tsunami=False, ago=600, lat=36, lon=141: dict(magnitude=mag, place="Honshu", time=now - ago, lat=lat, lon=lon, depth_mi=9, tsunami=tsunami)
+        for quakes, many in (([quake(5.1)], 0), ([quake(5.6)], 1), ([quake(4.8, True)], 1), ([quake(7, ago=8 * 3600)], 0)):
+            self.put("tokyo_quakes", dict(quakes=quakes))
+            self.assertEqual(len(self._critical()), many, quakes)
+        for quakes, many in (([quake(6)], 0), ([quake(6.6)], 1), ([quake(8, lat=-31, lon=58)], 0)):
+            self.put("quakes", dict(quakes=quakes))
+            self.assertEqual(len(self._critical()), many, quakes)
+        self.put("tokyo_quakes", dict(quakes=[quake(7.1)]))
+        self.put("quakes", dict(quakes=[dict(quake(7), time=now - 600)]))
+        self.assertEqual(self._critical(), [("Earthquake in Japan", "USGS")])       # the same one, in both
+        self.put("tokyo_quakes", dict(quakes=[])); self.put("quakes", dict(quakes=[]))
+        city = lambda head, **more: dict(dict(headline=head, words="Stay away.", severity="Extreme", urgency="Immediate", category="Safety", serious=True, sent=now), **more)
+        self.put("city_alerts", dict(alerts=[city("Mass Transit Disruption", category="Transport"), city("Flood Advisory", severity="Moderate"), city("Subway Service Restored"),
+                                             city("Building Collapse")]))
+        self.assertEqual(self._critical(), [("Building Collapse", "Notify NYC")])
+        self.put("city_alerts", dict(alerts=[]))
+        self.put("message", dict(latest=None, urgent=dict(title="", text="Call home", sent=now, until=now + 60)))
+        self.assertEqual(self._critical(), [("Urgent Message", "ntfy")])
+        self.put("message", dict(latest=dict(title="", text="Lunch", sent=now, until=now + 60), urgent=None))
+        self.assertEqual(self._critical(), [])
+
+    def test_a_critical_alert_pops_up_over_a_locked_scene_once(self):
+        from scenes import alert
+        self.put("moon")
+        with mock.patch.object(show, "LOOK", 0), mock.patch.object(alert, "POPUP", 3):
+            s = show.Show(["toasters", "moon", "alert"], skip=True)
+            self.assertTrue(wait(s, lambda: not s.change))
+            s.lock()
+            now = int(time.time())
+            self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
+            s.start, i = time.time() - 5, s.i
+            self.assertTrue(wait(s, lambda: s.change and s.told))
+            self.assertTrue(wait(s, lambda: not s.change))
+            self.assertEqual((s.scene.name, bool(s.locked)), ("toasters", True))
+            self.assertGreater(time.time() - s.start, 4.5)                             # it picks up where it was
+            for _ in range(60):
+                s.tick(); time.sleep(.002)
+            self.assertIsNone(s.change)                      # and it doesn't come back
+
     def test_a_mild_warning_waits_its_turn(self):
         self.put("moon")
         d = samples.ALL["weather_alerts"]()

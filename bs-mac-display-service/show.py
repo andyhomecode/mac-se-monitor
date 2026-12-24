@@ -14,7 +14,7 @@ import feeds
 import macui
 import transitions
 from screen import W, H
-from scenes.alert import Alert
+from scenes.alert import Alert, Popup, critical
 from scenes.arithmetic import Arithmetic
 from scenes.asteroids import Asteroids
 from scenes.atc import ATC
@@ -73,6 +73,7 @@ SECONDS = {"moon": 8, "radar": 29, "plane": 11,
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 LOCK = 3600                                                 # seconds a lock lasts
+LOOK = 4                                                    # seconds between looks for something critical
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 
@@ -82,6 +83,7 @@ class Show:
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
+        self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.k, self.scene = self._find(-1, 1) or (0, None)
@@ -180,6 +182,27 @@ class Show:
         self.made.pop(name, None)
         return self._find(k - 1, 1)
 
+    def _interrupt(self):
+        """If something critical has come up, put a box about it over this scene, even a locked or paused one."""
+        if self.sample or "alert" not in self.names:
+            return
+        if self.looking and self.looking.done():
+            try:
+                found = self.looking.result()
+            except Exception:                               # a strange answer mustn't stop the show
+                print("alert: can't look for critical ones", flush=True)
+                traceback.print_exc()
+                found = []
+            self.looking = None
+            found = [b for b in found if b[0] not in self.told]
+            if found and not self.steps:
+                self.told.add(found[0][0])                  # one at a time. The next look finds the next one
+                self.back = time.time(), self.start
+                self.change = Popup(found[0]).over(self.shown)
+        elif not self.looking and time.time() - self.looked > LOOK:
+            self.looked = time.time()
+            self.looking = self.lookout.submit(critical, frozenset(self.told))
+
     # -- keys -------------------------------------------------------------------
 
     def _ask(self, what, *args):
@@ -245,6 +268,8 @@ class Show:
     def _tick(self):
         if self.locked and time.time() > self.locked:
             self.lock()
+        if not self.change:
+            self._interrupt()
         left = getattr(self.scene, "seconds", SECONDS[self.scene.name]) - (time.time() - self.start)
         if not self.change and not self.paused and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
             self._ask(*(self._stay, self.k) if self.locked else (self._next, self.k))

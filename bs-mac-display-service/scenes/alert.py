@@ -2,7 +2,9 @@
 For bad weather, the city's emergencies, airplanes in trouble nearby, and storms on the sun big enough to see from here.
 If there's nothing of the kind, it stays away. The boxes all pop up at once, and the arrow clicks through them.
 
-Weather alerts that aren't serious, such as a flood watch, only show when it's this scene's turn."""
+There are three sorts. A critical one pops up over whatever's on, right away, even if that's locked: see Popup, and show.py.
+A serious one, such as a flood advisory, makes this scene the next one. The rest, such as a flood watch, wait for its turn.
+The rules come from andysbullshitdisplay, where these same things interrupt."""
 import datetime as dt
 import re
 import time
@@ -15,25 +17,29 @@ import icons
 import macui
 import transitions
 import wx
-from paint import black, fill, lines, pattern, pen, plain, shape, words
+from paint import ago, black, fill, lines, pattern, pen, plain, shape, words
 from places import compass
 from screen import H, W, font
 
 FPS, EACH, MOST, MENU = 15, 13, 4, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
-NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|ended|cancel", re.I)       # sent as emergencies all the same
+NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 
+POPUP = 22                                                  # seconds a critical alert stays up
 CENTER = 4, 24, 118, 312
 BOX_W, BOX_H, STEP = 358, 288, 7                            # an alert box, and how far each one is from the last
 SHOW_H = 86                                                 # how tall the moving picture is
-KINDS = (("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
+JAPAN = 24, 46, 122, 149                                    # south, north, west, east
+# Magnitudes: worth a mention, and critical, within 300 km of Tokyo and then anywhere in Japan
+QUAKES = (("tokyo_quakes", 4.5, 5.5), ("quakes", 6.5, 6.5))
+KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
 BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North")
 LEVELS = dict(Minor=1, Moderate=2, Severe=4, Extreme=5)
-SOURCES = (("National Weather Service", "Weather", icons.WEATHER), ("Notify NYC", "City Hall", art.as_icon(art.cairo("E"))),
-           ("Air Traffic", "Airplanes", art.JET), ("Space Weather", "The Sun", icons.AURORA))
+SOURCES = (("ntfy", "Messages", art.as_icon(art.cairo("S"))), ("National Weather Service", "Weather", icons.WEATHER), ("Notify NYC", "City Hall", art.as_icon(art.cairo("E"))),
+           ("USGS", "Japan", icons.QUAKE), ("Air Traffic", "Airplanes", art.JET), ("Space Weather", "The Sun", icons.AURORA))
 
 
 def tidy(text):
@@ -48,23 +54,43 @@ def tidy(text):
 
 
 def bulletins(sample=False):
-    """[(id, headline, words, from whom, is it serious?, more: level 1 to 5, sent, until)], the worst first."""
-    out = []
+    """[(id, headline, words, from whom, is it serious?, more)], the worst first.
+
+    more: level, 1 to 5; critical, if it can't wait; and perhaps sent, until and kind, which picks the picture."""
+    out, now = [], time.time()
+    m = (feeds.maybe("message", sample) or {}).get("urgent")
+    if m and now < m["until"]:
+        out.append((f"message{m['sent']}", m["title"] or "Urgent Message", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
+                    dict(level=5, critical=True, kind="message")))
+    seen = set()
+    for feed, enough, major in QUAKES:
+        for q in (feeds.maybe(feed, sample) or {}).get("quakes", ()):
+            south, north, west, east = JAPAN
+            name = f"quake{round(q['time'] / 900)}{q['lat']:.0f}"                         # its magnitude gets revised, and so does its time, a little
+            here = south < q["lat"] < north and west < q["lon"] < east
+            if now - q["time"] > 86400 or name in seen or not here or q["magnitude"] < enough and not q["tsunami"]:
+                continue
+            seen.add(name)
+            big = bool(q["magnitude"] >= major or q["tsunami"])
+            miles_ = f", {q['miles']} miles from Tokyo" if q.get("miles") else ""
+            out.append((name, "Tsunami, Japan" if q["tsunami"] else "Earthquake in Japan", f"Magnitude {q['magnitude']:.1f}, {q['place']}{miles_}. {ago(q['time'], now).capitalize()}, {q['depth_mi']} miles down."
+                        + (" There may be a tsunami." if q["tsunami"] else ""), "USGS", big, dict(level=min(max(round(q["magnitude"]) - 3, 2), 5), critical=big and now - q["time"] < 6 * 3600)))
     for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
         what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
         out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),
                     f"{what or 'An airplane'} is squawking {p['squawk']}, {p['miles']:.0f} miles {compass(p['bearing_deg'])} of here"
-                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, dict(level=5 if p["squawk"] == "7500" else 4)))
+                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, dict(level=5 if p["squawk"] == "7500" else 4, critical=True)))
     for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
         out.append((f"{a['event']}{a['until']}", a["event"], tidy(a["words"]), "National Weather Service", a["serious"],
-                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"))))
+                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), critical=a["serious"] and a.get("severity") != "Moderate")))
     for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
         if a["serious"] and not NOT_NEWS.search(a["headline"]):
-            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=4, sent=a["sent"])))
+            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"],
+                                                                                                critical=a.get("severity") != "Moderate" and a.get("category") != "Transport")))
     sun = feeds.maybe("aurora", sample)
     if sun and sun["kp"] >= 7:
-        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5))))
-    return sorted(out, key=lambda b: not b[4])[:MOST]
+        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5), critical=True)))
+    return sorted(out, key=lambda b: (not b[5].get("critical"), not b[4]))[:MOST]
 
 
 def trouble(headline):
@@ -75,7 +101,34 @@ def trouble(headline):
 def show_trouble(kind, w, h, t):
     """A moving picture of it, white on black."""
     f = black()
-    if kind == "flood":
+    if kind == "message":                                   # somebody's ringing
+        ring = t % 1.6 < .9
+        pic = art.cairo("{", 4, True)
+        x = w // 2 - pic[0].shape[1] // 2 + (round(3 * np.sin(t * 40)) if ring else 0)
+        art.stamp(f, pic, x, 8)
+        with pen(f) as d:
+            for side in (-1, 1):
+                for r in (52, 64, 76) if ring else ():
+                    a, b = (150, 210) if side < 0 else (-30, 30)
+                    d.arc((w // 2 - r, 40 - r, w // 2 + r, 40 + r), a, b, 1, 3)
+    elif kind == "quake":                                   # Tokyo sways, and the needle goes mad
+        x = 10
+        for n, c in enumerate("RTQWRTQ"):
+            ink, mask = art.cairo(c, 2)
+            for y in range(ink.shape[0]):                   # each floor a bit further than the one under it
+                off = round(4 * (1 - y / ink.shape[0]) * np.sin(t * 13 + n * 1.3))
+                row = f[56 - ink.shape[0] + y, max(x + off, 0):x + off + ink.shape[1]]
+                row[mask[y][:len(row)]] = ink[y][:len(row)][mask[y][:len(row)]]
+            x += ink.shape[1] + 9
+        with pen(f) as d:
+            d.line((0, 57, w, 57), 1, 2)
+            q = np.arange(0, w - 30)
+            age = (w - 30 - q) / 60
+            loud = 11 * np.exp(-((t - age) % 6) * .55) * (t - age > 0)
+            d.line([(int(a), 73 + b) for a, b in zip(q, loud * np.sin((t - age) * 41) * np.sin((t - age) * 17))], 1, 1)
+            y = 73 + 11 * np.exp(-(t % 6) * .55) * np.sin(t * 41) * np.sin(t * 17)
+            d.polygon([(w - 31, y), (w - 12, y - 5), (w - 12, y + 5)], 1)
+    elif kind == "flood":
         level = h - 26 - 9 * min(t / 6, 1) + 1.5 * np.sin(t * 2)
         wx._falling(f, 60, 0, 2, t, False); wx._falling(f, 180, 4, 2, t + .3, False); wx._falling(f, 300, 0, 2, t + .6, False)
         with pen(f) as d:
@@ -170,7 +223,7 @@ def show_trouble(kind, w, h, t):
 
 class Alert:
     name, fps, seconds = "alert", FPS, 26
-    uses = "squawks", "weather_alerts", "city_alerts", "aurora"
+    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes"
     any_of = uses                                           # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
     box, title = CENTER, "Alarm Center"
@@ -181,7 +234,7 @@ class Alert:
             raise feeds.Nothing
         self.urgent = {b[0] for b in found if b[4]}         # the show brings these on right away, once
         self.now = time.time()
-        self.kinds = [trouble(b[1]) for b in found]
+        self.kinds = [b[5].get("kind") or trouble(b[1]) for b in found]
         self.desks = [self._center(k) for k in range(len(found) + 1)]
         self.boxes = [self._box(b, k, len(found)) for k, b in enumerate(found)]
         self.opening = POP * len(found) + 6
@@ -198,15 +251,14 @@ class Alert:
         x, y, w, h = CENTER
         waiting = [b[3] for b in self.found[read:]]
         for k, (who, name, pic) in enumerate(SOURCES):
-            yy, n = y + 26 + k * 70, waiting.count(who)
+            yy, n = y + 22 + k * 48, waiting.count(who)
             art.stamp(f, pic, x + 10, yy)
             with pen(f) as d:
                 if n:                                       # a flag with how many
                     d.rounded_rectangle((x + 54, yy + 6, x + 106, yy + 26), 6, 0); words(d, x + 80, yy + 9, f"{n} new", font(12), 1, .5)
                 else:
                     d.line((x + 66, yy + 16, x + 72, yy + 23, x + 86, yy + 7), 0, 3)
-                words(d, x + 10, yy + 38, name, font(12), 0)
-                words(d, x + 10, yy + 51, "needs you" if n else "all quiet", font(9, "Geneva"), 0)
+                words(d, x + 10, yy + 32, name, font(9, "Geneva", "bold"), 0)
         return f
 
     def _place(self, k):
@@ -298,3 +350,36 @@ class Alert:
             ok = self.boxes[k][2]
             art.stamp(f, art.POINTER, *macui.glide((W // 2, H - 22), (ok[0] + 34, ok[1] + 8), (34 - last) / 20))
         return f
+
+
+class Popup(Alert):
+    """One critical alert, over whatever's on."""
+
+    def __init__(self, bulletin):
+        self.found, self.now = [bulletin], time.time()
+        self.kinds = [bulletin[5].get("kind") or trouble(bulletin[1])]
+        self.boxes = [self._box(bulletin, 0, 1)]
+
+    def _place(self, k):
+        return (W - BOX_W) // 2, (H - BOX_H) // 2, BOX_W, BOX_H
+
+    def over(self, was):
+        """Every frame, at transitions.FPS: the screen blinks, the box opens, and in the end the arrow clicks OK."""
+        rate = transitions.FPS
+        x, y, w, h = self._place(0)
+        for n in range(24):
+            yield ~was if n // 6 % 2 == 0 else was          # twice, slowly: this wakes a dark room up
+        yield from transitions.zoom(was, (W // 2 - 20, H // 2 - 15, 40, 30), (x, y, w, h))
+        long, ok = rate * POPUP, self.boxes[0][2]
+        for n in range(long):
+            f, last = was.copy(), long - n
+            f[y + 4:y + h + 3, x + 4:x + w + 3] = False      # a shadow, and an edge for when it's over white
+            self._draw(f, 0, n / rate, last < 12)
+            if last < 60:
+                art.stamp(f, art.POINTER, *macui.glide((W // 2 - 60, H - 8), (ok[0] + 34, ok[1] + 8), (60 - last) / 36))
+            yield f
+
+
+def critical(told=()):
+    """The critical ones nobody has seen yet, the worst first."""
+    return [b for b in bulletins() if b[5].get("critical") and b[0] not in told]

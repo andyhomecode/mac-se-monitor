@@ -43,7 +43,7 @@ class Quakes(Feed):
 class TokyoQuakes(Feed):
     """The last few, however long ago. A display can decide which are news."""
     name, title, source = "tokyo_quakes", "Earthquakes near Tokyo", "USGS"
-    every, keep = 300, 3 * 3600
+    every, keep = 120, 3 * 3600
 
     def fetch(self, store, when=None):
         return dict(quakes=quakes(net.get_json(TOKYO_QUAKES), KITA))

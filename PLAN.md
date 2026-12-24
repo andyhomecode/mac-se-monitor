@@ -95,8 +95,10 @@ folders on the desktop:
 
 Left out: the other project's retirement countdown and the one to a video game.
 
-**Alerts interrupt.** Milder weather warnings only show in turn. A serious weather or city alert, an airplane squawking an emergency nearby, or a big magnetic storm
-comes on after the current scene, once. Then the show picks up where it was. The city marks nearly everything "extreme", traffic jams
+**Alerts interrupt.** A critical one pops up in a box over whatever's on, within seconds, even if that's locked, once each: an urgent
+ntfy message, an earthquake of 5.5 near Tokyo or 6.5 anywhere in Japan, a tsunami, a severe weather warning, a real emergency from the city,
+an airplane squawking one nearby, or a big magnetic storm. A serious one, such as a flood advisory, comes on after the current scene.
+Milder weather warnings only show in turn. The city marks nearly everything "extreme", traffic jams
 and restored trains included, so `scenes/alert.py` leaves those out.
 
 In this order:
