@@ -174,7 +174,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **A hundred years ago comes spinning in** like a newspaper in a movie. The Library of Congress knows where each word is on the page, so
   the largest headlines can be cut out. Ones with words that were ordinary then, and are slurs now, are left in the archive.
 - **The inspector is a detective,** with rain and a street lamp, and ends with the city's own report: the grade card on the left, as on the real one, and what was
-  wrong on the right, pests first. Only his voice is made up. Names, dates, points and grades are the city's. New York gives an A, B or C, never an F, and when it
+  wrong on the right, pests first. Only his voice is made up: his lines are in `scenes/noir.py`, and take turns. Names, dates, points and grades are the city's. New York gives an A, B or C, never an F, and when it
   hasn't given one the card says Grade Pending. These are real places, so the report's short words never say more than the city's code does.
 - **The museum has four rooms:** the Louvre with the Winged Victory, the Accademia with David, a white one with a mobile that turns, and one
   with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.

@@ -17,7 +17,7 @@ import macui
 import samples
 import show
 import transitions
-from scenes import inspections, matchup
+from scenes import inspections, matchup, noir
 from scenes.rooms import ROOMS
 from screen import H, W, font
 
@@ -309,6 +309,19 @@ class Scenes(WithFolder):
             s._card(s._desk(), d["cases"][0])
             self.assertIn("Pending", [str(c.args[3]) for c in said.call_args_list])
             letter.assert_not_called()
+
+    def test_the_detectives_lines(self):
+        s = show.SCENES["inspections"](sample=True)
+        told = [x for many in (*noir.SAID.values(), *noir.CLEAN, *noir.ENDS.values(), noir.REST, noir.UNSAID) for x in many]
+        self.assertEqual(len(told), len(set(told)))
+        for text in told:                                   # large, and typed out with time to read it
+            self.assertLessEqual(s._tall(text, 36), 206, text)
+            self.assertLess(len(text) / 26, 2.6, text)
+        for text in noir.STARTS:
+            self.assertLessEqual(font(24, "New York").getlength(text.format(day="Wednesday")), 308, text)
+        mice = dict(s.cases[0], violations=[dict(code="04L", critical=True, words="")])
+        s.cases = [mice] * len(noir.SAID["04L"])
+        self.assertEqual(len({clues[0][0] for _, clues, _ in s._script()}), len(s.cases))     # nobody hears the same one twice
 
     def test_what_the_inspector_found(self):
         v = lambda code, critical: dict(code=code, critical=critical, words="")

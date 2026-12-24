@@ -1,4 +1,5 @@
 """Restaurant inspections on the Lower East Side, as a detective tells them, and then the city's own report. The voice is ours. The names, dates, points and grades are the city's, and nothing's added to them."""
+import collections
 import datetime as dt
 
 import numpy as np
@@ -8,24 +9,12 @@ import art
 import feeds
 import icons
 from paint import black, fill, large, lines, paragraph, pattern, pen, shape, words
+from scenes.noir import CLEAN, ENDS, REST, SAID, STARTS, UNSAID
 from screen import H, W, font
 
-FPS, STREET, CLUE, VERDICT = 15, 4.4, 4.4, 8               # seconds outside, for each thing found, and for the report
+FPS, STREET, CLUE, END, VERDICT = 15, 4.4, 4.2, 3.4, 7    # seconds outside, for each thing found, for his last word, and for the report
 CLUES, VISIT = 2, 3                                         # things found in each place, and places
-EACH = STREET + CLUE * CLUES + VERDICT
-SAID = {                                                    # by the city's code for what was wrong
-    "02B": "The hot food wasn\u2019t hot.", "02C": "Somebody forgot to warm things up again.", "02G": "The cold food was warming up to me.", "02H": "Things hadn\u2019t cooled off the way they should.",
-    "04A": "Nobody in charge had the papers.", "04H": "The food had fallen in with bad company.", "04J": "I asked for a thermometer. Nobody knew a thing.", "04K": "A rat. There\u2019s always a rat.",
-    "04L": "Mice. They weren\u2019t talking.", "04M": "Roaches. They\u2019d seen it all.", "04N": "Flies. They buzzed when I came in.", "04O": "An animal. It wasn\u2019t on the menu.",
-    "05D": "There was nowhere to wash my hands of it.", "06C": "The goods were lying out in the open.", "06D": "The counter wouldn\u2019t come clean.", "06E": "The ladle was left out to take the rap.",
-    "06F": "There was a rag. It didn\u2019t belong there.", "08A": "The place was too easy to get into, if you were small.", "08B": "The garbage had a lid. Somebody lost it.", "08C": "There was poison. It had no label.",
-    "09B": "Something was thawing. Not the usual way.", "10B": "Somewhere, plumbing was up to something.", "10E": "The icebox had no thermometer.", "10F": "The walls had stories. They hadn\u2019t been wiped off.",
-    "10G": "The dishes had a past.", "10H": "The straws had been around.", "09E": "No sign said wash your hands.",
-    "02A": "It wasn\u2019t cooked. Not all the way.", "02F": "It came raw. Nobody warned me.", "02I": "Things hadn\u2019t cooled off the way they should.", "03A": "Nobody could say where the goods came from.",
-    "03C": "A bad egg. Every town\u2019s got one.", "04C": "Bare hands. They left prints on everything.", "04D": "Somebody\u2019s hands weren\u2019t clean.", "05A": "Something was wrong down in the pipes.",
-    "05C": "The equipment had seen better days.", "05E": "I asked for the washroom. There wasn\u2019t one.", "05F": "They needed a bigger icebox.", "06A": "The help could have used a hairnet.",
-    "06B": "Somebody\u2019d had a bite, or a smoke, on the job.", "09A": "The cans had taken a beating.", "09C": "The counter had been around the block.", "10A": "The washroom told its own story.",
-    "10C": "It was dark. Too dark.", "10D": "The air just hung there.", "20-04": "A poster was missing. I noticed.", "20-06": "They weren\u2019t showing their grade.", "28-06": "Nobody had called the exterminator."}
+EACH = STREET + CLUE * CLUES + END + VERDICT
 MOST = 3                                                    # things wrong that fit next to the card
 
 PESTS = "04K", "04L", "04M", "04N"                          # what everybody wants to know first
@@ -66,6 +55,7 @@ class Inspections:
         r = np.random.default_rng(1941)
         self.rain = np.stack([r.uniform(0, W + 120, 90), r.uniform(0, H, 90), r.uniform(420, 640, 90)], 1)
         self.streets = {}
+        self.script = self._script()
 
     def begin(self):
         Inspections.first = (Inspections.first + VISIT) % len(self.cases)
@@ -239,29 +229,44 @@ class Inspections:
         self._report(f, c, t)
         return f
 
+    def _script(self, today=None):
+        """What he says at each place: how it starts, a line for each clue with its small print, and how it ends. Lines take turns, and start from another one each day."""
+        turn = collections.Counter()
+        day = (today or dt.date.today()).toordinal()
+
+        def one(kind, lines):
+            turn[kind] += 1
+            return lines[(day + turn[kind]) % len(lines)]
+        out = []
+        for c in self.cases:
+            many = len(c["violations"])
+            clues = [(one(v["code"], SAID[v["code"]]), f"{k + 1} of {many} violations" if many > 1 else "")
+                     for k, v in enumerate([v for v in ordered(c) if v["code"] in SAID][:CLUES])]
+            if not many:
+                clues = [(x, "") for x in one("clean", CLEAN)]
+            elif len(clues) < CLUES:
+                clues += [(one("rest", REST) if clues else UNSAID[k], "") for k in range(CLUES - len(clues))]
+            how = "X" if c["closed"] else c["grade"] or "-"
+            out.append((one("start", STARTS).format(day=f"{dt.date.fromisoformat(c['date']):%A}"), clues, one(how, ENDS[how])))
+        return out
+
     def _draw(self, n, t):
         c = self.cases[n]
-        found = [v for v in ordered(c) if v["code"] in SAID][:CLUES]
+        start, clues, end = self.script[n]
         if t < STREET:
             f = self._street(n).copy()
             self._raining(f, t)
             if int(t * 3) in (2, 5):                        # the sign's got a loose wire
                 f[33:142, 19:302] = False
-            day = dt.date.fromisoformat(c["date"])
             with pen(f) as d:
                 d.rectangle((0, 312, 324, H), 0)
-                words(d, 14, 314, f"It was a {day:%A}." if t < 2.2 else c["address"], font(24, "New York"))
+                words(d, 14, 314, start if t < 2.2 else c["address"], font(24, "New York"))
             return f
         t -= STREET
-        k = int(t // CLUE)
-        if k < CLUES:
-            if k < len(found):
-                more = len(c["violations"])
-                return self._talk(SAID[found[k]["code"]], t - k * CLUE, f"{k + 1} of {more} violations" if more > 1 else "")
-            if not c["violations"]:
-                return self._talk(("I looked everywhere.", "I found nothing. Nothing at all.")[k], t - k * CLUE)
-            return self._talk("That was all I had on them." if k and found else "It\u2019s all in the report.", t - k * CLUE)
-        return self._verdict(c, t - CLUES * CLUE)
+        if t < CLUE * CLUES:
+            return self._talk(clues[int(t // CLUE)][0], t % CLUE, clues[int(t // CLUE)][1])
+        t -= CLUE * CLUES
+        return self._talk(end, t) if t < END else self._verdict(c, t - END)
 
     def frame(self, i):
         long = round(FPS * EACH)
