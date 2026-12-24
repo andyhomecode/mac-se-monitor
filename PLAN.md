@@ -245,6 +245,34 @@ Each step uses only things already proven by the one before.
 - Moving images around against burn-in
 - More scenes and data sources (see Server structure), and a live test of the plane feed
 
+### The Apocalypse Early Warning System
+
+Asked for on 2026-12-24, and not started. Kyle McDonald's <https://ews.kylemcdonald.net/> counts the business jets in the air, in case the people who
+own them know something. It compares that with what's usual for the hour and the season.
+
+- **The scale: 5 is the worst, and 1 is calm.** It isn't like DEFCON. Level 5 is set so that only the most unusual day of the past year reached it. On
+  December 24 it was at 1: 578 jets, 82 fewer than expected.
+- **The scene:** the level, huge, and the trend line under it: jets in the air against jets expected. One line in words, such as "82 fewer than usual".
+  WarGames or Mission Control, large enough for 8 feet.
+- **A map,** if it isn't too crowded: how many jets are over each place, as a density in MacPaint patterns, not 400 dots.
+- **When it interrupts:** Andy said "2 or 1", thinking 1 was the worst. The same thing on the real scale is **4 or 5: to be confirmed**. The site itself
+  only alerts at 5. It was wrong on December 18, at 335 extra jets: that was holiday travel. So the box should say what the jets are doing, and not that it's the end.
+- **Where from:** `rss.xml` only has an entry when it gets to 5, so it can't say what the level is now. The page reads a `dashboard.json`
+  (its address is in the page's code) with `current` (`emergencyLevel`, `concurrentCount`, `baselineMean`, `divergence`), the trend, and each jet's
+  place. It's 670 KB and new every half hour, so ask no more often than that. It's undocumented and one person's work: ask him if it's all right, and credit him.
+  A reading older than an hour is stale, and mustn't set off anything.
+
+### Alerts that say how long they last
+
+Asked for on 2026-12-24, and not started. A critical alert comes back every 2 minutes for an hour (`NAG_FOR` in `show.py`), whatever it is. Each should
+have its own time:
+
+- **Until its source says it's over,** where there is one: weather warnings have an end, and the jets go back to a lower level.
+- **Otherwise by its kind:** say 15 minutes for an earthquake, and for an airplane squawking until it lands or stops.
+- **An ntfy message can say it itself,** with a tag such as `30m` or `2h`. Without one, an hour, as now.
+- Feeds give an `until` time, the scene passes it on, and `Show._due()` goes by that. The box can say it too: "until 6:00 PM".
+- Restarting the display shouldn't start the time over, as it does now: count from when the alert began.
+
 ### Ships in the harbor
 
 The harbor only has ferries. Cargo ships, tugs and liners say where they are by radio (AIS), and the free service that passed that on,
