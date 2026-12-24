@@ -37,7 +37,7 @@ STREAMS = 8                                                 # most watchers at o
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
 body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center}
-img{width:min(96vw,1024px);aspect-ratio:512/342;image-rendering:pixelated;background:#000}
+img{width:min(96vw,1024px,max(320px,(100vh - 9em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
 div{text-align:center}button,select{margin:.2em 0;font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}
 [aria-pressed=true]{background:#000;color:#fff;border-color:#fff}</style>
 <img src="/stream" alt="What the Mac SE is showing"><div>
