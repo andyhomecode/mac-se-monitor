@@ -5,7 +5,7 @@
 #
 # bs-data-service:         fetches everything, on http://<this machine>:8342
 # bs-mac-display-service:  draws the show from that, on http://<this machine>:8343
-name: mac-se
+name: bs-displays
 
 x-common: &common
   restart: unless-stopped

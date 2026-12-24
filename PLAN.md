@@ -278,7 +278,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
   opens the keypad's settings, which leaves holding the knob free for going back.
 - **Two services, data and display** (2026-12-23), sharing a folder, instead of background threads in one program.
 - **Docker on the thinkcentre** (2026-12-24), one container each. The shared folder is a volume the display can only read.
-- **Names: `bs-data-service` and `bs-mac-display-service`** (2026-12-24), for folders and containers alike. They were `data-service` and `server`.
+- **Names: `bs-data-service` and `bs-mac-display-service`** (2026-12-24), for folders and containers alike, in the Compose project `bs-displays`. They were `data-service` and `server`.
 - **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.
