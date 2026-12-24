@@ -3,13 +3,13 @@ impl/
 *.gprj.user.bak
 
 # Server
-server/cache/
-data-service/shared/
+bs-mac-display-service/cache/
+bs-data-service/shared/
 settings.env
 .env
-server/out/
-server/data/fonts.npz
-server/data/icons.npz
+bs-mac-display-service/out/
+bs-mac-display-service/data/fonts.npz
+bs-mac-display-service/data/icons.npz
 __pycache__/
 
 # Screenshots of other people's icons

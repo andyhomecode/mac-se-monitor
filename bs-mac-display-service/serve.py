@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The display service: runs the show without a screen, and hands out the picture. It never uses the internet.
 
-  python3 server/serve.py        run it, on http://localhost:8343
+  python3 bs-mac-display-service/serve.py        run it, on http://localhost:8343
 
   GET  /                the show, in a web page
   GET  /screen.png      the picture right now

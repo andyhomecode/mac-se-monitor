@@ -19,8 +19,8 @@ running on the thinkcentre.
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Data service | `data-service/` runs in Docker on the thinkcentre: 10 feeds, as files and over HTTP, with a status page |
-| Display service | `server/` runs there too: picks and draws the scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 10 feeds, as files and over HTTP, with a status page |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws the scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -36,7 +36,7 @@ Nothing here needs hardware.
       a plain cut, and the only one the core needs; a number it doesn't know should also be a cut.
 - [ ] **3. FPGA core, in simulation.** SPI receiver, two buffers, swap at vertical sync,
       ready signal.
-      *Done when:* frames from `server/` sent into the simulated SPI pins come out of the video pin
+      *Done when:* frames from `bs-mac-display-service/` sent into the simulated SPI pins come out of the video pin
       pixel for pixel, sync timing matches the current design, a swap never tears, and a
       cut-off frame leaves the old picture up.
 - [x] **4. Nano project.** `fpga/`: the Happy Mac alone, with new pins, clock and memory. Builds in 15 s, meets
@@ -79,7 +79,7 @@ planes. Anything about looks (dithering, fonts, layout, wording) stays in the sc
 - **The clip maker** draws clips ahead of time, so the next one is ready when it's needed.
 
 This server gets its own copy of every feed and shares no code with the other project. The other display may read this data service
-instead of fetching for itself: [how that would work](data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
+instead of fetching for itself: [how that would work](bs-data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
 (MTA buses need one) go in `settings.env`, ignored by git.
 
 **About 10 new scenes, not 40.** Most sources share a layout:
@@ -100,7 +100,7 @@ In this order:
       Checked against the old code on the same recorded replies: every scene came out pixel for pixel the same.
       *Done when:* the preview runs with the network unplugged, on the last good data.
 - [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes. Started: scenes name the
-      feeds they use and need, and `server/show.py` goes round in order, skipping any with nothing to say, for the preview and the
+      feeds they use and need, and `bs-mac-display-service/show.py` goes round in order, skipping any with nothing to say, for the preview and the
       display alike. Still to come: length and icon in the scene, weights, alerts, night hours.
       *Done when:* adding a scene means adding one file.
 - [ ] **S3. Move the rest of the 12 scenes over.** *Done when:* they look the same as before.
@@ -224,7 +224,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Real grays.** Light a pixel for part of its time slot, so it glows dimmer: no flicker, no dither. An SE
   never could. Unknown: whether its video circuit is fast enough. A scope experiment.
 - **Transitions at 60 fps** (we want these: first after the core works; the look is settled in
-  `server/transitions.py`: window zooms, plus HyperCard effects for full-screen scenes, no fades), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
+  `bs-mac-display-service/transitions.py`: window zooms, plus HyperCard effects for full-screen scenes, no fades), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
   [Decker](https://beyondloom.com/decker/transitions.html#gallery), a modern take on HyperCard. Each of its
   transitions is a small function of the old picture, the new one, and how far along it is (0 to 1). For us they fall into two kinds:
   - *Choose, per pixel, old or new:* wipes, boxes, blinds, slits, dissolve, melt, circle, clock, star, heart. The
@@ -278,6 +278,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
   opens the keypad's settings, which leaves holding the knob free for going back.
 - **Two services, data and display** (2026-12-23), sharing a folder, instead of background threads in one program.
 - **Docker on the thinkcentre** (2026-12-24), one container each. The shared folder is a volume the display can only read.
+- **Names: `bs-data-service` and `bs-mac-display-service`** (2026-12-24), for folders and containers alike. They were `data-service` and `server`.
 - **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.

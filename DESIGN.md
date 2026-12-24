@@ -126,11 +126,11 @@ Long, unshielded wires ruined the HDMI signals, so:
 
 ### Look
 
-- `server/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
+- `bs-mac-display-service/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
   scroll bars, alert box, buttons, check boxes, rounded screen corners. Use them so the
   scenes match.
 - **Every scene opens from one shared desktop.** Its icon blinks and something zooms open in flickering
-  outlines. `server/transitions.py` does all of it; a scene picks a way in with one attribute:
+  outlines. `bs-mac-display-service/transitions.py` does all of it; a scene picks a way in with one attribute:
   - *Window:* it stays in its window (Gazette, Clarus, Clip Art, Untitled).
   - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon, adventure).
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
@@ -144,21 +144,21 @@ Long, unshielded wires ruined the HDMI signals, so:
 - The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
 - **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Only the moon,
-  radar, plane, newspaper, scope and chart are our own, in `server/art.py`.
+  radar, plane, newspaper, scope and chart are our own, in `bs-mac-display-service/art.py`.
   More originals to draw on, as screenshots: `reference-docs/macicons/` (MacWrite, MacPaint, MacDraw, HyperCard, Font/DA Mover,
   Disk First Aid, ResEdit and others).
-- **Fonts are the real 1984 bitmaps** (`server/getfonts.py`). Chicago for anything the Mac itself would say.
+- **Fonts are the real 1984 bitmaps** (`bs-mac-display-service/getfonts.py`). Chicago for anything the Mac itself would say.
   Otherwise New York for reading, Geneva for small print, Monaco for fixed-width (Geneva isn't), London for
   mastheads, San Francisco for ransom notes, Cairo for pictures. Whole-number sizes only.
-- **Emoji become Cairo pictures** (`server/emoji.py`): Cairo was the emoji of 1984. The thumbs, heart
+- **Emoji become Cairo pictures** (`bs-mac-display-service/emoji.py`): Cairo was the emoji of 1984. The thumbs, heart
   and crying eye are ours, drawn to match. Ones with nothing close are dropped.
 - The dogcow is the actual pixel design, `z` in Cairo. (A homemade one was tried and dropped 2026-12-22.)
 - 19th-century engravings suit the screen and the era: everyone pasted them into MacPaint
   around 1990. Take them from scans of the original books, which are out of copyright,
-  not from modern clip-art collections. They're in `server/data/cuts/`; list sources in the README.
+  not from modern clip-art collections. They're in `bs-mac-display-service/data/cuts/`; list sources in the README.
 - The moon is NASA's map of it, lit for tonight's phase. Its libration and tilt
   aren't modelled; north is up.
-- Stars are real, in their real places (`server/sky.py`): around the moon, and
+- Stars are real, in their real places (`bs-mac-display-service/sky.py`): around the moon, and
   looking north from New York behind the plane.
 
 ## Reuse
@@ -166,7 +166,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - `~/code/andysbullshitdisplay`: lots of data feeds, and a PC build (`host/`)
   that runs them. They're written for 8 characters, so we'd want the data
   underneath, not the finished text. **Decided 2026-12-22:** leave that project alone
-  and use it as inspiration; this repo has its own small feeds in `data-service/feeds/`. It may read ours instead one day.
+  and use it as inspiration; this repo has its own small feeds in `bs-data-service/feeds/`. It may read ours instead one day.
 - `~/code/led-weather`: radar fetching, and the same send-a-clip,
   play-it-locally plan.
 

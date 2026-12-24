@@ -68,7 +68,7 @@ class Strike:
 def _strikes():
     path = os.path.join(DATA, "fonts.npz")
     if not os.path.exists(path):
-        raise SystemExit("The Mac fonts aren't here yet. Get them with: python3 server/getfonts.py")
+        raise SystemExit("The Mac fonts aren't here yet. Get them with: python3 bs-mac-display-service/getfonts.py")
     out = {}
     with np.load(path) as z:
         for key in z.files:

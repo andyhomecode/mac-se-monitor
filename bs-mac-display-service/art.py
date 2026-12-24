@@ -146,7 +146,7 @@ def original(name):
     """An icon off Apple's 1984 system disk. The names are in getfonts.py."""
     path = os.path.join(DATA, "icons.npz")
     if not os.path.exists(path):
-        raise SystemExit("The Mac icons aren't here yet. Get them with: python3 server/getfonts.py")
+        raise SystemExit("The Mac icons aren't here yet. Get them with: python3 bs-mac-display-service/getfonts.py")
     with np.load(path) as z:
         return tuple(z[name])
 

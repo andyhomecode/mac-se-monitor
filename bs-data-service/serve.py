@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The data service: fetches everything the displays show, and shares it as files and over HTTP.
 
-  python3 data-service/serve.py                    run it, on http://localhost:8342
-  python3 data-service/serve.py --once             look once at everything, then stop
-  python3 data-service/serve.py --once moon plane  just these
+  python3 bs-data-service/serve.py                    run it, on http://localhost:8342
+  python3 bs-data-service/serve.py --once             look once at everything, then stop
+  python3 bs-data-service/serve.py --once moon plane  just these
 
-Docker does this for you: see compose.yaml. What it hands out is described in data-service/README.md."""
+Docker does this for you: see compose.yaml. What it hands out is described in bs-data-service/README.md."""
 import argparse
 import os
 import signal

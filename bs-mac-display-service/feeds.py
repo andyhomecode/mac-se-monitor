@@ -1,7 +1,7 @@
 """What the data service found, as the scenes like it. Nothing here uses the internet.
 
 It comes from the data service's folder or its web address, whichever $MAC_DATA says: they hold the same thing.
-The format is described in data-service/README.md. Fields we don't know are ignored, so the service can add some."""
+The format is described in bs-data-service/README.md. Fields we don't know are ignored, so the service can add some."""
 import datetime as dt
 import io
 import json

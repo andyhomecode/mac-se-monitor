@@ -26,21 +26,21 @@ One fetches the data, the other draws the show. They run in Docker on the thinkc
 
 | | Folder | Address | |
 |---|---|---|---|
-| Data service | `data-service/` | <http://thinkcentre.local:8342> | Fetches everything, and says how each source is doing. [Its format](data-service/README.md) |
-| Display service | `server/` | <http://thinkcentre.local:8343> | Draws the show from that, skipping scenes with nothing to say. Never uses the internet |
+| Data service | `bs-data-service/` | <http://thinkcentre.local:8342> | Fetches everything, and says how each source is doing. [Its format](bs-data-service/README.md) |
+| Display service | `bs-mac-display-service/` | <http://thinkcentre.local:8343> | Draws the show from that, skipping scenes with nothing to say. Never uses the internet |
 
 They share a folder (a Docker volume). The data service also hands out the same files over HTTP, for other displays.
 
 ## Seeing the scenes on a PC
 
-    python3 server/getfonts.py             # once: get the 1984 Mac fonts and icons
+    python3 bs-mac-display-service/getfonts.py             # once: get the 1984 Mac fonts and icons
     export MAC_DATA=http://thinkcentre.local:8342
-    python3 server/preview.py              # all the scenes, in a window
-    python3 server/preview.py radar        # just one
-    python3 server/preview.py --show       # one movie of the whole show, server/out/show.mp4
-    python3 server/preview.py --out        # PNG, MP4 and raw clips in server/out/
+    python3 bs-mac-display-service/preview.py              # all the scenes, in a window
+    python3 bs-mac-display-service/preview.py radar        # just one
+    python3 bs-mac-display-service/preview.py --show       # one movie of the whole show, bs-mac-display-service/out/show.mp4
+    python3 bs-mac-display-service/preview.py --out        # PNG, MP4 and raw clips in bs-mac-display-service/out/
 
-Without `MAC_DATA` it looks for a data service on the same computer: `python3 data-service/serve.py`. It can also be a folder.
+Without `MAC_DATA` it looks for a data service on the same computer: `python3 bs-data-service/serve.py`. It can also be a folder.
 
 Keys: space pauses, left/right change scene, s saves a picture, z changes size,
 l locks on the scene, r fetches again, q quits. `--sample` makes everything up, and `--when
@@ -51,15 +51,15 @@ Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`.
 The fonts are the original bitmaps, read straight out of Apple's April 1984 system disk (System 1.1):
 Chicago, New York, Geneva, Monaco, London, San Francisco, Cairo and the rest. They're
 Apple's, so they aren't in this repo; `getfonts.py` downloads the disk image from archive.org and
-unpacks them into `server/data/fonts.npz`. In a scene: `font(12)` is Chicago, `font(9, "Monaco")`,
+unpacks them into `bs-mac-display-service/data/fonts.npz`. In a scene: `font(12)` is Chicago, `font(9, "Monaco")`,
 `font(24, "New York", "bold")`, and `art.cairo("z")` is the dogcow.
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
-`server/scenes/`, and list it in `show.py`. `uses` names the feeds it reads, and `needs` the ones it can't do without. How it opens (window, dialog, loading box) is a few
-attributes, listed at the top of `server/transitions.py`. Fetching goes in `data-service/feeds/`,
-and `server/feeds.py` turns the answers into what scenes like.
+`bs-mac-display-service/scenes/`, and list it in `show.py`. `uses` names the feeds it reads, and `needs` the ones it can't do without. How it opens (window, dialog, loading box) is a few
+attributes, listed at the top of `bs-mac-display-service/transitions.py`. Fetching goes in `bs-data-service/feeds/`,
+and `bs-mac-display-service/feeds.py` turns the answers into what scenes like.
 
-Tests: `python3 -m unittest discover data-service/tests`, and the same with `server/tests`.
+Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `bs-mac-display-service/tests`.
 
 ### Where things come from
 
@@ -85,8 +85,8 @@ Tests: `python3 -m unittest discover data-service/tests`, and the same with `ser
 
 ## What's here
 
-- `data-service/`: gets the data and shares it
-- `server/`: the display service. Draws the scenes, with a preview for the PC. It will send them to the ESP32
+- `bs-data-service/`: gets the data and shares it
+- `bs-mac-display-service/`: the display service. Draws the scenes, with a preview for the PC. It will send them to the ESP32
 - `compose.yaml`: runs both
 - `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
   with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) in `~/tools/`

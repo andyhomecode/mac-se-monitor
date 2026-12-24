@@ -71,8 +71,8 @@ so restarting doesn't use up OpenSky's 400 looks a day. **That limit is per home
 
 Keys go in `settings.env` (see `settings.env.example`). List any new one in `SECRETS` in `net.py`, which keeps it out of errors and logs.
 
-    python3 data-service/serve.py --once traffic         # try one, without Docker
-    python3 -m unittest discover data-service/tests
+    python3 bs-data-service/serve.py --once traffic         # try one, without Docker
+    python3 -m unittest discover bs-data-service/tests
 
 ## For Andy's Bullshit Display
 

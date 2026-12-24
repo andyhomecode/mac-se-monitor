@@ -3,8 +3,8 @@
 #   docker compose up -d --build     start them, or update them after a git pull
 #   docker compose logs -f           see what they're up to
 #
-# data:    fetches everything, on http://<this machine>:8342
-# display: draws the show from that, on http://<this machine>:8343
+# bs-data-service:         fetches everything, on http://<this machine>:8342
+# bs-mac-display-service:  draws the show from that, on http://<this machine>:8343
 name: mac-se
 
 x-common: &common
@@ -17,9 +17,10 @@ x-common: &common
     options: {max-size: 5m, max-file: "3"}
 
 services:
-  data:
+  bs-data-service:
     <<: *common
-    build: data-service
+    container_name: bs-data-service
+    build: bs-data-service
     ports: ["8342:8342"]
     env_file:
       - path: settings.env                                  # private; see settings.env.example
@@ -28,15 +29,16 @@ services:
       TZ: America/New_York                                  # when "today in history" changes
     volumes: ["shared:/data"]
 
-  display:
+  bs-mac-display-service:
     <<: *common
-    build: server
+    container_name: bs-mac-display-service
+    build: bs-mac-display-service
     ports: ["8343:8343"]
     environment:
       TZ: America/New_York
-      MAC_DATA: /data                                       # or http://data:8342, for the same thing over the web
+      MAC_DATA: /data                                       # or http://bs-data-service:8342, for the same thing over the web
     volumes: ["shared:/data:ro"]
-    depends_on: [data]
+    depends_on: [bs-data-service]
 
 volumes:
   shared:

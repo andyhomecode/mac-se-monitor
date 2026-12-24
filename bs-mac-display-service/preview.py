@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """See the scenes on a PC, pixel for pixel, before there's any hardware.
 
-  python3 server/preview.py                 all scenes, in a window
-  python3 server/preview.py radar           just one
-  python3 server/preview.py --out           write PNG, MP4 and clip files to server/out/
-  python3 server/preview.py --show          write the whole show, changes and all, to server/out/show.mp4
-  python3 server/preview.py --sample        use made-up planes and prices, and no news
-  python3 server/preview.py radar --when 2026-11-27T12:00    an old storm (UTC)
+  python3 bs-mac-display-service/preview.py                 all scenes, in a window
+  python3 bs-mac-display-service/preview.py radar           just one
+  python3 bs-mac-display-service/preview.py --out           write PNG, MP4 and clip files to bs-mac-display-service/out/
+  python3 bs-mac-display-service/preview.py --show          write the whole show, changes and all, to bs-mac-display-service/out/show.mp4
+  python3 bs-mac-display-service/preview.py --sample        use made-up planes and prices, and no news
+  python3 bs-mac-display-service/preview.py radar --when 2026-11-27T12:00    an old storm (UTC)
 
 The data comes from the data service, on this computer unless --data or $MAC_DATA says otherwise:
 
-  python3 server/preview.py --data http://thinkcentre.local:8342
-  python3 server/preview.py --data some/folder
+  python3 bs-mac-display-service/preview.py --data http://thinkcentre.local:8342
+  python3 bs-mac-display-service/preview.py --data some/folder
 
 In the window: space pauses, left/right change scene, s saves a picture,
 z changes size, l locks on the scene, r fetches again, q quits.

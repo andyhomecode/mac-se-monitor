@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Get the original Macintosh fonts and icons, bit for bit, from Apple's April 1984 system disk (System 1.1).
 
-  python3 server/getfonts.py               download the disk image and pull out the fonts and icons
-  python3 server/getfonts.py disk.img      use an image you already have
+  python3 bs-mac-display-service/getfonts.py               download the disk image and pull out the fonts and icons
+  python3 bs-mac-display-service/getfonts.py disk.img      use an image you already have
 
-Writes fonts.npz and icons.npz in server/data/, which stay out of git: they're Apple's."""
+Writes fonts.npz and icons.npz in bs-mac-display-service/data/, which stay out of git: they're Apple's."""
 import hashlib
 import os
 import struct
