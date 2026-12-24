@@ -1,4 +1,4 @@
-"""Our teams: games to come on a stadium scoreboard, all light bulbs, and the ones being played in the arena under it."""
+"""Our teams: games to come as TV would put them up, the ones being played in an arena, and a scoreboard of light bulbs when all we know is the score."""
 import copy
 import datetime as dt
 
@@ -10,6 +10,7 @@ import icons
 from paint import black, pen, words
 from scenes.arena import Game
 from scenes.gazette import plain
+from scenes.matchup import SPORTS, Matchup
 from screen import H, W, font
 
 FPS, EACH, MOST = 15, 8, 4
@@ -34,7 +35,8 @@ class Sports:
         d = self._games(sample)
         order = dict(on=0, final=1, soon=2)
         self.games = sorted(d["games"], key=lambda g: (order[g["state"]], g["time"]))[:MOST]
-        self.stills = [None if g.get("watch") and (g["watch"]["plays"] or g["watch"]["big"]) else self._board(g) for g in self.games]
+        self.stills = [None if g.get("watch") and (g["watch"]["plays"] or g["watch"]["big"]) else
+                       Matchup(g) if g["state"] == "soon" and g["sport"] in SPORTS else self._board(g) for g in self.games]
         self.arenas = [Game(g) if s is None else None for g, s in zip(self.games, self.stills)]
         self.long = [a.frames if a else FPS * EACH for a in self.arenas]
         self.frames = sum(self.long)
@@ -91,6 +93,8 @@ class Sports:
             k += 1
         if self.arenas[k]:
             return self.arenas[k].frame(n)
+        if isinstance(self.stills[k], Matchup):
+            return self.stills[k].frame(n / FPS)
         g = self.games[k]
         f = self.stills[k].copy()
         mood = g["state"] if g["state"] != "final" else "won" if g["us"]["won"] else "lost"

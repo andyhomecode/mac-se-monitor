@@ -1,4 +1,5 @@
 """The scenes on made-up data, and the show's choices. No network; needs the fonts (getfonts.py)."""
+import datetime as dt
 import json
 import os
 import sys
@@ -16,7 +17,7 @@ import macui
 import samples
 import show
 import transitions
-from scenes import inspections
+from scenes import inspections, matchup
 from scenes.rooms import ROOMS
 from screen import H, W, font
 
@@ -155,6 +156,16 @@ class Scenes(WithFolder):
             g["watch"] = g["watch"] and dict(g["watch"], plays=[], big=[], shots=[], lines={}, chance=None)
         self.put("sports", d)
         self.assertEqual(show.SCENES["sports"]().arenas, [None] * 4)
+
+    def test_a_game_to_come(self):
+        noon = dt.datetime(2026, 12, 24, 12)
+        self.assertEqual([matchup.day(noon + dt.timedelta(n), noon) for n in (0, 1, 2)], ["Today, 12:00 PM", "Tomorrow, 12:00 PM", "Saturday, 12:00 PM"])
+        side = lambda name, home, **k: dict(code="X", name=name, home=home, **k)
+        for sport in matchup.SPORTS:
+            for home in (True, False):                      # one of them from before the data had cities
+                m = matchup.Matchup(dict(sport=sport, time=time.time(), us=side("Timberwolves", home), them=side("Diamondbacks", not home, city="Golden State")))
+                for t in (0, .3, .8, 5):
+                    self.assertEqual(m.frame(t).shape, (H, W))
 
     def test_a_simulated_game_only_comes_when_asked(self):
         s = show.Show(["sports", "pretend", "toasters"], sample=True)

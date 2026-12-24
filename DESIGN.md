@@ -159,6 +159,9 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.
+- **A game to come is TV before kickoff:** the crowd, the field, and each team sliding on from its own side with its city over its name. Visitors are on top and
+  white, home's black. Football has helmets, basketball has basketballs, and for baseball the visitors have a bat and home has a glove, since visitors bat
+  first. A helmet has the team's first letter: the real logos are the teams' own.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the web page's menu, plays one when there's none on. It never comes round by itself.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
 - **The subway is Vignelli's map of 1972:** every line at 0, 45 or 90 degrees, and side by side where they share a street. `getsubway.py` works

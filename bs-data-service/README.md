@@ -98,7 +98,7 @@ The city, reading, and the rest:
 | `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
 | `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |
 | `yen`, `bitcoin` | 5 min | The same as `sp500` |
-| `sports` | 30 min, 60 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `score`, `home`, `won`; `watch`: null or how it's going, below |
+| `sports` | 30 min, 60 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `city`, `score`, `home`, `won`; `watch`: null or how it's going, below |
 | `news` | 15 min | `headlines`, `stories`: `title`, `words`, `picture`, `shows` (what's in the picture), `credit`, `by`, `sent` |
 | `wikipedia` | 3 h | `date`, `pages`: `title`, `views`, `about` (a few words), `words` (a paragraph), `picture` |
 | `word` | 3 h | `word`, `says`, `kind`, `means`, `example`, `did_you_know` |

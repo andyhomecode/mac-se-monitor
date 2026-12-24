@@ -25,7 +25,7 @@ def game(name, sport, reply):
         score = c.get("score")
         score = score.get("displayValue") if isinstance(score, dict) else score
         sides["us" if c["team"]["abbreviation"] == team["abbreviation"] else "them"] = dict(
-            code=c["team"]["abbreviation"], name=c["team"].get("shortDisplayName") or c["team"].get("displayName", ""),
+            code=c["team"]["abbreviation"], name=c["team"].get("shortDisplayName") or c["team"].get("displayName", ""), city=c["team"].get("location", ""),
             score=int(score) if str(score or "").isdigit() else None, home=c["homeAway"] == "home", won=c.get("winner"))
     status = match["status"]["type"]
     return dict(id=event["id"], team=name, sport=sport, state=STATES.get(status["state"], "soon"), time=unix(event["date"]), detail=status.get("shortDetail", ""),
