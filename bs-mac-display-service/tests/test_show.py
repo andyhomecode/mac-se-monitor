@@ -119,8 +119,8 @@ class Scenes(WithFolder):
         with_, without = atc.frame(v.help_at + 30), atc._scope(v, v.help_at + 30)
         self.assertGreater(with_.sum(), without.sum() + 2000)
 
-    def test_horoscope_and_news_go_on_from_last_time(self):
-        for name in ("horoscope", "news"):
+    def test_horoscope_goes_on_from_last_time(self):
+        for name in ("horoscope",):
             kind = show.SCENES[name]
             with self.subTest(name), mock.patch.object(kind, "first", kind.__dict__["first"]):
                 s = kind(sample=True)
@@ -186,11 +186,15 @@ class Scenes(WithFolder):
         self.put("sonos", dict(playing=dict(room="Living Room", artist="", title="\u30c7\u30a3\u30b9", album="", at_s=None, of_s=None, cover="pictures/sonos/gone.jpg")))
         self.assertEqual(show.SCENES["stereo"]().frame(3).shape, (H, W))
 
-    def test_letters_make_pictures(self):
-        import ascii
-        from PIL import Image
-        got = ascii.picture(Image.new("RGB", (300, 200), "white"), 20, 8)
-        self.assertEqual((len(got), {len(r) for r in got}), (8, {20}))
+    def test_kermit_gets_the_news(self):
+        news = show.SCENES["news"](sample=True)
+        self.assertIn("C-Kermit>send news.txt", news.shown)
+        self.assertNotIn("frogs", " ".join(news.shown))      # passwords don't echo
+        self.assertEqual(len(news.shown), len(news.starts))
+        self.assertEqual(news.starts, sorted(news.starts))
+        a, b = (round(t * news.fps) for t in news.sending)
+        self.assertGreater((news.frame(a + 5) ^ news.frame(a - 1)).sum(), 2000)                 # the status box comes
+        self.assertLess((news.frame(b + 10) ^ news.frame(a - 1)).sum(), 2000)                   # and goes
 
     def test_radar_shows_paths(self):
         now = int(time.time())
@@ -356,6 +360,17 @@ class Choices(WithFolder):
         for title, text in (("Urgent", "Hi"), ("A very long title that goes on and on and on for quite a while", "word " * 60), ("x" * 90, "y" * 160)):
             x, y, w, h = Popup(("id", title, text)).box
             self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H, text)
+
+    def test_the_arrow_clicks_the_popups_button(self):
+        from scenes import alert
+        box = alert.Popup(("id", "Fire", "Get out"))
+        frames = list(box.over(np.zeros((H, W), bool)))[24:]
+        self.assertEqual(len(frames), alert.POPUP * transitions.FPS)
+        x, y = box.button
+        near = np.s_[y - 6:y + 6, x - 40:x - 4]              # the button, left of the arrow
+        self.assertGreater(frames[0][near].mean(), .5)
+        self.assertLess(frames[-6][near].mean(), .5)         # pressed
+        self.assertGreater(frames[-1][near].mean(), .5)
 
     def test_a_mild_warning_waits_its_turn(self):
         self.put("moon")

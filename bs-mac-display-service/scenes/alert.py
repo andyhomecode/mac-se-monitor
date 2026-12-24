@@ -26,7 +26,7 @@ POP, BYE = 8, 2                                             # frames between box
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 
-POPUP = 7                                                   # seconds a critical alert stays up
+POPUP = 4                                                   # seconds a critical alert stays up
 CENTER = 4, 24, 118, 312
 BOX_W, BOX_H, STEP = 358, 288, 7                            # an alert box, and how far each one is from the last
 SHOW_H = 86                                                 # how tall the moving picture is
@@ -369,6 +369,7 @@ class Popup:
         h = 100 + min(deep, most * step) + 54
         x, y = (W - w) // 2, (H - h) // 2
         self.box, self.looks = (x, y, w, h), []
+        self.button = x + w - 80, y + h - 28                 # where the arrow clicks
         for pressed in (False, True):
             f = black()
             with pen(f) as d:
@@ -380,14 +381,16 @@ class Popup:
             self.looks.append(f)
 
     def over(self, was):
-        """Every frame, at transitions.FPS: the screen blinks twice, slowly, to wake a dark room up. Then the box, till its button's pressed."""
+        """Every frame, at transitions.FPS: the screen blinks twice, slowly, to wake a dark room up. Then the box, till the arrow comes over and clicks its button."""
         x, y, w, h = self.box
         for n in range(24):
             yield ~was if n // 6 % 2 == 0 else was
-        for n in range(transitions.FPS * POPUP):
+        long = transitions.FPS * POPUP
+        for n in range(long):
             f = was.copy()
             f[y + 3:y + h + 2, x + 3:x + w + 2] = False      # a shadow, so it has an edge over white
-            f[y:y + h, x:x + w] = self.looks[n >= transitions.FPS * POPUP - 6][y:y + h, x:x + w]
+            f[y:y + h, x:x + w] = self.looks[long - 10 <= n < long - 3][y:y + h, x:x + w]
+            art.stamp(f, art.POINTER, *macui.glide((W - 40, 40), self.button, (n - long + 44) / 28))       # a second on its way, then a click
             yield f
 
 

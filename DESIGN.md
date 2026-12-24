@@ -140,7 +140,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
 - **Each source looks like the 1988 thing that would have shown it:** The Weather Channel's Local on the 8s, Mission Control's map,
-  a Solari departures board, While You Were Out slips, a stadium scoreboard, the Times Square debt clock, MacTerminal over a modem,
+  a Solari departures board, While You Were Out slips, a stadium scoreboard, the Times Square debt clock, Kermit over a modem,
   a HyperCard stack, a cassette deck. Anything with a place gets a map (`world.py`).
 - Full-screen scenes arrive with HyperCard-style effects: iris, barn door, wipe, blinds, checkerboard. They leave as if
   someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
@@ -152,11 +152,11 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Balloon Help points things out** (`macui.explain`): the arrow goes over, and a System 7 speech balloon says what it is. It's
   1991, not 1984, but too good to leave out. So far: a couple of planes at each airport, the iceberg's last sighting,
   New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.
-- **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and it goes away by itself after 7 seconds. It comes back every 2 minutes for an hour.
+- **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
-- **News is a bulletin board:** Monaco on black, and every picture made of letters, by `ascii.py`. A photo comes in as letters, then decodes into dots.
+- **News is Mac Kermit,** version 0.9(40), 1988: its own menus and frog, and the session from Columbia's manual. Dial, log in, `send news.txt`, and the File Transfer Status box.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right.
-- **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes and the news do three at a time.
+- **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
 - **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.

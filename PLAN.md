@@ -95,7 +95,7 @@ folders on the desktop:
 
 Left out: the other project's retirement countdown and the one to a video game.
 
-**Alerts interrupt.** A critical one pops up in a box over whatever's on, within seconds, even if that's locked, for 7 seconds,
+**Alerts interrupt.** A critical one pops up in a box over whatever's on, within seconds, even if that's locked, for 4 seconds,
 and again every 2 minutes for an hour or until it's over: an urgent
 ntfy message, an earthquake of 5.5 near Tokyo or 6.5 anywhere in Japan, a tsunami, a severe weather warning, a real emergency from the city,
 an airplane squawking one nearby, or a big magnetic storm. A serious one, such as a flood advisory, comes on after the current scene.

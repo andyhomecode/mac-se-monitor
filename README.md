@@ -92,7 +92,8 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
 - Toasters: after After Dark, by Berkeley Systems
 - Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document and the bomb are from
-  posters of her icons. The rest were drawn for this project in their spirit.
+  posters of her icons. Kermit's frog is from [Mac Kermit](https://www.kermitproject.org/mac.html), Columbia University, off a
+  screenshot. The rest were drawn for this project in their spirit.
 - Engraved hands, public domain, from Wikimedia Commons:
   [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;
   [pointing hand](https://commons.wikimedia.org/wiki/File:Right_Index_1_from_Cincinnati_Type_Foundry_1882.png), Cincinnati Type Foundry, 1882
