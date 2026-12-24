@@ -74,6 +74,7 @@ SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.item
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 LOCK = 3600                                                 # seconds a lock lasts
 LOOK = 4                                                    # seconds between looks for something critical
+NAG, NAG_FOR = 120, 3600                                    # a critical alert pops up this often, for this long, while it lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 
@@ -83,6 +84,7 @@ class Show:
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
+        self.popped = {}                                    # {critical alert: (when it first popped up, when it last did)}
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
@@ -182,6 +184,14 @@ class Show:
         self.made.pop(name, None)
         return self._find(k - 1, 1)
 
+    def _due(self, alert):
+        """Is it time for this critical alert to pop up, for the first time or again?"""
+        if alert not in self.popped:
+            return True
+        first, last = self.popped[alert]
+        since = time.time() - first                         # counted from the first time, so it doesn't drift
+        return since < NAG_FOR and since // NAG > (last - first) // NAG
+
     def _interrupt(self):
         """If something critical has come up, put a box about it over this scene, even a locked or paused one."""
         if self.sample or "alert" not in self.names:
@@ -194,14 +204,16 @@ class Show:
                 traceback.print_exc()
                 found = []
             self.looking = None
-            found = [b for b in found if b[0] not in self.told]
+            found = [b for b in found if self._due(b[0])]
             if found and not self.steps:
-                self.told.add(found[0][0])                  # one at a time. The next look finds the next one
-                self.back = time.time(), self.start
+                name, now = found[0][0], time.time()        # one at a time. The next look finds the next one
+                self.told.add(name)
+                self.popped[name] = self.popped.get(name, (now,))[0], now
+                self.back = now, self.start
                 self.change = Popup(found[0]).over(self.shown)
         elif not self.looking and time.time() - self.looked > LOOK:
             self.looked = time.time()
-            self.looking = self.lookout.submit(critical, frozenset(self.told))
+            self.looking = self.lookout.submit(critical)
 
     # -- keys -------------------------------------------------------------------
 

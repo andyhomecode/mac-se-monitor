@@ -26,7 +26,7 @@ POP, BYE = 8, 2                                             # frames between box
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 
-POPUP = 22                                                  # seconds a critical alert stays up
+POPUP = 7                                                   # seconds a critical alert stays up
 CENTER = 4, 24, 118, 312
 BOX_W, BOX_H, STEP = 358, 288, 7                            # an alert box, and how far each one is from the last
 SHOW_H = 86                                                 # how tall the moving picture is
@@ -391,6 +391,6 @@ class Popup:
             yield f
 
 
-def critical(told=()):
-    """The critical ones nobody has seen yet, the worst first."""
-    return [b for b in bulletins() if b[5].get("critical") and b[0] not in told]
+def critical():
+    """The critical ones, the worst first."""
+    return [b for b in bulletins() if b[5].get("critical")]

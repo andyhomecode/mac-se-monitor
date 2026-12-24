@@ -314,7 +314,7 @@ class Choices(WithFolder):
         self.put("message", dict(latest=dict(title="", text="Lunch", sent=now, until=now + 60), urgent=None))
         self.assertEqual(self._critical(), [])
 
-    def test_a_critical_alert_pops_up_over_a_locked_scene_once(self):
+    def test_a_critical_alert_pops_up_over_a_locked_scene(self):
         from scenes import alert
         self.put("moon")
         with mock.patch.object(show, "LOOK", 0), mock.patch.object(alert, "POPUP", 3):
@@ -330,7 +330,26 @@ class Choices(WithFolder):
             self.assertGreater(time.time() - s.start, 4.5)                             # it picks up where it was
             for _ in range(60):
                 s.tick(); time.sleep(.002)
-            self.assertIsNone(s.change)                      # and it doesn't come back
+            self.assertIsNone(s.change)                      # and it doesn't come straight back
+
+    def test_a_critical_alert_comes_back_for_an_hour(self):
+        now = int(time.time())
+        s = show.Show(["toasters", "alert"], skip=True)
+        self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 9000)))
+        shown = []
+        with mock.patch.object(show, "time") as clock:
+            for t in range(now, now + 5400, 5):
+                clock.time.return_value = t
+                s.change = None
+                s._interrupt()                              # asks
+                if s.looking:
+                    s.looking.result()
+                    s._interrupt()                          # and hears
+                if s.change:
+                    shown.append(t - now)
+        self.assertEqual(shown, list(range(0, 3600, 120)))
+        self.put("message", dict(latest=None, urgent=None))
+        self.assertEqual(self._critical(), [])              # deleted, so that's the end of it
 
     def test_popup_holds_any_message(self):
         from scenes.alert import Popup
