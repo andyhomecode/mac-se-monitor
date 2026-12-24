@@ -44,9 +44,64 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | `plane` | 20 s | `plane`: null or `flight`, `airline`, `type`, `type_code`, `altitude_ft`, `lat`, `lon`, `origin` (null or `code`, `city`) |
 | `airport_delays` | 5 min | `airports`: `code`, `reason`, and `kind`: `ground_stop` (`until`), `ground_delay` (`average_min`), `late` (`direction`, `least_min`, `most_min`) or `closed` |
 | `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day` and `year`, each with side-by-side lists `time`, `close`, `low`, `high` |
-| `traffic` | 4 min | `box`, and `planes`: `name`, `airline`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`) |
+| `traffic` | 30 s | `box`; `planes`: `id`, `name`, `airline`, `type_code`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`), `path`; and `past`: `name` and `path` of those that have landed or left |
+| `squawks` | 2 min | `planes` in trouble within 150 miles: `squawk`, `kind` (`hijack`, `emergency`, `radio_failure`), `flight`, `type`, `miles`, `bearing_deg`, `altitude_ft` |
 | `history` | midnight | `date`, and `stories`: `year`, `title`, `text`, `picture` (null, except maybe the first) |
 | `radar_newyork`, `radar_us`, `radar_japan` | 5 min | `bbox`, `width`, `height`, `dbz`, and `frames`, oldest first: `time`, `picture` |
+
+Weather and the sky:
+
+| Feed | Looks every | `data` |
+|---|---|---|
+| `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from` |
+| `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`, `serious` (worth interrupting for) |
+| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`, `serious` |
+| `air` | 30 min | `aqi`, `uv`, and `hours` with both |
+| `tides` | 1 h | `tides`: `time`, `feet`, `kind` (`high`, `low`), from yesterday on; `water_f` or null |
+| `sun` | 10 min | `rises`, `sets`, `next_rises`, `daylight_s`, `change_s` (since yesterday), `season` (the next one), `micro_season` and `tokyo_micro_season`: `number`, `of`, `name` |
+| `south_pole`, `tokyo` | 30 min | `temperature_f` and so on; Tokyo's is in `_c`, with `sky`, `day` (is it light?) and three `days` |
+| `aurora` | 30 min | `kp`, a week of `past`, and `new_york_from`, the Kp it takes to see any here |
+
+Space and the Earth:
+
+| Feed | Looks every | `data` |
+|---|---|---|
+| `iss` | 20 min | `path`: a point every 5 minutes, from 50 minutes ago to 2.4 hours ahead: `time`, `lat`, `lon`, `altitude_mi`, `speed_mph`, `sunlit` |
+| `launches` | 1 h | `launches`: `rocket`, `mission`, `company`, `time`, `precision`, `status`, `pad`, `place`, `lat`, `lon` |
+| `deep_space_network` | 2 min | `contacts`: `dish`, `site`, `craft`, `code`, `up`, `down`, `band`, `rate_bps`, `round_trip_s`, `km` (null if they don't say) |
+| `voyagers` | 12 h | `craft`: `name`, `launched`, `au`, `miles`, `light_s`, `miles_a_second` (away from the Earth, which moves too) |
+| `asteroids` | 6 h | `asteroids`, closest first: `name`, `time`, `miles`, `moon_distances`, `feet_across`, `mph` |
+| `fireballs` | 6 h | `fireballs`, newest first: `time`, `kilotons`, `lat`, `lon`, `altitude_mi` |
+| `quakes`, `tokyo_quakes` | 10, 5 min | `quakes`, newest first: `magnitude`, `place`, `time`, `lat`, `lon`, `depth_mi`, `tsunami`; Tokyo's also have `miles` |
+| `volcanoes` | 1 h | `volcanoes`, worst first: `name`, `color`, `level`, `since`, `lat`, `lon`, `region`, `elevation_ft` |
+| `iceberg` | 12 h | `iceberg`: `name`, `square_miles`, `manhattans`, `lat`, `lon`, `seen`, `tracked_since`, `path` |
+| `hurricanes` | 30 min | `storms`: `name`, `kind`, `category`, `wind_mph`, `pressure_mb`, `lat`, `lon`, `moving_deg`, `moving_mph`, `path` |
+| `co2` | 12 h | `ppm`, `before_industry`, `a_year_ago`, `rise_in_year`, and `since`: a number for each month from 1958 |
+| `well` | 30 min | `depth_ft` down to the water, `usual_ft` for the date (null or `mean`, `least`, `most`), `days` |
+| `river` | 30 min | `height_ft`, `flow_cfs`, `usual_cfs`, `days_cfs` |
+
+The city, reading, and the rest:
+
+| Feed | Looks every | `data` |
+|---|---|---|
+| `subway` | 45 s | `station`, `trains`: `line`, `way`, `to`, `time` |
+| `bus` | 60 s | `buses`: `line`, `to`, `time`, `live` (or from the timetable). Needs `BUSTIME_API_KEY` |
+| `citibike` | 5 min | `bikes`, `electric` (how many of them), `docks` |
+| `complaints` | 3 h | `complaints` to 311: `kind`, `what`, `last`, `calls` in `days` |
+| `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
+| `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |
+| `yen`, `bitcoin` | 5 min | The same as `sp500` |
+| `sports` | 30 min, 90 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `score`, `home`, `won` |
+| `news` | 15 min | `headlines` |
+| `wikipedia` | 3 h | `date`, `pages`: `title`, `views` |
+| `word` | 3 h | `word`, `says`, `kind`, `means`, `example`, `did_you_know` |
+| `horoscope` | 6 h | `signs`: `sign`, `words` |
+| `holidays` | 12 h | `holidays`: `date`, `name`, `country` |
+| `countdowns` | 10 min | `countdowns`: `name`, `year`, `time`. Only when one's near |
+| `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s` |
+| `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
+
+A plane's `path` is a list of `[time, lat, lon, feet]` for the last hour and a half, with the middle of straight stretches left out.
 
 A `picture` is a name under `/v1/`. Radar pictures are gray PNGs, where a pixel is `dbz.nothing` for no echo, and otherwise
 `pixel * dbz.scale + dbz.offset` in dBZ.
@@ -54,7 +109,7 @@ A `picture` is a name under `/v1/`. Radar pictures are gray PNGs, where a pixel 
 Extras, over HTTP only:
 
 - `POST /v1/feeds/<name>/refresh` looks again now, waits, and answers with that feed's status. Asked too often, it doesn't look.
-- `GET /v1/feeds/<name>.json?when=2026-11-27T12:00Z` is another time, for `moon`, `history`, `radar_newyork` and `radar_us`.
+- `GET /v1/feeds/<name>.json?when=2026-11-27T12:00Z` is another time, for `moon`, `sun`, `countdowns`, `history`, `radar_newyork` and `radar_us`.
 
 ## Changing the format
 
@@ -67,7 +122,8 @@ one going. `format` and `/v1/` are for the day that isn't enough.
 Put a file in `feeds/` with a class and `FEEDS = [...]`; that's all. `feeds/airport_delays.py` is a simple one.
 `fetch()` returns the facts or raises an error, and `runner.py` does the rest: timing, retries, saving, status. After a failure it
 waits 1 minute, then 2, 4 and so on, up to 5 to 30 minutes, or as long as the website asks. It picks up where it left off after a restart,
-so restarting doesn't use up OpenSky's 400 looks a day. **That limit is per home, not per computer:** don't leave a second copy running.
+so restarting doesn't ask everyone again. Some sites count questions per home, not per computer (The Space Devs: 15 an hour; USGS water: 50),
+so **don't leave a second copy running**.
 
 Keys go in `settings.env` (see `settings.env.example`). List any new one in `SECRETS` in `net.py`, which keeps it out of errors and logs.
 
@@ -92,8 +148,9 @@ if (!fetchJson({"STOCKS", DATA_URL "/v1/feeds/sp500.json"}, doc, &filter)) retur
 | `plane.cpp` | `plane` | The picking and the route lookup are done. An unknown airline is `""` |
 | `ntfy.cpp` | `message` | Both queries are one. Deleted messages are already gone. Text is whole, not cut to 160 or turned to ASCII |
 | `airports.cpp` | `airport_delays` | All airports, so pick yours. Closures that only affect private jets are left out |
-| `quotes.cpp` | `sp500` | The yen and Bitcoin aren't here yet: one line each in `feeds/quotes.py` |
+| `quotes.cpp` | `sp500`, `yen`, `bitcoin` | |
 | `moon.cpp` | `moon` | More exact |
+| Everything else | see the tables above | Same sources and rules, usually with more detail. Daylight and sunrise are computed here |
 
 `thinkcentre.local` may not resolve on an ESP32 without its mDNS library; a fixed IP address is simpler. It should keep its
 own fetching as a fallback, or it goes dark when the thinkcentre does.

@@ -35,4 +35,4 @@ class Quote(Feed):
                     day=series(day), year=series(year))
 
 
-FEEDS = [Quote("sp500", "S&P 500", "%5EGSPC")]
+FEEDS = [Quote("sp500", "S&P 500", "%5EGSPC"), Quote("yen", "Yen to the dollar", "JPY%3DX"), Quote("bitcoin", "Bitcoin", "BTC-USD")]

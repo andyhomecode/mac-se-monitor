@@ -8,12 +8,28 @@ from concurrent.futures import ThreadPoolExecutor
 
 import net
 
+ADSB = "https://opendata.adsb.fi/api/"
 ROUTES = "https://vrs-standing-data.adsb.lol/routes/"
 KEEP = 7 * 86400                                            # seconds; airlines rarely move a flight number
 AIRLINER = re.compile(r"[A-Z]{3}\d\w*")                     # a callsign like DAL2140, not a tail number
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "aircraft_names.json")) as _f:
     _names = json.load(_f)
 _one_at_a_time = threading.Lock()
+
+
+_asking = threading.Lock()
+_asked = [0.0]
+
+
+def adsb(path):
+    """Planes from adsb.fi, which asks for no more than one question a second from all of us together."""
+    with _asking:
+        time.sleep(min(max(_asked[0] + 1.2 - time.time(), 0), 1.2))
+        try:
+            reply = net.get_json(ADSB + path, 10)
+        finally:
+            _asked[0] = time.time()
+    return dict(planes=reply.get("ac") or [], time=reply["now"] / 1000)
 
 
 def airline(callsign):

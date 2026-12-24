@@ -12,7 +12,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import flights
 import net
-from feeds import airport_delays, all_feeds, history, message, moon, plane, quotes, radar, radar_japan, traffic
+from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, history, message, moon, plane, quotes, radar, radar_japan,
+                   reading, sonos, space, sports, squawks, sun, traffic, transit, water, weather, wisdom)
 from store import Store
 
 UTC = dt.timezone.utc
@@ -92,13 +93,169 @@ class Delays(unittest.TestCase):
         self.assertFalse(shut("!TEB 12/001 TEB AD AP CLSD DLY 0300-1000 2612011200-2612312000"))
 
 
-class Others(unittest.TestCase):
-    def test_traffic_leaves_out_the_parked_and_the_lost(self):
-        s = lambda name, seen=100, ground=False, speed=100: ["x", name, "US", seen, seen, -74, 40.7, 1000, ground, speed, 90, 0, None, 1100, None, False, 0]
-        got = traffic.planes(dict(time=110, states=[s("AAL1  "), s("P", ground=True), s("OLD", seen=10), s("SLOW", speed=2)]))
-        self.assertEqual([(p["name"], p["altitude_ft"], p["age_s"], p["squawk"]) for p in got], [("AAL1", 3281, 10, "")])
-        self.assertEqual(traffic.planes(dict(time=1, states=None)), [])
+class Traffic(unittest.TestCase):
+    def a(self, **k):
+        return dict(dict(hex="abc", flight="AAL1  ", lat=40.7, lon=-74.0, alt_baro=3000, gs=200.0, track=90, seen_pos=1), **k)
 
+    def test_leaves_out_the_parked_and_the_lost(self):
+        got = traffic.planes(dict(planes=[self.a(), self.a(alt_baro="ground"), self.a(seen_pos=100), self.a(gs=2), self.a(lat=50), self.a(lat=None)]))
+        self.assertEqual([(p["name"], p["altitude_ft"], p["age_s"], p["squawk"]) for p in got], [("AAL1", 3000, 1, "")])
+
+    def look(self, tracks, t, lat, lon, name="AAL1", ft=3000):
+        return traffic.remember(tracks, [dict(id="x", name=name, lat=lat, lon=lon, altitude_ft=ft, age_s=0)], t)
+
+    def test_paths_grow_but_straight_stretches_stay_short(self):
+        tracks = {}
+        for n in range(5):
+            self.look(tracks, 1000 + 30 * n, 40.7, -74 + .01 * n)
+        self.assertEqual([p[0] for p in tracks["x"]["path"]], [1000, 1120])
+        for n in range(5):                                  # a left turn
+            self.look(tracks, 1150 + 30 * n, 40.71 + .01 * n, -73.96)
+        self.assertEqual([p[2] for p in tracks["x"]["path"]][-2:], [-73.96, -73.96])
+        self.assertIn(1120, [p[0] for p in tracks["x"]["path"]])
+
+    def test_a_new_flight_is_a_new_path_and_old_ones_go(self):
+        tracks = self.look({}, 1000, 40.7, -74)
+        self.look(tracks, 1030, 40.7, -73.9, name="AAL2")
+        self.assertEqual((tracks["x"]["name"], len(tracks["x"]["path"]), len(tracks)), ("AAL2", 1, 2))
+        self.look(tracks, 1030 + traffic.REMEMBER + 1, 40.7, -73.9, name="AAL2")
+        self.assertEqual(len(tracks), 1)
+
+    def test_squawks(self):
+        got = squawks.near("7700", [dict(flight="UAL9 ", lat=40.9, lon=-74, alt_baro=9000), dict(lat=10, lon=10), dict(flight="X")])
+        self.assertEqual([(p["flight"], p["kind"], p["miles"]) for p in got], [("UAL9", "emergency", 13)])
+
+
+class Outdoors(unittest.TestCase):
+    def test_weather_fills_in_from_the_report_before(self):
+        v = lambda x: dict(value=x)
+        r = lambda t, **k: dict(properties=dict(timestamp=t, textDescription="Rain", **k))
+        got = weather.now(dict(features=[r("2026-12-24T16:33:00+00:00", temperature=v(None), windSpeed=v(16.0934)),
+                                         r("2026-12-24T15:51:00+00:00", temperature=v(10), barometricPressure=v(101325)),
+                                         r("2026-12-24T09:51:00+00:00", temperature=v(0), relativeHumidity=v(50))]))
+        self.assertEqual((got["temperature_f"], got["wind_mph"], got["pressure_in"], got["humidity_pct"], got["feels_like_f"]), (50, 10, 29.92, None, 50))
+
+    def test_serious(self):
+        for severity, urgency, yes in (("Severe", "Expected", True), ("Moderate", "Immediate", True), ("Moderate", "Expected", False),
+                                       ("Unknown", "Unknown", True), ("Extreme", "Past", False), ("Minor", "Immediate", False)):
+            self.assertEqual(weather.serious(severity, urgency), yes, (severity, urgency))
+
+    def test_city_alerts(self):
+        cap = lambda who="English", head="Flooding", kind="Geo": (f'<alert xmlns="urn:x"><senderName>NYCEM [{who}]</senderName><sent>2026-12-24T12:00:00-05:00</sent>'
+            f"<info><category>{kind}</category><urgency>Immediate</urgency><severity>Severe</severity><headline>Notify NYC - {head} (NYC)</headline></info></alert>")
+        got = city_alerts.read(cap())
+        self.assertEqual((got["headline"], got["serious"], got["sent"]), ("Flooding", True, 1798131600))
+        self.assertIsNone(city_alerts.read(cap("Spanish")))
+        self.assertFalse(city_alerts.read(cap(kind="Health"))["serious"])
+        self.assertFalse(city_alerts.read(cap(head="Missing Vulnerable Adult Alert"))["serious"])
+        item = lambda who, url: f'<item><title>x</title><author>NYCEM [{who}]</author><enclosure url="{url}"/></item>'
+        ours = "https://feeds.everbridge.net/a"
+        rss = f"<rss><channel>{item('Urdu', ours)}{item('English', ours)}{item('English', 'http://elsewhere/')}</channel></rss>"
+        self.assertEqual(city_alerts.english(rss), [(ours, None)])
+
+    def test_sun(self):                                     # the almanac says 7:18 and 4:33
+        up, down = sun.rise_and_set(dt.date(2026, 12, 24))
+        eastern = lambda t: dt.datetime.fromtimestamp(t, UTC) - dt.timedelta(hours=5)
+        self.assertEqual((eastern(up).hour, eastern(down).hour), (7, 16))
+        self.assertAlmostEqual(eastern(up).minute, 18, delta=1)
+        self.assertAlmostEqual(eastern(down).minute, 33, delta=1)
+        start = dt.datetime(2026, 12, 21, 20, 50, tzinfo=UTC).timestamp()
+        self.assertAlmostEqual(sun.season_start(2026, 3), start, delta=900)
+        self.assertEqual(sun.next_season(start + 3600)["name"], "Spring")
+        self.assertEqual([sun.ko(dt.date(2026, m, d))["number"] for m, d in ((2, 4), (2, 3), (1, 1), (12, 31))], [1, 72, 66, 65])
+        self.assertEqual((len(sun.KO), faraway.sky(2), faraway.sky(95)), (72, "Partly cloudy", "Thunderstorms"))
+
+    def test_quakes(self):
+        f = lambda mag, t: dict(properties=dict(mag=mag, time=t * 1000, place="p", tsunami=0), geometry=dict(coordinates=[139.7, 35.7, 16]))
+        got = earth.quakes(dict(features=[f(4.5, 1), f(None, 9), f(5.55, 2)]), earth.KITA)
+        self.assertEqual([(q["time"], q["depth_mi"], q["miles"]) for q in got], [(2, 10, 4), (1, 10, 4)])
+        self.assertEqual([earth.category(k) for k in (50, 64, 96, 140)], [0, 1, 3, 5])
+
+    def test_well_sorts_their_minimum_and_maximum(self):
+        self.assertEqual(water.normal(dict(arithmetic_mean=24, minimum=28, maximum=22)), dict(mean=24, least=22, most=28))
+        self.assertIsNone(water.normal({}))
+
+
+class Space(unittest.TestCase):
+    def test_dishes(self):
+        got = space.dishes("""<dsn><station name="cdscc" friendlyName="Canberra"/><dish name="DSS43" azimuthAngle="10" elevationAngle="20">
+            <upSignal active="false" spacecraft="MRO"/><downSignal active="true" dataRate="160" band="X" spacecraft="VGR2"/>
+            <downSignal active="true" dataRate="0" band="S" spacecraft="VGR2"/><downSignal active="true" spacecraft="DSN"/>
+            <target name="VGR2" uplegRange="2.1e10" downlegRange="-1" rtlt="145000"/></dish></dsn>""")
+        self.assertEqual([(d["craft"], d["site"], d["rate_bps"], d["up"], d["down"], d["km"], d["round_trip_s"]) for d in got],
+                         [("Voyager 2", "Canberra", 160, False, True, 2.1e10, 145000)])
+
+
+class City(unittest.TestCase):
+    def test_trains_and_buses(self):
+        t = lambda route, m: dict(route=route, time=f"2026-12-24T12:{m}:00-05:00")
+        got = transit.trains(dict(data=[dict(N=[t("M", 10), t("F", 20)], S=[t("F", 15)])]))
+        self.assertEqual([(x["way"], x["to"]) for x in got], [("downtown", "Coney Island"), ("uptown", "Jamaica")])
+        visit = lambda **call: dict(MonitoredVehicleJourney=dict(PublishedLineName=["M9"], MonitoredCall=call))
+        got = transit.buses(dict(Siri=dict(ServiceDelivery=dict(StopMonitoringDelivery=[dict(MonitoredStopVisit=[
+            visit(AimedArrivalTime="2026-12-24T12:00:00-05:00"), visit(), visit(AimedArrivalTime="x", ExpectedArrivalTime="2026-12-24T12:05:00-05:00")])]))), "Q")
+        self.assertEqual([(b["line"], b["live"]) for b in got], [("M9", False), ("M9", True)])
+
+    def test_power_uses_only_the_last_minutes_and_skips_a_cut_line(self):
+        t, mw = city.mix("ro,5\n12/24/2026 09:50:00,EST,Hydro,9\n12/24/2026 09:55:00,EST,Dual Fuel,10.4\n12/24/2026 09:55:00,EST,Natural Gas,5\n"
+                         "12/24/2026 09:55:00,EST,Hydro,3\n")
+        self.assertEqual((mw["gas_oil"], mw["hydro"], mw["wind"], t), (15, 3, 0, 1798124100))
+
+    def test_games(self):
+        side = lambda code, home, score=None: dict(team=dict(abbreviation=code, shortDisplayName=code), homeAway="home" if home else "away", score=score)
+        reply = dict(team=dict(abbreviation="NY", nextEvent=[dict(date="2026-12-25T17:00Z", competitions=[dict(
+            status=dict(type=dict(state="in", shortDetail="Q3 5:21")), competitors=[side("SA", False, "80"), side("NY", True, dict(displayValue="92"))])])]))
+        g = sports.game("Knicks", "basketball", reply)
+        self.assertEqual((g["state"], g["us"]["score"], g["them"]["score"], g["them"]["code"], g["us"]["home"]), ("on", 92, 80, "SA", True))
+        self.assertIsNone(sports.game("Mets", "baseball", dict(team=dict(abbreviation="NYM", nextEvent=[]))))
+        self.assertTrue(sports.news(g, 0))
+        self.assertFalse(sports.news(dict(g, state="soon"), g["time"] - 5 * 86400))
+
+
+class Reading(unittest.TestCase):
+    def test_word(self):
+        got = reading.word("""<rss><channel><item><title>advent</title><description><![CDATA[<p><strong>Merriam-Webster's Word of the Day for December 24 is:</strong></p>
+            <p><strong>advent</strong> &#149; \\AD-vent\\&nbsp; &#149; <em>noun</em><br /><p>It means <em>arrival</em>.</p><p>// The <em>advent</em> of X.</p>
+            <p><strong>Did you know?</strong><br /><p>It's Latin.</p></p>]]></description></item></channel></rss>""")
+        self.assertEqual(got, dict(word="advent", says="AD-vent", kind="noun", means="It means arrival.", example="The advent of X.", did_you_know="It's Latin."))
+
+    def test_wikipedia_skips_what_isnt_an_article(self):
+        for name, no in (("Main_Page", True), ("Special:Search", True), (".xxx", True), ("Deaths_in_2026", True), ("Clint_Eastwood", False)):
+            self.assertEqual(bool(reading.NOT_PAGES.match(name)), no, name)
+
+    def test_countdowns(self):
+        names = lambda *d: [(c["name"], c["year"]) for c in calendar.countdowns(dt.date(*d))]
+        self.assertEqual(names(2026, 12, 1), [("Christmas", 2026)])
+        self.assertEqual(names(2026, 12, 25), [("Christmas", 2026)])
+        self.assertEqual((names(2026, 12, 26), names(2027, 1, 1), names(2027, 1, 2)), ([("New Year", 2027)], [("New Year", 2027)], []))
+
+    def test_sums_are_right(self):
+        import random
+        for seed in range(60):
+            for p in wisdom.problems(random.Random(seed)):
+                if p["kind"] == "prime":
+                    n, d, k = map(int, p["why"].replace("=", " ").replace("\u00d7", " ").split())
+                    self.assertEqual((n, True), (d * k, all(int(p["answer"]) % q for q in range(2, int(p["answer"])))))
+                else:
+                    ask = p["ask"].translate({0xd7: "*", 0xf7: "/", 0x2212: "-"})
+                    self.assertEqual(eval(ask), int(p["answer"]), ask)
+
+
+class Sonos(unittest.TestCase):
+    def test_who_leads_each_room(self):
+        got = sonos.leaders('<ZoneGroups><ZoneGroup Coordinator="R2" ID="x"><ZoneGroupMember UUID="R1" Location="http://10.0.0.1:1400/x" ZoneName="Dining Room"/>'
+                            '<ZoneGroupMember UUID="R2" Location="http://10.0.0.2:1400/x" ZoneName="Living Room"/></ZoneGroup></ZoneGroups>')
+        self.assertEqual(got, [("Living Room", "10.0.0.2"), ("Dining Room", "10.0.0.2")])
+
+    def test_track(self):
+        import html
+        say = lambda **tags: "<TrackMetaData>" + html.escape("<item>" + "".join(f"<{k.replace('_', ':')}>{html.escape(v)}</{k.replace('_', ':')}>" for k, v in tags.items()) + "</item>") + "</TrackMetaData>"
+        self.assertEqual(sonos.track(say(dc_title="Help! (Remastered 2009)", dc_creator="Earth & Fire")), ("Earth & Fire", "Help!"))
+        self.assertEqual(sonos.track(say(dc_title="x-stream", r_streamContent="ABBA - Waterloo")), ("ABBA", "Waterloo"))
+        self.assertEqual([sonos.clean(t) for t in ("So Danco Samba - 1996 Remastered", "Layla")], ["So Danco Samba", "Layla"])
+
+
+class Others(unittest.TestCase):
     def test_quotes_skip_gaps(self):
         r = dict(timestamp=[1, 2, 3], indicators=dict(quote=[dict(close=[5.00001, None, 7], low=[4, None, 6], high=[6, None, 8])]))
         self.assertEqual(quotes.series(r), dict(time=(1, 3), close=[5.0, 7], low=[4, 6], high=[6, 8]))
@@ -128,7 +285,7 @@ class Others(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             store, asked = Store(folder), []
 
-            def get(url, timeout):
+            def get(url, timeout=20):
                 asked.append(url)
                 if "AAL1" in url:
                     return b'{"_airports":[{"iata":"MIA","location":"Miami"}]}'

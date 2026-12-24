@@ -1,14 +1,17 @@
 """Getting things from the internet."""
+import gzip
 import http.client
+import json
 import os
 import re
 import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 
 AGENT = {"User-Agent": "Mozilla/5.0 (compatible)"}
-SECRETS = "NTFY_TOPIC",                                     # settings that must never be printed or served
+SECRETS = "NTFY_TOPIC", "BUSTIME_API_KEY"                              # settings that must never be printed or served
 
 
 class Refused(ValueError):
@@ -22,14 +25,23 @@ class Refused(ValueError):
                 self.wait = int(headers[name])
 
 
-def get(url, timeout=20):
+def get(url, timeout=20, headers=None, body=None):
+    """What's at url. With a body, posts that. Asks for it squeezed, unless it's for part of a file."""
+    headers = dict(AGENT, **headers or {})
+    if "Range" not in headers:
+        headers["Accept-Encoding"] = "gzip"
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=timeout) as r:
-            return r.read()
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers, data=body), timeout=timeout) as r:
+            found = r.read()
+            return gzip.decompress(found) if r.headers.get("Content-Encoding") == "gzip" else found
     except urllib.error.HTTPError as e:
         raise Refused(e.code, e.headers) from None
-    except http.client.HTTPException as e:                  # hung up halfway, for one
+    except (http.client.HTTPException, EOFError, zlib.error) as e:             # hung up halfway, for one
         raise OSError(type(e).__name__) from None
+
+
+def get_json(url, timeout=20, **options):
+    return json.loads(get(url, timeout, **options))
 
 
 _open = threading.local()

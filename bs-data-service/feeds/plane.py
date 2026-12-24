@@ -1,11 +1,8 @@
 """Whoever is on approach to LaGuardia over Brooklyn. Same rules as andysbullshitdisplay, src/feeds/plane.cpp."""
-import json
-
 import flights
-import net
 from feeds import Feed
 
-ADSB = "https://opendata.adsb.fi/api/v3/lat/40.6875/lon/-73.9845/dist/6"
+NEARBY = "v3/lat/40.6875/lon/-73.9845/dist/6"
 
 
 def northernmost(aircraft):
@@ -39,8 +36,7 @@ class Plane(Feed):
     every, keep, gap = 20, 180, 10
 
     def fetch(self, store, when=None):
-        reply = json.loads(net.get(ADSB, 8))
-        found = northernmost(reply["ac"] or [])
+        found = northernmost(flights.adsb(NEARBY)["planes"])
         if not found:
             return dict(plane=None)
         flight = found["flight"].strip().lstrip(".")

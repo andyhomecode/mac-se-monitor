@@ -68,7 +68,7 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Radar: NWS NEXRAD, through the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
 - S&P 500: Yahoo Finance's chart endpoint, free but undocumented
-- Air traffic: the [OpenSky Network](https://opensky-network.org/), without an account for now (400 looks a day)
+- Air traffic: [adsb.fi](https://adsb.fi/), fed by volunteers. At most one question a second
 - Airport delays: the [FAA](https://nasstatus.faa.gov/)
 - Radar for Japan: the [Japan Meteorological Agency](https://www.jma.go.jp/bosai/nowc/); its map: [Natural Earth](https://www.naturalearthdata.com/)
 - ATC map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
