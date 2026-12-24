@@ -154,7 +154,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
-- **News is Mac Kermit,** version 0.9(40), 1988: its own menus and frog, and the session from Columbia's manual. Dial, log in, `send news.txt`, and the File Transfer Status box.
+- **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials, NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
 - **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.

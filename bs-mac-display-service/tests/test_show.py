@@ -187,14 +187,15 @@ class Scenes(WithFolder):
         self.assertEqual(show.SCENES["stereo"]().frame(3).shape, (H, W))
 
     def test_kermit_gets_the_news(self):
+        from scenes.news import HELLO, LOGO
         news = show.SCENES["news"](sample=True)
-        self.assertIn("C-Kermit>send news.txt", news.shown)
-        self.assertNotIn("frogs", " ".join(news.shown))      # passwords don't echo
-        self.assertEqual(len(news.shown), len(news.starts))
         self.assertEqual(news.starts, sorted(news.starts))
-        a, b = (round(t * news.fps) for t in news.sending)
-        self.assertGreater((news.frame(a + 5) ^ news.frame(a - 1)).sum(), 2000)                 # the status box comes
-        self.assertLess((news.frame(b + 10) ^ news.frame(a - 1)).sum(), 2000)                   # and goes
+        logo, first = (next(k for k, line in enumerate(news.shown) if line.startswith(what)) for what in ("     .####", "1. "))
+        self.assertLess(logo, first)
+        self.assertLess(news.starts[first], 15)              # it gets to the news soon
+        self.assertLess(max(map(len, LOGO.split("\n"))) * 7, 480)
+        i = HELLO * news.fps
+        self.assertGreater((news.frame(i - 1) ^ news.frame(i + 1)).sum(), 2000)                 # the frog says hello, then goes
 
     def test_radar_shows_paths(self):
         now = int(time.time())
