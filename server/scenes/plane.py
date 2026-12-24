@@ -48,6 +48,7 @@ class Plane:
     box, enter, title = None, "venetian blinds", "Airport"
     loading = "Looking out the window\u2026", art.bigger(art.JET)
     uses = needs = "plane",
+    nothing = "no planes are on approach to LaGuardia right now."
     SPEED = 4      # pixels per frame
 
     def __init__(self, sample=False, when=None):

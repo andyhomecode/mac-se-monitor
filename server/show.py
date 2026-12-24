@@ -2,6 +2,7 @@
 
 Scenes are made in the background, a little before they're needed, and made again only when their data has changed.
 A scene says which feeds it uses, and which it needs to have anything to say (uses and needs)."""
+import datetime as dt
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -37,6 +38,7 @@ class Show:
         """skip: leave out scenes with nothing real and recent to show. Otherwise they make something up."""
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
+        self.back = None                                    # (when a box went up, when the scene under it started)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.k, self.scene = self._find(-1, 1) or (0, None)
         if not self.scene:
@@ -84,9 +86,23 @@ class Show:
         return found
 
     def _only(self, k):
-        """Like _find(), but this scene or none."""
+        """Like _find(), but this scene, or else (None, why not)."""
         scene = self._ready(self.names[k])
-        return (k, scene) if scene else None
+        return (k, scene) if scene else (None, self._excuse(self.names[k]))
+
+    def _excuse(self, name):
+        """Why a scene can't be shown, from the data service's status."""
+        state, kind = feeds.status(), SCENES[name]
+        for n in getattr(kind, "needs", ()):
+            s = state.get(n)
+            if feeds.worth_showing(s):
+                continue
+            if s and s["expires"] and time.time() < s["expires"]:               # it works, but it's empty
+                return "Sorry, " + getattr(kind, "nothing", "there is nothing to show right now.")
+            who = s["source"].split(",")[0] if s and s["source"] != "computed here" else "the data service"
+            when = f" since {dt.datetime.fromtimestamp(s['fetched']):%a %-I:%M %p}." if s and s["fetched"] else " yet."
+            return f"Sorry, no word from {who}{when}"
+        return "Sorry, a system error occurred."                                # the scene itself is broken
 
     def _again(self, k):
         """Fetch a scene's data again, then make it again."""
@@ -112,7 +128,7 @@ class Show:
             self.job = None
 
     def go_to(self, name):
-        """Straight to one scene. If it has nothing to show, stay here."""
+        """Straight to one scene. If it has nothing to show, a box says why, and we stay here."""
         self.steps = 1
         self._ask(self._only, self.names.index(name))
 
@@ -151,14 +167,21 @@ class Show:
             self._ask(self._find, self.k, 1)
         if self.job and self.job.done() and (self.steps or left <= 0 and not self.change and not self.paused):
             found = self.job.result()
-            if found:
+            if found and found[0] is None:
+                self.job, self.steps = None, 0
+                self.back = None if self.change else (time.time(), self.start)
+                self.change = transitions.sorry(self.shown, found[1])
+            elif found:
+                self.back = None
                 self._switch(*found)
             else:
                 self.job, self.steps, self.start = None, 0, time.time()
         f, delay = next(self.change, None) if self.change else None, 1 / transitions.FPS
         if f is None:
             if self.change:
-                self.change, self.start = None, time.time()
+                now = time.time()                           # after a box, the scene still gets its full time
+                self.start = self.back[1] + now - self.back[0] if self.back else now
+                self.change = self.back = None
             f, delay = self.scene.frame(self.i % self.scene.frames), 1 / max(self.scene.fps, 10)
             if not self.paused:
                 self.i += 1

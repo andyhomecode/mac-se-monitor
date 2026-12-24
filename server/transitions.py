@@ -15,6 +15,7 @@ Without windowed, dialog, loading or splash, a scene with a box stays in its win
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, font
+from scenes.gazette import wrap
 import art
 import macui
 
@@ -114,6 +115,27 @@ def dialog(home, title, start):
     yield from _move(look(True), tick, press)
     yield from [_with(look(True, True), art.POINTER, press)] * 6
     yield from [home] * 2
+
+
+def sorry(was, words, seconds=4):
+    """The bomb, over whatever's there, to say why something can't be shown. Then Resume gets clicked."""
+    x, y, w, h = box = _middle(400, 128)
+
+    def look(pressed):
+        im, d = _paint(was)
+        macui.alert(d, w, h, x, y)
+        lines = wrap(d, words, font(12), w - 100, 3)
+        for n, line in enumerate(lines):
+            d.text((x + 72, y + 20 + n * 17), line, 0, font(12))
+        macui.button(d, x + w - 180, y + h - 38, 70, "Restart", default=False)
+        macui.button(d, x + w - 92, y + h - 38, 70, "Resume", pressed=pressed)
+        f = np.array(im)
+        art.stamp(f, art.bomb(), x + 22, y + 20)
+        return f
+    ok = x + w - 57, y + h - 28
+    yield from [look(False)] * round((seconds - 1) * FPS)
+    yield from _move(look(False), (box[0] + w // 2, y + h + 40), ok)
+    yield from [_with(look(True), art.POINTER, ok)] * 5
 
 
 def quitting(was, title):

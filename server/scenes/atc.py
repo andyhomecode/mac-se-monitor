@@ -58,6 +58,7 @@ class View:
 class ATC:
     name, fps, frames = "atc", FPS, LEG * len(TOUR) + LAST
     uses, needs = ("traffic", "airport_delays"), ("traffic",)
+    nothing = "nobody is flying around New York right now."
     box, enter, title = None, "iris", "ATC"
     loading = "Counting the airplanes\u2026", art.bigger(art.SCOPE)
 

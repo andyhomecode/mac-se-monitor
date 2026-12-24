@@ -51,8 +51,7 @@ async function look() {
   try {
     const s = await (await fetch("/status.json")).json()
     for (const o of pick.options) {
-      o.disabled = !s.available.includes(o.value)
-      o.text = o.dataset.name + (o.disabled ? " (nothing to show)" : "")
+      o.text = o.dataset.name + (s.available.includes(o.value) ? "" : " (nothing to show)")      // picking it says why
     }
     if (Date.now() > hold) pick.value = s.scene
   } catch {}                                                // the server's restarting, say

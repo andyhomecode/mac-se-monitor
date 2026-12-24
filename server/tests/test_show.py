@@ -148,9 +148,21 @@ class Choices(WithFolder):
         self.assertEqual(s.available(), ["moof", "moon"])
         s.go_to("atc")
         self.assertTrue(wait(s, lambda: not s.job))
+        self.assertIsNotNone(s.change)                      # the box that says why
+        self.assertTrue(wait(s, lambda: not s.change))
         self.assertEqual(s.scene.name, "moof")
         s.go_to("moon")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
+
+    def test_excuses(self):
+        s = show.Show(["moof", "plane", "stocks"], skip=True)
+        self.assertEqual(s._excuse("stocks"), "Sorry, no word from the data service yet.")
+        self.put("plane", dict(plane=None), empty=True)
+        self.put("sp500", age=3600)
+        self.states["sp500"]["source"] = "Yahoo Finance"
+        self.put("moon")
+        self.assertIn("no planes", s._excuse("plane"))
+        self.assertRegex(s._excuse("stocks"), r"^Sorry, no word from Yahoo Finance since \w+ \d+:\d\d [AP]M\.$")
 
     def test_a_broken_scene_doesnt_stop_the_show(self):
         s = show.Show(["moof", "toasters"], sample=True)

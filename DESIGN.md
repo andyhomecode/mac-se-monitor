@@ -140,6 +140,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
 - **ATC is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. Up close it's
   only airliners using that airport, going by the route on file for the flight number; no route on file means it's shown.
+- **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.
 - The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
 - **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Only the moon,

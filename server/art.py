@@ -156,6 +156,12 @@ def macpaint_document():
     return ink, np.asarray(around)[1:-1, 1:-1] != 128
 
 
+def bomb():
+    """Also not on the disk: it was in the Mac's ROM. Two enlargements of Kare's icons agree on every pixel."""
+    ink = np.asarray(Image.open(os.path.join(DATA, "bomb.png")).convert("1"), bool)
+    return ink, ~ink
+
+
 def cairo(char, times=1, night=False):
     """A picture from Cairo, the 1984 dingbat font, trimmed to size. "z" is the dogcow.
 
