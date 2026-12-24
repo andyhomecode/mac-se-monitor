@@ -14,7 +14,7 @@ LETTERS = "AB CD EF GH IJ KL MN OP QR ST UV WZ".split()
 class Word:
     name, fps, seconds, frames = "word", FPS, SECONDS, FPS * SECONDS
     uses = needs = "word",
-    box, title = None, "Word"
+    box, enter, title = None, "barn door", "Word"
     loading = "Looking it up\u2026", art.bigger(icons.BOOK)
 
     def __init__(self, sample=False, when=None):

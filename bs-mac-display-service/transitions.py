@@ -11,7 +11,7 @@ A scene says how it opens with a few attributes:
   loading  (what it says, a picture): show a loading box first
   splash   a logo, as a function of seconds, so it can move: show that first
   enter    the effect for filling the screen
-Without windowed, dialog, loading or splash, a scene with a box stays in its window."""
+Without windowed, dialog, loading or splash, a scene with a box stays in its window, and one without goes straight to full screen."""
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, font
@@ -230,7 +230,7 @@ def opening(new, now, inside=False):
         yield from splash(home, logo, start)
     elif load:
         yield from loading(home, *load, start)
-    else:
+    elif new.box:
         yield from zoom(home, start, new.box)
     if small is None:
         if not new.box:

@@ -17,7 +17,7 @@ EFFECTS = "wipe", "barn door", "checkerboard", "iris"
 class Wikipedia:
     name, fps = "wikipedia", FPS
     uses = needs = "wikipedia",
-    box, title = None, "Top Ten"
+    box, enter, title = None, "wipe", "Top Ten"
     loading = "Shuffling the cards\u2026", art.bigger(icons.CARDS)
 
     def __init__(self, sample=False, when=None):

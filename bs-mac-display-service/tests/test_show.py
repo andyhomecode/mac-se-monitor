@@ -97,6 +97,14 @@ class Scenes(WithFolder):
                     n += 1 / transitions.FPS
                 self.assertLess(n, 12)
 
+    def test_every_way_in_and_out(self):
+        for name, kind in show.SCENES.items():
+            with self.subTest(name):
+                s = kind(sample=True)
+                self.assertTrue(s.box or s.title)
+                for f in (*transitions.opening(s, s.frame(0)), *transitions.closing(s, s.frame(5))):
+                    self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
+
     def test_radar_shows_paths(self):
         now = int(time.time())
         d = samples.traffic()
