@@ -98,20 +98,19 @@ def trouble(headline):
     return next((kind for kind, keys in KINDS if re.search(keys, headline, re.I)), "city")
 
 
+def largest(text, wide, deep):
+    """The biggest type a message fits in: (font, from line to line, how many lines of it there are)."""
+    for f, step in ((font(24), 30), (font(18, "New York", "bold"), 23), (font(14, "New York", "bold"), 18), (font(12), 16)):
+        many = len(Alert._rows(text, f, wide))
+        if many * step <= deep and max(map(f.getlength, plain(text).split()), default=0) <= wide:
+            break
+    return f, step, many
+
+
 def show_trouble(kind, w, h, t):
     """A moving picture of it, white on black."""
     f = black()
-    if kind == "message":                                   # somebody's ringing
-        ring = t % 1.6 < .9
-        pic = art.cairo("{", 4, True)
-        x = w // 2 - pic[0].shape[1] // 2 + (round(3 * np.sin(t * 40)) if ring else 0)
-        art.stamp(f, pic, x, 8)
-        with pen(f) as d:
-            for side in (-1, 1):
-                for r in (52, 64, 76) if ring else ():
-                    a, b = (150, 210) if side < 0 else (-30, 30)
-                    d.arc((w // 2 - r, 40 - r, w // 2 + r, 40 + r), a, b, 1, 3)
-    elif kind == "quake":                                   # Tokyo sways, and the needle goes mad
+    if kind == "quake":                                   # Tokyo sways, and the needle goes mad
         x = 10
         for n, c in enumerate("RTQWRTQ"):
             ink, mask = art.cairo(c, 2)
@@ -273,14 +272,20 @@ class Alert:
         chicago, small = font(12), font(9, "Geneva")
         title = next((t for t in (font(24), font(18, "New York", "bold"), chicago) if len(self._rows(head, t, w - 104)) <= (1 if t.line > 25 else 2)), chicago)
         ok, joke = (x + w - 82, y + h - 34, 62), BUTTONS.get(self.kinds[k])
-        looks = []
+        looks, letter = [], self.kinds[k] == "message"      # one from a person is only the words, as large as they fit
         for pressed in (False, True):
             f = black()
+            looks.append(f)
             with pen(f) as d:
                 macui.alert(d, w, h, x, y)
                 rows = self._rows(head, title, w - 104)
                 yy = lines(d, x + 90, y + (24 if len(rows) == 1 else 14), w - 104, head, title, 0, 2, 22)
-                words(d, x + 90, max(yy + 2, y + 50), who + (f"  \u2022  {k + 1} of {of}" if of > 1 else ""), small, 0)
+                words(d, x + 90, max(yy + 2, y + 54), who + (f"  \u2022  {k + 1} of {of}" if of > 1 else ""), small, 0)
+                if letter:
+                    body, step, _ = largest(text, w - 48, 150)
+                    lines(d, x + 24, y + 92, w - 48, text, body, 0, 150 // step, step)
+                    macui.button(d, *ok, "OK", pressed=pressed)
+                    continue
                 d.rectangle((x + 11, y + 82, x + w - 12, y + 83 + SHOW_H + 1), None, 0)
                 kind = font(12, "Geneva") if len(self._rows(text, font(12, "Geneva"), w - 28)) <= 4 else small
                 step = 15 if kind.line > 13 else 12
@@ -298,7 +303,6 @@ class Alert:
                 if joke:
                     macui.button(d, ok[0] - 100, ok[1], 88, joke, False)
                 macui.button(d, *ok, "OK", pressed=pressed)
-            looks.append(f)
         return *looks, ok
 
     @staticmethod
@@ -315,6 +319,9 @@ class Alert:
         look = self.boxes[k][pressed]
         f[y:y + h, x:x + w] = look[y:y + h, x:x + w]
         if not top:
+            return
+        if self.kinds[k] == "message":
+            art.stamp(f, art.bigger(art.original("note")), x + 14, y + 12)
             return
         jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 else 0 # it really wants to tell you
         art.stamp(f, art.bigger(art.original("note")), x + 14, y + 12 + jump)
@@ -360,13 +367,10 @@ class Popup:
         w, wide = 456, 456 - 48
         rows = Alert._rows
         head = next((t for t in (font(24), font(18, "New York", "bold")) if len(rows(title, t, w - 124)) <= 2), font(12))
-        for body, step in ((font(24), 30), (font(18, "New York", "bold"), 23), (font(14, "New York", "bold"), 18), (font(12), 16)):
-            deep = len(rows(text, body, wide)) * step
-            if deep <= 170 and max(map(body.getlength, plain(text).split()), default=0) <= wide:
-                break
+        body, step, deep = largest(text, wide, 170)
         many = min(len(rows(title, head, w - 124)), 2)
         most = 170 // step
-        h = 100 + min(deep, most * step) + 54
+        h = 100 + min(deep, most) * step + 54
         x, y = (W - w) // 2, (H - h) // 2
         self.box, self.looks = (x, y, w, h), []
         self.button = x + w - 80, y + h - 28                 # where the arrow clicks

@@ -45,7 +45,7 @@ from scenes.power import Power
 from scenes.quakes import Quakes
 from scenes.radar import Radar
 from scenes.ransom import Ransom
-from scenes.sports import Sports
+from scenes.sports import Pretend, Sports
 from scenes.stereo import Stereo
 from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.thoughts import Thoughts
@@ -58,6 +58,7 @@ from scenes.wikipedia import Wikipedia
 from scenes.word import Word
 
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
+# One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
 SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
@@ -65,7 +66,7 @@ SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "toasters": Toasters,
           "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "sports": Sports, "power": Power, "debt": Debt,
+          "stereo": Stereo, "magic8": Magic8, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
@@ -134,6 +135,8 @@ class Show:
         for _ in range(abs(steps)):
             for n in range(1, len(self.names) + 1):
                 at = (k + n * way) % len(self.names)
+                if getattr(SCENES[self.names[at]], "asked", False):
+                    continue
                 scene = self._ready(self.names[at])
                 if scene:
                     found, k = (at, scene), at

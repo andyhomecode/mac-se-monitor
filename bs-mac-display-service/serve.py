@@ -117,7 +117,7 @@ def png(frame):
 
 def title(name):
     """What the desktop calls a scene, ready for HTML."""
-    return html.escape(next((label for n, _, label in macui.ICONS if n == name), name.capitalize()))
+    return html.escape(next((label for n, _, label in macui.ICONS if n == name), getattr(SCENES[name], "title", None) or name.capitalize()))
 
 
 def handler(screen):

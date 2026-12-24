@@ -81,7 +81,7 @@ class Scenes(WithFolder):
 
     def test_everything_on_the_desktop_opens_a_scene(self):
         icons = {name for name, *_ in macui.ICONS} - {"disk", "trash"} - set(macui.FOLDERS)
-        self.assertEqual(icons, set(show.SCENES) - {"toasters"})
+        self.assertEqual(icons, set(show.SCENES) - {"toasters", "pretend"})
         for name, kind in show.SCENES.items():
             for feed in (*getattr(kind, "uses", ()), *getattr(kind, "needs", ()), *getattr(kind, "any_of", ())):
                 self.assertIn(feed, {*samples.ALL, "radar_newyork", "radar_japan", "radar_us"}, name)
@@ -152,6 +152,20 @@ class Scenes(WithFolder):
             g["watch"] = g["watch"] and dict(g["watch"], plays=[], big=[], shots=[], lines={}, chance=None)
         self.put("sports", d)
         self.assertEqual(show.SCENES["sports"]().arenas, [None] * 4)
+
+    def test_a_simulated_game_only_comes_when_asked(self):
+        s = show.Show(["sports", "pretend", "toasters"], sample=True)
+        self.assertEqual([s._find(0, way)[0] for way in (1, -1)], [2, 2])
+        s.go_to("pretend")
+        self.assertTrue(wait(s, lambda: s.scene.name == "pretend" and not s.change))
+        self.assertEqual({a.sport for a in s.scene.arenas}, {"basketball", "baseball", "football"})
+        self.assertTrue(all(a.plays and not a.final for a in s.scene.arenas))
+
+    def test_a_message_box_is_only_words(self):
+        now = int(time.time())
+        self.put("message", dict(latest=None, urgent=dict(title="", text="Call home", sent=now, until=now + 600)))
+        a = show.SCENES["alert"]()
+        self.assertTrue((a.frame(a.opening + 20) == a.frame(a.opening + 50)).all())         # nothing moves
 
     def test_every_kind_of_trouble_has_a_picture(self):
         from scenes import alert

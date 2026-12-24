@@ -354,6 +354,8 @@ class Game:
                     text = "Highlights" if self.final else f"{self.g['team']}, live!" + (f" ESPN\u2019s computer gives us a {chance * 100:.0f}% chance." if chance is not None else "")
                 else:
                     text = ("WE WIN! How about that!" if self.g["us"]["won"] else "Wait till next year.") if self.final else "More after this. Don\u2019t touch that dial."
+            if self.g.get("pretend"):                       # on every picture, so nobody's fooled
+                text = "Simulation: " + text
             type = font(12)
             rows = wrap(d, plain(text), type, W - 24, 2)
             for n, row in enumerate(rows):

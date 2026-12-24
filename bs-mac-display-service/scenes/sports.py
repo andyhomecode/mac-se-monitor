@@ -1,4 +1,5 @@
 """Our teams: games to come on a stadium scoreboard, all light bulbs, and the ones being played in the arena under it."""
+import copy
 import datetime as dt
 
 import numpy as np
@@ -30,7 +31,7 @@ class Sports:
     loading = "Finding our seats\u2026", art.bigger(icons.BALL)
 
     def __init__(self, sample=False, when=None):
-        d, self.time, _ = feeds.facts("sports", sample)
+        d = self._games(sample)
         order = dict(on=0, final=1, soon=2)
         self.games = sorted(d["games"], key=lambda g: (order[g["state"]], g["time"]))[:MOST]
         self.stills = [None if g.get("watch") and (g["watch"]["plays"] or g["watch"]["big"]) else self._board(g) for g in self.games]
@@ -38,6 +39,9 @@ class Sports:
         self.long = [a.frames if a else FPS * EACH for a in self.arenas]
         self.frames = sum(self.long)
         self.seconds = min(sum(self.long[:2]), FPS * 60) / FPS
+
+    def _games(self, sample):
+        return feeds.facts("sports", sample)[0]
 
     def _big(self, f, lit, x, y):
         """Put a picture on the board with every pixel a bulb."""
@@ -102,3 +106,27 @@ class Sports:
         if n < 10:                                          # the board fills in from the left
             f[62:250, 16 + 480 * (n + 1) // 10:500] = False
         return f
+
+
+class Pretend(Sports):
+    """What a game in play looks like, for when there isn't one: real plays from games in 2026, as if they were on now.
+
+    It only comes on when it's asked for."""
+    name, title, asked = "pretend", "Simulated Game", True
+    uses = needs = ()
+
+    def __init__(self, sample=False, when=None):
+        super().__init__(True)
+        self.seconds = self.frames / FPS                    # all of them
+
+    def _games(self, sample):
+        games = [g for g in copy.deepcopy(feeds.facts("sports", True)[0]["games"]) if g.get("watch")]
+        for g in games:
+            w = g["watch"]
+            if g["state"] == "final":                       # go back to its last score
+                last = max(n for n, p in enumerate(w["plays"]) if p["scored"])
+                w["plays"], w["chance"] = w["plays"][:last + 1], None
+                w["period"], w["clock"] = w["plays"][-1]["period"], w["plays"][-1]["clock"]
+            g.update(state="on", pretend=True)
+            g["us"]["won"] = g["them"]["won"] = None
+        return dict(games=games)
