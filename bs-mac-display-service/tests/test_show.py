@@ -192,7 +192,9 @@ class Scenes(WithFolder):
         self.assertEqual(news.starts, sorted(news.starts))
         logo, first = (next(k for k, line in enumerate(news.shown) if line.startswith(what)) for what in ("     .####", "1. "))
         self.assertLess(logo, first)
-        self.assertLess(news.starts[first], 15)              # it gets to the news soon
+        self.assertLess(news.online, HELLO)                  # the call goes through behind the frog
+        self.assertLess(news.starts[logo] - HELLO, .1)       # then the logo comes right away
+        self.assertLess(news.starts[first], 10)              # it gets to the news soon
         self.assertLess(max(map(len, LOGO.split("\n"))) * 7, 480)
         i = HELLO * news.fps
         self.assertGreater((news.frame(i - 1) ^ news.frame(i + 1)).sum(), 2000)                 # the frog says hello, then goes

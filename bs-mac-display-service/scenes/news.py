@@ -1,6 +1,6 @@
 """The headlines, over the phone: Mac Kermit, a modem with a row of red lights, and somebody else's big computer.
 
-The frog says hello, the modem dials, NPR's 1971 logo scrolls by in letters, and then it's straight to the news."""
+The modem dials behind the frog's hello. When that goes away, NPR's 1971 logo scrolls by in letters, and then it's straight to the news."""
 import datetime as dt
 
 import numpy as np
@@ -57,7 +57,7 @@ class News:
                 words(p, x + 27 + k * 30, y + 24, name, small, 1, .5)
 
         # What gets typed, and when each letter arrives. "you" is slower than the computer at the other end.
-        self.shown, self.when, self.starts, self.noise, t = [], [], [], [], HELLO + .3
+        self.shown, self.when, self.starts, self.noise, t = [], [], [], [], .2
         day = dt.datetime.fromtimestamp(at)
 
         def send(text, speed=SPEED, wait=0., you=False):
@@ -69,9 +69,9 @@ class News:
                 self.noise.append((t, t + len(line) / speed, you))
                 t += len(line) / speed
             t += wait
-        send("ATDT 212 555-1988", 14, 1.1, True)
-        send("CONNECT 2400", wait=.4)
-        self.online = t
+        send("ATDT 212 555-1988", 14, .7, True)
+        send("CONNECT 2400")
+        self.online, t = t, HELLO                           # connected by the time the frog goes
         send(LOGO, 420, 1.2)
         send(f"\nNATIONAL PUBLIC RADIO   {day:%A, %B %-d, %-I:%M %p}", wait=.6)
         for n, head in enumerate(d["headlines"][:MOST], 1):
@@ -108,9 +108,9 @@ class News:
         for a, b, you in self.noise:
             if a <= t < b and i % 3:
                 lit.add("SD" if you else "RD")
-        if self.online - .4 < t < self.off:
+        if self.online < t < self.off:
             lit.add("CD")
-        if HELLO < t < self.off:
+        if .2 < t < self.off:
             lit.add("OH")
         with pen(f) as d:
             for k, line in enumerate(so_far):
