@@ -173,6 +173,13 @@ class Choices(WithFolder):
         s._switch(1, s._ready("moof"))
         self.assertEqual(s.names[s._next(1)[0]], "toasters")
 
+    def test_a_mild_warning_waits_its_turn(self):
+        self.put("moon")
+        d = samples.ALL["weather_alerts"]()
+        self.put("weather_alerts", dict(alerts=[dict(e, serious=False) for e in d["alerts"]]))
+        s = show.Show(["moon", "moof", "toasters", "alert"], skip=True)
+        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["moof", "toasters", "alert"])
+
     def test_moves_on_by_itself(self):
         with mock.patch.dict(show.SECONDS, moof=.05, toasters=.05):
             s = show.Show(["moof", "toasters"], sample=True)

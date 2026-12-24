@@ -25,6 +25,8 @@ class Hurricanes:
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("hurricanes", sample)
         self.storms = d["storms"][:MOST]
+        if not self.storms:
+            raise feeds.Nothing
         self.frames = FPS * EACH * len(self.storms)
         m = self.map = Map((0, 0, W, 256), -100, -14, 5, 48)
         f = black()

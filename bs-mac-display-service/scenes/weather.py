@@ -74,9 +74,9 @@ class Weather:
                 for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2), (3, 3)):       # a black shadow, off the dots
                     words(d, 112 + dx, 5 + 23 * n + dy, line, big, 0)
                 words(d, 112, 5 + 23 * n, line, big, 1)
-            d.rectangle((416, 8, 500, 38), 0, 1)
+            d.rectangle((408, 8, 500, 38), 0, 1)
             words(d, 494, 12, f"{dt.datetime.fromtimestamp(self.time):%a %b %-d}".upper(), font(9, "Monaco"), 1, 1)
-            words(d, 494, 24, clock(self.time), font(9, "Monaco"), 1, 1)
+            words(d, 494, 24, "AS OF " + clock(self.time).replace(" ", ""), font(9, "Monaco"), 1, 1)
             d.line((0, 60, W, 60), 1); d.line((0, 62, W, 62), 1)
         return f
 

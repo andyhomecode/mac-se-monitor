@@ -20,7 +20,7 @@ class Arithmetic:
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("arithmetic", sample)
-        self.sums = [(plain(p["ask"].replace("\u2212", "-").replace("\u00d7", "x")), plain(p["answer"].replace("\u2212", "-")), plain(p["why"] or "")) for p in d["problems"][:8]]
+        self.sums = [(plain(p["ask"].replace("\u2212", "-").replace("\u00d7", "x")), plain(p["answer"].replace("\u2212", "-")), plain((p["why"] or "").replace("\u00d7", "x"))) for p in d["problems"][:8]]
         self.frames, self.seconds = FPS * EACH * len(self.sums), EACH * len(self.sums)
         f = black()
         with pen(f) as p:
@@ -68,7 +68,8 @@ class Arithmetic:
             d.line((128, 90, 160, 90), 0, 3)
             if shown:                                        # happy eyebrows
                 d.arc((66, 50, 126, 80), 200, 340, 0, 3); d.arc((162, 50, 222, 80), 200, 340, 0, 3)
-            line = ask.replace(" ", "") + "=" + typed
+            either = " or " in ask                           # "which is prime?"
+            line = (f"prime {typed}" if typed else ask.replace(" ", "") + "?") if either else ask.replace(" ", "") + "=" + typed
             words(d, 222, 154 if self.type.times > 1 or self.type.height > 20 else 162, line, self.type, 1, 1)
             if not typed and i % 6 < 3 and into > FPS * 1.2:
                 d.rectangle((208, 182, 220, 184), 1)
@@ -78,7 +79,8 @@ class Arithmetic:
                     self._key(d, KEYS.index(c), True)
             # The board fills up with the ones that are done
             for n, (a, b, _) in enumerate(self.sums[:k + shown]):
-                words(d, 392, 68 + n * 22, f"{a} = {b}", font(12), 1, .5)
+                done = f"{b} is prime, {next((x for x in a.split(' or ') if x != b), '')} isn\u2019t" if " or " in a else f"{a} = {b}"
+                words(d, 392, 68 + n * 22, done, font(12), 1, .5)
             if why and shown:
                 d.rectangle((285, 302, 500, 338), 0)
                 lines(d, 290, 306, 206, why, font(9, "Geneva"), 1, 3, 11)

@@ -149,7 +149,12 @@ if __name__ == "__main__":
     names = a.scenes or list(SCENES)
     if set(names) - set(SCENES):
         ap.error("scenes are: " + ", ".join(SCENES))
-    make = lambda n: SCENES[n](sample=a.sample, when=a.when)
+
+    def make(n):
+        try:
+            return SCENES[n](sample=a.sample, when=a.when)
+        except feeds.Nothing:                               # no storms, no music: make some up
+            return SCENES[n](sample=True, when=a.when)
     if a.show:
         film([make(n) for n in names])
     elif a.out:

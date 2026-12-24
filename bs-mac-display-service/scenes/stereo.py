@@ -29,6 +29,8 @@ class Stereo:
     def __init__(self, sample=False, when=None):
         d, at, _ = feeds.facts("sonos", sample)
         p = self.playing = d["playing"]
+        if not p:
+            raise feeds.Nothing
         self.at, self.of = (p["at_s"] or 0) + min(max(time.time() - at, 0), 60), p["of_s"] or 0
         f = black()
         with pen(f) as d:

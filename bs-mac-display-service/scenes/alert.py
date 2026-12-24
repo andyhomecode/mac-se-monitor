@@ -1,5 +1,7 @@
 """We interrupt this program: the Emergency Broadcast System, for bad weather, the city's emergencies,
-airplanes in trouble nearby, and storms on the sun big enough to see from here. If there's nothing of the kind, it stays away."""
+airplanes in trouble nearby, and storms on the sun big enough to see from here. If there's nothing of the kind, it stays away.
+
+Weather alerts that aren't serious, such as a flood watch, only show when it's this scene's turn."""
 import datetime as dt
 import re
 
@@ -21,28 +23,29 @@ def tidy(text):
     text = re.sub(r"Notification issued [\d/-]+ at [\d:]+ [AP]M\.\s*", "", text).split(" To view this message")[0]
     text = re.sub(r"\*\s*(?:WHERE|WHEN)\.\.\..*?(?=\* [A-Z]+\.\.\.|$)", "", text)
     text = re.sub(r"\*\s*[A-Z ]+\.\.\.", "", text)
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+| - ", " ", text)).strip()
+    short = text[:300]                                       # whole sentences, few enough for big type
+    return short[:short.rfind(". ") + 1] or text if len(text) > 300 else text
 
 
 def bulletins(sample=False):
-    """[(id, headline, words, from whom)], the worst first."""
+    """[(id, headline, words, from whom, is it serious?)], the worst first."""
     out = []
     for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
         what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
         out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),
                     f"{what or 'An airplane'} is squawking {p['squawk']}, {p['miles']:.0f} miles {compass(p['bearing_deg'])} of here"
-                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic"))
+                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True))
     for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
-        if a["serious"]:
-            until = f"Until {dt.datetime.fromtimestamp(a['until']):%A %-I:%M %p}. " if a.get("until") else ""
-            out.append((f"{a['event']}{a['until']}", a["event"], until + tidy(a["words"]), "National Weather Service"))
+        until = f"Until {dt.datetime.fromtimestamp(a['until']):%A %-I:%M %p}. " if a.get("until") else ""
+        out.append((f"{a['event']}{a['until']}", a["event"], until + tidy(a["words"]), "National Weather Service", a["serious"]))
     for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
         if a["serious"] and not NOT_NEWS.search(a["headline"]):
-            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC"))
+            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True))
     sun = feeds.maybe("aurora", sample)
     if sun and sun["kp"] >= 7:
-        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather"))
-    return out[:MOST]
+        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True))
+    return sorted(out, key=lambda b: not b[4])[:MOST]
 
 
 class Alert:
@@ -56,19 +59,19 @@ class Alert:
         found = bulletins(sample)
         if not found:
             raise feeds.Nothing
-        self.urgent = {b[0] for b in found}                 # the show brings these on right away, once
+        self.urgent = {b[0] for b in found if b[4]}         # the show brings these on right away, once
         self.slides = [self._slide(b, k, len(found)) for k, b in enumerate(found)]
         self.seconds = INTRO + EACH * len(found)
         self.frames = FPS * self.seconds
         f = black()
         with pen(f) as d:
             words(d, 256, 226, "Emergency", font(36, "New York"), 1, .5); words(d, 256, 268, "Broadcast System", font(36, "New York"), 1, .5)
-            words(d, 256, 316, "This is not a test.", font(12), 1, .5)
+            words(d, 256, 316, "This is not a test." if self.urgent else "Nothing serious. Remain calm.", font(12), 1, .5)
         self.first = f
 
     @staticmethod
     def _slide(bulletin, k, of):
-        _, head, text, who = bulletin
+        _, head, text, who, _ = bulletin
         f = black()
         gy, gx = np.mgrid[0:H, 0:W]
         edge = (gx < 14) | (gx >= W - 14) | (gy < 14) | (gy >= H - 14)

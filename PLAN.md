@@ -95,7 +95,7 @@ folders on the desktop:
 
 Left out: the other project's retirement countdown and the one to a video game.
 
-**Alerts interrupt.** A serious weather or city alert, an airplane squawking an emergency nearby, or a big magnetic storm
+**Alerts interrupt.** Milder weather warnings only show in turn. A serious weather or city alert, an airplane squawking an emergency nearby, or a big magnetic storm
 comes on after the current scene, once. Then the show picks up where it was. The city marks nearly everything "extreme", traffic jams
 and restored trains included, so `scenes/alert.py` leaves those out.
 
