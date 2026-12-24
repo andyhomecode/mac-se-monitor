@@ -246,9 +246,10 @@ class Inspections:
                 clues = [(x, "") for x in one("clean", CLEAN)]
             elif len(clues) < CLUES:
                 clues += [(one("rest", REST) if clues else UNSAID[k], "") for k in range(CLUES - len(clues))]
-            bye = goodbyes(c) if c["closed"] or c["grade"] != "A" else ()
+            bye = goodbyes(c)
             how = "X" if c["closed"] else c["grade"] or "-"
-            end = one(("bye", bye), bye) if turn["bye", bye] < len(bye) else one(how, ENDS[how])     # each of those only once
+            end = one(("bye", bye), bye) if turn["bye", bye] < len(bye) and (how != "A" or turn["A"] >= turn["praise"]) else one(how, ENDS[how])     # each of those only once
+            turn["praise"] += how == "A" and end in bye       # half the time, for an A
             out.append((one("start", STARTS).format(day=f"{dt.date.fromisoformat(c['date']):%A}"), one(("taste", kind(c)), TASTES[kind(c)]), clues, end))
         return out
 

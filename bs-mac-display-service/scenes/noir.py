@@ -72,8 +72,16 @@ SAID = {
     "28-05": ("The label said one thing. I wasn’t so sure.",),
     "28-06": ("Nobody had called the exterminator.", "I asked who handled the bugs. Nobody handled the bugs.")}
 
-# how a night starts. It really was that day. These go under the picture, so they're short
-STARTS = ("It was a {day}.", "{day}. It was late.", "{day}. It figured.", "It had to be {day}.", "{day}. Of course.", "I hate {day}s.", "{day}. Bad coffee.")
+# how a night starts. When it says a day, it really was that day. These go under the picture, so they're short
+STARTS = ("{day}. No leads.", "I’d been here before.", "The neon was buzzing.", "Another {day}.", "I knew the address.", "A cab hissed by.", "{day} came early.",
+          "My umbrella had quit.", "I carry a thermometer.", "{day}. Bad coffee.", "It started with a smell.", "Rain. Naturally.", "{day}. Sore feet.",
+          "The night had teeth.", "The street was empty.", "It had to be {day}.", "One badge. One fork.", "I followed the smell.", "{day}. It figured.",
+          "I turned up my collar.", "I had no reservation.", "{day}. Flat broke.", "The rain knew me.", "I got the call at nine.", "I hate {day}s.",
+          "I couldn’t sleep, either.", "The city never sleeps.", "{day}. Bad shoes.", "A sax played, far off.", "The fog had an appetite.", "{day}. It was late.",
+          "I came in hungry.", "The sign was lit.", "{day}. No moon.", "A light was on in back.", "The door was open.", "It was a {day}.", "My hat was wet.",
+          "I’d skipped lunch.", "{day}. I was late.", "I smelled trouble.", "My stomach was talking.", "{day}. Rain again.", "The street was steaming.",
+          "The phone rang twice.", "{day}, of all days.", "Nobody expects me.", "A tip had come in.", "{day}. Worse luck.", "I knew the block.", "I hadn’t called ahead.",
+          "{day}. Of course.", "The rain had a grudge.", "I followed my nose.", "One wet {day}.", "Table for one.")
 
 CLEAN = (("I looked everywhere.", "I found nothing. Nothing at all."), ("Too clean, I thought.", "It was just clean."), ("I ran a finger along the shelf.", "Not a speck. I almost cried."),
          ("The kitchen was spotless.", "In this town? I checked twice."))
@@ -82,7 +90,18 @@ UNSAID = ("It’s all in the report.", "I wrote it down. I write everything down
 
 # and how it ends, before the card. By the grade: X is closed, and a dash is still pending
 ENDS = {
-    "A": ("I ordered the soup.", "I took off my hat. I stayed for pie.", "Clean living. It still happens.", "I left a tip. Two bits.", "For once, I went home early.", "The coffee was good. I had two."),
+    "A": ("I ordered the soup.", "I took off my hat. I stayed for pie.", "Clean living. It still happens.", "I left a tip. Two bits.", "For once, I went home early.",
+          "The coffee was good. I had two.", "I’ll be back here to whet my whistle.", "This could be the start of a beautiful friendship.",
+          "I closed the case. Then I opened a menu.", "An honest joint. I didn’t think they made them anymore.", "I came for the evidence. I stayed for dessert.",
+          "I’d eat here off duty.", "I looked for dirt. I found dinner.", "You could eat off the floor. I used a plate.",
+          "I’ve searched this town for a clean plate. Here it was.", "Here’s looking at you, kitchen.", "I put away my notebook and picked up a fork.",
+          "I licked the plate. Strictly for evidence.", "They had nothing to hide. They even showed me the mop.", "The stove shone like a new dime.",
+          "The kitchen was clean. My conscience should be so lucky.", "I tipped my hat. Then I tipped the waiter.", "The rain stopped. I swear it did.",
+          "I walked out whistling. I don’t whistle.", "In a dirty town, somebody owned a sponge.", "I asked for the check. I asked for seconds first.",
+          "I told them to save my stool.", "Nothing to see here. Plenty to eat.", "The chef was on the level. So was the soufflé.",
+          "I’d send my mother here. She’s tougher than I am.", "I hung up my coat. First time all year.", "It was the stuff that dreams are made of. With gravy.",
+          "Of all the joints in this town, I’m glad I walked into this one.", "They ran a clean kitchen. I ran out of excuses to leave.",
+          "I loosened my belt. The case could wait."),
     "B": ("I’d seen worse. I’d eaten worse.", "Not the best joint. Not the worst.", "Close. But this town’s full of close.", "I had the toast. Just the toast.", "It could go either way. Like everything here."),
     "C": ("I kept my hat on.", "I said I’d already eaten.", "I’ve known places like this. I’ve got the scars.", "I drank my coffee black. I didn’t drink much of it."),
     "-": ("The case was still open.", "The jury was out. So was I, in the rain.", "I’d be back. They knew I’d be back.", "Nobody was saying how it would end.", "Come back later, they said. They always say that."),
@@ -189,6 +208,57 @@ GOODBYES = {
     "Diner": ("I left a dime and my regards.",), "Moroccan": ("It was the end of a beautiful friendship.",), "Jewish/Kosher": ("So sue me, he said. I wrote it down.",), "Russian": ("Do svidaniya. I turned up my collar.",), "Hamburgers": ("Where’s the beef? It’s in the report.",),
     "Irish": ("I raised a glass, and I left it there.",)}
 
+# and the same for an A
+PRAISE = {
+    "French": ("We’ll always have Paris.", "Play it again, chef.", "I said merci. I meant it.",),
+    "New American": ("Three peas. All of them innocent.",),
+    "American": ("Just like Mother’s. If Mother could cook.", "The meat loaf had an alibi. It was delicious.",),
+    "Diner": ("The eggs were on the up and up.", "The pie checked out. Twice.", "She filled my cup without asking. That’s class.",),
+    "Chinese": ("My fortune cookie said, come back soon.", "The duck was in the clear.", "The dumplings told me everything. I ordered more.",),
+    "Chinatown": ("I remembered it. It was Chinatown.", "Mott Street looked good in the rain.",),
+    "Japanese": ("The knife was clean. So was the getaway.", "I bowed. The chef bowed. We understood each other.",),
+    "Korean": ("The grill was hot, and so was the lead. I had both.",),
+    "Thai": ("Three stars. I cried. It was worth it.",),
+    "Southeast Asian": ("The broth came clean. So clear I could see the spoon.",),
+    "Indian": ("The curry had nothing to hide but the heat.",),
+    "Italian": ("An offer I couldn’t refuse. It was the lasagna.", "That’s amore. I wrote it in the report.", "I kissed my fingers. Nobody saw.",),
+    "Pizza": ("One slice. Then I went back for the other seven.", "The pie was round. The deal was square.",),
+    "Spanish": ("The paella and I had an understanding.",),
+    "Tapas": ("Small plates. I stacked them up like chips.",),
+    "Greek": ("The baklava was a sweet deal.",),
+    "Mediterranean": ("Smooth as olive oil, and on the level.",),
+    "Middle Eastern": ("The falafel was cracked at last. Perfect inside.",),
+    "Moroccan": ("Of all the couscous in all the world, I got the good stuff.",),
+    "Mexican": ("The guacamole was worth every extra cent.", "I came for one taco. I left after nine.",),
+    "Latin American": ("The rice and beans were still together. I was touched.",),
+    "Caribbean": ("The chicken was a jerk. I’d grown fond of him.",),
+    "Barbecue": ("The ribs came clean. Right off the bone.",),
+    "Soul Food": ("The greens did my heart good. I’d forgotten I had one.",),
+    "Australian": ("Good on ya, they said. It was good on toast, too.",),
+    "Hawaiian": ("Aloha. This time it meant hello.",),
+    "Coffee/Tea": ("The coffee was hot, black, and innocent.", "That’s one good cup of joe. Joe should be proud.", "I’d walk through rain for this cup. I had.",),
+    "Bakery Products/Desserts": ("The rolls were hot, but they were legal.", "I dusted for prints. It was powdered sugar.",),
+    "Donuts": ("A clean dozen.", "The donut was whole. Except for the hole.",),
+    "Bagels/Pretzels": ("Everything on it, and everything in order.",),
+    "Frozen Desserts": ("Case closed. It melted in my mouth.",),
+    "Juice, Smoothies, Fruit Salads": ("Freshly squeezed, and it hadn’t talked.",),
+    "Pancakes/Waffles": ("A stack of three, and not one crooked.",),
+    "Hamburgers": ("Well done. The burger was medium.",),
+    "Hotdogs": ("Now I know what’s in it. I ordered another.",),
+    "Chicken": ("The bird sang. It was a beautiful song.",),
+    "Sandwiches": ("It was a hero. I don’t say that lightly.",),
+    "Soups": ("I got to the bottom of it. It was barley.",),
+    "Salads": ("The lettuce was clean. They’d tossed it twice.",),
+    "Seafood": ("Nothing fishy. I had the fish.",),
+    "Steakhouse": ("A clean cut. I’d stake my hat on it.",),
+    "Irish": ("I’ll be back here to wet my whistle. And my mustache.",),
+    "German": ("The bratwurst was the best thing that happened to me all week.",),
+    "Jewish/Kosher": ("The pastrami was clean. It wasn’t lean. I didn’t complain.", "The soup helped. Don’t tell my doctor.",),
+    "Eastern European": ("The pierogi took me in like one of their own.",),
+    "Vegetarian": ("No meat, no crime, no complaints.",),
+    "Asian/Asian Fusion": ("The noodles were straight with me.",),
+    "Other": ("I never found out what it was. I had two.",)}
+
 
 def kind(case):
     """Which of these a place is."""
@@ -199,5 +269,6 @@ def kind(case):
 
 
 def goodbyes(case):
-    what = kind(case)
-    return GOODBYES.get("Chinatown" if what == "Chinese" and case.get("zip") in ("10002", "10013") else what, ())
+    """His last words for a place like that, kind ones if it got an A."""
+    what, lines = kind(case), PRAISE if case["grade"] == "A" and not case["closed"] else GOODBYES
+    return (lines.get("Chinatown", ()) if what == "Chinese" and case.get("zip") in ("10002", "10013") else ()) + lines.get(what, ())

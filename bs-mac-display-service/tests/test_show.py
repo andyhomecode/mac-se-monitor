@@ -312,7 +312,7 @@ class Scenes(WithFolder):
 
     def test_the_detectives_lines(self):
         s = show.SCENES["inspections"](sample=True)
-        told = [x for many in (*noir.SAID.values(), *noir.CLEAN, *noir.ENDS.values(), noir.REST, noir.UNSAID, *noir.TASTES.values(), *noir.GOODBYES.values()) for x in many]
+        told = [x for many in (*noir.SAID.values(), *noir.CLEAN, *noir.ENDS.values(), noir.REST, noir.UNSAID, *noir.TASTES.values(), *noir.GOODBYES.values(), *noir.PRAISE.values()) for x in many]
         self.assertEqual(len(told), len(set(told)))
         for text in told:                                   # large, and typed out with time to read it
             self.assertLessEqual(s._tall(text, 36), 206, text)
@@ -324,12 +324,14 @@ class Scenes(WithFolder):
         self.assertEqual(len({clues[0][0] for _, _, clues, _ in s._script()}), len(s.cases))     # nobody hears the same one twice
 
     def test_the_detective_knows_the_food(self):
-        place = lambda cuisine, zip="10003", name="Joe's": dict(name=name, cuisine=cuisine, zip=zip)
+        place = lambda cuisine, zip="10003", name="Joe's", grade="B": dict(name=name, cuisine=cuisine, zip=zip, grade=grade, closed=False)
         self.assertEqual([noir.kind(place(c)) for c in ("Italian", "Vegan", "Moon Cheese", None)], ["Italian", "Vegetarian", "Other", "Other"])
         self.assertEqual(noir.kind(place("American", name="Moof Diner")), "Diner")
         self.assertTrue(noir.goodbyes(place("Chinese", "10013")))
+        self.assertIn("We\u2019ll always have Paris.", noir.goodbyes(place("French", grade="A")))
+        self.assertNotIn("We\u2019ll always have Paris.", noir.goodbyes(place("French")))
         self.assertFalse(noir.goodbyes(place("Chinese", "10009")))              # it isn't Chinatown
-        self.assertLessEqual(set(noir.ALIASES.values()) | set(noir.GOODBYES) - {"Chinatown"}, set(noir.TASTES))
+        self.assertLessEqual(set(noir.ALIASES.values()) | (set(noir.GOODBYES) | set(noir.PRAISE)) - {"Chinatown"}, set(noir.TASTES))
 
     def test_what_the_inspector_found(self):
         v = lambda code, critical: dict(code=code, critical=critical, words="")
