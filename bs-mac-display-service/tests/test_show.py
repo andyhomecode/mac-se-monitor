@@ -327,6 +327,9 @@ class Scenes(WithFolder):
         place = lambda cuisine, zip="10003", name="Joe's", grade="B": dict(name=name, cuisine=cuisine, zip=zip, grade=grade, closed=False)
         self.assertEqual([noir.kind(place(c)) for c in ("Italian", "Vegan", "Moon Cheese", None)], ["Italian", "Vegetarian", "Other", "Other"])
         self.assertEqual(noir.kind(place("American", name="Moof Diner")), "Diner")
+        for name, bar in (("7B Bar", True), ("McSorley's Old Ale House", True), ("The Moof Pub", True), ("Clarus Juice Bar", False), ("Barbara's", False), ("Bar-B-Que Joe's", False), ("Sushi Bar Mac", False)):
+            self.assertEqual(noir.kind(place("American", name=name)) == "Bar", bar, name)
+        self.assertEqual([noir.kind(place(c, name=n)) for c, n in (("Donuts", "The Donut Pub"), ("Japanese", "Sake Bar Moof"), ("Irish", "Moof's Pub"))], ["Donuts", "Bar", "Bar"])
         self.assertTrue(noir.goodbyes(place("Chinese", "10013")))
         self.assertIn("We\u2019ll always have Paris.", noir.goodbyes(place("French", grade="A")))
         self.assertNotIn("We\u2019ll always have Paris.", noir.goodbyes(place("French")))

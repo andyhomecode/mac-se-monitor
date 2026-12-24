@@ -110,6 +110,8 @@ ENDS = {
 # what he makes of the place when he walks in, by the city's name for the cuisine. About the food, not the people, and true enough for an A
 TASTES = {
     "Diner": ("The eggs weren’t the only thing scrambled.", "The coffee was bottomless. So was the night.", "The pie had been going around in circles. So had I.", "She called me hon. She called everybody hon."),
+    "Bar": ("I had 5 slugs in me. 2 lead, 3 bourbon.", "The piano was out of tune. So was the crowd.", "The ice was the only thing in there going straight.", "I ordered a double. I was seeing one already.", "The bartender polished a glass. He’d been polishing it for years.",
+            "The jukebox knew one song. It was about me."),
     "American": ("Meat loaf. Like Mother used to burn.", "American as apple pie. I asked what was in the pie.", "I ordered the blue plate. So was I.", "The special was hash. Nobody asks about hash.", "Ketchup. It covers up a lot of things.",
                  "Home cooking. I left home for a reason."),
     "New American": ("New American. I hardly knew the old one.", "Three peas on a big white plate. Somebody was hiding something.", "The menu used the word foam. I reached for my hat.", "Small plates. Big secrets."),
@@ -260,12 +262,21 @@ PRAISE = {
     "Other": ("I never found out what it was. I had two.",)}
 
 
+# the city has no word for a bar, so it's by the name. A juice bar isn't one, and neither is the Donut Pub, so the food has to fit too
+BAR = re.compile(r"(?<!juice )(?<!sushi )(?<!salad )(?<!coffee )(?<!espresso )(?<!snack )(?<!milk )(?<!smoothie )(?<!raw )\bbar\b(?![- ]?b)|"
+                 r"\b(pub|tavern|saloon|taproom|ale ?house|beer (hall|garden)|brewery|speakeasy|cocktails?)\b", re.I)
+SURELY = re.compile(r"\b(wine|sake|whiske?y|cocktail|vodka|sports) (bar|lounge)\b", re.I)
+DRINKS = "American", "New American", "Bottled Beverages", "Irish", "English", "German", "Continental", "Tapas", "Other"
+
+
 def kind(case):
     """Which of these a place is."""
     if re.search(r"\bdiner\b|\bluncheonette\b", case["name"], re.I):
         return "Diner"
+    name = case["name"].split(" / ")[0]
     what = ALIASES.get(case.get("cuisine"), case.get("cuisine"))
-    return what if what in TASTES else "Other"
+    what = what if what in TASTES else "Other"
+    return "Bar" if SURELY.search(name) or what in DRINKS and BAR.search(name) else what
 
 
 def goodbyes(case):
