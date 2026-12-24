@@ -8,7 +8,7 @@
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /status.json     which scene is on, and which could be
-  POST /next /previous /pause /again /show/<scene>
+  POST /next /previous /pause /lock /again /show/<scene>
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
 or address. When nobody's watching, it draws once a second instead of every frame."""
@@ -37,14 +37,16 @@ PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewp
 <title>Mac SE</title><style>
 body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center}
 img{width:min(96vw,1024px);aspect-ratio:512/342;image-rendering:pixelated;background:#000}
-button,select{font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}</style>
+button,select{font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}
+[aria-pressed=true]{background:#000;color:#fff;border-color:#fff}</style>
 <img src="/stream" alt="What the Mac SE is showing"><div>
 <button data-do="previous">Previous</button> <button data-do="pause">Pause</button> <button data-do="next">Next</button>
+<button data-do="lock">Lock</button>
 <select aria-label="Scene">OPTIONS</select></div>
 <script>
 const press = what => fetch("/" + what, {method: "POST"}), pick = document.querySelector("select")
 let hold = 0                                                // until when to leave the menu alone, while it's open or a scene's coming up
-for (const b of document.querySelectorAll("button")) b.onclick = () => { hold = 0; press(b.dataset.do) }
+for (const b of document.querySelectorAll("button")) b.onclick = () => { hold = 0; press(b.dataset.do).then(() => setTimeout(look, 150)) }
 pick.onfocus = () => { hold = Date.now() + 10000 }
 pick.onchange = () => { hold = Date.now() + 5000; press("show/" + pick.value); pick.blur() }
 async function look() {
@@ -53,6 +55,8 @@ async function look() {
     for (const o of pick.options) {
       o.text = o.dataset.name + (s.available.includes(o.value) ? "" : " (nothing to show)")      // picking it says why
     }
+    for (const [what, on] of [["pause", s.paused], ["lock", s.locked]])
+      document.querySelector(`[data-do=${what}]`).setAttribute("aria-pressed", on)
     if (Date.now() > hold) pick.value = s.scene
   } catch {}                                                // the server's restarting, say
 }
@@ -120,7 +124,7 @@ def handler(screen):
 
     def pause():
         show.paused = not show.paused
-    keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/again": show.again}
+    keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/lock": show.lock, "/again": show.again}
     keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
 
     page = PAGE.replace("OPTIONS", "".join(f'<option value="{n}" data-name="{title(n)}">{title(n)}</option>' for n in show.names))
@@ -146,7 +150,7 @@ def handler(screen):
                 ok = time.time() - screen.beat < 60
                 self.reply(200 if ok else 503, dict(ok=ok))
             elif self.path == "/status.json":
-                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused,
+                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=show.locked,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 screen.look()

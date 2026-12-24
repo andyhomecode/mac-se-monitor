@@ -154,6 +154,26 @@ class Choices(WithFolder):
         s.go_to("moon")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
+    def test_lock_stays_and_gets_new_data(self):
+        self.put("moon")
+        with mock.patch.dict(show.SECONDS, moon=.05, toasters=.05):
+            s = show.Show(["moon", "toasters"], skip=True)
+            s.lock()
+            self.assertTrue(wait(s, lambda: not s.change))
+            first = s.scene
+            self.put("moon", age=5)
+            self.assertTrue(wait(s, lambda: s.scene is not first))
+            self.assertEqual((s.scene.name, s.change), ("moon", None))
+            latest = s.scene
+            self.put("moon", age=3600)                      # too old now, but we're locked on it
+            self.assertFalse(wait(s, lambda: s.scene is not latest or s.change, .5))
+            s.go(1)
+            self.assertTrue(wait(s, lambda: s.scene.name == "toasters" and not s.change))
+            self.put("moon")
+            self.assertFalse(wait(s, lambda: s.scene.name == "moon", .5))
+            s.lock()
+            self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
+
     def test_excuses(self):
         s = show.Show(["moof", "plane", "stocks"], skip=True)
         self.assertEqual(s._excuse("stocks"), "Sorry, no word from the data service yet.")

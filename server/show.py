@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import feeds
+import macui
 import transitions
 from screen import W, H
 from scenes.adventure import Adventure
@@ -30,6 +31,7 @@ SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane
           "atc": ATC, "stocks": Stocks}
 SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "moof": 18, "plane": 11, "train": 20,
            "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "atc": 56, "stocks": 18}
+NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 
@@ -43,6 +45,7 @@ class Show:
         self.k, self.scene = self._find(-1, 1) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
+        self.locked, self.note = False, None                # note: (words, when it goes away)
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
         self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
 
@@ -104,6 +107,10 @@ class Show:
             return f"Sorry, no word from {who}{when}"
         return "Sorry, a system error occurred."                                # the scene itself is broken
 
+    def _stay(self, k):
+        """This scene, with new data if there is any. If its data is gone, as it was."""
+        return k, self._ready(self.names[k]) or self.scene
+
     def _again(self, k):
         """Fetch a scene's data again, then make it again."""
         name = self.names[k]
@@ -131,6 +138,14 @@ class Show:
         """Straight to one scene. If it has nothing to show, a box says why, and we stay here."""
         self.steps = 1
         self._ask(self._only, self.names.index(name))
+
+    def lock(self):
+        """Stay on one scene, or stop staying. It keeps moving and gets new data. Changing scene by hand locks on the new one."""
+        self.locked = not self.locked
+        self.note = "Locked" if self.locked else "Unlocked", time.time() + NOTE
+        if self.job and not self.steps:                     # it was getting ready to move on, or to stay
+            self.job.cancel()
+            self.job = None
 
     def again(self):
         self.steps = 1
@@ -163,9 +178,10 @@ class Show:
 
     def _tick(self):
         left = SECONDS[self.scene.name] - (time.time() - self.start)
-        if not self.change and not self.paused and not self.job and len(self.names) > 1 and left < AHEAD:
-            self._ask(self._find, self.k, 1)
-        if self.job and self.job.done() and (self.steps or left <= 0 and not self.change and not self.paused):
+        if not self.change and not self.paused and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
+            self._ask(*(self._stay, self.k) if self.locked else (self._find, self.k, 1))
+        over = left <= 0 and not self.change and not self.paused and (not self.locked or self.i % self.scene.frames == 0)
+        if self.job and self.job.done() and (self.steps or over):
             found = self.job.result()
             if found and found[0] is None:
                 self.job, self.steps = None, 0
@@ -186,4 +202,10 @@ class Show:
             if not self.paused:
                 self.i += 1
         self.shown = f
+        if self.note:
+            words, until = self.note
+            if time.time() < until:
+                f = macui.note(f, words)
+            else:
+                self.note = None
         return f, delay

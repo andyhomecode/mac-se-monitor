@@ -130,6 +130,19 @@ def alert(d, w, h, x=0, y=0):
     d.rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 1, 0, 2)
 
 
+def note(f, words):
+    """A copy of a frame with a word or two in a small box in the middle."""
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    tw = int(d.textlength(words, font(12)))
+    w, h = tw + 48, 44
+    x, y = (W - w) // 2, (H - h) // 2
+    alert(d, w, h, x, y)
+    d.text((x + 24, y + 15), words, 0, font(12))
+    return np.array(im)
+
+
 def caption(f, text, x, y, right=False):
     """Small white print on black, for full-screen pictures. x is its left end, or its right."""
     im = Image.fromarray(f)

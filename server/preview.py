@@ -14,7 +14,7 @@ The data comes from the data service, on this computer unless --data or $MAC_DAT
   python3 server/preview.py --data some/folder
 
 In the window: space pauses, left/right change scene, s saves a picture,
-z changes size, r fetches again, q quits.
+z changes size, l locks on the scene, r fetches again, q quits.
 """
 import argparse
 import datetime as dt
@@ -104,6 +104,7 @@ def window(show):
         elif k == "space": show.paused = not show.paused
         elif k == "right": show.go(1)
         elif k == "left": show.go(-1)
+        elif k == "l": show.lock()
         elif k == "z": st["zoom"] = st["zoom"] % 3 + 1
         elif k == "r": show.again()
         elif k == "s":

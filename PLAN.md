@@ -135,7 +135,7 @@ is in that project's `PLAN.md`, so change both together.
 | Left | F20 | Previous scene |
 | Magnifier | F21 | Zoom |
 | Right | F22 | Next scene |
-| Happy Mac | F23 | Not assigned |
+| Happy Mac | F23 | Lock on this scene, or unlock. Works on the web page; the key is a suggestion |
 | Bomb | F24 | Not assigned |
 | Trash | Execute (HID 0x74, `KEY_OPEN` on Linux) | Not assigned |
 | Watch | Select (HID 0x77, `KEY_FRONT` on Linux) | Not assigned |
@@ -165,6 +165,8 @@ Right always leave the scene, so there's no way to get stuck. In ATC:
 - **Show what the knob controls:** the airport's name inverted, or a box around the plane.
 - **Fast turns:** there are 20 clicks per turn, each a separate key press. Skip to the latest position instead of playing
   a move for each. Move the highlight at once, but wait for 300 ms of rest before fetching anything.
+- **Lock** stops the rotation, not the scene: it keeps moving and gets new data. Left, Right and the scene keys still work, and lock on
+  the new scene. Against burn-in, the director should end a lock after a while, or overnight.
 - **Simpler scenes:** the knob does the one obvious thing, such as older messages in Clip Art. If there's nothing deeper,
   pressing does nothing.
 

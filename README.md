@@ -43,7 +43,7 @@ They share a folder (a Docker volume). The data service also hands out the same 
 Without `MAC_DATA` it looks for a data service on the same computer: `python3 data-service/serve.py`. It can also be a folder.
 
 Keys: space pauses, left/right change scene, s saves a picture, z changes size,
-r fetches again, q quits. `--sample` makes everything up, and `--when
+l locks on the scene, r fetches again, q quits. `--sample` makes everything up, and `--when
 2026-11-27T12:00` (UTC) replays old radar. Unlike the display, the preview shows every scene, with made-up data if it has to.
 
 Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`.
