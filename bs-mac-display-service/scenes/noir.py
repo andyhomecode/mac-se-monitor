@@ -146,7 +146,7 @@ TASTES = {
                    "Somebody spilled the beans."),
     "Bakery Products/Desserts": ("The rolls were hot. I had to ask where they got them.", "The cake had layers. So did her story.", "Sweet. Too sweet.", "A dozen, they said. I counted thirteen.", "The dough was missing. No, it was only rising.",
                                  "The icing was thick. What was it covering?"),
-    "Donuts": ("There was a hole in it. Like every story in this town.", "A dozen glazed. I’ve seen eyes like that.", "The jelly was on the inside. It was an inside job.", "I found three cops there. It wasn’t about the case."),
+    "Donuts": ("Their stories had more holes than the donuts.", "There was a hole in it. Like every story in this town.", "A dozen glazed. I’ve seen eyes like that.", "The jelly was on the inside. It was an inside job.", "I found three cops there. It wasn’t about the case."),
     "Bagels/Pretzels": ("Everything on it. I wanted everything out of it.", "It was twisted. It was salty. It was a pretzel.", "The lox had been picked. An old trick.", "I got the hole story."),
     "Frozen Desserts": ("Rocky road. Tell me about it.", "It was a cold case. Thirty-one flavors.", "Two scoops. One for me. One for the newspapers.", "The vanilla looked innocent. It always does.", "It was melting. We didn’t have much time."),
     "Juice, Smoothies, Fruit Salads": ("I put the squeeze on an orange.", "The banana was yellow. It split.", "The kale was green. I felt worse.", "Somebody had been put through the blender."),
