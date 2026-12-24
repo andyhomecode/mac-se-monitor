@@ -1,4 +1,4 @@
-"""What the health inspector found in the restaurants of the Lower East Side. These are the city's own public records."""
+"""What the health inspector found in the restaurants of the Lower East Side, the East Village and around them. These are the city's own public records."""
 import datetime as dt
 import re
 import urllib.parse
@@ -8,7 +8,8 @@ from feeds import Feed
 from places import HOME, miles, today
 
 URL = "https://data.cityofnewyork.us/resource/43nn-pn8j.json?"
-ZIP, DAYS, MOST = "10002", 365, 20                          # where, how far back, and how many
+ZIPS = "10002", "10003", "10009", "10012", "10013"          # the Lower East Side, the East Village (two), SoHo and NoHo, Chinatown and Tribeca
+DAYS, MOST = 365, 40                                        # how far back, and how many
 
 
 def nice(words):
@@ -40,7 +41,10 @@ def cases(rows):
     for v in every:
         v["violations"].sort(key=lambda x: not x["critical"])
     clean = sorted((v for v in every if not v["closed"] and v["grade"] == "A"), key=lambda v: v["date"], reverse=True)[:MOST // 4]
-    bad = [v for v in every if v["closed"] or v["grade"] != "A" and (v["score"] or 0) >= 14][:MOST - len(clean)]
+    bad = [v for v in every if v["closed"] or v["grade"] != "A" and (v["score"] or 0) >= 14]
+    # a place from each neighborhood in turn, so one of them can't have them all
+    turn = {id(v): k for where in {v["zip"] for v in bad} for k, v in enumerate(x for x in bad if x["zip"] == where)}
+    bad = sorted(bad, key=lambda v: (turn[id(v)], v["zip"]))[:MOST - len(clean)]
     out = []                                                # and every fourth one's an A
     while bad or clean:
         out += bad[:3] + clean[:1]
@@ -49,12 +53,12 @@ def cases(rows):
 
 
 class Inspections(Feed):
-    name, title, source = "inspections", "Restaurant inspections on the Lower East Side", "NYC Health, on NYC Open Data"
+    name, title, source = "inspections", "Restaurant inspections downtown", "NYC Health, on NYC Open Data"
     every, keep = 6 * 3600, 4 * 86400
 
     def fetch(self, store, when=None):
         since = today() - dt.timedelta(DAYS)
-        ask = {"$where": f"inspection_date > '{since}' AND zipcode = '{ZIP}'", "$limit": 9000, "$order": "inspection_date DESC"}
+        ask = {"$where": f"inspection_date > '{since}' AND zipcode in{ZIPS}", "$limit": 30000, "$order": "inspection_date DESC"}
         return dict(cases=cases(net.get_json(URL + urllib.parse.urlencode(ask), 60)))
 
     def empty(self, data):

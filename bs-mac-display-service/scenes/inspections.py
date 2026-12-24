@@ -1,4 +1,4 @@
-"""Restaurant inspections on the Lower East Side, as a detective tells them, and then the city's own report. The voice is ours. The names, dates, points and grades are the city's, and nothing's added to them."""
+"""Restaurant inspections downtown, as a detective tells them, and then the city's own report. The voice is ours. The names, dates, points and grades are the city's, and nothing's added to them."""
 import collections
 import datetime as dt
 
@@ -9,12 +9,12 @@ import art
 import feeds
 import icons
 from paint import black, fill, large, lines, paragraph, pattern, pen, shape, words
-from scenes.noir import CLEAN, ENDS, REST, SAID, STARTS, UNSAID
+from scenes.noir import CLEAN, ENDS, REST, SAID, STARTS, TASTES, UNSAID, goodbyes, kind
 from screen import H, W, font
 
-FPS, STREET, CLUE, END, VERDICT = 15, 4.4, 4.2, 3.4, 7    # seconds outside, for each thing found, for his last word, and for the report
+FPS, STREET, TASTE, CLUE, END, VERDICT = 15, 4.4, 4, 4, 3.4, 7    # seconds outside, for the food, for each thing found, for his last word, and for the report
 CLUES, VISIT = 2, 3                                         # things found in each place, and places
-EACH = STREET + CLUE * CLUES + END + VERDICT
+EACH = STREET + TASTE + CLUE * CLUES + END + VERDICT
 MOST = 3                                                    # things wrong that fit next to the card
 
 PESTS = "04K", "04L", "04M", "04N"                          # what everybody wants to know first
@@ -230,13 +230,13 @@ class Inspections:
         return f
 
     def _script(self, today=None):
-        """What he says at each place: how it starts, a line for each clue with its small print, and how it ends. Lines take turns, and start from another one each day."""
+        """What he says at each place: how it starts, what he makes of the food, a line for each clue with its small print, and how it ends. Lines take turns, and start from another one each day."""
         turn = collections.Counter()
         day = (today or dt.date.today()).toordinal()
 
-        def one(kind, lines):
-            turn[kind] += 1
-            return lines[(day + turn[kind]) % len(lines)]
+        def one(which, lines):
+            turn[which] += 1
+            return lines[(day + turn[which]) % len(lines)]
         out = []
         for c in self.cases:
             many = len(c["violations"])
@@ -246,13 +246,15 @@ class Inspections:
                 clues = [(x, "") for x in one("clean", CLEAN)]
             elif len(clues) < CLUES:
                 clues += [(one("rest", REST) if clues else UNSAID[k], "") for k in range(CLUES - len(clues))]
+            bye = goodbyes(c) if c["closed"] or c["grade"] != "A" else ()
             how = "X" if c["closed"] else c["grade"] or "-"
-            out.append((one("start", STARTS).format(day=f"{dt.date.fromisoformat(c['date']):%A}"), clues, one(how, ENDS[how])))
+            end = one(("bye", bye), bye) if turn["bye", bye] < len(bye) else one(how, ENDS[how])     # each of those only once
+            out.append((one("start", STARTS).format(day=f"{dt.date.fromisoformat(c['date']):%A}"), one(("taste", kind(c)), TASTES[kind(c)]), clues, end))
         return out
 
     def _draw(self, n, t):
         c = self.cases[n]
-        start, clues, end = self.script[n]
+        start, taste, clues, end = self.script[n]
         if t < STREET:
             f = self._street(n).copy()
             self._raining(f, t)
@@ -263,6 +265,9 @@ class Inspections:
                 words(d, 14, 314, start if t < 2.2 else c["address"], font(24, "New York"))
             return f
         t -= STREET
+        if t < TASTE:
+            return self._talk(taste, t)
+        t -= TASTE
         if t < CLUE * CLUES:
             return self._talk(clues[int(t // CLUE)][0], t % CLUE, clues[int(t // CLUE)][1])
         t -= CLUE * CLUES
