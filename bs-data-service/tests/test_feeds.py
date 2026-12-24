@@ -190,6 +190,19 @@ class Space(unittest.TestCase):
 
 
 class City(unittest.TestCase):
+    def test_citi_bikes(self):
+        ours = sorted(transit.STATIONS)
+        at = lambda k, b, on=1: dict(station_id=k, num_bikes_available=b, num_ebikes_available=1, num_docks_available=5, is_renting=on)
+        place = lambda k, name, lat: dict(station_id=k, name=name, lat=lat, lon=-74)
+        status = dict(data=dict(stations=[at(ours[0], 4), at(ours[1], 3), at("far", 9), at("near", 8), at("shut", 7, 0), at("nameless", 1)]))
+        places = dict(data=dict(stations=[place(ours[0], "Home", 40), place(ours[1], "Home", 40), place("far", "Far", 40.02), place("near", "Near", 40.01), place("shut", "Shut", 40)]))
+        got = transit.bikes(status, places)
+        self.assertEqual((got["bikes"], got["electric"], got["docks"], got["name"]), (7, 2, 10, "Home"))
+        self.assertEqual([(s["name"], s["bikes"], s["miles"]) for s in got["nearby"]], [("Near", 8, .69), ("Far", 9, 1.38)])
+        got = transit.bikes(status, dict(data=dict(stations=[])))
+        self.assertEqual((got["bikes"], got["name"], got["nearby"]), (7, None, []))
+        self.assertRaises(ValueError, transit.bikes, dict(data=dict(stations=[])), places)
+
     def test_trains_and_buses(self):
         t = lambda route, m: dict(route=route, time=f"2026-12-24T12:{m}:00-05:00")
         got = transit.trains(dict(data=[dict(N=[t("M", 10), t("F", 20)], S=[t("F", 15)])]))

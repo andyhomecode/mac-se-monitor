@@ -86,7 +86,7 @@ The city, reading, and the rest:
 |---|---|---|
 | `subway` | 45 s | `station`, `trains`: `line`, `way`, `to`, `time` |
 | `bus` | 60 s | `buses`: `line`, `to`, `time`, `live` (or from the timetable). Needs `BUSTIME_API_KEY` |
-| `citibike` | 5 min | `bikes`, `electric` (how many of them), `docks` |
+| `citibike` | 5 min | `bikes`, `electric` (how many of them), `docks`, `name` (or null), `nearby`: the same for the nearest five others, and `miles` |
 | `complaints` | 3 h | `complaints` to 311: `kind`, `what`, `last`, `calls` in `days` |
 | `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
 | `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |

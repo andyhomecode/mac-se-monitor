@@ -89,7 +89,7 @@ folders on the desktop:
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg |
 | Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen |
-| New York | Departures (subway, bus, Citi Bike), 311 complaints, sports, power, the debt clock |
+| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock |
 | Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts |
 | Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
 

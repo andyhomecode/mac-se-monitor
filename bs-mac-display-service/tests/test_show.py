@@ -199,6 +199,14 @@ class Scenes(WithFolder):
         i = HELLO * news.fps
         self.assertGreater((news.frame(i - 1) ^ news.frame(i + 1)).sum(), 2000)                 # the frog says hello, then goes
 
+    def test_citi_bikes_whatever_there_is(self):
+        far = dict(name="A Very Long Street Name & An Even Longer Avenue Name Plaza", miles=.2, bikes=0, electric=0, docks=0)
+        for data in (dict(bikes=5, electric=5, docks=0), dict(bikes=0, electric=0, docks=9, name=None, nearby=[]), dict(bikes=0, electric=0, docks=0),
+                     dict(bikes=150, electric=70, docks=90, name="Here", nearby=[far] * 9)):
+            self.put("citibike", data)
+            bikes = show.SCENES["citibike"]()
+            self.assertGreater(bikes.frame(60).sum(), bikes.frame(0).sum())             # somebody's riding by
+
     def test_radar_shows_paths(self):
         now = int(time.time())
         d = samples.traffic()

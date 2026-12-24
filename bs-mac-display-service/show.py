@@ -22,6 +22,7 @@ from scenes.aurora import Aurora
 from scenes.calendar import Calendar
 from scenes.chart import Chart
 from scenes.co2 import CO2
+from scenes.citibike import CitiBike
 from scenes.complaints import Complaints
 from scenes.countdown import Countdown
 from scenes.debt import Debt
@@ -60,7 +61,7 @@ from scenes.word import Word
 # The first few's lengths are here; the others say their own.
 SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
-          "departures": Departures, "complaints": Complaints, "stocks": Stocks,
+          "departures": Departures, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "toasters": Toasters,
           "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,

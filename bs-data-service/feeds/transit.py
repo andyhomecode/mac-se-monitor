@@ -4,12 +4,13 @@ import time
 
 import net
 from feeds import Feed
-from places import unix
+from places import miles, unix
 
 TRAINS = "https://api.wheresthefuckingtrain.com/by-id/F16"
 BUSES = "https://bustime.mta.info/api/siri/stop-monitoring-v2.json?key={}&MonitoringRef={}"
 STOPS = {"401150": "Abingdon Sq", "404287": "Battery Pk City"}                 # the stop's number, and where its buses go
 BIKES = "https://gbfs.citibikenyc.com/gbfs/en/station_status.json"
+PLACES = "https://gbfs.citibikenyc.com/gbfs/en/station_information.json"        # their names and where they are
 STATIONS = {"66dbc420-0aca-11e7-82f6-3863bb44ef7c", "2098714441479661752"}     # on the same corner
 
 
@@ -60,16 +61,35 @@ class Bus(Feed):
         return not data["buses"]
 
 
+def bikes(status, places, near=5):
+    """What's at our corner, and at the nearest few other stations. A station that isn't renting counts as nothing."""
+    at = {s["station_id"]: s for s in status["data"]["stations"]}
+    where = {s["station_id"]: s for s in places["data"]["stations"]}
+    ours = [at[k] for k in sorted(STATIONS) if k in at]
+    if not ours:
+        raise ValueError("the station's gone")
+    count = lambda some: {name: sum(s.get(f"num_{k}_available") or 0 for s in some) for name, k in (("bikes", "bikes"), ("electric", "ebikes"), ("docks", "docks"))}
+    out, home = dict(count(ours), name=None, nearby=[]), [where[k] for k in sorted(STATIONS) if k in where]
+    if home:
+        here = lambda s: (s["lat"], s["lon"])
+        out["name"] = home[0]["name"]
+        others = [(miles(here(home[0]), here(p)), p["name"], at[k]) for k, p in where.items() if k not in STATIONS and at.get(k, {}).get("is_renting")]
+        out["nearby"] = [dict(count([s]), name=name, miles=round(far, 2)) for far, name, s in sorted(others, key=lambda o: o[0])[:near]]
+    return out
+
+
 class CitiBike(Feed):
     name, title, source = "citibike", "Citi Bikes around the corner", "Citi Bike"
     every, keep, gap = 300, 1200, 60
+    places, asked = dict(data=dict(stations=[])), 0
 
     def fetch(self, store, when=None):
-        found = [s for s in net.get_json(BIKES)["data"]["stations"] if s["station_id"] in STATIONS]
-        if not found:
-            raise ValueError("the station's gone")
-        add = lambda k: sum(s.get(k) or 0 for s in found)
-        return dict(bikes=add("num_bikes_available"), electric=add("num_ebikes_available"), docks=add("num_docks_available"))
+        if time.time() - self.asked > 86400:                # stations don't move much
+            try:
+                self.places, self.asked = net.get_json(PLACES), time.time()
+            except (OSError, ValueError):                   # we can do without the names
+                pass
+        return bikes(net.get_json(BIKES), self.places)
 
 
 FEEDS = [Subway(), Bus(), CitiBike()]
