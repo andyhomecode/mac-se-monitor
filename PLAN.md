@@ -11,6 +11,9 @@ are enough to test with.
 
 ## Where things stand
 
+**Start here next: S1, the data service** (under Server structure). Split up `feeds.py` and run it as its own service. Do ATC and radar
+first, since they're the hardest, then move the rest.
+
 | Part | Status |
 |---|---|
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
@@ -51,11 +54,23 @@ Nothing here needs hardware.
 ## Server structure
 
 Most of the data sources on [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay) will
-come to this server later. Before adding any, split the server into four parts. Decided 2026-12-23; nothing built.
+come to this server later. Before adding any, split the server into four parts, running as two services on the
+thinkcentre. Decided 2026-12-23; nothing built.
+
+- **The data service** runs the feeds: it fetches, prepares and saves.
+- **The display service** runs the scenes, the director and the clip maker, and handles the keys. It never uses the
+  internet, so a slow website can't hold up a key press.
+
+They share a folder of saved data, one entry per feed, with the time it was fetched. The data service writes each file under a
+temporary name, then renames it, so the display never reads half a file. The display notices new files and switches to them
+between pictures. For something wanted right now, such as the route of the plane just picked, the display sends the data service a
+short local request, shows what it already has, and fills in the rest when it comes.
+
+**Where to split the preparation:** the data service hands over facts, such as rain on the screen's grid or a list of
+planes. Anything about looks (dithering, fonts, layout) stays in the scenes, so changing a look never touches the data service.
 
 - **Feeds** get the data. One small file per source, instead of one big `feeds.py`. Each says how often to refresh
-  and when its data is too old to show. They run in the background and keep the last good answer on disk, so a
-  scene never waits for the network.
+  and when its data is too old to show. The last good answer stays on disk.
 - **Scenes** only draw, from the saved data. Each describes itself: name, icon, length, how often to show it, and
   whether it has anything to say right now. Today that's spread over lists in `preview.py` and `macui.py`.
 - **The director** picks what's next: alerts first, then key presses, then a weighted random pick. It also handles
@@ -79,7 +94,7 @@ The desktop is already full at 12 icons, so new ones go in folders that open.
 
 In this order:
 
-- [ ] **S1. Split up the feeds,** with background fetching and saved answers.
+- [ ] **S1. Split up the feeds,** and run them as the data service. The preview reads only the shared folder.
       *Done when:* the preview runs with the network unplugged, on the last good data.
 - [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes.
       *Done when:* adding a scene means adding one file.
@@ -90,36 +105,91 @@ Step 7, the smallest useful server, doesn't have to wait for this.
 
 ## The keyboard
 
-A small Bluetooth keyboard that switches the display to a particular scene: one key per scene, plus Next and
-Sleep. For this display only. Decided 2026-12-23, replacing the wired remote for two displays; nothing built.
+A small battery-powered Bluetooth keypad with 14 keys and a knob. Some keys switch the display to a particular scene, and
+others move around within the one showing. For this display only. Decided 2026-12-23, replacing the wired remote for two displays; nothing built.
 
-- **Connect it to the thinkcentre if it's in range.** The director lives there, any Bluetooth keyboard works, and
-  keys can change meaning without reflashing anything.
-- **Otherwise, to the Mac's ESP32,** which passes the key press on to the server. The ESP32-S3 only does Bluetooth
-  LE, so the keyboard would have to be an LE one. It would also share the radio with Wi-Fi, inside a metal chassis.
+- **It connects to the thinkcentre,** not the Mac's ESP32. The director lives there, keys can change meaning without
+  reflashing anything, and the power key has to work while the Mac, and the ESP32 inside it, is off.
 - **It should feel instant.** The ESP32 drops the current clip partway through (the "interrupt" in step 5). If there's
   room, it keeps a few favorite clips in memory so they start at once.
 
-Keys to start with: Moon, Radar, Airport, Clip Art, Toasters, Next, and a wide Sleep that blanks the screen.
+We're building our own, with a printed case and keycaps. That's a separate project, in `~/code/mac-se-keyboard`.
+It's a plain Bluetooth LE keyboard: each key sends one code, mostly F13 to F24, and this server decides what each means.
+It only sends to the host chosen on the keypad, which should be the thinkcentre. The same table
+is in that project's `PLAN.md`, so change both together.
+
+| Key | Sends | On the Mac SE |
+|---|---|---|
+| Moon | F13 | Moon |
+| Radar | F14 | Weather radar |
+| Airport | F15 | Plane on approach |
+| Clip Art | F16 | Latest message |
+| Toasters | F17 | Flying toasters |
+| Next | F18 | Next scene |
+| Sleep (power) | F19, on a short press | Turn the Mac on or off, at the smart outlet |
+| Left | F20 | Previous scene |
+| Magnifier | F21 | Zoom |
+| Right | F22 | Next scene |
+| Happy Mac | F23 | Not assigned |
+| Bomb | F24 | Not assigned |
+| Trash | Execute (HID 0x74, `KEY_OPEN` on Linux) | Not assigned |
+| Watch | Select (HID 0x77, `KEY_FRONT` on Linux) | Not assigned |
+| Knob, turned left | Needs its own code | Previous item in the scene |
+| Knob, turned right | Needs its own code | Next item in the scene |
+| Knob, pressed | Needs its own code | Go deeper |
+
+The knob still sends the same codes as the top row. The keyboard project has been asked to give it its own; fill them in
+here when it does.
+
+### Moving around
+
+**Left and Right change scene; the knob works inside it.** Turn to choose, press to go deeper, Magnifier to zoom. Left and
+Right always leave the scene, so there's no way to get stuck. In ATC:
+
+| Knob | Turning it | Pressing it |
+|---|---|---|
+| Airports (start here) | Next airport | Start picking planes |
+| Planes | Moves the highlight | Open that plane's details |
+| Details | Next plane, details still open | Back to airports |
+
+- **Going back:** hold the knob to go up one level. The last press returns to the top, and so do 30 seconds without a key.
+  Holding needs the keypad to move its settings off the knob and onto a long press of the power key.
+- **Power key:** a short press turns the Mac on or off. A long press opens the keypad's own settings and sends nothing here.
+  Ignore more presses for a few seconds after each one, so the CRT isn't switched on and off quickly.
+- **Plane order** is by angle around the airport, so the highlight sweeps round like the radar beam.
+- **Show what the knob controls:** the airport's name inverted, or a box around the plane.
+- **Fast turns:** there are 20 clicks per turn, each a separate key press. Skip to the latest position instead of playing
+  a move for each. Move the highlight at once, but wait for 300 ms of rest before fetching anything.
+- **Simpler scenes:** the knob does the one obvious thing, such as older messages in Clip Art. If there's nothing deeper,
+  pressing does nothing.
+
+### How fast
+
+Estimates, except the drawing times, which were measured on the ThinkPad. Nothing has been timed end to end.
+
+| From key press to the CRT | Time |
+|---|---|
+| Keypad and Bluetooth | 10 to 25 ms |
+| Server draws an ATC frame | 5 ms (7 at worst) |
+| Wi-Fi to the ESP32 | 5 to 30 ms, with spikes over 100 |
+| SPI to the FPGA at 10 MHz | 18 ms a frame |
+| Wait for vertical sync, then the beam | 0 to 33 ms |
+| **Total** | **about 40 to 110 ms, typically 70** |
+
+That needs three things:
+
+- **A live path.** The server sends single frames as they're drawn, and the ESP32 shows them at once. Fetching a whole clip
+  first would take seconds. Guest mode (under Later) needs the same thing.
+- **Wi-Fi power saving off** on the ESP32, or it can add 100 ms or more.
+- **Scenes ready before they're asked for.** Building ATC took 0.14 s with live data. The radar took 20 s the
+  first time, nearly all of it downloading, and 0.8 s once the pictures were saved. So S1 fixes this, not a faster language.
 
 - [ ] **K1. Range test.** Pair any Bluetooth keyboard with the thinkcentre and type from where the Mac will sit.
-      *Done when:* we know which of the two it connects to.
+      *Done when:* it works reliably from there. If not, try a USB Bluetooth adapter on an extension cord.
 - [ ] **K2. Keys in the preview.** *Done when:* a key press zooms the right window open. Needs the director (S2).
 - [ ] **K3. Keys on the CRT,** once clips play there.
-
-### If we build our own
-
-Optional: a bought keyboard does the job. The spare ESP32-S3 can act as a Bluetooth LE keyboard, which works with either end.
-
-- **Wiring:** each switch goes from its own pin to ground. GPIO 4, 5, 6, 7, 15, 16, 17 and 18 are free. No circuit board.
-- **Power:** a coiled USB cord, like the original keyboards had, saves a battery and waiting for it to wake up.
-- **Case and caps:** our own design in the spirit of the early Mac keyboards, in OpenSCAD, for the Prusa Mini+
-  (one color, 180 mm bed). MX-style switches. Inspiration: [ASK60](https://geekhack.org/index.php?topic=103683.0).
-  Goes in `remote/`.
-- **Two-color keycaps on a one-color printer:** print them face down with flat tops. The icons go in the first layer in black, then
-  pause, change filament, and the beige prints around and over them. All the caps on one plate, so it's
-  one or two changes in total. Redraw the icons at 16 x 16, 0.8 mm per pixel.
-- Print one keycap first, to test the fit on the switch, the icon size and the filament change.
+- [ ] **K4. Moving around.** ATC first, then decide what the knob and Magnifier do in each other scene.
+- [ ] **K5. Time it.** Film the key and the CRT together in slow motion. *Done when:* the knob is typically under 100 ms.
 
 ## When the parts arrive
 
@@ -177,7 +247,6 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 ## Open questions
 
 - Does the ESP32 pull clips, or does the server push them? Either way, a key press has to get through at once.
-- Does the keyboard connect to the thinkcentre or the ESP32? (K1 decides.)
 - Can J12's 5 V supply both boards, including Wi-Fi peaks?
 - What should the ESP32 show when it has no clip at all?
 
@@ -197,6 +266,14 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Smart outlet for blanking.** Short blanks are black frames; the syncs never stop.
 - **Structure before sources** (2026-12-23). Feeds, scenes, director and clip maker come before any new data source.
 - **Bluetooth keyboard, for this display only** (2026-12-23), instead of a wired remote for two displays.
+- **The keyboard is its own project** (2026-12-23), `mac-se-keyboard`. What the keys do stays here.
+- **The Sleep key is the power key** (2026-12-23). It switches the smart outlet instead of blanking the screen. Holding it
+  opens the keypad's settings, which leaves holding the knob free for going back.
+- **Two services, data and display** (2026-12-23), sharing a folder, instead of background threads in one program.
+- **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.
+- **The keypad connects to the thinkcentre** (2026-12-23), because the ESP32 loses power with the Mac.
+- **Left and Right change scene, the knob works inside it** (2026-12-23), not the other way round. The knob suits long
+  lists, and bumping it can't throw you out of a scene.
 
 ## Keeping the docs
 
