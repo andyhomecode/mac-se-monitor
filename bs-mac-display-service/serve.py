@@ -9,6 +9,7 @@
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /status.json     which scene is on, and which could be
   POST /next /previous /pause /lock /again /show/<scene>
+  POST /key/<key>       pageup, pagedown and up pick an app from a list. left and right are the wheel, down is its click
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
 or address. When nobody's watching, it draws once a second instead of every frame."""
@@ -29,7 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
 import macui
 from screen import pack
-from show import SCENES, Show
+from show import KEYS, SCENES, Show, called
 
 IDLE = 30                                                   # seconds after the last look before it slows down
 STREAMS = 8                                                 # most watchers at once
@@ -37,16 +38,25 @@ PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewp
 <title>Mac SE</title><style>
 body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center}
 img{width:min(96vw,1024px);aspect-ratio:512/342;image-rendering:pixelated;background:#000}
-button,select{font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}
+div{text-align:center}button,select{margin:.2em 0;font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}
 [aria-pressed=true]{background:#000;color:#fff;border-color:#fff}</style>
 <img src="/stream" alt="What the Mac SE is showing"><div>
 <button data-do="previous">Previous</button> <button data-do="pause">Pause</button> <button data-do="next">Next</button>
 <button data-do="lock">Lock</button>
 <select aria-label="Scene">OPTIONS</select></div>
+<div><button data-do="key/pageup">Page Up</button> <button data-do="key/pagedown">Page Down</button> <button data-do="key/up">&uarr; Open</button>
+<button data-do="key/left">&larr; Wheel</button> <button data-do="key/right">Wheel &rarr;</button> <button data-do="key/down">&darr; Click</button></div>
 <script>
-const press = what => fetch("/" + what, {method: "POST"}), pick = document.querySelector("select")
+let line = Promise.resolve()                                // one press after another, so they arrive in order
+const press = what => line = line.then(() => fetch("/" + what, {method: "POST"})).catch(() => {}), pick = document.querySelector("select")
 let hold = 0                                                // until when to leave the menu alone, while it's open or a scene's coming up
 for (const b of document.querySelectorAll("button")) b.onclick = () => { hold = 0; press(b.dataset.do).then(() => setTimeout(look, 150)) }
+const KEYS = {PageUp: "pageup", PageDown: "pagedown", ArrowUp: "up", ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down"}
+addEventListener("keydown", e => {
+  if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey || document.activeElement === pick) return
+  e.preventDefault()
+  press("key/" + KEYS[e.key])
+})
 pick.onfocus = () => { hold = Date.now() + 10000 }
 pick.onchange = () => { hold = Date.now() + 5000; press("show/" + pick.value); pick.blur() }
 async function look() {
@@ -117,7 +127,7 @@ def png(frame):
 
 def title(name):
     """What the desktop calls a scene, ready for HTML."""
-    return html.escape(next((label for n, _, label in macui.ICONS if n == name), getattr(SCENES[name], "title", None) or name.capitalize()))
+    return html.escape(called(name))
 
 
 def handler(screen):
@@ -126,6 +136,7 @@ def handler(screen):
     def pause():
         show.paused = not show.paused
     keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/lock": show.lock, "/again": show.again}
+    keys.update({f"/key/{name}": lambda name=name: show.key(name) for name in KEYS})
     keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
 
     # The menu goes by folder, like the desktop

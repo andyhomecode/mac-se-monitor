@@ -288,3 +288,35 @@ class Calendar:
             if i < n:
                 return draw(i)
             i -= n
+
+    # -- by hand ----------------------------------------------------------------
+
+    def _events(self):
+        return [(page, day, name, who) for page, day in sorted(self.cells) for name, who in self.days.get(day, ())]
+
+    def stops(self):
+        return len(self._events())
+
+    def first_stop(self):
+        return next((n for n, e in enumerate(self._events()) if e[1] >= self.today), 0)
+
+    def pick(self, n, opened, t, age):
+        """A month with one of its holidays picked, and the holiday's window if it's open."""
+        page, day, name, countries = self._events()[n]
+        f = self.pages[page].copy()
+        x, y, w, h = cell = self.cells[page, day]
+        if opened or age > .5 or int(age * 12) % 2 == 0:    # it blinks as you get there
+            f[y + 1:y + h - 1, x + 1:x + w - 1] ^= True
+        if not opened:
+            return f
+        key = page, day, name
+        if key not in self.windows:
+            self.windows[key] = self._window(day, name, countries)
+        box, look = self.windows[key]
+        if age < .3:
+            macui.opening(f, cell, box, age / .3)
+            return f
+        bx, by, bw, bh = box
+        f[by:by + bh, bx:bx + bw] = look[by:by + bh, bx:bx + bw]
+        f[by + bh, bx + 2:bx + bw + 1] = f[by + 2:by + bh + 1, bx + bw] = False
+        return f

@@ -161,6 +161,63 @@ class Scenes(WithFolder):
         self.assertEqual({a.sport for a in s.scene.arenas}, {"basketball", "baseball", "football"})
         self.assertTrue(all(a.plays and not a.final for a in s.scene.arenas))
 
+    def test_keys_pick_an_app_and_go_through_whats_in_it(self):
+        s = show.Show(["alert", "atc", "calendar", "moon"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        s.key("pagedown")                                    # Alerts, ATC, Calendar, Moon
+        self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # the list is over the picture
+        s.key("pagedown")
+        self.assertEqual(s.list["names"][s.list["at"]][0], "calendar")
+        s.key("up")
+        self.assertIsNone(s.list)
+        self.assertTrue(wait(s, lambda: s.scene.name == "calendar" and not s.change))
+        for name in ("calendar", "atc", "alert"):
+            with self.subTest(name):
+                if s.scene.name != name:
+                    s.go_to(name)
+                    self.assertTrue(wait(s, lambda: s.scene.name == name and not s.change))
+                many = s.scene.stops()
+                self.assertGreater(many, 1)
+                s.key("right"); first = s.wheel["n"]
+                s.wheel["moved"] -= 5; one = s.tick()[0]
+                s.key("right")
+                self.assertEqual(s.wheel["n"], (first + 1) % many)
+                s.wheel["moved"] -= 5
+                self.assertTrue((s.tick()[0] ^ one).any())
+                s.key("left"); s.key("left")
+                self.assertEqual(s.wheel["n"], (first - 1) % many)
+                s.key("down"); s.tick()                      # its window on the way
+                s.wheel["moved"] -= 5; opened = s.tick()[0]
+                s.key("down"); s.wheel["moved"] -= 5
+                self.assertGreater((s.tick()[0] ^ opened).sum(), 3000)
+                s.start -= 1000                              # it doesn't move on while someone's here
+                s.tick(); s.tick()
+                self.assertTrue(s.wheel and not s.change)
+                for n in range(many):
+                    for age in (0, .2, 5):
+                        self.assertEqual(s.scene.pick(n, True, 90, age).shape, (H, W))
+        s.wheel["when"] -= show.HANDS + 1
+        s.tick()
+        self.assertIsNone(s.wheel)
+
+    def test_keys_where_theres_nothing_to_pick(self):
+        s = show.Show(["moon", "toasters"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        s.key("right")
+        self.assertTrue(s.note and not s.wheel)
+        s.key("pageup"); s.list["when"] -= show.LIST + 1; s.tick()
+        self.assertIsNone(s.list)
+
+    def test_click_closes_a_popup(self):
+        s = show.Show(["toasters", "alert"], skip=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        now = int(time.time())
+        self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
+        with mock.patch.object(show, "LOOK", 0):
+            self.assertTrue(wait(s, lambda: s.change and s.told))
+        s.key("down"); s.tick()
+        self.assertIsNone(s.change)
+
     def test_a_message_box_is_only_words(self):
         now = int(time.time())
         self.put("message", dict(latest=None, urgent=dict(title="", text="Call home", sent=now, until=now + 600)))

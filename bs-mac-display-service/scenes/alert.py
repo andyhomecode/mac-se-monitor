@@ -42,6 +42,13 @@ SOURCES = (("ntfy", "Messages", art.as_icon(art.cairo("S"))), ("National Weather
            ("USGS", "Japan", icons.QUAKE), ("Air Traffic", "Airplanes", art.JET), ("Space Weather", "The Sun", icons.AURORA))
 
 
+def whole(text):
+    """All of a message, for its details: only without the links, and with its headings as words."""
+    text = re.sub(r"\*\s*([A-Z ]+)\.\.\.", lambda m: m[1].capitalize() + ": ", plain(text).split(" To view this message")[0])
+    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", text)).strip()
+    return text if text[-1:] in ".!?)" or " " not in text else text.rsplit(" ", 1)[0].rstrip(",;:") + "..."      # it came cut short
+
+
 def tidy(text):
     """A message without the parts for machines, translators and lawyers."""
     text = plain(text)
@@ -61,7 +68,7 @@ def bulletins(sample=False):
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
         out.append((f"message{m['sent']}", plain(m["title"]) or "Urgent", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
-                    dict(level=5, critical=True, kind="message")))
+                    dict(level=5, critical=True, kind="message", sent=m.get("sent"), whole=plain(m["text"]))))
     seen = set()
     for feed, enough, major in QUAKES:
         for q in (feeds.maybe(feed, sample) or {}).get("quakes", ()):
@@ -82,10 +89,10 @@ def bulletins(sample=False):
                     + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, dict(level=5 if p["squawk"] == "7500" else 4, critical=True)))
     for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
         out.append((f"{a['event']}{a['until']}", a["event"], tidy(a["words"]), "National Weather Service", a["serious"],
-                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), critical=a["serious"] and a.get("severity") != "Moderate")))
+                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), critical=a["serious"] and a.get("severity") != "Moderate")))
     for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
         if a["serious"] and not NOT_NEWS.search(a["headline"]):
-            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"],
+            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]),
                                                                                                 critical=a.get("severity") != "Moderate" and a.get("category") != "Transport")))
     sun = feeds.maybe("aurora", sample)
     if sun and sun["kp"] >= 7:
@@ -356,6 +363,39 @@ class Alert:
         if last < 34:
             ok = self.boxes[k][2]
             art.stamp(f, art.POINTER, *macui.glide((W // 2, H - 22), (ok[0] + 34, ok[1] + 8), (34 - last) / 20))
+        return f
+
+    # -- by hand ----------------------------------------------------------------
+
+    def stops(self):
+        return len(self.found)
+
+    def pick(self, n, opened, t, age):
+        """One of the alerts on top, and its details if it's open."""
+        f = self.desks[n].copy()
+        for m in range(len(self.found) - 1, n - 1, -1):
+            self._draw(f, m, age if not opened else t, False, m == n)
+        if not opened:
+            return f
+        _, head, text, who, _, more = self.found[n]
+        box = 34, 34, 444, 296
+        if age < .3:
+            macui.opening(f, self._place(n), box, age / .3)
+            return f
+        clock = lambda s: f"{dt.datetime.fromtimestamp(s):%a %b %-d, %-I:%M %p}"
+        rows = [("From", who)] + [(what, clock(more[key])) for what, key in (("Sent", "sent"), ("Until", "until")) if more.get(key)]
+        if self.kinds[n] != "message":
+            rows.append(("How bad", f"{more.get('level', 3)} out of 5"))
+        macui.info(f, box, "Details", [("What", head)] + rows, art.original("note"))
+        x, y, w, h = box
+        top = y + 34 + (len(rows) + 1) * 17
+        with pen(f) as d:
+            d.line((x + 12, top, x + w - 14, top), 0)
+            text = more.get("whole") or text
+            for type, step in ((font(12), 16), (font(12, "Geneva"), 15), (font(9, "Geneva"), 11)):
+                if len(self._rows(text, type, w - 32)) * step <= y + h - top - 14:
+                    break
+            lines(d, x + 16, top + 8, w - 32, text, type, 0, (y + h - top - 14) // step, step)
         return f
 
 

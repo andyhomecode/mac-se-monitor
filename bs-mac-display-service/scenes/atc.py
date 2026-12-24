@@ -27,6 +27,7 @@ import art
 import feeds
 import macui
 import transitions
+from places import compass
 from scenes.gazette import plain, wrap
 
 LON, LAT = -73.93, 40.74                                    # the middle: between LaGuardia and Newark
@@ -88,7 +89,7 @@ class ATC:
 
     def __init__(self, sample=False, when=None):
         sky = feeds.traffic(sample)
-        self.small = font(9, "Monaco")
+        self.small, self.sky = font(9, "Monaco"), sky["planes"]
         clock = sky["time"].astimezone().strftime("%-I:%M %p")
         self.source = f"adsb.fi, {clock}" if sky["live"] else "all made up"
         with open(os.path.join(DATA, "newyork.json")) as f:
@@ -173,11 +174,15 @@ class ATC:
         macui.explain(f, at, title, text, into, start, 150, (W - w - 8, 8, w, h) if h else None)
 
     @staticmethod
-    def _seen(p, t):
-        """Where a plane was when the beam last passed over it."""
+    def _last(p, t):
+        """When the beam last passed over a plane."""
         x, y, turn = p["x"] + p["dx"] * t, p["y"] + p["dy"] * t, t / TURN
         at = np.arctan2(x - W // 2, H // 2 - y) / (2 * np.pi)
-        seen = max(t - (turn - at) % 1 * TURN, 0)
+        return max(t - (turn - at) % 1 * TURN, 0)
+
+    def _seen(self, p, t):
+        """Where a plane was then."""
+        seen = self._last(p, t)
         return p["x"] + p["dx"] * seen, p["y"] + p["dy"] * seen
 
     def _delay_box(self, delays):
@@ -225,7 +230,7 @@ class ATC:
         if not (3 < mx < W - 3 and 3 < my < H - 3):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
-        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
+        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, knots=p["knots"], track=p["track"], squawk=p["squawk"], vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
                     lines=(p["name"] or "?", f"{round(p['alt'] / 100):03d}", f"{round(p['knots'] / 10):02d}"),
                     last=v.xy(*p["path"][-1][1:3]) if p["path"] else (x, y), alarm=EMERGENCY.get(p["squawk"]), tag=None,
                     far=np.hypot(mx - W / 2, my - H / 2))
@@ -372,9 +377,59 @@ class ATC:
             x, y = p["x"] + p["dx"] * t, p["y"] + p["dy"] * t
             at = np.arctan2(x - cx, cy - y) % (2 * np.pi)
             seen = t - ((beam - at) % (2 * np.pi)) / (2 * np.pi) * TURN         # when the beam last hit it
-            self._draw(d, p, max(seen, 0), i // 7 % 2 == 0)
+            self._draw(d, p, min(max(seen, 0), v.end), i // 7 % 2 == 0)
         f = np.array(im)
         self._pop_up(f, v, i)
+        return f
+
+    # -- by hand ----------------------------------------------------------------
+
+    def stops(self):
+        """The planes on the scope, clockwise from north, as the beam finds them. After a minute with no news of them they stop where they are."""
+        if not hasattr(self, "hand"):
+            v = self.hand = View(LON, LAT, MILE, RING, 0, 60)
+            v.pop, v.planes = None, []
+            v.planes = sorted((p for p in map(lambda p: self._plane(p, v), self.sky) if p),
+                              key=lambda p: np.arctan2(p["x"] - W / 2, H / 2 - p["y"]) % (2 * np.pi))
+            self._map(v, f"{len(v.planes)} planes, {self.source}", plain=True)
+            im, d = canvas()
+            for p in v.planes:
+                if len(p["path"]) > 1:
+                    d.line(self._trail(p["path"], self.now), 1)
+            v.map |= bits(im) & ~v.taken
+            self._tags(v)
+        return len(self.hand.planes)
+
+    def pick(self, n, opened, t, age):
+        """The scope with a box around one plane, and its details if it's open."""
+        v = self.hand
+        p = v.planes[n]
+        f = self._scope(v, round(t * self.fps))
+        beam_at = min(self._last(p, t), v.end)
+        x, y = round(p["x"] + p["dx"] * beam_at), round(p["y"] + p["dy"] * beam_at)
+        r = 9 + round(10 * max(1 - age * 5, 0))              # it closes in on the plane
+        im = Image.fromarray(f)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        for a in (-1, 1):
+            for b in (-1, 1):
+                d.line((x + a * r, y + b * (r - 5), x + a * r, y + b * r, x + a * (r - 5), y + b * r), 1, 2)
+        f = np.array(im)
+        trip = " to ".join(dict.fromkeys(city for _, city in p["stops"]))
+        if not opened:
+            macui.caption(f, ", ".join(filter(None, (p["name"] or "No name", p["airline"] or ("private plane" if p["vfr"] else ""), trip))), W - 10, H - 18, True)
+            return f
+        rows = [("Airline", p["airline"] or ("Private" if p["vfr"] else "Not on file")), ("Airplane", make(p["type"]) or p["type"] or "Not on file"), ("Route", trip or "Not on file"),
+                ("Altitude", f"{p['alt']:,.0f} feet" + dict(up=", climbing", down=", descending").get(p["way"], "")),
+                ("Speed", f"{p['knots']:.0f} knots, {p['knots'] * 1.151:.0f} mph"), ("Heading", f"{compass(p['track'])}, {p['track']:.0f}\u00b0"),
+                ("Squawk", (p["squawk"] or "None") + (f", {p['alarm']}!" if p["alarm"] else ", flying by eye" if p["vfr"] else ""))]
+        w = min(max(font(12).getlength(plain(a)) for _, a in rows) + 136, 330)
+        box = (W - int(w) - 14 if x < W / 2 else 12), 30 if y > H / 2 else H - 196, int(w), 158
+        if age < .3:
+            macui.opening(f, (x - 9, y - 9, 18, 18), box, age / .3)
+            return f
+        ink, mask = art.JET
+        macui.info(f, box, p["name"] or "No name", [(a, plain(b)) for a, b in rows], (ink, mask))
         return f
 
     def frame(self, i):

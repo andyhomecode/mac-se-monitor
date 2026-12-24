@@ -160,6 +160,19 @@ here when it does.
 
 ### Moving around
 
+**Trying it out on the web page** (2026-12-24), until the keyboard's done. These keys, and buttons that do the same, stand in for it:
+
+| Key | What it does |
+|---|---|
+| Page Up, Page Down | A list of all the apps, with a scroll bar. It goes away after 10 seconds |
+| Up | Opens the app that's picked |
+| Left, Right | The knob: moves the highlight. Goes on to the next one's details if they're open |
+| Down | The knob's press: opens the details, and closes them again |
+
+It works in the alerts, the calendar and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
+key the scene runs itself again. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`. The plan for the
+real keys is below.
+
 **Left and Right change scene; the knob works inside it.** Turn to choose, press to go deeper, Magnifier to zoom. Left and
 Right always leave the scene, so there's no way to get stuck. In ATC:
 

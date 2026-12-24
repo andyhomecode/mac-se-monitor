@@ -79,6 +79,14 @@ LOOK = 4                                                    # seconds between lo
 NAG, NAG_FOR = 120, 3600                                    # a critical alert pops up this often, for this long, while it lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
+KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the last three are the wheel and its click
+HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
+
+
+def called(name):
+    """What a scene is called on the desktop."""
+    return macui.label(name) or getattr(SCENES[name], "title", None) or name.capitalize()
+
 
 class Show:
     def __init__(self, names, sample=False, when=None, skip=False):
@@ -89,6 +97,7 @@ class Show:
         self.popped = {}                                    # {critical alert: (when it first popped up, when it last did)}
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.back = None                                    # (when a box went up, when the scene under it started)
+        self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.k, self.scene = self._find(-1, 1) or (0, None)
         if not self.scene:
@@ -253,13 +262,60 @@ class Show:
         self.steps = 1
         self._ask(self._again, self.k)
 
+    def key(self, what):
+        """Page Up and Page Down go through a list of the apps, and Up opens one. Left and Right are the wheel, for going
+        through what's in an app, and Down is its click: it opens the one that's picked, and closes it again.
+
+        A scene that can do that has stops(), how many things there are, and pick(which, is it open?, seconds since the
+        wheel was first used, seconds since the last press), the picture. It can say where to begin, with first_stop()."""
+        now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
+        if self.change and self.back:                       # a box is up
+            if not way:
+                self.change = iter(())
+            return
+        if self.list or what in ("pageup", "pagedown", "up"):
+            if not self.list:
+                names = sorted(((n, called(n)) for n in self.names), key=lambda n: n[1].lower())
+                self.list = dict(names=names, at=[n for n, _ in names].index(self.scene.name), can=self.lookout.submit(self.available))
+            elif not way:
+                name = self.list["names"][self.list["at"]][0]
+                self.list = None
+                if name != self.scene.name:
+                    self.go_to(name)
+                return
+            self.list["at"] = (self.list["at"] + (way or 0)) % len(self.list["names"])
+            self.list["when"] = now
+        elif not self.change:
+            many = self.scene.stops() if hasattr(self.scene, "stops") else 0
+            if not many:
+                self.note = "Nothing to pick here", now + NOTE
+            elif not self.wheel:
+                self.wheel = dict(n=getattr(self.scene, "first_stop", int)(), open=not way, began=now, moved=now, when=now)
+            else:
+                w = self.wheel
+                w["when"] = now
+                if way:
+                    w["n"] = (w["n"] + way) % many
+                    w["moved"] = now - 9 if w["open"] else now      # its window's open already
+                else:
+                    w["open"], w["moved"] = not w["open"], now
+
+    def _hands(self):
+        """Is someone using the keys? Then the show waits."""
+        now = time.time()
+        if self.list and now - self.list["when"] > LIST:
+            self.list = None
+        if self.wheel and now - self.wheel["when"] > HANDS:
+            self.wheel, self.i, self.start = None, 0, now
+        return bool(self.list or self.wheel)
+
     # -- the picture --------------------------------------------------------------
 
     def _switch(self, k, scene):
         old, was = self.scene, self.scene.frame(0) if self.change else self.shown       # already changing: skip ahead
         self.resume = self.k if scene.name == "alert" and not self.steps and k != self.k else self.resume if k == self.k else None
         self.told |= getattr(scene, "urgent", set())
-        self.job, self.steps, self.i = None, 0, 0
+        self.job, self.steps, self.i, self.wheel = None, 0, 0, None
         if k == self.k and scene is not old:                # the same scene with new data
             self.scene, self.change, self.start = scene, None, time.time()
         elif scene is not old:
@@ -276,7 +332,7 @@ class Show:
             print(f"{self.scene.name}: stopped working", flush=True)
             traceback.print_exc()
             self.made.pop(self.scene.name, None)
-            self.change, self.start = None, time.time()
+            self.change, self.start, self.wheel, self.list = None, time.time(), None, None
             if not self.steps:                              # or we're on our way out already
                 self.go(1)
             return self.shown, 1
@@ -286,10 +342,11 @@ class Show:
             self.lock()
         if not self.change:
             self._interrupt()
+        hands = self._hands()
         left = getattr(self.scene, "seconds", SECONDS[self.scene.name]) - (time.time() - self.start)
-        if not self.change and not self.paused and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
+        if not self.change and not self.paused and not hands and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
             self._ask(*(self._stay, self.k) if self.locked else (self._next, self.k))
-        over = left <= 0 and not self.change and not self.paused and (not self.locked or self.i % self.scene.frames == 0)
+        over = left <= 0 and not self.change and not hands and not self.paused and (not self.locked or self.i % self.scene.frames == 0)
         if self.job and self.job.done() and (self.steps or over):
             found = self.job.result()
             if found and found[0] is None:
@@ -307,12 +364,21 @@ class Show:
                 now = time.time()                           # after a box, the scene still gets its full time
                 self.start = self.back[1] + now - self.back[0] if self.back else now
                 self.change = self.back = None
-            f, delay = self.scene.frame(self.i % self.scene.frames), 1 / max(self.scene.fps, 10)
+            delay = 1 / max(self.scene.fps, 10)
+            if self.wheel:
+                w, now = self.wheel, time.time()
+                f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
+            else:
+                f = self.scene.frame(self.i % self.scene.frames)
             if not self.paused:
                 self.i += 1
         self.shown = f
         if self.locked:
             f = macui.menu_lock(f)
+        if self.list:
+            can = self.list["can"]
+            can = can.result() if can.done() and not can.exception() else self.names
+            f = macui.chooser(f, self.list["names"], self.list["at"], set(self.names) - set(can))
         if self.note:
             words, until = self.note
             if time.time() < until:

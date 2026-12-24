@@ -73,6 +73,67 @@ def scroll_bar(d, x, y, w, where):
     d.rectangle((tx, y, tx + s - 1, y + s - 1), 1, 0)
 
 
+def scroll_bar_down(f, x, y, h, where):
+    """A vertical one: the horizontal one, tipped over."""
+    im, d = canvas()
+    scroll_bar(d, 0, 0, h, where)
+    f[y:y + h, x:x + SCROLL_H] = bits(im)[:SCROLL_H, :h].T
+
+
+def label(name):
+    """What the desktop calls a scene, or None if it isn't there."""
+    return next((words for n, _, words in ICONS if n == name), None)
+
+
+def chooser(f, names, at, dim=()):
+    """A copy of a frame with a window to pick an app from. names: [(scene, what it's called)]. dim: scenes with nothing to show."""
+    f = f.copy()
+    rows, step = 11, 18
+    x, y, w, h = 86, 40, 340, 262
+    window(f, x, y, w, h, "Applications")
+    top = min(max(at - rows // 2, 0), max(len(names) - rows, 0))
+    lx, ly, lw, lh = x + 14, y + TITLE_H + 14, 200, rows * step + 2
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    d.rectangle((lx, ly, lx + lw - 1, ly + lh - 1), 1, 0)
+    for k, (_, words) in enumerate(names[top:top + rows]):
+        d.text((lx + 8, ly + 3 + k * step), words, 0, font(12))
+    cx = lx + lw + SCROLL_H + (x + w - lx - lw - SCROLL_H) // 2
+    button(d, cx - 34, ly + lh - 24, 68, "Open")
+    name, words = names[at]
+    for k, line in enumerate(words.split(" ") if d.textlength(words, font(12)) > 90 else [words]):
+        d.text((cx - int(d.textlength(line, font(12))) // 2, ly + 80 + k * 15), line, 0, font(12))
+    f[:] = np.asarray(im)
+    for k, (n, _) in enumerate(names[top:top + rows]):
+        yy = ly + 1 + k * step
+        row = f[yy:yy + step, lx + 1:lx + lw - 1]
+        if n in dim:                                        # gray, as in a menu
+            row |= np.indices(row.shape).sum(0) % 2 == 0
+        if top + k == at:
+            row ^= True
+    scroll_bar_down(f, lx + lw - 1, ly, lh, at / max(len(names) - 1, 1))
+    pic = next((pic for n, pic, _ in ICONS if n == name), art.original("floppy"))
+    art.stamp(f, art.bigger(pic), cx - 32, ly + 6)
+    return f
+
+
+def info(f, box, title, rows, picture=None):
+    """A window of facts on a frame, like Get Info: rows of (what, the answer)."""
+    x, y, w, h = box
+    window(f, *box, title)
+    if picture:
+        art.stamp(f, picture, x + 12, y + 28)
+    left = x + (54 if picture else 14)
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    for k, (what, answer) in enumerate(rows):
+        d.text((left, y + 28 + k * 17), what, 0, font(9, "Geneva", "bold"))
+        d.text((left + 62, y + 26 + k * 17), answer, 0, font(12))
+    f[:] = np.asarray(im)
+
+
 def folder_of(name):
     """The folder an icon is in, or None if it's on the desktop."""
     return next((folder for folder, inside in FOLDERS.items() if name in [i[0] for i in inside]), None)
@@ -207,6 +268,16 @@ def glide(a, b, k):
     k = min(max(k, 0), 1)
     k = k * k * (3 - 2 * k)
     return tuple(round(p + (q - p) * k) for p, q in zip(a, b))
+
+
+def opening(f, a, b, k):
+    """A window on its way from one box to another, k (0 to 1) of the way: outlines, as the Finder does it."""
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    for q in (k, max(k - .2, 0)):
+        x, y, w, h = (p + (r - p) * q for p, r in zip(a, b))
+        d.rectangle((x, y, x + w, y + h), None, 1); d.rectangle((x + 1, y + 1, x + w - 1, y + h - 1), None, 0)
+    f[:] = np.asarray(im)
 
 
 def button(d, x, y, w, label, default=True, pressed=False):
