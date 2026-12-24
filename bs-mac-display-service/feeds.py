@@ -64,6 +64,18 @@ def data(feed, when=None, sample=False):
     return dict(as_of=made_up.pop("as_of", time.time()), expires=time.time() + 3600, data=made_up), False
 
 
+def facts(feed, sample=False, when=None):
+    """(what a feed found, when that was, is it real?). For a feed the scene can't do without."""
+    found, live = data(feed, when, sample)
+    return found["data"], found["as_of"], live
+
+
+def maybe(feed, sample=False, when=None):
+    """What a feed found, or None if there's nothing recent. For a feed that's nice to have."""
+    found = data(feed, when, True)[0] if sample else load(feed, when)
+    return found["data"] if found and (when or time.time() < found["expires"]) else None
+
+
 def picture(name):
     return Image.open(io.BytesIO(_get(name)))
 
@@ -74,6 +86,10 @@ def status():
         return json.loads(_get("status.json"))["feeds"]
     except (OSError, ValueError, KeyError):
         return {}
+
+
+class Nothing(Exception):
+    """What a scene raises when the data's fine, but there's nothing in it for that scene. It's left out, quietly."""
 
 
 def worth_showing(state):
@@ -135,6 +151,11 @@ def japan_rings():
         return json.load(f)["lines"]
 
 
+def japan_land():
+    """Just the coastlines that close up, to fill in."""
+    return [line for line in japan_rings() if line[0] == line[-1]]
+
+
 def plane(sample=False):
     """The airliner on approach to LaGuardia. With nobody there, a made-up one."""
     found, _ = data("plane", sample=sample)
@@ -176,14 +197,17 @@ def on_this_day(when=None, sample=False):
 
 
 def traffic(sample=False):
-    """dict(time, planes, live). Feet, knots, feet a minute, degrees true. stops: [(airport code, city)], empty if unknown.
+    """dict(time, planes, past, live). Feet, knots, feet a minute, degrees true. stops: [(airport code, city)], empty if unknown.
 
-    age is how many seconds before `time` the plane was where it says."""
+    age is how many seconds before `time` the plane was where it says.
+    path is where it's been: [(time, longitude, latitude, feet)]. past has the paths of planes that have left."""
+    def path(p):
+        return [(t, lon, lat, feet or 0) for t, lat, lon, feet in p.get("path") or []]
     found, live = data("traffic", sample=sample)
     planes = [dict(name=p["name"], lon=p["lon"], lat=p["lat"], alt=p["altitude_ft"], knots=p["speed_kt"], track=p["track_deg"],
-                   climb=p["climb_fpm"], squawk=p["squawk"], age=p["age_s"], airline=p["airline"],
+                   climb=p["climb_fpm"], path=path(p), squawk=p["squawk"], age=p["age_s"], airline=p["airline"],
                    stops=[(s["code"], s["city"]) for s in p["route"] or []]) for p in found["data"]["planes"]]
-    return dict(time=dt.datetime.fromtimestamp(found["as_of"], dt.timezone.utc), planes=planes, live=live)
+    return dict(time=dt.datetime.fromtimestamp(found["as_of"], dt.timezone.utc), planes=planes, past=[path(p) for p in found["data"].get("past", ())], live=live)
 
 
 def _trouble(e):
@@ -208,13 +232,13 @@ def airport_delays(codes, sample=False):
     return [dict(code=c, what=_trouble(by_code[c]), why=by_code[c]["reason"]) for c in codes if c in by_code]
 
 
-def stocks(sample=False):
+def stocks(sample=False, name="sp500"):
     """dict(price, before, time, opens, closes, day, year, live). day and year are [(time, price, low, high)].
 
     before is the previous day's close. opens and closes are that trading day's hours."""
-    found, live = data("sp500", sample=sample)
+    found, live = data(name, sample=sample)
     d = found["data"]
-    zone = ZoneInfo(d["timezone"]) if d["timezone"] else None
+    zone = ZoneInfo(d["timezone"]) if d["timezone"] and name == "sp500" else None              # the others trade around the clock
     when = lambda t: dt.datetime.fromtimestamp(t, zone) if zone else _local(t)
     series = lambda s: [(when(t), *p) for t, *p in zip(s["time"], s["close"], s["low"], s["high"])]
     return dict(price=d["price"], before=d["previous_close"], time=when(found["as_of"]), opens=when(d["opens"]),

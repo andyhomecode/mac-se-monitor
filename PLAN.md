@@ -6,8 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-More scenes, nicer graphics and new data sources come last. The four first scenes
-are enough to test with.
+The scenes are ahead of the hardware: there are 45, for every source worth having, so no more until the CRT shows one.
 
 ## Where things stand
 
@@ -19,8 +18,8 @@ running on the thinkcentre.
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 10 feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws the scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 50-odd feeds, as files and over HTTP, with a status page |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 45 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -82,17 +81,23 @@ This server gets its own copy of every feed and shares no code with the other pr
 instead of fetching for itself: [how that would work](bs-data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
 (MTA buses need one) go in `settings.env`, ignored by git.
 
-**About 10 new scenes, not 40.** Most sources share a layout:
+The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). They're in six
+folders on the desktop:
 
-| Scene | Shows |
+| Folder | Scenes |
 |---|---|
-| Control Panel | Weather, air quality, UV, tides |
-| Departures board | Trains, buses, Citi Bike |
-| Mission Control | Space station, launches, asteroids, Voyager |
-| Scrapbook and Gazette pages | News, Wikipedia, word of the day |
-| Alert box | Weather warnings, earthquakes, urgent messages. Can interrupt anything |
+| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg |
+| Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
+| Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen |
+| New York | Departures (subway, bus, Citi Bike), 311 complaints, sports, power, the debt clock |
+| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy |
+| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
 
-The desktop is already full at 12 icons, so new ones go in folders that open.
+Left out: the other project's retirement countdown and the one to a video game.
+
+**Alerts interrupt.** A serious weather or city alert, an airplane squawking an emergency nearby, or a big magnetic storm
+comes on after the current scene, once. Then the show picks up where it was. The city marks nearly everything "extreme", traffic jams
+and restored trains included, so `scenes/alert.py` leaves those out.
 
 In this order:
 
@@ -101,10 +106,11 @@ In this order:
       *Done when:* the preview runs with the network unplugged, on the last good data.
 - [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes. Started: scenes name the
       feeds they use and need, and `bs-mac-display-service/show.py` goes round in order, skipping any with nothing to say, for the preview and the
-      display alike. Still to come: length and icon in the scene, weights, alerts, night hours.
+      display alike. New scenes say their own length, and alerts interrupt. Still to come: icon in the scene, weights, night hours.
       *Done when:* adding a scene means adding one file.
 - [ ] **S3. Move the rest of the 12 scenes over.** *Done when:* they look the same as before.
-- [ ] **S4. Add new sources,** a group at a time. The other project's recorded replies can serve as test data.
+- [x] **S4. Add new sources** (2026-12-24). All of them, each with a feed and a scene to show it. ATC now draws the paths planes have
+      really flown, and ends with the last hour and a half played back.
 
 Step 7, the smallest useful server, doesn't have to wait for this.
 
@@ -167,6 +173,7 @@ Right always leave the scene, so there's no way to get stuck. In ATC:
   a move for each. Move the highlight at once, but wait for 300 ms of rest before fetching anything.
 - **Lock** stops the rotation, not the scene: it keeps moving and gets new data. Left, Right and the scene keys still work, and lock on
   the new scene. It runs out after an hour, against burn-in. A padlock shows in the menu bar, when there is one.
+- **Pause is only on the web page.** It freezes the picture with no time limit. There's no key for it, so it can't burn in the tube.
 - **Simpler scenes:** the knob does the one obvious thing, such as older messages in Clip Art. If there's nothing deeper,
   pressing does nothing.
 
@@ -281,6 +288,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Names: `bs-data-service` and `bs-mac-display-service`** (2026-12-24), for folders and containers alike, in the Compose project `bs-displays`. They were `data-service` and `server`.
 - **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
+- **adsb.fi, not OpenSky** (2026-12-24), for air traffic: it can be asked every 30 seconds, which is what the paths need.
+- **Pause is for the web page only** (2026-12-24). No key for it on the keypad.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.
 - **The keypad connects to the thinkcentre** (2026-12-23), because the ESP32 loses power with the Mac.
 - **Left and Right change scene, the knob works inside it** (2026-12-23), not the other way round. The knob suits long

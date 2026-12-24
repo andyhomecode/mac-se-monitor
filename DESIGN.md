@@ -136,15 +136,24 @@ Long, unshielded wires ruined the HDMI signals, so:
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters, train).
+- **The desktop has six folders** for the scenes that don't fit on it. One opens on the way to a scene and closes after, and stays open
+  between two scenes in the same folder.
+- **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
+- **Each source looks like the 1988 thing that would have shown it:** The Weather Channel's Local on the 8s, Mission Control's map,
+  a Solari departures board, While You Were Out slips, a stadium scoreboard, the Times Square debt clock, MacTerminal over a modem,
+  a HyperCard stack, a cassette deck. Anything with a place gets a map (`world.py`).
 - Full-screen scenes arrive with HyperCard-style effects: iris, barn door, wipe, blinds, checkerboard. They leave as if
   someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
 - **ATC is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. Up close it's
   only airliners using that airport, going by the route on file for the flight number; no route on file means it's shown.
+  The lines are paths really flown, solid for the last five minutes and dotted before. Up close, faint dots show where
+  everyone else has been, which draws the approaches. It ends with the last hour and a half in 14 seconds, with a clock.
 - **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.
 - The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
-- **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Only the moon,
-  radar, plane, newspaper, scope and chart are our own, in `bs-mac-display-service/art.py`.
+- **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Our own are the moon,
+  radar, plane, newspaper, scope and chart, in `bs-mac-display-service/art.py`, and most of those in folders, in `icons.py`: 1984 had no
+  satellite dish. Cairo supplies the rest, and most of the little pictures inside the scenes.
   More originals to draw on, as screenshots: `reference-docs/macicons/` (MacWrite, MacPaint, MacDraw, HyperCard, Font/DA Mover,
   Disk First Aid, ResEdit and others).
 - **Fonts are the real 1984 bitmaps** (`bs-mac-display-service/getfonts.py`). Chicago for anything the Mac itself would say.

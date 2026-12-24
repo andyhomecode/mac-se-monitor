@@ -11,8 +11,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import feeds
+import macui
 import samples
 import show
+import transitions
 from screen import H, W
 
 
@@ -63,15 +65,48 @@ class Scenes(WithFolder):
     def test_all_draw_with_no_data_at_all(self):
         for name, kind in show.SCENES.items():
             with self.subTest(name):
-                kind().frame(0)
+                if hasattr(kind, "any_of"):                 # no news of an emergency isn't one
+                    self.assertRaises(feeds.Nothing, kind)
+                else:
+                    kind().frame(0)
 
     def test_all_draw_from_the_folder(self):
         for name in samples.ALL:
             self.put(name)
-        for name in ("moon", "gazette", "plane", "notice", "atc", "stocks"):
+        for name in show.SCENES:
             with self.subTest(name):
                 show.SCENES[name]().frame(0)
         self.assertTrue(feeds.traffic()["live"])
+
+
+    def test_everything_on_the_desktop_opens_a_scene(self):
+        icons = {name for name, *_ in macui.ICONS} - {"disk", "trash"} - set(macui.FOLDERS)
+        self.assertEqual(icons, set(show.SCENES) - {"toasters", "train"})
+        for name, kind in show.SCENES.items():
+            for feed in (*getattr(kind, "uses", ()), *getattr(kind, "needs", ()), *getattr(kind, "any_of", ())):
+                self.assertIn(feed, {*samples.ALL, "radar_newyork", "radar_japan", "radar_us"}, name)
+
+    def test_ways_in_and_out(self):
+        """Between two in a folder, into another folder, out to the desktop, and back in."""
+        made = {name: show.SCENES[name](sample=True) for name in ("iss", "dsn", "news", "moon", "stereo")}
+        for a, b in (("iss", "dsn"), ("dsn", "news"), ("news", "moon"), ("moon", "stereo"), ("stereo", "news")):
+            with self.subTest(f"{a} to {b}"):
+                n = 0
+                for f in transitions.change(made[a], made[a].frame(5), made[b], made[b].frame(0)):
+                    self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
+                    n += 1 / transitions.FPS
+                self.assertLess(n, 12)
+
+    def test_radar_shows_paths(self):
+        now = int(time.time())
+        d = samples.traffic()
+        d["planes"][0]["path"] = [[now - 300, 40.9, -74.2, 5000], [now - 60, 40.8, -74.1, 3000]]
+        d["past"] = [dict(name="OLD1", path=[[now - 3000, 40.5, -74.5, 8000], [now - 2000, 40.9, -73.5, 2000]])]
+        self.put("traffic", d)
+        long, short = show.SCENES["atc"](), show.SCENES["atc"](sample=True)
+        self.assertEqual(len(long.tracks), 2)
+        self.assertGreater(long.seconds, short.seconds)      # there's a replay at the end
+        self.assertGreater(long.frame(long.frames - 1).sum(), 0)
 
 
 class Feeds(WithFolder):
@@ -121,6 +156,22 @@ class Choices(WithFolder):
         self.assertIs(s._find(1, 1)[1], first)
         self.put("moon", age=5)
         self.assertIsNot(s._find(1, 1)[1], first)
+
+    def test_an_emergency_comes_first_but_only_once(self):
+        self.put("moon")
+        s = show.Show(["moon", "moof", "toasters", "alert"], skip=True)
+        self.assertEqual(s.names[s._next(0)[0]], "moof")
+        self.put("aurora", dict(samples.ALL["aurora"](), kp=5))
+        self.assertNotIn("alert", [s.names[s._next(k)[0]] for k in range(3)])       # it's up, but nothing to interrupt for
+        self.assertNotIn("alert", s.available())
+        self.assertIn("no emergency", s._excuse("alert"))
+        self.put("squawks")
+        at, scene = s._next(0)
+        self.assertEqual(scene.name, "alert")
+        s._switch(at, scene)
+        self.assertEqual(s.names[s._next(s.k)[0]], "moof")                          # picks up where it was
+        s._switch(1, s._ready("moof"))
+        self.assertEqual(s.names[s._next(1)[0]], "toasters")
 
     def test_moves_on_by_itself(self):
         with mock.patch.dict(show.SECONDS, moof=.05, toasters=.05):

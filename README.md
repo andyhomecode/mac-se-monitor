@@ -1,9 +1,11 @@
 # Mac SE art display
 
-A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT: the moon, the
-weather radar, whoever is flying into LaGuardia, all the air traffic around New York, flying toasters, engraved hands, today in history,
-the S&P 500, and Clarus the dogcow. A server draws the pictures, an
+A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
+station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
+well in New Paltz is. There are 45 scenes, Clarus the dogcow included. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
+
+![Fifteen of the scenes](docs/images/scenes.png)
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
@@ -56,7 +58,8 @@ unpacks them into `bs-mac-display-service/data/fonts.npz`. In a scene: `font(12)
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 `bs-mac-display-service/scenes/`, and list it in `show.py`. `uses` names the feeds it reads, and `needs` the ones it can't do without. How it opens (window, dialog, loading box) is a few
-attributes, listed at the top of `bs-mac-display-service/transitions.py`. Fetching goes in `bs-data-service/feeds/`,
+attributes, listed at the top of `bs-mac-display-service/transitions.py`. Its icon goes in a folder in `macui.py`. `paint.py` has pens and
+patterns, `world.py` has maps, and `wx.py` and `craft.py` have weather and spacecraft to draw. Fetching goes in `bs-data-service/feeds/`,
 and `bs-mac-display-service/feeds.py` turns the answers into what scenes like.
 
 Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `bs-mac-display-service/tests`.
@@ -67,11 +70,17 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
 - Radar: NWS NEXRAD, through the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
-- S&P 500: Yahoo Finance's chart endpoint, free but undocumented
+- S&P 500, yen and bitcoin: Yahoo Finance's chart endpoint, free but undocumented
+- Everything else the scenes show, from the space station to the horoscope: listed source by source in the
+  [data service's README](bs-data-service/README.md)
 - Air traffic: [adsb.fi](https://adsb.fi/), fed by volunteers. At most one question a second
 - Airport delays: the [FAA](https://nasstatus.faa.gov/)
 - Radar for Japan: the [Japan Meteorological Agency](https://www.jma.go.jp/bosai/nowc/); its map: [Natural Earth](https://www.naturalearthdata.com/)
 - ATC map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
+- World map: [Natural Earth](https://www.naturalearthdata.com/), public domain
+- Splash screens: the 1980s [USGS logo](https://commons.wikimedia.org/wiki/File:Usgs_Logo_Old.gif) and
+  [NASA's worm](https://commons.wikimedia.org/wiki/File:NASA_Worm_logo_(black).svg), from Wikimedia Commons. This isn't a NASA or USGS
+  project, and neither endorses it
 - Clip Art's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA

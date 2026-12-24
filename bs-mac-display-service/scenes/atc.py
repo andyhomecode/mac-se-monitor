@@ -1,17 +1,20 @@
 """Everything flying around New York, on an air traffic controller's radar scope.
 
-One look at OpenSky gives each plane's position, speed and heading. From there they fly
-straight on, and each one only moves when the beam passes over it, as on a real scope.
+The data service gives each plane's position, speed and heading, and the path it's flown
+since it came into range. From there they fly straight on, and each one only moves when the beam passes over it, as on a real scope.
 
 A plane's tag is its callsign, then its altitude in hundreds of feet, an arrow if it's
-climbing or descending, and its speed in tens of knots. The line behind it is where it's
-been for the last half a minute. Small crosses are private planes flying by eye (squawk 1200).
+climbing or descending, and its speed in tens of knots. The line behind it is the path
+it has really flown: solid for the last few minutes, dotted before that. Small crosses are private planes flying by eye (squawk 1200).
 
 Now and then the arrow drags a box around an airport and the scope zooms in on it. There it
 shows only airliners going in or out, with where from or where to. One whose route isn't on
-file is shown too, without a city.
+file is shown too, without a city. The faint dots are the paths of the planes that came before.
+
+At the end, everything that's flown over in the last hour and a half goes by in a few seconds.
 
 If the FAA has delays at one of those airports, a box pops up in the top right corner to say so."""
+import datetime as dt
 import itertools
 import json
 import os
@@ -29,7 +32,9 @@ LON, LAT = -73.93, 40.74                                    # the middle: betwee
 MILE = 7.2                                                  # pixels per nautical mile
 CLOSER = 2.5                                                # times bigger, zoomed in on an airport
 RING = 10                                                   # miles between range rings; 5 up close
-TRAIL = 30                                                  # seconds of flight the line behind shows
+TRAIL = 30                                                  # seconds of flight the line behind shows, if we don't know its path
+RECENT = 300                                                # seconds of a path drawn solid; before that it's dotted
+LOW = 9000                                                  # feet. Up close, only paths below this: the ones using the airports
 TURN = 5                                                    # seconds for the beam to go round
 TAIL = np.radians(50)                                       # how far the glow trails behind it
 AIRPORTS = {"LGA", "JFK", "EWR", "TEB"}                     # the ones that get a name
@@ -41,7 +46,10 @@ ZOOM = 7 + transitions.TRAIL
 LOOK, REACH, DRAG, STAY = 5 * FPS, 12, 14, 10 * FPS
 LEG = LOOK + REACH + DRAG + ZOOM + STAY + ZOOM
 POP_AT, POP = FPS, 6                                        # when the delays pop up, and how long that takes
-LAST = 2 * FPS                                              # one more look at the region, to finish
+LAST = FPS                                                  # one more look at the region
+LAPSE, HOLD = 14 * FPS, 3 * FPS                             # then the last hour and a half again, and how long the result stays
+_y, _x = np.mgrid[0:H, 0:W]
+DOTS, FAINT = (_x + 2 * _y) % 5 < 2, (_x + 2 * _y) % 5 == 0
 
 
 class View:
@@ -57,6 +65,7 @@ class View:
 
 class ATC:
     name, fps, frames = "atc", FPS, LEG * len(TOUR) + LAST
+    seconds = frames // FPS
     uses, needs = ("traffic", "airport_delays"), ("traffic",)
     nothing = "nobody is flying around New York right now."
     box, enter, title = None, "iris", "ATC"
@@ -66,12 +75,20 @@ class ATC:
         sky = feeds.traffic(sample)
         self.small = font(9, "Monaco")
         clock = sky["time"].astimezone().strftime("%-I:%M %p")
-        self.source = f"OpenSky, {clock}" if sky["live"] else "all made up"
+        self.source = f"adsb.fi, {clock}" if sky["live"] else "all made up"
         with open(os.path.join(DATA, "newyork.json")) as f:
             self.data = json.load(f)
         gy, gx = np.mgrid[0:H, 0:W]
         self.far = np.hypot(gx - W // 2, gy - H // 2)
         self.bearing = np.arctan2(gx - W // 2, H // 2 - gy) % (2 * np.pi)       # clockwise from north
+
+        # Every path flown lately, whether the plane's still here or not
+        self.now, self.past = sky["time"].timestamp(), [p for p in sky["past"] if len(p) > 1]
+        self.tracks = self.past + [p["path"] for p in sky["planes"] if len(p["path"]) > 1]
+        self.since = min((p[0][0] for p in self.tracks), default=self.now)
+        if self.now - self.since > 600:                     # enough to be worth playing back
+            self.frames = LEG * len(TOUR) + LAST + LAPSE + HOLD
+        self.seconds = self.frames / FPS
 
         self.region, self.close, self.boxes = [], [], []
         delays = feeds.airport_delays([code for code, _ in TOUR], sample)
@@ -105,6 +122,10 @@ class ATC:
         self._map(r, f"{len(r.planes)} planes, {self.source}")
         self._tags(r)
         self.region.append(r)
+        self.lapse = View(LON, LAT, MILE, RING, 0, 1)
+        self.lapse.pop, self.lapse.planes = None, []
+        n = len(self.tracks)
+        self._map(self.lapse, f"{n} planes since {dt.datetime.fromtimestamp(self.since):%-I:%M %p}, {self.source}", paths=False)
 
     def _delay_box(self, delays):
         """A little alert listing the delays, or None if there aren't any."""
@@ -151,9 +172,9 @@ class ATC:
         if not (3 < mx < W - 3 and 3 < my < H - 3):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
-        return dict(x=x, y=y, dx=dx, dy=dy, way=way, vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
+        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], way=way, vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
                     lines=(p["name"] or "?", f"{round(p['alt'] / 100):03d}", f"{round(p['knots'] / 10):02d}"),
-                    alarm=EMERGENCY.get(p["squawk"]), tag=None,
+                    last=v.xy(*p["path"][-1][1:3]) if p["path"] else (x, y), alarm=EMERGENCY.get(p["squawk"]), tag=None,
                     far=np.hypot(mx - W / 2, my - H / 2))
 
     def _route(self, p, code):
@@ -173,7 +194,22 @@ class ATC:
             p["place"] = " ".join(likely[0])
         return True
 
-    def _map(self, v, credit):
+    def _paths(self, v, tracks, until, solid=None, dots=DOTS):
+        """Where some paths go on a view, up to a time. The part from `solid` on is solid, the rest is dotted. None: all faint."""
+        old, new = Image.new("1", (W, H), 0), Image.new("1", (W, H), 0)
+        a, b = ImageDraw.Draw(old), ImageDraw.Draw(new)
+        for path in tracks:
+            points = [(t, *v.xy(lon, lat)) for t, lon, lat, _ in path if t <= until]
+            if len(points) < len(path) and points:          # on its way to the next point
+                (t0, x0, y0), (t1, lon, lat, _) = points[-1], path[len(points)]
+                x1, y1 = v.xy(lon, lat)
+                k = (until - t0) / max(t1 - t0, 1)
+                points.append((until, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k))
+            for (t0, *p), (t1, *q) in zip(points, points[1:]):
+                (b if solid is not None and t1 >= solid else a).line((*p, *q), 1)
+        return np.array(old) & (FAINT if solid is None else dots) | np.array(new)
+
+    def _map(self, v, credit, paths=True):
         im, d = canvas()
         for line in self.data["lines"]:
             d.line([v.xy(*p) for p in line], 1)
@@ -181,6 +217,10 @@ class ATC:
         f = bits(im) & ((x + y) % 2 == 0)                   # dotted, so the planes stand out
         for k in range(1, 6):
             f |= (abs(self.far - k * v.ring * v.mile) < .5) & ((self.bearing * k * 30 / np.pi * 2) % 1 < .3)
+        if paths:
+            if v.mile != MILE:
+                f |= self._paths(v, [p for p in self.past if min(q[3] for q in p) < LOW], self.now)
+            f |= self._paths(v, [p["path"] for p in v.planes if len(p["path"]) > 1], self.now, self.now - RECENT)
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
@@ -231,7 +271,10 @@ class ATC:
     def _draw(self, d, p, t, blink):
         """One plane as the beam found it at time t."""
         x, y = round(p["x"] + p["dx"] * t), round(p["y"] + p["dy"] * t)
-        d.line((x, y, x - p["dx"] * TRAIL, y - p["dy"] * TRAIL), 1)
+        if len(p["path"]) > 1:
+            d.line((x, y, p["x"], p["y"], *p["last"]), 1)
+        else:
+            d.line((x, y, x - p["dx"] * TRAIL, y - p["dy"] * TRAIL), 1)
         if p["vfr"]:
             d.rectangle((x - 2, y - 2, x + 2, y + 2), 0)
             d.line((x - 2, y, x + 2, y), 1); d.line((x, y - 2, x, y + 2), 1)
@@ -281,8 +324,9 @@ class ATC:
 
     def frame(self, i):
         leg, k = divmod(i, LEG)
-        if leg == len(TOUR):
-            return self._scope(self.region[-1], i)
+        if leg >= len(TOUR):
+            k = i - LEG * len(TOUR)
+            return self._scope(self.region[-1], i) if k < LAST else self._replay(k - LAST)
         near, box, full = self.close[leg], self.boxes[leg], (0, 0, W, H)
         x, y, w, h = box
         if k < LOOK + REACH + DRAG:
@@ -302,6 +346,33 @@ class ATC:
         a, b, n, r = (box, full, k, leg) if k < ZOOM else (full, box, k - ZOOM - STAY, leg + 1)
         under = self._scope(self.region[r], i)
         return next(itertools.islice(transitions.zoom(under, a, b, ZOOM - transitions.TRAIL), n, None))
+
+    def _replay(self, k):
+        """Everything that's flown by lately, sped up, with a clock to say when it is."""
+        go = min(k / LAPSE, 1)
+        t = self.since + (self.now - self.since) * go
+        f = self.lapse.map | self._paths(self.lapse, self.tracks, t, t - RECENT, FAINT) & ~self.lapse.taken
+        im = Image.fromarray(f)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        for path in self.tracks:
+            if path[0][0] <= t <= path[-1][0] + 20:
+                n = next((n for n, p in enumerate(path) if p[0] > t), 0)
+                (t0, *a), (t1, *b) = (path[n - 1], path[n]) if n else (path[-1], path[-1])
+                q = (t - t0) / max(t1 - t0, 1) if n else 0
+                x, y = self.lapse.xy(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q)
+                d.rectangle((x - 2, y - 2, x + 2, y + 2), 1, 0)
+        d.rounded_rectangle((8, 8, 142, 58), 6, 0, 1)
+        d.ellipse((14, 13, 54, 53), 1)
+        clock = dt.datetime.fromtimestamp(t)
+        for n in range(12):
+            s, c = np.sin(n * np.pi / 6), np.cos(n * np.pi / 6)
+            d.point((34 + 17 * s, 33 - 17 * c), 0)
+        for turn, long, wide in (((clock.hour % 12 + clock.minute / 60) / 12, 9, 3), (clock.minute / 60 + clock.second / 3600, 15, 2)):
+            d.line((34, 33, 34 + long * np.sin(turn * 2 * np.pi), 33 - long * np.cos(turn * 2 * np.pi)), 0, wide)
+        d.text((64, 19), f"{clock:%-I:%M %p}", 1, font(12))
+        d.text((64, 36), f"{round((self.now - self.since) / 60)} minutes", 1, font(9, "Geneva"))
+        return np.array(im)
 
     def _ants(self, f, x0, y0, x1, y1, i):
         """MacPaint's selection box: dashes that crawl along the edge."""

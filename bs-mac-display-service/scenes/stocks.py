@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 from screen import W, H, font
 import art
 import feeds
+import icons
 import macui
 
 EACH = 6                                                    # seconds per view
@@ -26,13 +27,15 @@ def ticks(lo, hi, most=5):
 
 class Stocks:
     name, fps = "stocks", 15
-    frames = fps * EACH * len(BUTTONS)
+    seconds = EACH * len(BUTTONS)
+    frames = fps * seconds
     uses = needs = "sp500",
     box, enter = None, "wipe"
     title, splash = "Stocks", staticmethod(art.stocks_logo)
+    label, money = "S&P 500", "{:,.2f}"
 
     def __init__(self, sample=False, when=None):
-        self.s = s = feeds.stocks(sample)
+        self.s = s = feeds.stocks(sample, self.uses[0])
         now = (s["time"], s["price"])
         self.extremes = lambda points: (min(min(p[2:], default=p[1]) for p in points), max(max(p[2:], default=p[1]) for p in points))
         low, high = self.extremes(s["day"] + [now])
@@ -40,7 +43,8 @@ class Stocks:
         day = [p for p in s["day"] if p[0] < s["time"]] + [now]
         year = [p for p in s["year"] if p[0].date() < s["time"].date()] + [now]
         quarter = [p for p in year if p[0] >= s["time"] - dt.timedelta(days=92)]
-        hours = [(s["opens"].replace(minute=0) + dt.timedelta(hours=k)) for k in range(1, 8)]
+        open_for = (s["closes"] - s["opens"]).total_seconds() / 3600
+        hours = [(s["opens"].replace(minute=0) + dt.timedelta(hours=k)) for k in (range(1, 8) if open_for < 12 else range(3, 24, 3))]
         self.views = [
             self._view(0, day, s["before"], (s["opens"], s["closes"]), "last close",
                        [(t, f"{t:%-I}" if t.hour != 12 else "noon") for t in hours if t <= s["closes"]]),
@@ -61,7 +65,7 @@ class Stocks:
         d.fontmode = "1"
         # the quote
         big = font(36, "New York", "bold")
-        price = f"{s['price']:,.2f}"
+        price = self.money.format(s["price"])
         d.text((LEFT, 16), price, 0, big)
         x = LEFT + int(d.textlength(price, big)) + 16
         change = s["price"] - start
@@ -78,7 +82,7 @@ class Stocks:
                0, chicago)
         values = [p[1] for p in points]
         low, high = self.extremes(points)
-        for n, (label, value) in enumerate((("S&P 500", "" if s["live"] else "made up"), ("High", f"{high:,.0f}"), ("Low", f"{low:,.0f}"),
+        for n, (label, value) in enumerate(((self.label, "" if s["live"] else "made up"), ("High", f"{high:,.0f}" if high > 1000 else f"{high:,.2f}"), ("Low", f"{low:,.0f}" if low > 1000 else f"{low:,.2f}"),
                                             ("As of", f"{s['time']:%-I:%M %p}"))):
             d.text((410, 14 + n * 13), label, 0, small)
             d.text((496 - int(d.textlength(value, small)), 14 + n * 13), value, 0, small)
@@ -148,3 +152,17 @@ class Stocks:
         at = macui.glide(spot(k), spot(k + 1), (t - (EACH - 1.2)) / .8)         # on its way to the next button
         art.stamp(f, art.POINTER, *at)
         return f
+
+
+class Yen(Stocks):
+    name = "yen"
+    uses = needs = "yen",
+    title, splash, label, money = "Yen", None, "Yen to $1", "{:,.2f}"
+    loading = "Counting out the yen\u2026", art.bigger(icons.YEN)
+
+
+class Bitcoin(Stocks):
+    name = "bitcoin"
+    uses = needs = "bitcoin",
+    title, splash, label, money = "Bitcoin", None, "Bitcoin", "${:,.0f}"
+    loading = "Doing pointless arithmetic\u2026", art.bigger(icons.COIN)

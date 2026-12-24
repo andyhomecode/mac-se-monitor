@@ -128,7 +128,13 @@ def handler(screen):
     keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/lock": show.lock, "/again": show.again}
     keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
 
-    page = PAGE.replace("OPTIONS", "".join(f'<option value="{n}" data-name="{title(n)}">{title(n)}</option>' for n in show.names))
+    # The menu goes by folder, like the desktop
+    option = lambda n: f'<option value="{n}" data-name="{title(n)}">{title(n)}</option>'
+    groups = {}
+    for n in show.names:
+        groups.setdefault(macui.folder_of(n) or "Desktop", []).append(n)
+    page = PAGE.replace("OPTIONS", "".join(f'<optgroup label="{g}">{"".join(map(option, groups[g]))}</optgroup>'
+                                           for g in ("Desktop", *macui.FOLDERS) if g in groups))
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15

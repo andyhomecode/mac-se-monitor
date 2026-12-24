@@ -1,7 +1,8 @@
 """The show: every scene in turn, and the way from one to the next. The PC preview and the display service both use it.
 
 Scenes are made in the background, a little before they're needed, and made again only when their data has changed.
-A scene says which feeds it uses, and which it needs to have anything to say (uses and needs)."""
+A scene says which feeds it uses, and which it needs to have anything to say: all of `needs`, and at least one of `any_of`.
+It can also look at the data and raise feeds.Nothing, to be left out."""
 import datetime as dt
 import time
 import traceback
@@ -14,23 +15,64 @@ import macui
 import transitions
 from screen import W, H
 from scenes.adventure import Adventure
+from scenes.alert import Alert
+from scenes.arithmetic import Arithmetic
+from scenes.asteroids import Asteroids
 from scenes.atc import ATC
+from scenes.aurora import Aurora
+from scenes.calendar import Calendar
+from scenes.co2 import CO2
+from scenes.complaints import Complaints
+from scenes.countdown import Countdown
+from scenes.debt import Debt
+from scenes.departures import Departures
+from scenes.dsn import DSN
 from scenes.gazette import Gazette
+from scenes.horoscope import Horoscope
+from scenes.hurricanes import Hurricanes
+from scenes.iceberg import Iceberg
+from scenes.iss import ISS
+from scenes.japan import Japan
+from scenes.launch import Launch
+from scenes.magic8 import Magic8
 from scenes.moof import Moof
 from scenes.moon import Moon
+from scenes.news import News
 from scenes.notice import Notice
+from scenes.philosophy import Philosophy
 from scenes.plane import Plane
+from scenes.power import Power
+from scenes.quakes import Quakes
 from scenes.radar import Radar
 from scenes.ransom import Ransom
-from scenes.stocks import Stocks
+from scenes.sports import Sports
+from scenes.stereo import Stereo
+from scenes.stocks import Bitcoin, Stocks, Yen
+from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
 from scenes.train import Train
+from scenes.volcanoes import Volcanoes
+from scenes.voyagers import Voyagers
+from scenes.weather import Weather
+from scenes.well import Well
+from scenes.wikipedia import Wikipedia
+from scenes.word import Word
 
-SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane": Plane, "train": Train,
-          "notice": Notice, "ransom": Ransom, "toasters": Toasters, "adventure": Adventure,
-          "atc": ATC, "stocks": Stocks}
+# In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
+# The first dozen's lengths are here; the others say their own.
+SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
+          "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
+          "departures": Departures, "complaints": Complaints, "stocks": Stocks,
+          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "toasters": Toasters,
+          "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "moof": Moof,
+          "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
+          "stereo": Stereo, "magic8": Magic8, "sports": Sports, "power": Power, "debt": Debt, "adventure": Adventure,
+          "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy, "train": Train,
+          "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "ransom": Ransom,
+          "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
 SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "moof": 18, "plane": 11, "train": 20,
-           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "atc": 56, "stocks": 18}
+           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "stocks": 18}
+SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 LOCK = 3600                                                 # seconds a lock lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
@@ -41,6 +83,7 @@ class Show:
         """skip: leave out scenes with nothing real and recent to show. Otherwise they make something up."""
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
+        self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.k, self.scene = self._find(-1, 1) or (0, None)
@@ -53,12 +96,15 @@ class Show:
     # -- in the background ------------------------------------------------------
 
     def _has_something(self, name, state):
-        return not self.skip or all(feeds.worth_showing(state.get(n)) for n in getattr(SCENES[name], "needs", ()))
+        kind = SCENES[name]
+        return not self.skip or (all(feeds.worth_showing(state.get(n)) for n in getattr(kind, "needs", ()))
+                                 and (not hasattr(kind, "any_of") or any(feeds.worth_showing(state.get(n)) for n in kind.any_of)))
 
     def available(self):
         """The scenes that could be shown right now."""
         state = feeds.status()
-        return [name for name in self.names if self._has_something(name, state)]
+        return [name for name in self.names
+                if self._has_something(name, state) and self.made.get(name, (True,))[0] is not None]
 
     def _ready(self, name):
         """The scene, made from the latest data. None if it has nothing to show, or it won't work."""
@@ -71,6 +117,8 @@ class Show:
         if name not in self.made or self.made[name][1] != stamps:
             try:
                 self.made[name] = SCENES[name](sample=self.sample, when=self.when), stamps
+            except feeds.Nothing:
+                self.made[name] = None, stamps
             except Exception:                               # one bad scene mustn't stop the show
                 print(f"{name}: can't make this scene", flush=True)
                 traceback.print_exc()
@@ -89,6 +137,17 @@ class Show:
                     break
         return found
 
+    def _next(self, k):
+        """What comes on by itself: the next scene, unless there's an emergency nobody's been told about."""
+        if "alert" in self.names:
+            at = self.names.index("alert")
+            scene = self._ready("alert") if at != k else None
+            if scene and scene.urgent - self.told:
+                return at, scene
+            if at == k and self.resume is not None:
+                k = self.resume
+        return self._find(k, 1)
+
     def _only(self, k):
         """Like _find(), but this scene, or else (None, why not)."""
         scene = self._ready(self.names[k])
@@ -97,15 +156,18 @@ class Show:
     def _excuse(self, name):
         """Why a scene can't be shown, from the data service's status."""
         state, kind = feeds.status(), SCENES[name]
+        nothing = "Sorry, " + getattr(kind, "nothing", "there is nothing to show right now.")
         for n in getattr(kind, "needs", ()):
             s = state.get(n)
             if feeds.worth_showing(s):
                 continue
             if s and s["expires"] and time.time() < s["expires"]:               # it works, but it's empty
-                return "Sorry, " + getattr(kind, "nothing", "there is nothing to show right now.")
+                return nothing
             who = s["source"].split(",")[0] if s and s["source"] != "computed here" else "the data service"
             when = f" since {dt.datetime.fromtimestamp(s['fetched']):%a %-I:%M %p}." if s and s["fetched"] else " yet."
             return f"Sorry, no word from {who}{when}"
+        if self.made.get(name, (True,))[0] is None or hasattr(kind, "any_of") and state:
+            return nothing
         return "Sorry, a system error occurred."                                # the scene itself is broken
 
     def _stay(self, k):
@@ -158,6 +220,8 @@ class Show:
 
     def _switch(self, k, scene):
         old, was = self.scene, self.scene.frame(0) if self.change else self.shown       # already changing: skip ahead
+        self.resume = self.k if scene.name == "alert" and not self.steps and k != self.k else self.resume if k == self.k else None
+        self.told |= getattr(scene, "urgent", set())
         self.job, self.steps, self.i = None, 0, 0
         if k == self.k and scene is not old:                # the same scene with new data
             self.scene, self.change, self.start = scene, None, time.time()
@@ -182,9 +246,9 @@ class Show:
     def _tick(self):
         if self.locked and time.time() > self.locked:
             self.lock()
-        left = SECONDS[self.scene.name] - (time.time() - self.start)
+        left = getattr(self.scene, "seconds", SECONDS[self.scene.name]) - (time.time() - self.start)
         if not self.change and not self.paused and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
-            self._ask(*(self._stay, self.k) if self.locked else (self._find, self.k, 1))
+            self._ask(*(self._stay, self.k) if self.locked else (self._next, self.k))
         over = left <= 0 and not self.change and not self.paused and (not self.locked or self.i % self.scene.frames == 0)
         if self.job and self.job.done() and (self.steps or over):
             found = self.job.result()

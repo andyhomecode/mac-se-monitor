@@ -199,11 +199,27 @@ def loading(home, words, picture, start):
         yield f
 
 
-def opening(new, now):
-    """From the desktop to a scene, whose first picture is now."""
+def _folder(name, shut):
+    """A folder's window, opening or shutting."""
+    small, big, bare = macui.icon_box(name), macui.FOLDER_BOX, macui.desktop()
+    if shut:
+        yield from zoom(bare, big, small, 7)
+        return
+    picked = macui.desktop(picked=name)
+    for f in (picked, bare, picked):
+        yield from [_with(f, art.POINTER, (small[0] + 16, small[1] + 16))] * 3
+    yield from zoom(bare, small, big, 7)
+    yield from [macui.desktop(folder=name)] * 8
+
+
+def opening(new, now, inside=False):
+    """From the desktop to a scene, whose first picture is now. inside: its folder is open already."""
     name = _icon(new)
+    folder = macui.folder_of(name)
+    if folder and not inside:
+        yield from _folder(folder, False)
     start, home = macui.icon_box(name), macui.desktop(open=name)
-    picked, plain = macui.desktop(picked=name), macui.desktop()
+    picked, plain = macui.desktop(picked=name), macui.desktop(folder=folder)
     small, ask, load, logo = (getattr(new, a, None) for a in ("windowed", "dialog", "loading", "splash"))
     at = start[0] + 16, start[1] + 16
     for f in (picked, plain, picked):                      # double-click
@@ -231,9 +247,15 @@ def opening(new, now):
     yield from zoom(f, new.box, (0, 0, W, H))
 
 
-def closing(old, was):
-    """From a scene, last seen as was, to the desktop."""
-    home = macui.desktop()
+def closing(old, was, inside=False):
+    """From a scene, last seen as was, to the desktop. inside: leave its folder open."""
+    folder = macui.folder_of(_icon(old))
+    yield from _closing(old, was, macui.desktop(folder=folder))
+    if folder and not inside:
+        yield from _folder(folder, True)
+
+
+def _closing(old, was, home):
     small = getattr(old, "windowed", None)
     if not old.box:
         yield from quitting(was, old.title)
@@ -252,6 +274,8 @@ def closing(old, was):
 
 def change(old, was, new, now):
     """Every frame between two scenes. was and now are pictures of old and new."""
-    yield from closing(old, was)
-    yield from [macui.desktop()] * 10
-    yield from opening(new, now)
+    folder = macui.folder_of(_icon(old))
+    inside = folder is not None and folder == macui.folder_of(_icon(new))
+    yield from closing(old, was, inside)
+    yield from [macui.desktop(folder=folder if inside else None)] * 10
+    yield from opening(new, now, inside)

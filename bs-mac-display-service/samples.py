@@ -1,8 +1,16 @@
-"""Made-up answers, in the data service's own format, for --sample and for when there's nothing real."""
+"""Made-up answers, in the data service's own format, for --sample and for when there's nothing real.
+
+Most are real answers from December 24, 2026, in data/samples.json, with their times moved to now."""
+import copy
 import datetime as dt
+import functools
+import json
+import os
 import time
 
 import numpy as np
+
+from screen import DATA
 
 _SKY = ("DAL2140 -73.936 40.706 1225 205 32 -960|SWA2570 -73.977 40.887 9975 265 262 2945|UAL1673 -74.183 40.64 1650 185 206 1800|"
         "EDV5044 -73.884 40.560 1650 207 5 0|JBU1044 -74.164 40.938 2600 237 120 0|THY6013 -73.705 40.479 1625 210 267 0|"
@@ -58,4 +66,37 @@ def sp500():
     return dict(as_of=day["time"][-1], price=5000., previous_close=4980., timezone=None, opens=at, closes=at + 23400, day=day, year=year)
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, airport_delays, sp500)}
+def _money(name, price, size):
+    def make():
+        d = sp500()
+        at = price / d["price"]
+        for k in ("day", "year"):
+            d[k] = dict(d[k], **{n: [v * at for v in d[k][n]] for n in ("close", "low", "high")})
+        return dict(d, price=price, previous_close=price * (1 - size))
+    make.__name__ = name
+    return make
+
+
+@functools.lru_cache(None)
+def _captured():
+    with open(os.path.join(DATA, "samples.json")) as f:
+        return json.load(f)
+
+
+def _again(name):
+    def make():
+        late = int(time.time()) - _captured()["captured"]
+
+        def move(v):
+            if isinstance(v, dict):
+                return {k: move(x) for k, x in v.items()}
+            if isinstance(v, list):
+                return [move(x) for x in v]
+            return v + late if isinstance(v, (int, float)) and 1.6e9 < v < 2e9 else v
+        return move(copy.deepcopy(_captured()["feeds"][name]))
+    make.__name__ = name
+    return make
+
+
+ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, airport_delays, sp500, _money("yen", 161.9, .001), _money("bitcoin", 49534., .05),
+                               *map(_again, _captured()["feeds"]))}

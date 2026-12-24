@@ -3,6 +3,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, bits, canvas, font
 import art
+import icons
 
 # The icons, in columns from the right. The first word is the scene each one opens.
 COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
@@ -10,8 +11,24 @@ COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON,
            [("moof", art.as_icon(art.cairo("z")), "Clarus"), ("gazette", art.NEWS, "Gazette"),
             ("ransom", art.original("document"), "Untitled"), ("adventure", art.original("mac"), "Adventure"),
             ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "S&P 500")]]
-ICONS = [i for column in COLUMNS for i in column]
+# The rest are in folders, which make the third column. Each opens a window of icons.
+FOLDERS = {
+    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("alert", icons.ALERT, "Alerts"), ("aurora", icons.AURORA, "Aurora"),
+                ("hurricanes", icons.HURRICANE, "Hurricanes"), ("iceberg", icons.ICEBERG, "Iceberg")],
+    "Space": [("iss", icons.STATION, "Station"), ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"),
+              ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids")],
+    "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("well", icons.WELL, "New Paltz"),
+              ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen")],
+    "New York": [("departures", icons.SUBWAY, "Departures"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
+                 ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt")],
+    "Reading": [("news", icons.MODEM, "News"), ("wikipedia", icons.CARDS, "Top Ten"), ("word", icons.BOOK, "Word"),
+                ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy")],
+    "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
+             ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")]}
+COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS])
+ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
+FOLDER_BOX = 5, 44, 240, 156                               # a folder's window
 MENU_H, TITLE_H, INFO_H, SCROLL_H = 20, 19, 18, 16
 
 
@@ -55,10 +72,16 @@ def scroll_bar(d, x, y, w, where):
     d.rectangle((tx, y, tx + s - 1, y + s - 1), 1, 0)
 
 
-def desktop(menus=("File", "Edit", "View", "Special"), open=None, picked=None):
+def folder_of(name):
+    """The folder an icon is in, or None if it's on the desktop."""
+    return next((folder for folder, inside in FOLDERS.items() if name in [i[0] for i in inside]), None)
+
+
+def desktop(menus=("File", "Edit", "View", "Special"), open=None, picked=None, folder=None):
     """Gray desktop, menu bar and icons. A new frame each time, yours to draw on.
 
-    open: the scene whose window is open, so its icon goes gray. picked: the one being clicked."""
+    open: the scene whose window is open, so its icon goes gray. picked: the one being clicked.
+    folder: one whose window is open. If open or picked is in a folder, that one's is."""
     y, x = np.mgrid[0:H, 0:W]
     f = (x + y) % 2 == 0                                    # the 50% gray everyone remembers
     im, d = canvas()
@@ -69,16 +92,27 @@ def desktop(menus=("File", "Edit", "View", "Special"), open=None, picked=None):
         mx += int(d.textlength(m, font(12))) + 14
     f[:MENU_H] = bits(im)[:MENU_H]
     art.stamp(f, art.TINY_MAC, 17, 2)
-    for name, (ink, mask), label in ICONS:
-        if name == open:
-            m = np.pad(mask, 1)
-            inner = m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:]
-            ink = (np.indices(ink.shape).sum(0) % 2 == 0) & inner      # gray, with a black edge
-        icon(f, (ink ^ (name == picked), mask), label, icon_box(name)[0] + 16, icon_box(name)[1], name == picked)
+    folder = folder or folder_of(open) or folder_of(picked)
+
+    def show(some):
+        for name, (ink, mask), label in some:
+            if name in (open, folder):
+                m = np.pad(mask, 1)
+                inner = m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:]
+                ink = (np.indices(ink.shape).sum(0) % 2 == 0) & inner           # gray, with a black edge
+            icon(f, (ink ^ (name == picked), mask), label, icon_box(name)[0] + 16, icon_box(name)[1], name == picked)
+    show(i for column in COLUMNS for i in column)
+    if folder:
+        f[window(f, *FOLDER_BOX, folder, (f"{len(FOLDERS[folder])} items", "7,204K available"))] = True
+        show(FOLDERS[folder])
     return round_corners(f)
 
 
 def icon_box(name):
+    folder = folder_of(name)
+    if folder:
+        k = [i[0] for i in FOLDERS[folder]].index(name)
+        return FOLDER_BOX[0] + 42 + k % 3 * 78 - 16, FOLDER_BOX[1] + TITLE_H + INFO_H + 5 + k // 3 * 56, 32, 32
     c, k = next((c, k) for c, column in enumerate(COLUMNS) for k, i in enumerate(column) if i[0] == name)
     return ICON_X - c * COLUMN_W - 16, 26 + round(k * 51.6), 32, 32
 
