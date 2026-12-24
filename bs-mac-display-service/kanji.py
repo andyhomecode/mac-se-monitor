@@ -1,10 +1,12 @@
 """Japanese in dots, for names the 1984 fonts can't spell. The Mac learned it in 1986, with KanjiTalk.
 
-The letters are X11's 14-dot k14, which is in the public domain ("Share and enjoy"), kept in data/kanji.npz."""
+The letters are X11's 14-dot k14, which is in the public domain ("Share and enjoy"), kept in data/kanji.npz.
+Those are for small print. For reading from across the room there's large(): Noto Sans JP, drawn at the very size it's shown."""
 import functools
 import os
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 from paint import plain
 from screen import DATA, font
@@ -53,3 +55,22 @@ def write(f, x, y, text, type=None, width=9999, ink=True, align=0):
     lit = picture(text, type, width)
     x = round(x - lit.shape[1] * align)
     f[y:y + len(lit), x:x + lit.shape[1]][lit] = ink
+
+
+@functools.lru_cache(None)
+def _outlines(size):
+    return ImageFont.truetype(os.path.join(DATA, "japanese.otf"), size, layout_engine=ImageFont.Layout.BASIC)
+
+
+def wide(text, size):
+    return int(np.ceil(_outlines(size).getlength(text)))
+
+
+@functools.lru_cache(400)
+def large(text, size):
+    """A line of the lessons' Japanese, size dots tall, True where there's ink. Smooth: nothing's blown up."""
+    im = Image.new("L", (max(wide(text, size), 1), round(size * 1.12)), 0)
+    ImageDraw.Draw(im).text((0, round(size * .92)), text, 255, _outlines(size), anchor="ls")
+    lit = np.asarray(im) > 120
+    lit.flags.writeable = False
+    return lit

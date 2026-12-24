@@ -86,6 +86,8 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - The Notice Board's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
 - Japanese: X11's 14-dot k14 font, in the public domain, in `bs-mac-display-service/data/kanji.npz`
+- The Genki folder's Japanese: [Noto Sans CJK JP](https://github.com/notofonts/noto-cjk) Bold, © Adobe, under the
+  [SIL Open Font License 1.1](https://openfontlicense.org). `getkanji.py` keeps only the letters we use, in `bs-mac-display-service/data/japanese.otf`
 - The large hiragana, written stroke by stroke: from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so is our version, `bs-mac-display-service/data/kana.json`
 - The Genki folder's words, phrases and hints are our own (`bs-mac-display-service/lessons.py`). They aren't from the textbook of that name

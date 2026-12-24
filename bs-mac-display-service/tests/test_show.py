@@ -17,7 +17,7 @@ import macui
 import samples
 import show
 import transitions
-from scenes import inspections, matchup, noir
+from scenes import genki, inspections, matchup, noir
 from scenes.rooms import ROOMS
 from screen import H, W, font
 
@@ -386,6 +386,26 @@ class Scenes(WithFolder):
                 s.begin()
                 seen.append(s.first_stop(0))
             self.assertEqual(seen, [0, kind.visit, 2 * kind.visit])
+
+    def test_japanese_is_smooth_and_large(self):
+        import getkanji
+        import kanji
+        nothing = kanji.large("\ue000", 40)
+        for c in getkanji.letters():                        # every letter in the lessons is in the font
+            if c.strip():
+                self.assertFalse(np.array_equal(kanji.large(c, 40), nothing), c)
+        for name in ("numbers", "hiragana", "vocabulary", "phrases"):
+            s = show.SCENES[name](sample=True)
+            with mock.patch("scenes.genki.words", wraps=genki.words) as said, mock.patch("scenes.genki.japanese", wraps=genki.japanese) as wrote:
+                for n in range(s.many):
+                    for t in (3., 4.5, 9.):
+                        s._card(n, t)
+                    s._more(np.zeros((H, W), bool), n)
+            for call in said.call_args_list:                # 24 points, and none of our letters lost
+                self.assertGreaterEqual(call.args[4].line, 29, (name, call.args[3]))
+            self.assertTrue(wrote.called)
+        for text in [v[3] for v in lessons.KANA.values()] + [p[4] for p in lessons.PHRASES] + [note for _, note in lessons.NUMBERS if note]:
+            self.assertFalse(kanji.needed(text), text)
 
     def test_keys_where_theres_nothing_to_pick(self):
         s = show.Show(["moon", "toasters"], sample=True)

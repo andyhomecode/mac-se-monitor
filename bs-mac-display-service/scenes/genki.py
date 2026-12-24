@@ -1,6 +1,8 @@
 """Beginner's Japanese, in four parts: numbers on an abacus, hiragana written stroke by stroke, flash cards, and small talk.
 
-Each shows the Japanese first, leaves a moment to guess, and then says what it is. Each visit goes on from the last one."""
+Each shows the Japanese first, leaves a moment to guess, and then says what it is. Each visit goes on from the last one.
+
+All of it's to be read from across a room: 24 points or more, and one thing at a time."""
 import functools
 import json
 import os
@@ -12,38 +14,37 @@ import icons
 import kanji
 import lessons
 import macui
-from paint import black, lines, pen, words
+from paint import black, large, lines, paragraph, pen, words
 from screen import DATA, H, W, font
 
 FPS = 15
 
 
-def japanese(f, x, y, text, width, times, ink=1, align=0):
-    """A line of Japanese as large as fits, up to times. Returns how tall it is."""
-    lit = kanji.picture(text)
-    while times > 1 and lit.shape[1] * times > width:
-        times -= 1
-    lit = lit.repeat(times, 0).repeat(times, 1)
+def size_for(texts, width, size):
+    """The largest size, up to size, that they all fit in."""
+    while size > 18 and max(kanji.wide(t, size) for t in texts) > width:
+        size -= 1
+    return size
+
+
+def japanese(f, x, y, text, width, size, ink=1, align=0):
+    """A line of Japanese as large as fits, up to size. Returns how tall it is."""
+    lit = kanji.large(text, size_for([text], width, size))
     x = round(x - lit.shape[1] * align)
-    f[y:y + len(lit), x:x + lit.shape[1]][lit[:, :W - x]] = ink
+    f[y:y + len(lit), x:x + lit.shape[1]][lit[:H - y, :W - x]] = ink
     return len(lit)
 
 
-def broken(text, width):
+def broken(text, width, size):
     """Words in rows no wider than that."""
     rows = [""]
     for word in text.split():
         longer = f"{rows[-1]} {word}".strip()
-        if rows[-1] and kanji.picture(longer).shape[1] > width:
+        if rows[-1] and kanji.wide(longer, size) > width:
             longer = word
             rows.append("")
         rows[-1] = longer
     return rows
-
-
-def size_for(texts, width, times):
-    """The largest size, up to times, that they all fit in."""
-    return max(min(times, *(width // kanji.picture(t).shape[1] for t in texts)), 1)
 
 
 def picture(char, wide, high, edge=False):
@@ -126,10 +127,10 @@ def soroban(f, x, y, was, now, k):
 
 
 class Numbers(Lesson):
-    name, title, each = "numbers", "Numbers", 8
+    name, title, each = "numbers", "Numbers", 10
     loading = "Counting on our fingers\u2026", art.bigger(icons.NUMBERS)
     cards = lessons.NUMBERS
-    opens = 26, 30, 460, 286
+    opens = 12, 14, 488, 314
 
     def _card(self, n, t):
         num, note = self.cards[n]
@@ -137,56 +138,55 @@ class Numbers(Lesson):
         f = black()
         with pen(f) as d:
             end = words(d, 24, 6, f"{num:,}", font(72, "New York"))
-        japanese(f, 488, 24, "".join(p[2] for p in said), 460 - end, 4, align=1)
+        japanese(f, 492, 4, "".join(p[2] for p in said), 452 - end, 72, align=1)
         if t > 2.5:
-            japanese(f, 24, 96, " ".join(p[1] for p in said), 464, 3)
+            japanese(f, 24, 88, " ".join(p[1] for p in said), 464, 46)
             with pen(f) as d:
-                words(d, 25, 146, " ".join(lessons.romaji(p[1]) for p in said) + (f" ({lessons.romaji(lessons.ALSO[num][3:])})" if num in lessons.ALSO else ""), font(18, "New York"))
-        soroban(f, 24, 188, self.cards[n - 1][0], num, min(t / .9, 1))
-        if note and t > 3.5:
+                large(d, 24, 142, " ".join(lessons.romaji(p[1]) for p in said) + (f" ({lessons.romaji(lessons.ALSO[num][3:])})" if num in lessons.ALSO else ""), 464, (36, 24, 18))
+        if note and t > 5.6:                                 # what's special about it, in place of the abacus
             with pen(f) as d:
-                lines(d, 326, 200, 166, note, font(14, "New York"), 1, 7, 18)
+                paragraph(d, 24, 204, note, 464, 130, (36, 24))
+        else:
+            soroban(f, 115, 190, self.cards[n - 1][0], num, min(t / .9, 1))
         return f
 
     def _more(self, f, n):
         num, _ = self.cards[n]
         said = lessons.parts(num)
         x, y, w, h = self.opens
-        small = font(10, "Geneva")
         if len(said) > 1:                                    # how it's put together
             macui.window(f, *self.opens, f"{num:,}")
-            times = size_for([p[1] for p in said], 172, 2)
+            size = size_for([p[1] for p in said], 140, 32)
+            step = min(236 // len(said), 72)
             for k, (much, kana, sign) in enumerate(said):
-                yy = y + 38 + k * 48
+                yy = y + 30 + k * step
                 with pen(f) as d:
-                    words(d, x + 96, yy, f"{much:,}", font(24, "New York"), 0, 1)
-                    words(d, x + 362, yy + 8, lessons.romaji(kana), font(12), 0)
-                japanese(f, x + 112, yy + 2, sign, 60, 2, 0)
-                japanese(f, x + 182, yy + 2, kana, 172, times, 0)
-                with pen(f) as d:
-                    d.line((x + 16, yy + 38, x + w - 17, yy + 38), 0)
+                    words(d, x + 92, yy + 8, f"{much:,}", font(24, "New York"), 0, 1)
+                    large(d, x + 312, yy + 8, lessons.romaji(kana), 166, (24, 18), 0)
+                    d.line((x + 16, yy + step - 3, x + w - 17, yy + step - 3), 0)
+                japanese(f, x + 106, yy + 3, sign, 48, 42, 0)
+                japanese(f, x + 162, yy + 6, kana, 142, size, 0)
             with pen(f) as d:
-                words(d, x + 16, y + h - 26, "Say them one after another, biggest first. That\u2019s the whole system.", small, 0)
+                words(d, x + w // 2, y + h - 40, "Say them in a row, biggest first.", font(24, "New York"), 0, .5)
         elif 1 <= num <= 10:                                 # counting things with it
             macui.window(f, *self.opens, f"Counting with {num}")
             for k, (what, list_) in enumerate(lessons.COUNTERS):
-                yy, kana = y + 34 + k * 42, list_.split()[num - 1]
+                yy, kana = y + 28 + k * 56, list_.split()[num - 1]
                 with pen(f) as d:
-                    words(d, x + 16, yy + 7, what, font(12), 0); words(d, x + 300, yy + 7, lessons.romaji(kana), font(12), 0)
-                    d.line((x + 16, yy + 34, x + w - 17, yy + 34), 0)
-                japanese(f, x + 120, yy, kana, 176, 2, 0)
-            with pen(f) as d:
-                words(d, x + 16, y + h - 32, "What you count changes the number. The right one for things is good for almost anything.", font(9, "Geneva"), 0)
+                    words(d, x + 14, yy + 10, what, font(24, "New York"), 0); large(d, x + 334, yy + 10, lessons.romaji(kana), 146, (24, 18), 0)
+                    if k < len(lessons.COUNTERS) - 1:
+                        d.line((x + 16, yy + 52, x + w - 17, yy + 52), 0)
+                japanese(f, x + 146, yy + 4, kana, 180, 38, 0)
         else:                                                # its own kind: all the tens, or hundreds, or whatever they are
             unit = 10 ** (len(str(num)) - 1) if num else 10
             macui.window(f, *self.opens, f"Counting in {unit:,}s")
-            times = size_for([lessons.parts(k * unit)[0][1] for k in range(1, 10)], 144, 2)
-            for k in range(1, 10):
-                p = lessons.parts(k * unit)[0]
-                xx, yy = x + 12 + (k - 1) // 5 * 222, y + 32 + (k - 1) % 5 * 48
+            many = [lessons.parts(k * unit)[0][1] for k in range(1, 10)]
+            size = size_for(many, 222, 30)
+            for k, kana in enumerate(many):
+                xx, yy = x + 14 + k // 5 * 240, y + 26 + k % 5 * 57
+                japanese(f, xx, yy, kana, 222, size, 0)
                 with pen(f) as d:
-                    words(d, xx, yy, f"{k * unit:,}", font(12), 0); words(d, xx, yy + 18, lessons.romaji(p[1]), small, 0)
-                japanese(f, xx + 74, yy + 2, p[1], 146, times, 0)
+                    large(d, xx, yy + 31, lessons.romaji(kana), 228, (24, 18), 0)
 
 
 # -- hiragana -----------------------------------------------------------------------
@@ -216,48 +216,39 @@ def write(d, char, x, y, size, go, wide, ink=0):
 
 
 class Hiragana(Lesson):
-    name, title, each = "hiragana", "Hiragana", 10
+    name, title, each = "hiragana", "Hiragana", 11
     loading = "Grinding the ink\u2026", art.bigger(icons.HIRAGANA)
     cards = list(lessons.KANA)
-    opens = 36, 34, 440, 276
+    opens = 12, 34, 488, 276
 
     def _card(self, n, t):
         kana = self.cards[n]
         word, means, pic, looks = lessons.KANA[kana]
         f = black()
-        x, y, size = 24, 24, 224
+        x, y, size = 16, 12, 224
         with pen(f) as d:
             d.rectangle((x, y, x + size, y + size), 1); d.rectangle((x + 4, y + 4, x + size - 4, y + size - 4), None, 0)
             mid = x + size // 2, y + size // 2
             d.point([(mid[0], q) for q in range(y + 8, y + size - 6, 6)] + [(mid[0], q + 1) for q in range(y + 8, y + size - 6, 6)], 0)
             d.point([(q, mid[1]) for q in range(x + 8, x + size - 6, 6)] + [(q + 1, mid[1]) for q in range(x + 8, x + size - 6, 6)], 0)
             tip = write(d, kana, x + 12, y + 12, size - 24, min(max(t - .4, 0) / 2.8, 1), 15)
-            for c, column in enumerate(lessons.CHART):       # all of them, the first column on the right, as in Japan
-                for r, one in enumerate(column):
-                    if one == kana:
-                        cx, cy = 472 - c * 21, 176 + r * 21
-                        d.rectangle((cx - 3, cy - 3, cx + 16, cy + 16), 1)
-        for c, column in enumerate(lessons.CHART):
-            for r, one in enumerate(column):
-                if one != " ":
-                    kanji.write(f, 472 - c * 21, 176 + r * 21, one, ink=one != kana)
         if tip:                                              # Kare's brush, its bristles where the ink is
             ink, mask = art.cairo("i", 2)
             art.stamp(f, (ink, mask), round(tip[0]) - ink.shape[1] // 2, round(tip[1]) - ink.shape[0] - 4 if tip[1] > 90 else round(tip[1]) + 8)
         if t > 4.2:
             with pen(f) as d:
-                words(d, 268, 2, lessons.romaji("お" if kana == "を" else kana), font(72, "New York"))
+                words(d, 260, 4, lessons.romaji("お" if kana == "を" else kana), font(72, "New York"))
         if t > 5.2:
             if pic:
-                p = picture(pic, 84, 84, True)
-                art.stamp(f, p, 484 - p[0].shape[1], 98 - p[0].shape[0])
-            japanese(f, 268, 104, lessons.written(word), 220, 2)
+                p = picture(pic, 100, 84, True)
+                art.stamp(f, p, 496 - p[0].shape[1], 98 - p[0].shape[0])
+            japanese(f, 260, 104, lessons.written(word), 238, 50)
             with pen(f) as d:
-                words(d, 268, 140, lessons.romaji(word), font(12), 1)
-                words(d, 484, 140, means, font(12, "New York"), 1, 1)
-        if t > 6.2:
+                end = 164 + large(d, 260, 164, lessons.romaji(word), 238, (36, 24))
+                large(d, 260, end - 2, means, 238, (36, 24, 18))
+        if t > 6.4:
             with pen(f) as d:
-                lines(d, 24, 286, 464, looks, font(14, "New York"), 1, 2, 18)
+                paragraph(d, 16, 248, looks, 482, 92, (24,), 1)
         return f
 
     def _rows(self, n):
@@ -265,12 +256,12 @@ class Hiragana(Lesson):
         column = next(c for c in lessons.CHART if self.cards[n] in c)
         rows = [list(r) for r in (column, *lessons.VOICED.get(column[0], ()))]
         rows += [[r[1] + small for small in "ゃゅょ"] for r in list(rows) if len(column.replace(" ", "")) == 5 and r[1] not in "いぢ"]
-        return column, rows, 36 if len(rows) > 5 else 44
+        return column, rows, 40 if len(rows) > 5 else 46
 
     def window_for(self, n):
         x, _, w, _ = self.opens
         _, rows, step = self._rows(n)
-        h = 72 + step * len(rows)
+        h = 94 + step * len(rows)
         return x, (H - h) // 2, w, h
 
     def _more(self, f, n):
@@ -281,17 +272,16 @@ class Hiragana(Lesson):
         for k, row in enumerate(rows):
             for j, c in enumerate(row):
                 if c != " ":
-                    xx, yy = x + 20 + j * (82 if len(row) != 3 else 136), y + 30 + k * step
-                    tall = japanese(f, xx, yy, c, 60, 2, 0)
+                    xx, yy = x + 14 + j * (94 if len(row) != 3 else 156), y + 26 + k * step
+                    japanese(f, xx, yy, c, 74, 36, 0)
                     with pen(f) as d:
-                        words(d, xx + tall * len(c) + 6, yy + 8, lessons.romaji(c), font(12), 0)
-        said = {"あ": "These are the vowels: ah, ee, oo, eh, oh. Every other column goes in the same order.", "や": "There\u2019s no yi and no ye. The gaps have been there for a thousand years.",
-                "わ": "There used to be a wi and a we in the gaps. Nobody has any use for them now.", "ん": "The only letter with no vowel. It gets a whole beat to itself."}.get(first)
+                        words(d, xx + kanji.wide(c, 36) + 4, yy + 5, lessons.romaji(c), font(24, "New York"), 0)
+        said = {"あ": "The vowels. The rest go in the same order.", "や": "No yi and no ye, for a thousand years.",
+                "わ": "There used to be a wi and a we in the gaps.", "ん": "The only letter with no vowel."}.get(first)
         if not said:
-            said = {"は": "Two small dots make a b of it, and a small circle a p. ", "か": "Two small dots make a g of it. ", "さ": "Two small dots make a z of it. ",
-                    "た": "Two small dots make a d of it. "}.get(first, "") + "A small ya, yu or yo runs together with the letter before it."
+            said = {"は": "Two dots make a b, and a circle a p.", "か": "Two dots make a g of it.", "さ": "Two dots make a z of it.", "た": "Two dots make a d of it."}.get(first, "A small ya, yu or yo joins the one before.")
         with pen(f) as d:
-            lines(d, x + 16, y + h - 32, w - 32, said, font(9, "Geneva"), 0, 2)
+            paragraph(d, x + 14, y + h - 64, said, w - 28, 60, (24,), 0)
 
 
 # -- vocabulary ---------------------------------------------------------------------
@@ -300,8 +290,8 @@ class Vocabulary(Lesson):
     name, title, each = "vocabulary", "Vocabulary", 8
     loading = "Shuffling the cards\u2026", art.bigger(icons.VOCABULARY)
     cards = lessons.WORDS
-    opens = 36, 96, 440, 160
-    CARD, TURN = (56, 36, 400, 262), (3.4, .5)               # when it turns over, and how long that takes
+    opens = 10, 44, 492, 254
+    CARD, TURN = (14, 12, 472, 306), (3.4, .5)               # when it turns over, and how long that takes
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -317,22 +307,20 @@ class Vocabulary(Lesson):
         with pen(f) as d:
             d.rounded_rectangle((0, 0, w - 1, h - 1), 10, 1, 0)
             if back:                                         # ruled, as index cards are
-                d.line((1, 52, w - 2, 52), 0); d.line((1, 54, w - 2, 54), 0)
-                words(d, 20, 14, means, font(24, "New York"), 0)
-                d.point([(q, 200) for q in range(20, w - 20, 3)], 0)
-                words(d, w - 20, 212, lessons.romaji(kana), font(18, "New York"), 0, 1)
-            words(d, w - 14, h - 18, f"{n + 1} of {self.many}", font(9, "Geneva"), 0, 1)
+                d.line((1, 64, w - 2, 64), 0); d.line((1, 66, w - 2, 66), 0)
+                large(d, 20, 6, means, w - 40, (48, 36, 24), 0)
+                large(d, w // 2, 256, lessons.romaji(kana), w - 40, (36, 24), 0, .5)
         plain = lessons.written(kana)
         if back:
-            p = picture(pic, 156, 126)
-            art.stamp(f, p, 98 - p[0].shape[1] // 2, 127 - p[0].shape[0] // 2)
-            tall = japanese(f, 286, 74 if kan else 102, plain, 212, 3, 0, .5)
+            p = picture(pic, 170, 150)
+            art.stamp(f, p, 104 - p[0].shape[1] // 2, 160 - p[0].shape[0] // 2)
+            tall = japanese(f, 330, 76 if kan else 128, plain, 262, 60, 0, .5)
             if kan:
-                japanese(f, 286, 88 + tall, kan, 212, 4, 0, .5)
+                japanese(f, 330, 84 + tall, kan, 262, 90, 0, .5)
         else:
-            tall = japanese(f, w // 2, 60 if kan else 100, plain, w - 40, 5, 0, .5)
+            tall = japanese(f, w // 2, 30 if kan else 90, plain, w - 40, 100, 0, .5)
             if kan:
-                japanese(f, w // 2, 100 + tall, kan, w - 40, 4, 0, .5)
+                japanese(f, w // 2, 44 + tall, kan, w - 40, 120, 0, .5)
         self.sides[n, back] = f
         return f
 
@@ -345,7 +333,7 @@ class Vocabulary(Lesson):
         turn = (t - self.TURN[0]) / self.TURN[1]
         side = self._side(n, turn > .5)
         if t < .3:                                           # it slides in from the side
-            side, x = side, x + round((1 - t / .3) ** 2 * 420)
+            side, x = side, x + round((1 - t / .3) ** 2 * 490)
             f[y:y + h, x:min(x + w, W)] = side[:, :max(min(x + w, W) - x, 0)]
             return f
         if 0 < turn < 1:                                     # edge on in the middle
@@ -363,12 +351,14 @@ class Vocabulary(Lesson):
         _, kana, _, means, sentence, that = self.cards[n]
         x, y, w, h = self.opens
         macui.window(f, *self.opens, lessons.romaji(kana))
-        rows = broken(lessons.written(sentence), (w - 32) // 2)
+        size = next(s for s in range(48, 17, -2) if len(broken(lessons.written(sentence), w - 32, s)) <= 2)
+        rows, tall = broken(lessons.written(sentence), w - 32, size), round(size * 1.2)
         for k, row in enumerate(rows):
-            japanese(f, x + 16, y + 32 + k * 32, row, w - 32, 2, 0)
+            japanese(f, x + 16, y + 28 + k * tall, row, w - 32, size, 0)
         with pen(f) as d:
-            yy = lines(d, x + 16, y + 36 + len(rows) * 32, w - 32, lessons.romaji(sentence), font(12), 0, 2)
-            lines(d, x + 16, yy + 6, w - 32, that, font(14, "New York"), 0, 2)
+            yy = lines(d, x + 16, y + 38 + len(rows) * tall, w - 32, lessons.romaji(sentence), font(24, "New York"), 0, 2)
+            d.line((x + 16, yy + 4, x + w - 17, yy + 4), 0)
+            paragraph(d, x + 16, yy + 9, that, w - 32, y + h - yy - 12, (36, 24), 0)
 
 
 # -- phrases ------------------------------------------------------------------------
@@ -377,31 +367,34 @@ class Phrases(Lesson):
     name, title, each = "phrases", "Phrases", 10
     loading = "Clearing our throats\u2026", art.bigger(icons.PHRASES)
     cards = lessons.PHRASES
-    opens = 66, 100, 380, 142
+    opens = 10, 60, 492, 200
     ANSWER = 4.6
 
-    def _say(self, f, text, right, top, t):
+    def _say(self, f, text, right, t):
         """A speech balloon, its words coming out one letter at a time."""
-        rows = broken(lessons.written(text), 184)
-        said = broken_latin(lessons.romaji(text), 368)
-        w = max(*(kanji.picture(r).shape[1] * 2 for r in rows), *(font(12).getlength(r) for r in said)) + 28
-        h = len(rows) * 30 + len(said) * 16 + 18
-        x = 496 - w if right else 16
-        w, x = int(w), int(x)
+        latin = font(24, "New York")
+        for size in (52, 46, 40, 34, 30):                   # as large as leaves room for whoever's talking
+            rows, said = broken(lessons.written(text), 448, size), broken_latin(lessons.romaji(text), 448)
+            tall = round(size * 1.16)
+            h = len(rows) * tall + len(said) * latin.line + 18
+            if h <= 166:
+                break
+        top = 174 - h                                       # just over their heads
+        w = int(max(*(kanji.wide(r, size) for r in rows), *(latin.getlength(r) for r in said))) + 30
+        x = 500 - w if right else 12
         with pen(f) as d:
-            tx, up = (440, 1) if right else (72, 1)
+            tx = 440 if right else 72
             d.rounded_rectangle((x, top, x + w, top + h), 12, 1)
-            d.polygon([(tx - 9, top + h - 1), (tx + 9, top + h - 1), (tx + (4 if right else -4), top + h + 14)], 1)
+            d.polygon([(tx - 11, top + h - 1), (tx + 11, top + h - 1), (tx + (4 if right else -4), top + h + 16)], 1)
         left = int(t * 14)
         for k, row in enumerate(rows):
             if left > 0:
-                japanese(f, x + 14, top + 9 + k * 30, row[:left], w, 2, 0)
+                japanese(f, x + 15, top + 6 + k * tall, row[:left], w, size, 0)
             left -= len(row)
         if left > 0:
             with pen(f) as d:
                 for k, row in enumerate(said):
-                    words(d, x + 14, top + 11 + len(rows) * 30 + k * 16, row, font(12), 0)
-        return h
+                    words(d, x + 15, top + 9 + len(rows) * tall + k * latin.line, row, latin, 0)
 
     def _card(self, n, t):
         one, means, other, that, _ = self.cards[n]
@@ -410,14 +403,15 @@ class Phrases(Lesson):
         for char, x, mine in (("o", 16, t < self.ANSWER), ("n", 0, t > self.ANSWER)):
             ink, mask = picture(char, 130, 108, True)
             hop = 4 if mine and talking and int(t * 7) % 2 else 0
-            art.stamp(f, (ink, mask), x or 496 - ink.shape[1], 304 - ink.shape[0] - hop)
-        high = self._say(f, one, False, 12, t - .3) if t > .2 else 0
-        if t > self.ANSWER:
-            self._say(f, other, True, max(high + 24, 84) if high > 80 else 84, t - self.ANSWER)
+            art.stamp(f, (ink, mask), x or 496 - ink.shape[1], 298 - ink.shape[0] - hop)
+        if t > self.ANSWER:                                 # one at a time, so each can be large
+            self._say(f, other, True, t - self.ANSWER)
+        elif t > .2:
+            self._say(f, one, False, t - .3)
         english = that if t > self.ANSWER + 1.6 else means if 2.4 < t < self.ANSWER else ""
         if english:                                          # as under a foreign film
             with pen(f) as d:
-                words(d, W // 2, 310, english, font(18, "New York"), 1, .5)
+                large(d, W // 2, 300, english, 500, (36, 24), 1, .5)
         return f
 
     def _more(self, f, n):
@@ -425,14 +419,14 @@ class Phrases(Lesson):
         x, y, w, h = self.opens
         macui.window(f, *self.opens, means)
         with pen(f) as d:
-            lines(d, x + 16, y + 34, w - 32, when, font(14, "New York"), 0, 6, 18)
+            paragraph(d, x + 16, y + 32, when, w - 32, h - 40, (36, 24), 0)
 
 
 def broken_latin(text, width):
     rows = [""]
     for word in text.split():
         longer = f"{rows[-1]} {word}".strip()
-        if rows[-1] and font(12).getlength(longer) > width:
+        if rows[-1] and font(24, "New York").getlength(longer) > width:
             rows.append(word)
         else:
             rows[-1] = longer

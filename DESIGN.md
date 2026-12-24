@@ -183,6 +183,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.
 - **An airplane's details have a map of its route,** a great circle, with the airplane where it really is. It's from the route on file for
   the flight number. With none on file, the map only says which way it's headed: nothing's made up.
+- **Lessons are read from across the room:** Japanese in smooth outline letters, drawn at the size they're shown (`kanji.large`), and never a small font blown up.
+  English is 24 points or more. What doesn't fit at that size takes its turn, or goes.
 - **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.
