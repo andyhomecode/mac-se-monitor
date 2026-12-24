@@ -316,6 +316,11 @@ class Scenes(WithFolder):
         for text in inspections.PLAIN.values():             # large enough to read from across the room
             self.assertLessEqual(font(24, "New York").getlength(text), 240, text)
 
+    def test_loading_words_are_from_the_time(self):
+        for name, scene in show.SCENES.items():
+            said = (getattr(scene, "loading", None) or ("",))[0]
+            self.assertNotRegex(said.lower(), r"reticulat|splines|\bthinking|ponder|cogitat|\bai\b|claude|neural|generat|prompt|token", name)
+
     def test_every_picture_gets_a_room(self):
         for draw, (cx, cy), (w, h) in ROOMS:
             self.assertEqual(draw(1.5).shape, (H, W))

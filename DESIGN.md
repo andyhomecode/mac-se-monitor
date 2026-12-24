@@ -143,6 +143,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The desktop has seven folders** for the scenes that don't fit on it. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
+- **It's 1987:** no words of ours mention AI, or sound like it: no "Thinking…", and no "Reticulating splines…" either. A loading message says what somebody with that job would be
+  doing then, such as "Reading the meter…".
 - **Each source looks like the 1988 thing that would have shown it:** The Weather Channel's Local on the 8s, Mission Control's map,
   a Solari departures board, While You Were Out slips, a stadium scoreboard, the Times Square debt clock, Kermit over a modem,
   a HyperCard stack, a cassette deck. Anything with a place gets a map (`world.py`).

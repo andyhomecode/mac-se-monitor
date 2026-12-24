@@ -14,7 +14,7 @@ class Philosophy:
     name, fps, seconds, frames = "philosophy", FPS, SECONDS, FPS * SECONDS
     uses = needs = "philosophy",
     box, enter, title = None, "barn door", "Philosophy"
-    loading = "Thinking\u2026", art.bigger(icons.TEMPLE)
+    loading = "Asking Socrates\u2026", art.bigger(icons.TEMPLE)
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("philosophy", sample)

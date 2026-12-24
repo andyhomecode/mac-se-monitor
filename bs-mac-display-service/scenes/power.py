@@ -121,7 +121,7 @@ class Power:
     name, fps, seconds, frames = "power", FPS, 24, FPS * 24
     uses = needs = "power",
     box, title = BOX, "Power"
-    loading = "Reticulating splines\u2026", art.bigger(icons.BULB)
+    loading = "Reading the meter\u2026", art.bigger(icons.BULB)
 
     def __init__(self, sample=False, when=None):
         d, at, _ = feeds.facts("power", sample)
