@@ -168,7 +168,11 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The harbor is through a periscope** in the Upper Bay, with the real ferries at their real bearings. They're drawn a little large, so they can be made out.
 - **A hundred years ago comes spinning in** like a newspaper in a movie. The Library of Congress knows where each word is on the page, so
   the largest headlines can be cut out. Ones with words that were ordinary then, and are slurs now, are left in the archive.
-- **The inspector is a detective,** but only the voice is made up. Names, dates, points and grades are the city's, and when the city hasn't given a grade it says so.
+- **The inspector is the city's own report:** the grade card on the left, as large as it goes, then the place, and three things that were wrong
+  (pests first), in a few words each. The names, dates, points and grades are the city's. New York gives an A, B or C, never an F, and when it hasn't
+  given one the card says Grade Pending. These are real places, so our short words never say more than the city's code does. A click has the whole list.
+- **The museum has four rooms:** the Louvre with the Winged Victory, the Accademia with David, a white one with a mobile that turns, and one
+  with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.
 - **The Genki folder teaches beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, and two of
   Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.

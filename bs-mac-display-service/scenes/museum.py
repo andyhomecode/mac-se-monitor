@@ -1,4 +1,4 @@
-"""A few pictures from the Metropolitan Museum each day, in black and white, as MacPaint would have them: on the wall, and then up close."""
+"""A few pictures from the Metropolitan Museum each day, in black and white, as MacPaint would have them: across a room with a famous sculpture in it, then with its card, and then up close."""
 import re
 
 import numpy as np
@@ -8,10 +8,11 @@ import art
 import feeds
 import icons
 from paint import black, fill, large, lines, paragraph, pen, shape, words
+from scenes.rooms import ROOMS
 from screen import H, W, atkinson, font
 
-FPS, WALL, NEAR, IN = 15, 7, 11, 1.2                        # seconds in front of the wall, up close, and to get there
-EACH, VISIT = WALL + NEAR, 3
+FPS, ROOM, WALL, NEAR, IN = 15, 5, 7, 10, 1.2               # seconds across the room, next to the card, up close, and to get there
+EACH, VISIT = ROOM + WALL + NEAR, 3
 FLOOR = 292
 
 
@@ -34,7 +35,7 @@ class Museum:
                 print("museum:", e, flush=True)
         if not self.works:
             raise feeds.Nothing
-        self.walls, self.close = {}, {}
+        self.walls, self.close, self.small = {}, {}, {}
         self.frames, self.seconds = FPS * EACH * len(self.works), EACH * min(VISIT, len(self.works))
 
     def begin(self):
@@ -55,6 +56,22 @@ class Museum:
     def _dots(im, w, h):
         a = np.asarray(im.resize((w, h), Image.LANCZOS), float) / 255
         return atkinson(np.clip((a - .5) * 1.12 + .52, 0, 1) ** .9)
+
+    def _room(self, n, t):
+        """(a room with the picture at the other end of it, where the picture is)"""
+        draw, (cx, cy), (most_w, most_h) = ROOMS[n % len(ROOMS)]
+        if n not in self.small:
+            im = self.works[n][1]
+            k = min((most_w - 24) / im.width, (most_h - 24) / im.height)
+            self.small[n] = self._dots(im, round(im.width * k), round(im.height * k))
+        dots = self.small[n]
+        h, w = dots.shape
+        x, y, f = cx - w // 2, cy - h // 2, draw(t)
+        with pen(f) as d:
+            d.rectangle((x - 9, y - 9, x + w + 13, y + h + 13), 0)
+            d.rectangle((x - 12, y - 12, x + w + 9, y + h + 9), 1, 0); d.rectangle((x - 7, y - 7, x + w + 4, y + h + 4), 0); d.rectangle((x - 4, y - 4, x + w + 1, y + h + 1), 1)
+        f[y - 1:y - 1 + h, x - 1:x - 1 + w] = dots
+        return f, (x - 12, y - 12, w + 22, h + 22)
 
     def _wall(self, n):
         """(the picture on the wall with its card next to it, where the picture is)"""
@@ -96,29 +113,37 @@ class Museum:
             self.close[n] = self._dots(im, max(round(im.width * k), W), max(round(im.height * k), H))
         return self.close[n]
 
-    def _draw(self, n, t):
-        f, (x, y, w, h) = self._wall(n)
-        if t < WALL:
-            return f.copy()
-        big, t = self._near(n), t - WALL
-        bh, bw = big.shape
-        k = min(max((t - IN - .8) / (NEAR - IN - 2.2), 0), 1)
-        k = k * k * (3 - 2 * k)                             # slowly from one end of it to the other
-        px, py = round((bw - W) * k), round((bh - H) * k)
-        view = big[py:py + H, px:px + W]
+    @staticmethod
+    def _iris(f, box, t, view):
+        """Closer: the view opens from where the picture is."""
         if t >= IN:
             return view.copy()
-        q = (t / IN) ** 2 * (3 - 2 * t / IN)                # an iris the shape of the picture
+        q = (t / IN) ** 2 * (3 - 2 * t / IN)
+        x, y, w, h = box
         f = f.copy()
         a, b, c, e = (round(p + (r - p) * q) for p, r in zip((x, y, x + w, y + h), (0, 0, W, H)))
         f[b:e, a:c] = view[b:e, a:c]
         return f
 
+    def _draw(self, n, t):
+        if t < ROOM:
+            return self._room(n, t)[0]
+        f, box = self._wall(n)
+        t -= ROOM
+        if t < WALL:
+            return self._iris(*self._room(n, ROOM + t), t, f) if t < IN else f.copy()
+        big, t = self._near(n), t - WALL
+        bh, bw = big.shape
+        k = min(max((t - IN - .8) / (NEAR - IN - 2.2), 0), 1)
+        k = k * k * (3 - 2 * k)                             # slowly from one end of it to the other
+        px, py = round((bw - W) * k), round((bh - H) * k)
+        return self._iris(f, box, t, big[py:py + H, px:px + W])
+
     def frame(self, i):
         k, into = divmod(i, FPS * EACH)
         return self._draw((max(self.first, 0) + k) % len(self.works), into / FPS)
 
-    # -- by hand: the wheel goes along the wall, and a click goes up close ----------------
+    # -- by hand: the wheel goes from room to room, and a click goes up close ----------------
 
     def stops(self):
         return len(self.works)
@@ -127,4 +152,4 @@ class Museum:
         return (max(self.first, 0) + i // (FPS * EACH)) % len(self.works)
 
     def pick(self, n, opened, t, age):
-        return self._draw(n, min(WALL + age, EACH - .1) if opened else 0)
+        return self._draw(n, min(ROOM + WALL + age, EACH - .1) if opened else min(age, ROOM + WALL - .1))

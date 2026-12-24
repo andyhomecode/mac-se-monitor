@@ -1,32 +1,42 @@
-"""Restaurant inspections, as a detective tells them. The voice is ours. The names, dates, points and grades are the city's, and nothing's added to them."""
+"""Restaurant inspections on the Lower East Side, as the city's own report: the grade card on the left, and what was wrong on the right.
+
+The names, dates, points and grades are the city's. When it hasn't given a grade, the card says so. Only the violations are in our words, since the city's are long."""
 import datetime as dt
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 import art
 import feeds
 import icons
-from paint import black, large, lines, paragraph, pattern, pen, shape, words
+from paint import black, fill, large, paragraph, pen, shape, words
 from screen import H, W, font
 
-FPS, STREET, CLUE, VERDICT = 15, 4.4, 4.4, 4.2             # seconds outside, for each thing found, and for the grade
-CLUES, VISIT = 2, 3                                         # things found in each place, and places
-EACH = STREET + CLUE * CLUES + VERDICT
-SAID = {                                                    # by the city's code for what was wrong
-    "02B": "The hot food wasn\u2019t hot.", "02C": "Somebody forgot to warm things up again.", "02G": "The cold food was warming up to me.", "02H": "Things hadn\u2019t cooled off the way they should.",
-    "04A": "Nobody in charge had the papers.", "04H": "The food had fallen in with bad company.", "04J": "I asked for a thermometer. Nobody knew a thing.", "04K": "A rat. There\u2019s always a rat.",
-    "04L": "Mice. They weren\u2019t talking.", "04M": "Roaches. They\u2019d seen it all.", "04N": "Flies. They buzzed when I came in.", "04O": "An animal. It wasn\u2019t on the menu.",
-    "05D": "There was nowhere to wash my hands of it.", "06C": "The goods were lying out in the open.", "06D": "The counter wouldn\u2019t come clean.", "06E": "The ladle was left out to take the rap.",
-    "06F": "There was a rag. It didn\u2019t belong there.", "08A": "The place was too easy to get into, if you were small.", "08B": "The garbage had a lid. Somebody lost it.", "08C": "There was poison. It had no label.",
-    "09B": "Something was thawing. Not the usual way.", "10B": "Somewhere, plumbing was up to something.", "10E": "The icebox had no thermometer.", "10F": "The walls had stories. They hadn\u2019t been wiped off.",
-    "10G": "The dishes had a past.", "10H": "The straws had been around.", "09E": "No sign said wash your hands."}
+FPS, EACH, VISIT = 15, 11, 3                                # seconds for each place, and places
+MOST = 3                                                    # things wrong that fit next to the card
+PESTS = "04K", "04L", "04M", "04N"                          # what everybody wants to know first
+PLAIN = {                                                   # by the city's code. These are real places, so nothing here says more than the code does
+    "02A": "Undercooked food", "02B": "Hot food not hot", "02C": "Food not reheated", "02D": "Food not reheated", "02F": "Food served raw", "02G": "Cold food too warm", "02H": "Food cooled wrong", "02I": "Food cooled wrong",
+    "03A": "Unapproved source", "03B": "Untagged shellfish", "03C": "Unclean eggs", "04A": "No food certificate", "04C": "Bare hands on food", "04D": "Hands not washed", "04H": "Contaminated food",
+    "04J": "No thermometer", "04K": "Rats", "04L": "Mice", "04M": "Roaches", "04N": "Flies", "04O": "Live animal inside", "04P": "Banned ingredient", "05A": "Sewage disposal", "05C": "Unsafe equipment",
+    "05D": "No sink for hands", "05E": "No toilet", "05F": "Lacks cold storage", "05H": "No plan for refills", "06A": "Staff hygiene", "06B": "Eating or smoking", "06C": "Food unprotected",
+    "06D": "Unwashed surfaces", "06E": "Utensils misplaced", "06F": "Wiping cloths", "06G": "No safety plan", "08A": "Attracts pests", "08B": "Open garbage", "08C": "Pesticide misuse",
+    "09A": "Damaged cans", "09B": "Improper thawing", "09C": "Worn surfaces", "09E": "No hand wash sign", "10A": "Toilet upkeep", "10B": "Plumbing", "10C": "Poor lighting", "10D": "Poor ventilation",
+    "10E": "No fridge gauge", "10F": "Unclean equipment", "10G": "Dishwashing", "10H": "Cups and straws", "20-04": "Missing posters", "20-06": "Grade not posted", "20-08": "Missing notice",
+    "28-01": "Nuisance", "28-05": "Mislabeled food", "28-06": "No pest contract"}
+
+
+def findings(case):
+    """What was wrong, in a few words each: pests first, then the critical ones, then the rest."""
+    order = sorted(case["violations"], key=lambda v: (PESTS.index(v["code"]) if v["code"] in PESTS else 9, not v["critical"]))
+    return list(dict.fromkeys(PLAIN[v["code"]] for v in order if v["code"] in PLAIN))
 
 
 class Inspections:
     name, fps = "inspections", FPS
     uses = needs = "inspections",
     box, enter, title = None, "wipe", "Inspections"
-    loading = "Turning up our collar\u2026", art.bigger(icons.DETECTIVE)
+    loading = "Washing our hands\u2026", art.bigger(icons.GRADE)
     first, paged = -VISIT, True
 
     def __init__(self, sample=False, when=None):
@@ -34,163 +44,122 @@ class Inspections:
         self.cases = d["cases"]
         if not self.cases:
             raise feeds.Nothing
-        self.frames, self.seconds = round(FPS * EACH) * len(self.cases), EACH * min(VISIT, len(self.cases))
-        r = np.random.default_rng(1941)
-        self.rain = np.stack([r.uniform(0, W + 120, 90), r.uniform(0, H, 90), r.uniform(420, 640, 90)], 1)
-        self.streets = {}
+        self.frames, self.seconds = FPS * EACH * len(self.cases), EACH * min(VISIT, len(self.cases))
 
     def begin(self):
         Inspections.first = (Inspections.first + VISIT) % len(self.cases)
 
-    def _street(self, n):
-        """Outside, at night: the place, a street lamp, and somebody under it."""
-        if n in self.streets:
-            return self.streets[n]
-        c, f = self.cases[n], black()
-        cone = shape([(396, 74), (446, 74), (508, 306), (334, 306)])
-        f[cone] = pattern(.5)[cone]
-        pool = shape((326, 292, 511, 322), "ellipse")
-        f[pool] = pattern(.75)[pool]
-        with pen(f) as d:
-            d.line((0, 306, 336, 306), 1, 2)                # the curb
-            d.rectangle((14, 28, 306, 146), 1); d.rectangle((19, 33, 301, 141), 0)                # its sign
-            for k in range(9):                              # an awning, a window with somebody's light on, and a door
-                x = 24 + k * 31
-                d.polygon([(x, 156), (x + 31, 156), (x + 31, 184), (x, 184)], k % 2, 1); d.pieslice((x, 174, x + 31, 194), 0, 180, k % 2, 1)
-            d.rectangle((34, 204, 194, 290), 0, 1, 3); d.line((114, 204, 114, 290), 1, 2)
-            d.rectangle((220, 204, 282, 306), 0, 1, 3); d.rectangle((230, 214, 272, 262), 0, 1); d.ellipse((268, 270, 275, 277), 1)
-            d.line((421, 58, 421, 40, 496, 40), 1, 5); d.line((496, 40, 496, 306), 1, 5)          # the lamp
-            d.polygon([(396, 74), (446, 74), (430, 56), (412, 56)], 1)
-            x, y = 420, 306                                 # him, or her: it's hard to say with the collar up
-            d.polygon([(x - 26, y), (x - 24, y - 70), (x - 30, y - 112), (x - 14, y - 128), (x + 14, y - 128), (x + 30, y - 112), (x + 24, y - 70), (x + 26, y)], 0)
-            d.ellipse((x - 13, y - 156, x + 13, y - 126), 0)
-            d.polygon([(x - 15, y - 146), (x - 12, y - 170), (x - 3, y - 165), (x + 5, y - 171), (x + 14, y - 146)], 0)
-            d.polygon([(x - 27, y - 148), (x + 27, y - 150), (x + 22, y - 143), (x - 23, y - 142)], 0)
-            d.polygon([(x - 18, y - 118), (x - 6, y - 140), (x, y - 118)], 0); d.polygon([(x + 18, y - 118), (x + 6, y - 140), (x, y - 118)], 0)
-            d.line((x - 24, y - 74, x + 24, y - 74), 1, 2); d.line((x, y - 118, x, y - 4), 1, 1)
-            d.line((x - 13, y - 134, x - 24, y - 131), 1, 2)
-        with pen(f) as d:
-            rows = self._size(c["name"], 270, 98)
-            d_ = font(rows, "New York", "bold")
-            t = black()
-            with pen(t) as q:
-                end = lines(q, 160, 0, 270, c["name"], d_, 1, 3, align=.5)
-            lines(d, 160, 87 - end // 2, 270, c["name"], d_, 1, 3, align=.5)
-        self.streets[n] = f
+    @staticmethod
+    def _desk():
+        f = black()
+        fill(f, shape((0, 0, W, H), "rectangle"), .25)
         return f
 
-    @staticmethod
-    def _size(text, width, height):
-        from scenes.gazette import plain, wrap
-        for s in (48, 36, 24, 18):
-            f = font(s, "New York", "bold")
-            with pen(black()) as d:
-                rows = wrap(d, plain(text), f, width, 9)
-            if len(rows) * f.line <= height and all(f.getlength(r) <= width for r in rows):
-                break
-        return s
-
-    def _raining(self, f, t):
-        """Rain, in front of everything but the words."""
+    def _card(self, f, c, x=14, y=16, w=190, h=310):
+        """The card in the window. Only the city gives grades."""
         with pen(f) as d:
-            for x, y, fast in self.rain:
-                y = (y + t * fast) % (H + 30) - 30
-                x = (x - (y + 30) * .28) % (W + 120) - 60
-                d.line((x, y, x - 5, y + 18), 1, 1)
-
-    def _talk(self, text, t, small=""):
-        """One thing he says, typed out."""
-        f = black()
-        self._raining(f, t)
-        shown = text[:int(t * 26)]
-        with pen(f) as d:
-            d.rectangle((14, 60, 498, 282), 0)
-            size = next((s for s in (48, 36, 24) if self._tall(text, s) <= 206), 24)
-            # wrapped as the whole sentence, so words don't jump to the next line halfway through
-            y, left = 68, len(shown)
-            for row in self._rows(text, size):
-                words(d, 24, y, row[:max(left, 0)], font(size, "New York"))
-                left -= len(row) + 1
-                y += font(size, "New York").line
-            if small:
-                words(d, 24, 306, small, font(18, "New York"))
-        return f
-
-    @staticmethod
-    def _rows(text, size):
-        from scenes.gazette import plain, wrap
-        with pen(black()) as d:
-            return wrap(d, plain(text), font(size, "New York"), 462, 9)
-
-    def _tall(self, text, size):
-        return len(self._rows(text, size)) * font(size, "New York").line
-
-    def _verdict(self, c, t):
-        """The card in the window. Only the city gives grades: without one, it says how many points, and that it's pending."""
-        f = black()
-        self._raining(f, t)
-        grade, score = c["grade"], c["score"]
-        x, y, w, h = 24, 24, 214, 294
-        with pen(f) as d:
-            d.rectangle((x - 6, y - 6, x + w + 6, y + h + 6), 0); d.rectangle((x, y, x + w, y + h), 1); d.rectangle((x + 6, y + 6, x + w - 6, y + h - 6), None, 0, 3)
-            d.rectangle((252, 40, 500, 306), 0)
+            d.rectangle((x + 5, y + 5, x + w + 5, y + h + 5), 0)
+            d.rectangle((x, y, x + w, y + h), 1, 0); d.rectangle((x + 6, y + 6, x + w - 6, y + h - 6), None, 0, 3)
+            mid = x + w / 2
             if c["closed"]:
-                large(d, x + w / 2, y + 100, "CLOSED", w - 30, (48, 36, 24), 0, .5, style="bold")
-                paragraph(d, x + 20, y + 170, "by order of the Commissioner of Health", w - 36, 100, (18,), 0)
-                line = "They\u2019d closed the joint."
-            elif grade:
-                big = font(216, "New York")
-                words(d, x + w / 2, y + 14, grade, big, 0, .5)
-                words(d, x + w / 2, y + h - 40, "Sanitary grade", font(18, "New York"), 0, .5)
-                line = {"A": "An A. I ordered the soup.", "B": "It was a B. I\u2019d seen worse.", "C": "A C. I kept my hat on."}[grade]
+                d.rectangle((x + 9, y + 9, x + w - 9, y + h - 9), 0)
+                large(d, mid, y + 84, "CLOSED", w - 22, (48, 36, 24), 1, .5, style="bold")
+                paragraph(d, mid, y + 158, "by order of the Health Department", w - 40, 110, (24, 18), 1, .5)
+                return
+            words(d, mid, y + 14, "Sanitary", font(24, "New York"), 0, .5)
+            words(d, mid, y + 40, "Inspection", font(24, "New York"), 0, .5)
+            d.line((x + 8, y + 74, x + w - 8, y + 74), 0, 3)
+            if c["grade"]:
+                g = self._letter(c["grade"])
             else:
-                large(d, x + w / 2, y + 34, score, w - 30, (144, 96, 72), 0, .5)
-                words(d, x + w / 2, y + 178, "points", font(36, "New York"), 0, .5)
-                words(d, x + w / 2, y + 236, "Grade pending", font(24, "New York"), 0, .5)
-                line = "Fewer is better. A C starts at 28." if score >= 14 else "Not bad. An A is 13 or less."
-            if t > .6:
-                paragraph(d, 262, 52, line, 236, 180, (36, 24))
-            day = dt.date.fromisoformat(c["date"])
-            words(d, 498, 276, f"{day:%B %-d}", font(24, "New York"), 1, 1)
+                words(d, mid, y + 134, "Grade", font(36, "New York"), 0, .5)
+                words(d, mid, y + 180, "Pending", font(36, "New York"), 0, .5)
+        if c["grade"]:
+            gh, gw = g.shape
+            gx, gy = round(mid - gw / 2), y + 77 + (h - 86 - gh) // 2
+            f[gy:gy + gh, gx:gx + gw] &= ~g
+
+    @staticmethod
+    def _letter(grade, w=150, h=196, thick=40):
+        """The letter, as heavy as the real one."""
+        im = Image.new("1", (w, h), 0)
+        d = ImageDraw.Draw(im)
+        if grade == "A":
+            d.polygon([(w / 2 - 25, 0), (w / 2 + 25, 0), (w - 1, h), (w - 43, h), (w / 2, 46), (42, h), (0, h)], 1)
+            d.rectangle((36, 116, w - 37, 149), 1)
+        elif grade == "B":
+            for y0, y1, x1 in ((0, 108, w - 10), (88, h - 1, w - 1)):
+                d.rounded_rectangle((0, y0, x1, y1), (y1 - y0) // 2, 1); d.rectangle((0, y0, x1 // 2, y1), 1)
+            for y0, y1, x1 in ((34, 82, w - 50), (118, h - 35, w - 42)):
+                d.rounded_rectangle((thick, y0, x1, y1), (y1 - y0) // 2, 0); d.rectangle((thick, y0, (thick + x1) // 2, y1), 0)
+        else:
+            d.ellipse((0, 0, w + 8, h - 1), 1); d.ellipse((thick, 36, w + 8 - thick, h - 37), 0)
+            d.polygon([(w / 2 + 16, h / 2), (w, 66), (w + 9, 66), (w + 9, h - 66), (w, h - 66)], 0)
+        return np.asarray(im)
+
+    def _report(self, f, c, t):
+        """What they found, checked off one at a time."""
+        x, y, w, h = 218, 16, 280, 310
+        found = findings(c)
+        day = dt.date.fromisoformat(c["date"])
+        with pen(f) as d:
+            d.rectangle((x + 5, y + 5, x + w + 5, y + h + 5), 0); d.rectangle((x, y, x + w, y + h), 1, 0)
+            end = paragraph(d, x + 12, y + 8, c["name"].split(" / ")[0], w - 20, 88, (36, 24, 18), 0)
+            end += large(d, x + 12, end, c["address"], w - 20, (24, 18), 0)
+            if c.get("cuisine") and end < 110:
+                large(d, x + 12, end, c["cuisine"], w - 20, (24, 18), 0)
+            y0 = 146
+            d.line((x + 12, y0 - 4, x + w - 12, y0 - 4), 0, 3)
+            if not found:
+                paragraph(d, x + 12, y0 + 14, "No violations" if not c["violations"] else "Other violations", w - 20, 100, (36, 24), 0)
+            for k, text in enumerate(found[:MOST]):
+                if t < .8 + k * .7:
+                    break
+                yy = y0 + 6 + k * 43
+                self._check(d, x + 12, yy + 8)
+                large(d, x + 35, yy, text, w - 40, (24, 18), 0)
+            d.line((x + 12, 282, x + w - 12, 282), 0)
+            words(d, x + 12, 288, f"{day:%b %-d}", font(24, "New York"), 0)
+            if c["score"] is not None:
+                words(d, x + w - 12, 288, f"{c['score']} point{'s' * (c['score'] != 1)}", font(24, "New York"), 0, 1)
+
+    @staticmethod
+    def _check(d, x, y):
+        d.rectangle((x, y, x + 17, y + 17), 1, 0, 2)
+        d.line((x + 4, y + 4, x + 13, y + 13), 0, 3); d.line((x + 13, y + 4, x + 4, y + 13), 0, 3)
+
+    def _all(self, c):
+        """Everything they found, on a page of its own."""
+        f, found = self._desk(), findings(c)
+        with pen(f) as d:
+            d.rectangle((21, 21, W - 11, H - 11), 0); d.rectangle((16, 16, W - 16, H - 16), 1, 0)
+            large(d, 32, 22, c["name"].split(" / ")[0], W - 64, (36, 24), 0)
+            d.line((32, 68, W - 32, 68), 0, 3)
+            rows = found if len(found) <= 7 else found[:6] + [f"and {len(found) - 6} more"]
+            for k, text in enumerate(rows or ["No violations"]):
+                y = 76 + k * 34
+                if k < len(found[:7 if len(found) <= 7 else 6]):
+                    self._check(d, 32, y + 8)
+                words(d, 62 if rows else 32, y, text, font(24, "New York"), 0)
         return f
 
-    def _draw(self, n, t):
-        c = self.cases[n]
-        found = [v for v in c["violations"] if v["code"] in SAID][:CLUES]
-        if t < STREET:
-            f = self._street(n).copy()
-            self._raining(f, t)
-            if int(t * 3) in (2, 5):                        # the sign's got a loose wire
-                f[33:142, 19:302] = False
-            day = dt.date.fromisoformat(c["date"])
-            with pen(f) as d:
-                d.rectangle((0, 312, 324, H), 0)
-                words(d, 14, 314, f"It was a {day:%A}." if t < 2.2 else c["address"], font(24, "New York"))
-            return f
-        t -= STREET
-        k = int(t // CLUE)
-        if k < CLUES:
-            if k < len(found):
-                more = len(c["violations"])
-                return self._talk(SAID[found[k]["code"]], t - k * CLUE, f"{k + 1} of {more} violations" if more > 1 else "")
-            if not c["violations"]:
-                return self._talk(("I looked everywhere.", "I found nothing. Nothing at all.")[k], t - k * CLUE)
-            return self._talk("That was all I had on them." if k and found else "It was a small thing. It\u2019s always a small thing.", t - k * CLUE)
-        return self._verdict(c, t - CLUES * CLUE)
+    def _draw(self, c, t):
+        f = self._desk()
+        self._card(f, c)
+        self._report(f, c, t)
+        return f
 
     def frame(self, i):
-        long = round(FPS * EACH)
-        return self._draw((max(self.first, 0) + i // long) % len(self.cases), i % long / FPS)
+        k, into = divmod(i, FPS * EACH)
+        return self._draw(self.cases[(max(self.first, 0) + k) % len(self.cases)], into / FPS)
 
-    # -- by hand: a place at a time, and a click for what they found ------------------------
-
-    open_for = 40
+    # -- by hand: the wheel's the next place, and a click has everything they found ---------
 
     def stops(self):
         return len(self.cases)
 
     def first_stop(self, i):
-        return (max(self.first, 0) + i // round(FPS * EACH)) % len(self.cases)
+        return (max(self.first, 0) + i // (FPS * EACH)) % len(self.cases)
 
     def pick(self, n, opened, t, age):
-        return self._draw(n, min(STREET + age, EACH - .1) if opened else age % 4)
+        return self._all(self.cases[n]) if opened else self._draw(self.cases[n], age)

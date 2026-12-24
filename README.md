@@ -102,6 +102,10 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
 - The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
 - Museum: [The Met's Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) pictures, CC0. Two are in `bs-mac-display-service/data/sample/`
+- The museum's rooms, `bs-mac-display-service/data/rooms/`, are made by `getrooms.py` from two photographs on Wikimedia Commons:
+  [Winged Victory of Samothrace](https://commons.wikimedia.org/wiki/File:Victoria_de_Samotracia_en_el_Museo_del_Louvre.jpg) by Valeria Esparza Arias, CC0, and
+  [Michelangelo's David](https://commons.wikimedia.org/wiki/File:Michelangelo%27s_David_2015.jpg) by Livioandronico2013,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), cropped and made gray, and so is our version, `accademia.png`. The mobile and the cubist head are our own
 - Restaurant inspections: NYC Health, on [NYC Open Data](https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j)
 - Engraved hands, public domain, from Wikimedia Commons:
   [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;

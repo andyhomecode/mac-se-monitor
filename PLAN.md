@@ -255,7 +255,7 @@ own them know something. It compares that with what's usual for the hour and the
 - **The scene:** the level, huge, and the trend line under it: jets in the air against jets expected. One line in words, such as "82 fewer than usual".
   WarGames or Mission Control, large enough for 8 feet.
 - **A map,** if it isn't too crowded: how many jets are over each place, as a density in MacPaint patterns, not 400 dots.
-- **When it interrupts:** Andy said "2 or 1", thinking 1 was the worst. The same thing on the real scale is **4 or 5: to be confirmed**. The site itself
+- **When it interrupts:** Andy said "2 or 1", thinking 1 was the worst. The same thing on the real scale is **5, and only 5** (confirmed December 24, 2026). A 4 shows in the app without interrupting. The site itself
   only alerts at 5. It was wrong on December 18, at 335 extra jets: that was holiday travel. So the box should say what the jets are doing, and not that it's the end.
 - **Where from:** `rss.xml` only has an entry when it gets to 5, so it can't say what the level is now. The page reads a `dashboard.json`
   (its address is in the page's code) with `current` (`emergencyLevel`, `concurrentCount`, `baselineMean`, `divergence`), the trend, and each jet's
@@ -279,6 +279,11 @@ The harbor only has ferries. Cargo ships, tugs and liners say where they are by 
 aisstream.io, stopped giving out keys and closes on December 31, 2026. We could listen ourselves: a USB radio stick (RTL-SDR, about $30), a small
 VHF antenna at a window, and the AIS-catcher program on the thinkcentre. The East River is close enough. The `harbor` feed would get
 `kind: "ship"` with a name, what it is, and where it's bound. AISHub gives access to everyone else's in return for sharing.
+
+### Fewer trains on the subway map
+
+Andy likes it, but there are so many trains that it's hard to see (December 24, 2026). To be decided later. Some ways: one line at a time with the rest
+only outlined, only the trains near home, or a closer view that moves along.
 
 ### Make the older scenes readable from 8 feet
 

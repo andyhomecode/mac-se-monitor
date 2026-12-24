@@ -48,7 +48,7 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | `subway_map` | 30 s | `trains`: `id`, `line`, `way`, `to`, `last` and `left` (the station it was at last, and when), `stops`: [station, time] for the next few. Stations are the MTA's numbers |
 | `sea` | 15 min | `buoys`, nearest first: `number`, `name`, `where`, `wave_m`, `period_s`, and maybe `average_period_s`, `from_deg`, `water_c`, `wind_mps`, `wind_from_deg` |
 | `harbor` | 30 s | `boats`: `name`, `kind` (ferry or staten), `lat`, `lon`, `heading_deg`, `speed_kt`, `to`, `live` (false: by the timetable), and maybe `next`, `docked`, `route`, `arrives` |
-| `inspections` | 6 h | `cases`: `name`, `address`, `cuisine`, `date`, `score`, `grade` (null: not graded yet), `closed`, `miles`, `violations`: `code`, `critical`, `words` |
+| `inspections` | 6 h | 10002, the last year, the worst first and every fourth one an A. `cases`: `name`, `address`, `zip`, `cuisine`, `date`, `score`, `grade` (null: not graded yet), `closed`, `miles`, `violations`: `code`, `critical`, `words` |
 | `museum` | 6 h | `pictures`, new each day: `title`, `artist`, `about`, `date`, `medium`, `culture`, `picture`, `width`, `height` |
 | `old_paper` | daily | `date`, `paper`, `city`, `picture`; `headlines`, largest first: `text` (as a machine read it), `x`, `y`, `w`, `h` (0 to 1 on the page), `picture` |
 | `traffic` | 30 s | `box`; `planes`: `id`, `name`, `airline`, `type_code`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`, `lat`, `lon`), `path`; and `past`: `name` and `path` of those that have landed or left |

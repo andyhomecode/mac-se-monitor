@@ -16,7 +16,9 @@ import macui
 import samples
 import show
 import transitions
-from screen import H, W
+from scenes import inspections
+from scenes.rooms import ROOMS
+from screen import H, W, font
 
 
 def wait(s, done, most=20):
@@ -292,9 +294,23 @@ class Scenes(WithFolder):
         d = samples.ALL["inspections"]()
         s = show.SCENES["inspections"](sample=True)
         self.assertTrue(any(c["grade"] is None and not c["closed"] for c in d["cases"]))
-        with mock.patch("scenes.inspections.words") as said, mock.patch("scenes.inspections.large"):
-            s._verdict(d["cases"][0], 2)
-            self.assertIn("Grade pending", [str(c.args[3]) for c in said.call_args_list])
+        with mock.patch("scenes.inspections.words") as said, mock.patch.object(s, "_letter") as letter:
+            s._card(s._desk(), d["cases"][0])
+            self.assertIn("Pending", [str(c.args[3]) for c in said.call_args_list])
+            letter.assert_not_called()
+
+    def test_what_the_inspector_found(self):
+        v = lambda code, critical: dict(code=code, critical=critical, words="")
+        self.assertEqual(inspections.findings(dict(violations=[v("10F", False), v("02B", True), v("04L", True), v("99Z", True)])), ["Mice", "Hot food not hot", "Unclean equipment"])
+        for text in inspections.PLAIN.values():             # large enough to read from across the room
+            self.assertLessEqual(font(24, "New York").getlength(text), 240, text)
+
+    def test_every_picture_gets_a_room(self):
+        for draw, (cx, cy), (w, h) in ROOMS:
+            self.assertEqual(draw(1.5).shape, (H, W))
+            self.assertLessEqual(cx + w / 2 + 4, W)
+            draw(0)[:] = True                               # drawing on one doesn't change the next
+            self.assertFalse(draw(0).all())
 
     def test_folders_with_more_in_them_are_taller(self):
         for folder in macui.FOLDERS:
