@@ -138,6 +138,46 @@ class Scenes(WithFolder):
         self.assertGreaterEqual(len(real.ties), 10)
         self.assertEqual(real.frame(real.frames - 5).shape, (H, W))
 
+    def test_the_arena_replays_real_plays(self):
+        s = show.SCENES["sports"](sample=True)
+        games = [a for a in s.arenas if a]
+        self.assertEqual({a.sport for a in games}, {"basketball", "baseball", "football"})
+        for a in games:
+            with self.subTest(a.sport):
+                self.assertTrue(a.plays)
+                for i in range(0, a.frames, 7):
+                    self.assertEqual(a.frame(i).shape, (H, W))
+        d = samples.ALL["sports"]()
+        for g in d["games"]:                                # it's only just begun: no plays, no score by quarter
+            g["watch"] = g["watch"] and dict(g["watch"], plays=[], big=[], shots=[], lines={}, chance=None)
+        self.put("sports", d)
+        self.assertEqual(show.SCENES["sports"]().arenas, [None] * 4)
+
+    def test_every_kind_of_trouble_has_a_picture(self):
+        from scenes import alert
+        for head, kind in (("Flood Watch", "flood"), ("Tornado Warning", "storm"), ("Winter Storm Warning", "snow"), ("Extreme Heat Warning", "heat"), ("Hijack Code", "plane"),
+                           ("Magnetic Storm", "sun"), ("Mass Transit Disruption", "city")):
+            self.assertEqual(alert.trouble(head), kind, head)
+        for kind in [k for k, _ in alert.KINDS] + ["city"]:
+            for t in (0, 1.3, 5):
+                self.assertEqual(alert.show_trouble(kind, 334, 86, t).shape, (86, 334), kind)
+
+    def test_prices_after_an_early_close(self):             # as on Christmas Eve
+        d = samples.sp500()
+        now = int(time.time())
+        d.update(opens=now - 5 * 3600, closes=now - 90 * 60)
+        d["day"]["time"] = [d["opens"] + 300 * k for k in range(len(d["day"]["time"]))]
+        self.put("sp500", dict(d, as_of=now))
+        s = show.SCENES["stocks"]()
+        self.assertEqual(s.frame(s.frames - 1).shape, (H, W))
+
+    def test_calendar_any_month(self):
+        import datetime as dt
+        for day in ((2026, 12, 31), (2027, 2, 1), (2027, 5, 3), (2027, 8, 15)):
+            s = show.SCENES["calendar"](sample=True, when=dt.datetime(*day))
+            for i in range(0, s.frames, 11):
+                self.assertEqual(s.frame(i).shape, (H, W))
+
     def test_japanese_song(self):
         import kanji
         self.assertTrue(kanji.needed("\u30c7\u30a3\u30b9") and not kanji.needed("Caf\u00e9"))

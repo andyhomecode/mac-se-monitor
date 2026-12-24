@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 42, for every source worth having, so no more until the CRT shows one.
+The scenes are ahead of the hardware: there are 43, for every source worth having, so no more until the CRT shows one.
 
 ## Where things stand
 
@@ -19,7 +19,7 @@ running on the thinkcentre.
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 50-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 42 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 43 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -90,7 +90,7 @@ folders on the desktop:
 | Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen |
 | New York | Departures (subway, bus, Citi Bike), 311 complaints, sports, power, the debt clock |
-| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy |
+| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts |
 | Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
 
 Left out: the other project's retirement countdown and the one to a video game.
@@ -104,7 +104,7 @@ In this order:
 - [x] **S1. Split up the feeds,** and run them as the data service (2026-12-24). The preview reads only what it shares.
       Checked against the old code on the same recorded replies: every scene came out pixel for pixel the same.
       *Done when:* the preview runs with the network unplugged, on the last good data.
-- [ ] **S5. Google Calendar.** The wall calendar shows only holidays now. Later it should show our own events, from Google Calendar:
+- [ ] **S5. Google Calendar.** The calendar program shows only holidays now. Later it should show our own events, with their windows and reminders, from Google Calendar:
       a new feed in the data service, with the login in `settings.env`. The web page and JSON are open to anyone on the home
       network, so decide first how much of an event to share.
 - [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes. Started: scenes name the

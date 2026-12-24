@@ -151,8 +151,12 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Balloon Help points things out** (`macui.explain`): the arrow goes over, and a System 7 speech balloon says what it is. It's
   1991, not 1984, but too good to leave out. So far: a couple of planes at each airport, the iceberg's last sighting,
   New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.
-- **Alerts are alert boxes,** with the talking Mac twice its size. The menu bar blinks first, as it did with the sound off, and the arrow clicks OK.
-- **Power is SimCity:** twenty blocks, shared out by where the electricity comes from.
+- **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button.
+- **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
+- **News is a bulletin board:** Monaco on black, and every picture made of letters, by `ascii.py`. A photo comes in as letters, then decodes into dots.
+- **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right.
+- **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes and the news do three at a time.
+- **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.
 - **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.

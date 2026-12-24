@@ -1,4 +1,4 @@
-"""Our teams on a stadium scoreboard, all light bulbs."""
+"""Our teams: games to come on a stadium scoreboard, all light bulbs, and the ones being played in the arena under it."""
 import datetime as dt
 
 import numpy as np
@@ -7,6 +7,7 @@ import art
 import feeds
 import icons
 from paint import black, pen, words
+from scenes.arena import Game
 from scenes.gazette import plain
 from screen import H, W, font
 
@@ -32,8 +33,11 @@ class Sports:
         d, self.time, _ = feeds.facts("sports", sample)
         order = dict(on=0, final=1, soon=2)
         self.games = sorted(d["games"], key=lambda g: (order[g["state"]], g["time"]))[:MOST]
-        self.frames = FPS * EACH * len(self.games)
-        self.stills = [self._board(g) for g in self.games]
+        self.stills = [None if g.get("watch") and (g["watch"]["plays"] or g["watch"]["big"]) else self._board(g) for g in self.games]
+        self.arenas = [Game(g) if s is None else None for g, s in zip(self.games, self.stills)]
+        self.long = [a.frames if a else FPS * EACH for a in self.arenas]
+        self.frames = sum(self.long)
+        self.seconds = min(sum(self.long[:2]), FPS * 60) / FPS
 
     def _big(self, f, lit, x, y):
         """Put a picture on the board with every pixel a bulb."""
@@ -77,7 +81,12 @@ class Sports:
         return f
 
     def frame(self, i):
-        k, n = divmod(i, FPS * EACH)
+        k, n = 0, i % self.frames
+        while n >= self.long[k]:
+            n -= self.long[k]
+            k += 1
+        if self.arenas[k]:
+            return self.arenas[k].frame(n)
         g = self.games[k]
         f = self.stills[k].copy()
         mood = g["state"] if g["state"] != "final" else "won" if g["us"]["won"] else "lost"

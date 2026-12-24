@@ -131,7 +131,7 @@ class Chart:
                 if exact and go > k:
                     self._link(d, a["longitude_deg"], b["longitude_deg"], exact, 72, min(go - k, 1))
             x = 312
-            words(d, x, 50, f"{self.time:%A, %B %-d}", font(12), 0)
+            words(d, x, 50, f"{self.time:%A, %b %-d}", font(12), 0)
             words(d, 494, 50, f"{self.time:%-I:%M %p}", font(12), 0, 1)
             d.line((x, 67, 494, 67), 0)
             for k, b in enumerate(self.sky[:n]):

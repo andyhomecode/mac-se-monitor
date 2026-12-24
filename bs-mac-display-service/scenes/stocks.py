@@ -92,7 +92,7 @@ class Stocks:
         lo, hi = min(values + [start]), max(values + [start])
         pad = max((hi - lo) * .06, .01)
         lo, hi = lo - pad, hi + pad
-        px = lambda t: LEFT + (t - span[0]) / (span[1] - span[0]) * (RIGHT - LEFT)
+        px = lambda t: LEFT + min((t - span[0]) / (span[1] - span[0]), 1) * (RIGHT - LEFT)          # prices can come in after the bell
         py = lambda v: FOOT - (v - lo) / (hi - lo) * (FOOT - TOP)
         for v in ticks(lo, hi):
             y = round(py(v))

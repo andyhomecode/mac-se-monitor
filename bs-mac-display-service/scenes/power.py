@@ -1,7 +1,7 @@
 """What's keeping the lights on in New York State right now, as a city in SimCity (1989, and on the Mac first).
 
-It has twenty blocks, shared out by where the electricity comes from. The arrow asks each power plant
-about itself, and its blocks flash the little lightning bolt."""
+It has twenty blocks, shared out by where the electricity comes from, and flashes the little lightning bolt.
+Then a box comes up with the budget: a pie, and an icon for each kind of power."""
 import datetime as dt
 
 import numpy as np
@@ -10,11 +10,17 @@ import art
 import feeds
 import icons
 import macui
-from paint import pattern, pen, words
+import transitions
+from paint import fill, pattern, pen, shape, words
 from screen import font
 
-FPS, EACH, BLOCKS = 15, 5, 20
-NAMES = {"hydro": "Falling water", "nuclear": "Splitting atoms", "gas_oil": "Gas and oil", "wind": "Wind", "other": "Everything else"}
+FPS, EACH, BLOCKS = 15, 3, 20                               # EACH: seconds for each kind of power, in the box
+CITY, AFTER = 4, 3                                          # seconds of just the city, before the box and after it
+NAMES = {"hydro": "Water", "nuclear": "Nuclear", "gas_oil": "Gas and oil", "wind": "Wind", "other": "The rest"}
+FILLS = {"gas_oil": 0, "nuclear": "stripes", "hydro": "waves", "wind": .5, "other": 1.}
+DIALOG = 28, 36, 456, 292
+PIE = 132, 186, 84                                          # its middle, and its radius
+OK = 90, 292, 84                                            # the button: where, and how wide
 BOX = 3, 23, 505, 315
 LEFT, TOP, DOWN, ACROSS = 43, 61, 4, 7                      # the map: where it starts, and how many blocks
 PX, PY, Z = 66, 69, 50                                      # from one block to the next, and a block's size. The rest is road
@@ -160,10 +166,102 @@ class Power:
                         p.line((x - 4, (y0 + y1) // 2, x + 5, (y0 + y1) // 2), 0, 2)
         self._tools(f)
         self.bolt = bolt()
-        self.says = [(NAMES[k], f"{percent[k]}% of the power, {mw[k]:,} megawatts. " + (f"It runs {n} of these {BLOCKS} blocks." if n > 1 else "It runs one block." if n else "Not enough for a block."))
-                     for k, _, n in self.plants]
-        self.seconds = max(EACH * len(self.plants) + 2, 10)
+        self.percent, self.total = percent, total
+        self.shares = [(k, mw[k] / total) for k in kinds]
+        self.seconds = CITY + max(EACH * len(kinds) + 3, 12) + AFTER
         self.frames = FPS * self.seconds
+        self.looks = {k: self._dialog(k) for k in [None, *range(len(kinds))]}
+
+    # -- the box ----------------------------------------------------------------
+
+    def _slice(self, k, out=0):
+        """Where a slice of the pie is, moved out from the middle by so much. It starts at the top."""
+        x, y, r = PIE
+        before = sum(share for _, share in self.shares[:k])
+        a, b = (2 * np.pi * q - np.pi / 2 for q in (before, before + self.shares[k][1]))
+        x, y = x + out * np.cos((a + b) / 2), y + out * np.sin((a + b) / 2)
+        return shape([(x, y), *((x + r * np.cos(q), y + r * np.sin(q)) for q in np.linspace(a, b, max(int((b - a) * 24), 3)))])
+
+    def _dialog(self, picked):
+        f = self.page.copy()
+        x, y, w, h = DIALOG
+        with pen(f) as d:
+            macui.alert(d, w, h, x, y)
+            words(d, x + w / 2, y + 13, "New York\u2019s Power, Right Now", font(18, "New York", "bold"), 0, .5)
+            d.line((x + 14, y + 40, x + w - 15, y + 40), 0)
+        for k, (kind, _) in enumerate(self.shares):
+            fill(f, self._slice(k, 10 if k == picked else 0), FILLS[kind], 0)
+        with pen(f) as d:
+            row = self._row()
+            for k, (kind, _) in enumerate(self.shares):
+                yy = y + 48 + k * row
+                if k == picked:
+                    d.rectangle((258, yy, 470, yy + row - 3), 0)
+                on = int(k == picked)
+                words(d, 306, yy + row // 2 - 9, NAMES[kind], font(12), on)
+                words(d, 464, yy + row // 2 - 17, f"{self.percent[kind]}%", font(24), on, 1)
+            macui.button(d, *OK, "OK")
+        return f
+
+    def _row(self):
+        return min(232 // len(self.shares), 48)
+
+    @staticmethod
+    def _sign(d, kind, x, y, t):
+        """A little picture of each kind of power, on 36 x 36, that moves."""
+        d.rounded_rectangle((x, y, x + 35, y + 35), 4, 1, 0)
+        if kind == "gas_oil":                                # a flame, licking
+            q = 2.5 * np.sin(t * 7)
+            d.polygon([(x + 18 + q, y + 3), (x + 24, y + 13), (x + 28, y + 19), (x + 27, y + 27), (x + 22, y + 32), (x + 13, y + 32), (x + 8, y + 27),
+                       (x + 8, y + 19), (x + 12 - q / 2, y + 11), (x + 14, y + 17)], 0)
+            d.polygon([(x + 18 - q, y + 17), (x + 22, y + 24), (x + 20, y + 30), (x + 15, y + 30), (x + 13, y + 25)], 1)
+        elif kind == "nuclear":                              # an atom
+            for k in range(3):
+                turn = k * np.pi / 3
+                spot = lambda a: (x + 17.5 + 15 * np.cos(a) * np.cos(turn) - 5 * np.sin(a) * np.sin(turn),
+                                  y + 17.5 + 15 * np.cos(a) * np.sin(turn) + 5 * np.sin(a) * np.cos(turn))
+                d.line([spot(a) for a in np.linspace(0, 2 * np.pi, 30)], 0)
+                ex, ey = spot(t * 4 + k * 2)
+                d.ellipse((ex - 2, ey - 2, ex + 2, ey + 2), 0)
+            d.ellipse((x + 14, y + 14, x + 21, y + 21), 0)
+        elif kind == "hydro":                                # drops into the waves
+            for k in range(2):
+                q = (t * .9 + k / 2) % 1
+                dx, dy = x + 12 + k * 12, y + 3 + q * 15
+                d.polygon([(dx, dy - 5), (dx + 3, dy + 1), (dx - 3, dy + 1)], 0); d.ellipse((dx - 3, dy - 2, dx + 3, dy + 4), 0)
+            for k in range(3):
+                d.line([(x + 3 + a, y + 22 + k * 4 + 1.6 * np.sin(a * .7 + t * 4 + k)) for a in range(30)], 0, 2)
+        elif kind == "wind":                                 # a windmill
+            d.polygon([(x + 17, y + 15), (x + 19, y + 15), (x + 21, y + 33), (x + 15, y + 33)], 0)
+            for k in range(3):
+                a = t * 3 + k * 2 * np.pi / 3
+                d.line((x + 18, y + 14, x + 18 + 12 * np.cos(a), y + 14 + 12 * np.sin(a)), 0, 3)
+            d.ellipse((x + 15, y + 11, x + 21, y + 17), 0)
+        else:                                                # the sun, turning
+            d.ellipse((x + 11, y + 11, x + 24, y + 24), 0)
+            for k in range(8):
+                a = t * .8 + k * np.pi / 4
+                d.line((x + 17.5 + 10 * np.cos(a), y + 17.5 + 10 * np.sin(a), x + 17.5 + 15 * np.cos(a), y + 17.5 + 15 * np.sin(a)), 0, 2)
+
+    def _box(self, f, i, t):
+        """The box over the city, i frames after it came up. left: how many it has."""
+        left = self.frames - (CITY + AFTER) * FPS - i
+        x, y, w, h = DIALOG
+        if i < 6:
+            go = (i + 1) / 6
+            transitions.outline(f, x + w * (1 - go) / 2, y + h * (1 - go) / 2, w * go, h * go, i % 2 == 0)
+            return
+        k = (i - FPS) // (EACH * FPS)
+        picked = k if i >= FPS and k < len(self.shares) else None
+        look = self.looks[picked].copy()
+        with pen(look) as d:
+            for n, (kind, _) in enumerate(self.shares):
+                self._sign(d, kind, 262, y + 48 + n * self._row() + (self._row() - 3 - 35) // 2, t)
+            if left < 6:
+                macui.button(d, *OK, "OK", pressed=True)
+        f[y:y + h, x:x + w] = look[y:y + h, x:x + w]
+        if left < 30:
+            art.stamp(f, art.POINTER, *macui.glide((230, 330), (OK[0] + 50, OK[1] + 8), (30 - left) / 18))
 
     def _tools(self, f):
         """The palette: bulldozer, road, power line and the rest. The power line is picked."""
@@ -208,8 +306,6 @@ class Power:
     def frame(self, i):
         t = i / FPS
         f = self.page.copy()
-        k, n = divmod(i - FPS, EACH * FPS)
-        asked = self.plants[k] if 0 <= k < len(self.plants) else None
         with pen(f) as d:
             for r in range(1, DOWN):                         # traffic, on the right
                 for m in range(6):
@@ -221,12 +317,10 @@ class Power:
                 self._alive(d, kind, *self.at[first], t)
         if self.dino:
             art.stamp(f, art.cairo("]"), self.dino[0] + 14 + round(12 * np.sin(t * .7)), self.dino[1] + 27)
-        if asked:
-            _, first, many = asked
-            if n > 12 and n // 6 % 2 == 0:
+        if i // 6 % 4 == 0:                                  # who has the power
+            for _, first, many in self.plants:
                 for x, y in self.at[first + 1:first + many + 1]:
                     art.stamp(f, self.bolt, x + 17, y + 15)
-            before = self.at[self.plants[k - 1][1]] if k else (430, 270)
-            x, y = self.at[first]
-            macui.explain(f, (x + 28, y + 26), *self.says[k], n, (before[0] + 28, before[1] + 26), 140, (0, 0, 512, TOP))
+        if CITY * FPS <= i < self.frames - AFTER * FPS:
+            self._box(f, i - CITY * FPS, t)
         return f

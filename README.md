@@ -2,10 +2,10 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 42 scenes. A server draws the pictures, an
+well in New Paltz is. There are 43 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
-![Fifteen of the scenes](docs/images/scenes.png)
+![Eighteen of the scenes](docs/images/scenes.png)
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
