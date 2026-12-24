@@ -203,6 +203,25 @@ class Scenes(WithFolder):
         self.assertGreater(long.seconds, short.seconds)      # there's a replay at the end
         self.assertGreater(long.frame(long.frames - 1).sum(), 0)
 
+    def test_radar_replay_trails_are_ten_miles(self):
+        now = int(time.time())
+        d = samples.traffic()
+        for p in d["planes"]:
+            p["path"] = []
+        d["past"] = [dict(name="OLD1", path=[[now - 3000 + 60 * n, 40.3 + n / 20, -73.9, 8000] for n in range(16)])]     # 3 miles a minute
+        self.put("traffic", d)
+        atc = show.SCENES["atc"]()
+        long = lambda t: sum(np.hypot(a[0] - b[0], a[1] - b[1]) for trail in [atc._trail(atc.tracks[0], t)] for a, b in zip(trail, trail[1:])) / atc.lapse.mile
+        self.assertEqual(long(now - 3000), 0)
+        self.assertAlmostEqual(long(now - 2910), 4.5, 3)     # hasn't flown ten miles yet
+        self.assertAlmostEqual(long(now - 2415), 10, 3)
+        self.assertAlmostEqual(long(now - 2100), 10, 3)
+        # Once it's gone, so is its trail: only the clock changes.
+        start = atc.frames - 15 * 15
+        a, b = (atc.frame(start + k)[60:] for k in (150, 200))
+        self.assertTrue((a == b).all())
+        self.assertFalse((a == atc.frame(start + 40)[60:]).all())
+
 
 class Feeds(WithFolder):
     def test_messages(self):

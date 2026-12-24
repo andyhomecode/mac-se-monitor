@@ -11,7 +11,8 @@ Now and then the arrow drags a box around an airport and the scope zooms in on i
 shows only airliners going in or out, with where from or where to. One whose route isn't on
 file is shown too, without a city. The arrow points at a couple, and Balloon Help says who they are. The faint dots are the paths of the planes that came before.
 
-At the end, everything that's flown over in the last hour and a half goes by in a few seconds.
+At the end, everything that's flown over in the last hour and a half goes by in a few seconds:
+just the coast, the airports, and each plane with the last ten miles it flew behind it.
 
 If the FAA has delays at one of those airports, a box pops up in the top right corner to say so."""
 import datetime as dt
@@ -48,8 +49,9 @@ HELP, EACH = round(2.2 * FPS), round(5.2 * FPS)            # when the first ball
 LEG = LOOK + REACH + DRAG + ZOOM + STAY + ZOOM
 POP_AT, POP = FPS, 6                                        # when the delays pop up, and how long that takes
 LAST = FPS                                                  # one more look at the region
-LAPSE, HOLD = 14 * FPS, 3 * FPS                             # then the last hour and a half again, and how long the result stays
+LAPSE, HOLD = 14 * FPS, FPS                                 # then the last hour and a half again, and a moment on where it ends
 _y, _x = np.mgrid[0:H, 0:W]
+BEHIND = 10                                                 # miles of path behind each plane in the replay
 DOTS, FAINT = (_x + 2 * _y) % 5 < 2, (_x + 2 * _y) % 5 == 0
 
 
@@ -139,7 +141,7 @@ class ATC:
         self.lapse = View(LON, LAT, MILE, RING, 0, 1)
         self.lapse.pop, self.lapse.planes = None, []
         n = len(self.tracks)
-        self._map(self.lapse, f"{n} planes since {dt.datetime.fromtimestamp(self.since):%-I:%M %p}, {self.source}", paths=False)
+        self._map(self.lapse, f"{n} planes since {dt.datetime.fromtimestamp(self.since):%-I:%M %p}, {self.source}", plain=True)
 
     def _helps(self, v, airport):
         """Which planes get a balloon up close, and what it says. One coming and one going, if there are."""
@@ -246,7 +248,7 @@ class ATC:
             p["place"], p["city"] = " ".join(likely[0]), city[likely[0][1]]
         return True
 
-    def _paths(self, v, tracks, until, solid=None, dots=DOTS):
+    def _paths(self, v, tracks, until, solid=None):
         """Where some paths go on a view, up to a time. The part from `solid` on is solid, the rest is dotted. None: all faint."""
         old, new = Image.new("1", (W, H), 0), Image.new("1", (W, H), 0)
         a, b = ImageDraw.Draw(old), ImageDraw.Draw(new)
@@ -259,17 +261,18 @@ class ATC:
                 points.append((until, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k))
             for (t0, *p), (t1, *q) in zip(points, points[1:]):
                 (b if solid is not None and t1 >= solid else a).line((*p, *q), 1)
-        return np.array(old) & (FAINT if solid is None else dots) | np.array(new)
+        return np.array(old) & (FAINT if solid is None else DOTS) | np.array(new)
 
-    def _map(self, v, credit, paths=True):
+    def _map(self, v, credit, plain=False):
+        """Draw a view's map. Plain: only the coast and the airports, no range rings or paths."""
         im, d = canvas()
         for line in self.data["lines"]:
             d.line([v.xy(*p) for p in line], 1)
         y, x = np.mgrid[0:H, 0:W]
         f = bits(im) & ((x + y) % 2 == 0)                   # dotted, so the planes stand out
-        for k in range(1, 6):
+        for k in range(1, 6) if not plain else ():
             f |= (abs(self.far - k * v.ring * v.mile) < .5) & ((self.bearing * k * 30 / np.pi * 2) % 1 < .3)
-        if paths:
+        if not plain:
             if v.mile != MILE:
                 f |= self._paths(v, [p for p in self.past if min(q[3] for q in p) < LOW], self.now)
             f |= self._paths(v, [p["path"] for p in v.planes if len(p["path"]) > 1], self.now, self.now - RECENT)
@@ -405,17 +408,16 @@ class ATC:
         """Everything that's flown by lately, sped up, with a clock to say when it is."""
         go = min(k / LAPSE, 1)
         t = self.since + (self.now - self.since) * go
-        f = self.lapse.map | self._paths(self.lapse, self.tracks, t, t - RECENT, FAINT) & ~self.lapse.taken
-        im = Image.fromarray(f)
+        im, d = canvas()
+        trails = [self._trail(path, t) for path in self.tracks if path[0][0] <= t <= path[-1][0] + 20]
+        for trail in trails:
+            if len(trail) > 1:
+                d.line(trail, 1)
+        im = Image.fromarray(self.lapse.map | bits(im) & ~self.lapse.taken)       # nothing runs through the names
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
-        for path in self.tracks:
-            if path[0][0] <= t <= path[-1][0] + 20:
-                n = next((n for n, p in enumerate(path) if p[0] > t), 0)
-                (t0, *a), (t1, *b) = (path[n - 1], path[n]) if n else (path[-1], path[-1])
-                q = (t - t0) / max(t1 - t0, 1) if n else 0
-                x, y = self.lapse.xy(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q)
-                d.rectangle((x - 2, y - 2, x + 2, y + 2), 1, 0)
+        for (x, y), *_ in trails:                           # planes last, so no trail crosses one
+            d.rectangle((x - 2, y - 2, x + 2, y + 2), 1, 0)
         d.rounded_rectangle((8, 8, 142, 58), 6, 0, 1)
         d.ellipse((14, 13, 54, 53), 1)
         clock = dt.datetime.fromtimestamp(t)
@@ -427,6 +429,24 @@ class ATC:
         d.text((64, 19), f"{clock:%-I:%M %p}", 1, font(12))
         d.text((64, 36), f"{round((self.now - self.since) / 60)} minutes", 1, font(9, "Geneva"))
         return np.array(im)
+
+    def _trail(self, path, t):
+        """Where a plane was at a time, then back along the way it came for ten miles, in pixels."""
+        n = next((n for n, p in enumerate(path) if p[0] > t), len(path))
+        points = [self.lapse.xy(*p[1:3]) for p in path[:n]][::-1]
+        if n < len(path):                                   # on its way to the next point
+            (x0, y0), (x1, y1) = points[0], self.lapse.xy(*path[n][1:3])
+            k = (t - path[n - 1][0]) / max(path[n][0] - path[n - 1][0], 1)
+            points.insert(0, (x0 + (x1 - x0) * k, y0 + (y1 - y0) * k))
+        trail, left = points[:1], BEHIND * self.lapse.mile
+        for x, y in points[1:]:
+            x0, y0 = trail[-1]
+            step = np.hypot(x - x0, y - y0)
+            if step >= left:                                # the last bit, cut to length
+                return trail + [(x0 + (x - x0) * left / step, y0 + (y - y0) * left / step)]
+            trail.append((x, y))
+            left -= step
+        return trail
 
     def _ants(self, f, x0, y0, x1, y1, i):
         """MacPaint's selection box: dashes that crawl along the edge."""
