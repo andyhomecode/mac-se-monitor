@@ -7,10 +7,11 @@ import icons
 
 # The icons, in columns from the right. The first word is the scene each one opens.
 COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
-            ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Clip Art"), ("trash", art.original("trash"), "Trash")],
+            ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"), ("trash", art.original("trash"), "Trash")],
            [("gazette", art.NEWS, "Gazette"),
             ("ransom", art.original("document"), "Untitled"),
-            ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "S&P 500")]]
+            ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "S&P 500"),
+            ("chart", icons.WHEEL, "Star Chart")]]
 # The rest are in folders, which make the third column. Each opens a window of icons.
 FOLDERS = {
     "Weather": [("weather", icons.WEATHER, "Local 8s"), ("alert", icons.ALERT, "Alerts"), ("aurora", icons.AURORA, "Aurora"),
@@ -21,7 +22,7 @@ FOLDERS = {
               ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen")],
     "New York": [("departures", icons.SUBWAY, "Departures"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
                  ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt")],
-    "Reading": [("news", icons.MODEM, "News"), ("wikipedia", icons.CARDS, "Top Ten"), ("word", icons.BOOK, "Word"),
+    "Reading": [("news", icons.MODEM, "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
                 ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy")],
     "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
              ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")]}

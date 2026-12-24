@@ -236,3 +236,12 @@ def TAPE(s, l):
 
 WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("?"))
 AURORA, STARS, TREE = as_icon(cairo("8")), as_icon(cairo("7")), as_icon(cairo("L"))
+
+
+@draw
+def WHEEL(s, l):
+    s((1, 1, 30, 30), 1, "ellipse"); s((6, 6, 25, 25), 0, "ellipse")
+    for a, b in (((15, 1), (15, 6)), ((16, 25), (16, 30)), ((1, 16), (6, 16)), ((25, 15), (30, 15)),
+                 ((5, 6), (9, 9)), ((22, 22), (26, 25)), ((26, 6), (22, 9)), ((5, 25), (9, 22))):
+        l([a, b])
+    l([(8, 19), (21, 9), (18, 23), (8, 19)], 1)

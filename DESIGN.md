@@ -131,7 +131,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   scenes match.
 - **Every scene opens from one shared desktop.** Its icon blinks and something zooms open in flickering
   outlines. `bs-mac-display-service/transitions.py` does all of it; a scene picks a way in with one attribute:
-  - *Window:* it stays in its window (Gazette, Clip Art, Untitled).
+  - *Window:* it stays in its window (Gazette, Notice Board, Untitled).
   - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon).
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).

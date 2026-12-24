@@ -20,6 +20,7 @@ from scenes.asteroids import Asteroids
 from scenes.atc import ATC
 from scenes.aurora import Aurora
 from scenes.calendar import Calendar
+from scenes.chart import Chart
 from scenes.co2 import CO2
 from scenes.complaints import Complaints
 from scenes.countdown import Countdown
@@ -61,13 +62,13 @@ SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc
           "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "toasters": Toasters,
-          "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope,
+          "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "sports": Sports, "power": Power, "debt": Debt,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
-SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "plane": 11,
+SECONDS = {"moon": 8, "radar": 29, "plane": 11,
            "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
@@ -223,6 +224,7 @@ class Show:
         if k == self.k and scene is not old:                # the same scene with new data
             self.scene, self.change, self.start = scene, None, time.time()
         elif scene is not old:
+            getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
             self.k, self.scene, self.change = k, scene, transitions.change(old, was, scene, scene.frame(0))
         else:
             self.start = time.time()

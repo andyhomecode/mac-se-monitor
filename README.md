@@ -83,8 +83,11 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
   project, and neither endorses it
 - The [seal of New York City](https://commons.wikimedia.org/wiki/File:Seal_of_New_York_City_BW.svg), on 311's splash screen: public domain,
   from Wikimedia Commons. The city has nothing to do with this either
-- Clip Art's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
+- The Notice Board's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
+- Japanese song titles: X11's 14-dot k14 font, in the public domain, in `bs-mac-display-service/data/kanji.npz`
+- News photos are from [NPR](https://www.npr.org) and its photographers, covers from the Sonos, and the pictures in the top ten
+  from Wikipedia. They're fetched for this one screen and never kept in this repo
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
 - Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
 - Toasters: after After Dark, by Berkeley Systems

@@ -1,24 +1,51 @@
-"""Something to read: headlines, what everyone's looking up, a word, and a few horoscopes."""
+"""Something to read: headlines, what everyone's looking up, a word, and the horoscopes."""
 import datetime as dt
+import email.utils
+import hashlib
 import html
 import re
+import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 
 import net
 from feeds import Feed
+from feeds.zodiac import SIGNS
 from places import today
 
 NEWS = "https://text.npr.org/"
+STORIES = "https://feeds.npr.org/1001/rss.xml"
 VIEWS = "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/all-access/{:%Y/%m/%d}"
+PAGE = "https://en.wikipedia.org/api/rest_v1/page/summary/"
+BOT = {"User-Agent": "WallDisplayBot/1.0 (a personal wall display; Python-urllib)"}         # Wikimedia insists on something like this
 WORD = "https://www.merriam-webster.com/wotd/feed/rss2"
 STARS = "https://freehoroscopeapi.com/api/v1/get-horoscope/daily?day=TODAY&sign="
-SIGNS = "virgo", "capricorn", "aquarius"
 NOT_PAGES = re.compile(r"Main_Page|(Special|Wikipedia|Portal|File|Help|Category|Template|Talk|User):|Deaths_in_|\.|-$")
 PLAIN = {"User-Agent": "Python-urllib"}                     # NPR turns away anything that says it's Mozilla but isn't
 
 
 def text(markup):
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", markup))).strip()
+
+
+def stories(rss, most=8):
+    """[(story, its picture's web address or None)] from NPR's feed, which has a photo and a sentence or two for each."""
+    out = []
+    for item in ET.fromstring(rss).iter("item"):
+        body = item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or ""
+        got = re.search(r"<img src='(https://npr\.brightspotcdn\.com/[^']+)' alt='([^']*)'", body)
+        shows = text(got[2]) if got and got[2] != "undefined" else ""
+        credit = re.search(r"\(Image credit: ([^)]+)\)", body)
+        address = None
+        if got and not re.search(r"graphic", shows, re.I):  # nobody wants those on the wall
+            size = re.search(r"/resize/(\d+)x(\d+)!/", got[1])
+            if size:                                        # ask for a small one
+                w, h = int(size[1]), int(size[2])
+                address = html.unescape(got[1]).replace(size[0], f"/resize/480x{round(480 * h / w)}!/").replace("/format/webp/", "/format/jpeg/")
+        out.append((dict(title=text(item.findtext("title")), words=text(item.findtext("description") or ""), picture=None,
+                         shows=shows, credit=text(credit[1]) if credit else "", by=item.findtext("{http://purl.org/dc/elements/1.1/}creator") or "",
+                         sent=round(email.utils.parsedate_to_datetime(item.findtext("pubDate")).timestamp())), address))
+    return out[:most]
 
 
 class News(Feed):
@@ -29,7 +56,29 @@ class News(Feed):
         found = re.findall(r'class="topic-title"[^>]*>(.*?)</a>', net.get(NEWS, headers=PLAIN).decode(), re.S)
         if not found:
             raise ValueError("no headlines")
-        return dict(headlines=[text(h) for h in found[:12]])
+        return dict(headlines=[text(h) for h in found[:12]], stories=self._stories(store))
+
+    @staticmethod
+    def _stories(store):
+        """Nice to have, so the headlines don't depend on them."""
+        try:
+            out = stories(net.get(STORIES, headers=PLAIN))
+        except (OSError, ValueError, AttributeError, ET.ParseError) as e:
+            print("news: no stories,", net.clean(e), flush=True)
+            return []
+        for story, address in out:
+            if address:
+                name = f"pictures/news/{hashlib.sha1(address.encode()).hexdigest()[:12]}.jpg"
+                try:
+                    if not store.has_picture(name):
+                        body = net.get(address, headers=PLAIN)
+                        if body[:2] != b"\xff\xd8":
+                            continue
+                        store.picture(name, body)
+                    story["picture"] = name
+                except OSError as e:
+                    print("news: no picture,", net.clean(e), flush=True)
+        return [s for s, _ in out]
 
 
 class Wikipedia(Feed):
@@ -46,7 +95,28 @@ class Wikipedia(Feed):
                 if e.code != 404 or ago == 2:
                     raise
         pages = [a for a in found if not NOT_PAGES.match(a["article"])]
-        return dict(date=str(day), pages=[dict(title=a["article"].replace("_", " "), views=a["views"]) for a in pages[:10]])
+        return dict(date=str(day), pages=[dict(title=a["article"].replace("_", " "), views=a["views"], **self._about(store, a["article"])) for a in pages[:10]])
+
+    @staticmethod
+    def _about(store, article):
+        """What the page is about, in a few words and then a paragraph, and its picture. Nice to have."""
+        out = dict(about="", words="", picture=None)
+        try:
+            d = net.get_json(PAGE + urllib.parse.quote(article, safe=""), headers=BOT)
+            out.update(about=d.get("description") or "", words=d.get("extract") or "")
+            address = (d.get("thumbnail") or {}).get("source")
+            if address:
+                name = f"pictures/wikipedia/{hashlib.sha1(address.encode()).hexdigest()[:12]}"
+                kept = next((name + end for end in (".jpg", ".png") if store.has_picture(name + end)), None)
+                if not kept:
+                    body = net.get(address, headers=BOT)
+                    end = ".jpg" if body[:2] == b"\xff\xd8" else ".png" if body.startswith(b"\x89PNG") else None
+                    kept = end and store.picture(name + end, body)
+                out["picture"] = kept
+            time.sleep(.3)
+        except (OSError, ValueError, AttributeError) as e:
+            print("wikipedia: nothing about a page,", net.clean(e), flush=True)
+        return out
 
 
 def word(rss):
@@ -76,7 +146,10 @@ class Horoscope(Feed):
     every, keep = 6 * 3600, 30 * 3600
 
     def fetch(self, store, when=None):
-        out = [dict(sign=s, words=net.get_json(STARS + s)["data"]["horoscope"].strip()) for s in SIGNS]
+        out = []
+        for s in SIGNS:
+            out.append(dict(sign=s, words=net.get_json(STARS + s)["data"]["horoscope"].strip()))
+            time.sleep(.5)
         return dict(date=str(today()), signs=out)
 
 

@@ -1,6 +1,6 @@
-"""Today in history as a front page: London for the masthead, New York for the news, Geneva for the small print.
+"""Two front pages: today in history, then today's news. London for the masthead, New York for the news, Geneva for the small print.
 
-The stories are Wikipedia's hand-picked ones for the date."""
+The history is Wikipedia's hand-picked stories for the date. The news is NPR's, led by the first story that has a photo."""
 import unicodedata
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
@@ -10,6 +10,7 @@ import feeds
 import macui
 
 PICTURE = 160, 176                                          # the most room it gets
+EACH = 16                                                   # seconds for each page
 FIRST_ISSUE = 1983                                          # so 1984 is volume 1
 
 
@@ -49,16 +50,39 @@ def wrap(d, text, f, width, most):
 
 
 class Gazette:
-    name, fps, frames = "gazette", 1, 1
-    uses = needs = "history",
+    name, fps = "gazette", 15
+    uses, needs = ("history", "news"), ("history",)
     box = 6, 24, W - 14, H - 30
 
     def __init__(self, sample=False, when=None):
         day, stories = feeds.on_this_day(when, sample)
         stories = [dict(s, text=plain(s["text"]), title=plain(s["title"])) for s in stories]
+        self.pages = [self._page(day, "Today in History", dict(stories[0], title=f"{stories[0]['year']}: {stories[0]['title']}", caption=stories[0]["title"]),
+                                 [dict(s, title=str(s["year"])) for s in sorted(stories[1:], key=lambda s: -s["year"])])]
+        news = [] if when else self._news(sample)
+        if news:
+            self.pages.append(self._page(day, "Today\u2019s News", news[0], news[1:], "Late City Edition"))
+        self.frames = self.fps * EACH * len(self.pages)
+        self.seconds = EACH * len(self.pages)
 
+    @staticmethod
+    def _news(sample):
+        """Today's stories, the first one with a photo first."""
+        out = []
+        for s in (feeds.maybe("news", sample) or {}).get("stories") or ():
+            pic = None
+            if s["picture"] and not any(o["picture"] for o in out):
+                try:
+                    pic = feeds.picture(s["picture"])
+                    pic.load()
+                except OSError as e:
+                    print("gazette:", e, flush=True)
+            out.append(dict(title=plain(s["title"]), text=plain(s["words"]), picture=pic, caption="Photo: " + plain(s["credit"]) if pic and s["credit"] else "NPR"))
+        return sorted(out, key=lambda s: s["picture"] is None)
+
+    def _page(self, day, title, lead, briefs, price="Price: 128K"):
         f = macui.desktop(("File", "Edit", "Search", "Format", "Font", "Style"), open="gazette")
-        inside = macui.window(f, *self.box, "Today in History")
+        inside = macui.window(f, *self.box, title)
         im = Image.fromarray(f)
         self.d = d = ImageDraw.Draw(im)
         d.fontmode = "1"
@@ -72,24 +96,23 @@ class Gazette:
         d.line((left, y + 14, right, y + 14), 0)
         d.line((left, y + 16, right, y + 16), 0)
         date = f"{day:%A, %B} {day.day}, {day.year}"
-        price = "Price: 128K"
         d.text((left + 2, y + 2), f"Vol. {roman(day.year - FIRST_ISSUE)}, No. {day.timetuple().tm_yday}", 0, small)
         d.text(((left + right - int(d.textlength(date, small))) // 2, y + 2), date, 0, small)
         d.text((right - 2 - int(d.textlength(price, small)), y + 2), price, 0, small)
         y += 24
         split = left + 316
         d.line((split, y, split, foot), 0)
-        self._lead(im, stories[0], left, y, split - 10 - left, foot)
-        self._briefs(sorted(stories[1:], key=lambda s: -s["year"]), split + 9, y, right - split - 9, foot)
-        self.im = np.asarray(im)
+        self._lead(im, lead, left, y, split - 10 - left, foot)
+        self._briefs(briefs, split + 9, y, right - split - 9, foot)
+        return np.array(im)
 
     def _lead(self, im, s, x, y, w, foot):
         d = self.d
         big = font(24, "New York", "bold")
-        head = f"{s['year']}: {s['title']}"
-        if d.textlength(head, big) > w:
+        head = s["title"]
+        if len(wrap(d, head, big, w, 9)) > (1 if len(head) < 45 else 2):
             big = font(18, "New York", "bold")
-        for line in wrap(d, head, big, w, 2):
+        for line in wrap(d, head, big, w, 3):
             d.text((x, y - 3), line, 0, big)
             y += big.line - 2
         y += 4
@@ -97,7 +120,7 @@ class Gazette:
         pw, ph = pic.size
         im.paste(pic, (x + 1, y + 1))
         d.rectangle((x, y, x + pw + 1, y + ph + 1), None, 0)
-        caption = wrap(d, s["title"], font(9, "Geneva"), pw, 1)[0]
+        caption = wrap(d, s["caption"], font(9, "Geneva"), pw, 1)[0]
         d.text((x, y + ph + 4), caption, 0, font(9, "Geneva"))
         beside = x + pw + 12
         for size in (14, 12):                               # the bigger type if it all fits
@@ -128,17 +151,26 @@ class Gazette:
 
     def _briefs(self, stories, x, y, w, foot):
         d = self.d
-        head, body = font(14, "New York", "bold"), font(10, "New York")
-        for k, s in enumerate(stories):
-            lines = wrap(d, s["text"], body, w, 99)
-            if y + head.line + len(lines) * body.line > foot:
-                continue                                    # no room: try a shorter one
-            d.text((x, y - 3), str(s["year"]), 0, head)
-            y += head.line - 3
-            for line in lines:
+        body = font(10, "New York")
+        head = font(14, "New York", "bold") if all(len(s["title"]) < 9 for s in stories) else font(12, "New York", "bold")
+        for s in stories:
+            title, words = wrap(d, s["title"], head, w, 5), wrap(d, s["text"], body, w, 99 if len(s["title"]) < 9 else 4)
+            deep = len(title) * (head.line - 3)
+            if y + deep + len(words) * body.line > foot:
+                if len(words) < 3 or y + deep + 2 * body.line > foot or len(s["title"]) < 9:
+                    continue                                # no room: try a shorter one
+                words = wrap(d, s["text"], body, w, min((foot - y - deep) // body.line, 4))
+            for line in title:
+                d.text((x, y - 3), line, 0, head)
+                y += head.line - 3
+            for line in words:
                 d.text((x, y), line, 0, body)
                 y += body.line
             y += 7
 
     def frame(self, i):
-        return self.im
+        import transitions                                  # it borrows wrap() from here
+        k, n = divmod(i, self.fps * EACH)
+        if k and n < 10:                                    # turn the page
+            return transitions.effect("barn door", self.pages[k - 1], self.pages[k], (n + 1) / 10)
+        return self.pages[k]

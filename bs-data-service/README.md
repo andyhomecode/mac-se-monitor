@@ -91,17 +91,23 @@ The city, reading, and the rest:
 | `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
 | `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |
 | `yen`, `bitcoin` | 5 min | The same as `sp500` |
-| `sports` | 30 min, 90 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `score`, `home`, `won` |
-| `news` | 15 min | `headlines` |
-| `wikipedia` | 3 h | `date`, `pages`: `title`, `views` |
+| `sports` | 30 min, 60 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `score`, `home`, `won`; `watch`: null or how it's going, below |
+| `news` | 15 min | `headlines`, `stories`: `title`, `words`, `picture`, `shows` (what's in the picture), `credit`, `by`, `sent` |
+| `wikipedia` | 3 h | `date`, `pages`: `title`, `views`, `about` (a few words), `words` (a paragraph), `picture` |
 | `word` | 3 h | `word`, `says`, `kind`, `means`, `example`, `did_you_know` |
-| `horoscope` | 6 h | `signs`: `sign`, `words` |
+| `horoscope` | 6 h | `signs`, all twelve: `sign`, `words` |
+| `zodiac` | 30 min | `bodies`: `name`, `longitude_deg`, `sign`, `in_sign_deg`, `backwards`; `people`: up to two, each with `bodies` when they were born, from `BIRTHDAYS`. No internet needed |
 | `holidays` | 12 h | `holidays`: `date`, `name`, `country` |
 | `countdowns` | 10 min | `countdowns`: `name`, `year`, `time`. Only when one's near |
-| `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s` |
+| `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s`, `cover` (a picture, or null) |
 | `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
 
 A plane's `path` is a list of `[time, lat, lon, feet]` for the last hour and a half, with the middle of straight stretches left out.
+
+A game's `watch`, once it has started: `period`, `clock`, `lines` (the score by quarter or inning, `us` and `them`), `chance` that we win, 0 to 1,
+the last few `plays`, and the `big` ones that scored: `words`, `kind`, `team`, `period`, `clock`, `us`, `them`, `scored`. Baseball's also have
+`half`, `balls`, `strikes`, `outs`, `bases`, `batter`, `pitcher` and `hit`; football's `down`, `to_go`, `to_end_zone`, `ball` and `yards`; and
+basketball has `shots`: `[feet from the left sideline, feet out from the basket, points or 0, was it ours]`.
 
 A `picture` is a name under `/v1/`. Radar pictures are gray PNGs, where a pixel is `dbz.nothing` for no echo, and otherwise
 `pixel * dbz.scale + dbz.offset` in dBZ.

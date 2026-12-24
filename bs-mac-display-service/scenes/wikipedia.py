@@ -1,29 +1,31 @@
-"""What everybody looked up yesterday, counted down from ten in a HyperCard stack."""
+"""What everybody looked up on Wikipedia yesterday, counted down from ten in a HyperCard stack, with the pages' own pictures."""
 import datetime as dt
 
 import numpy as np
+from PIL import Image, ImageOps
 
 import art
 import feeds
 import icons
 import macui
 from paint import black, fill, lines, pen, shape, words
-from screen import H, W, font
+from screen import H, W, atkinson, font
 
-FPS, EACH, TURN, LAST = 15, 2.5, 8, 9
+FPS, EACH, TURN, LAST = 15, 4, 8, 9
+PIC = 24, 46, 196, 232                                      # where a card's picture goes
 EFFECTS = "wipe", "barn door", "checkerboard", "iris"
 
 
 class Wikipedia:
     name, fps = "wikipedia", FPS
     uses = needs = "wikipedia",
-    box, enter, title = None, "wipe", "Top Ten"
-    loading = "Shuffling the cards\u2026", art.bigger(icons.CARDS)
+    box, enter, title = None, "wipe", "Wikipedia\u2019s Top Ten"
+    loading = "Looking it up on Wikipedia\u2026", art.bigger(icons.CARDS)
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("wikipedia", sample)
         self.day = dt.date.fromisoformat(d["date"])
-        pages = [(n, p["title"], p["views"]) for n, p in enumerate(d["pages"][:10], 1)]
+        pages = [(n, p["title"], p["views"], p) for n, p in enumerate(d["pages"][:10], 1)]
         self.cards = [self._card(*p, len(pages)) for p in reversed(pages)] + [self._list(pages)]
         self.each = round(EACH * FPS)
         self.frames = self.each * len(pages) + LAST * FPS
@@ -38,7 +40,7 @@ class Wikipedia:
                 d.rectangle((10 + k, 8 + k, 488 + k, 320 + k), 1, 0)
             d.rectangle((10, 8, 488, 320), 1, 0)
             d.rectangle((11, 9, 487, 30), 0)
-            words(d, 20, 13, "Everybody\u2019s Asking About\u2026", font(12)); words(d, 478, 13, f"{self.day:%A, %B %-d}", font(12), 1, 1)
+            words(d, 20, 13, "Wikipedia\u2019s Top Ten", font(12)); words(d, 478, 13, f"Most read {self.day:%A, %B %-d}", font(12), 1, 1)
             d.line((11, 288, 487, 288), 0)
             for x, way in ((400, -1), (450, 1)):            # the arrows
                 d.polygon([(x + way * 14, 304), (x, 293), (x, 299), (x - way * 14, 299), (x - way * 14, 309), (x, 309), (x, 315)], 1, 0)
@@ -46,32 +48,61 @@ class Wikipedia:
         art.stamp(f, art.cairo("%"), 24, 295)
         return f
 
-    def _card(self, n, title, views, of):
+    def _card(self, n, title, views, page, of):
         f = self._paper(f"Card {of + 1 - n} of {of + 1}")
+        x, y, w, h = PIC
+        pic = None
+        try:
+            pic = page.get("picture") and self._photo(feeds.picture(page["picture"]), w, h)
+        except OSError as e:
+            print("wikipedia:", e, flush=True)
+        if not pic:                                         # Wikipedia's puzzle globe isn't ours to draw, so a plain one
+            pic = np.ones((h, w), bool)
+            art.stamp(pic, art.cairo("g", 8), (w - 144) // 2, (h - 130) // 2)
+        else:
+            pic = pic[0]
+        ph, pw = pic.shape
+        px, py = x + (w - pw) // 2, y + (h - ph) // 2
+        with pen(f) as d:
+            d.rectangle((px + 2, py + 2, px + pw + 3, py + ph + 3), 0); d.rectangle((px - 2, py - 2, px + pw + 1, py + ph + 1), 1, 0)
+        f[py:py + ph, px:px + pw] = pic
+        left, wide = x + w + 16, 478 - x - w - 16
         with pen(f) as d:
             big = font(72, "New York")
-            words(d, 86, 46, str(n), big, 0, .5)
-            size = next((s for s in (36, 24, 18) if self._tall(title, s) <= 2), 18)
-            f_ = font(size, "New York")
-            lines(d, 160, 50 if self._tall(title, size) > 1 else 68, 316, title, f_, 0, 2)
-            words(d, 160, 140, f"{views:,} people looked", font(12), 0)
-            d.line((30, 166, 468, 166), 0)
-        # One eye for every fifty thousand people, up to a cardful
-        eyes = max(round(views / 50000), 1)
-        for k in range(min(eyes, 100)):
-            art.stamp(f, art.cairo("2"), 34 + k % 20 * 22, 176 + k // 20 * 21)
+            words(d, left, 32, str(n), big, 0)
+            words(d, 476, 52, f"{views:,}", font(18, "New York", "bold"), 0, 1); words(d, 476, 72, "people looked", font(9, "Geneva"), 0, 1)
+            d.line((left, 98, 476, 98), 0)
+            size = next((s for s in (36, 24, 18) if self._tall(title, s, wide) <= 2 and max(font(s, "New York").getlength(w_) for w_ in title.split()) <= wide), 18)
+            yy = lines(d, left, 102, wide, title, font(size, "New York"), 0, 3) + 3
+            if page.get("about") and page["about"] != title:
+                yy = lines(d, left, yy, wide, page["about"], font(12), 0, 2, 15) + 4
+            step = 13
+            room = max((280 - yy) // step, 0)
+            if page.get("words") and room > 1:
+                lines(d, left, yy, wide, page["words"], font(10, "Geneva"), 0, room, step)
         return f
 
-    def _tall(self, title, size):
+    @staticmethod
+    def _photo(im, w, h):
+        """(the picture in dots,), as big as fits."""
+        im = im.convert("RGBA")
+        paper = Image.new("RGBA", im.size, "white")
+        paper.alpha_composite(im)
+        g = ImageOps.autocontrast(paper.convert("L"), 1)
+        k = min(w / g.width, h / g.height)
+        g = g.resize((max(int(g.width * k), 1), max(int(g.height * k), 1)), Image.LANCZOS)
+        return atkinson((np.asarray(g, float) / 255) ** .85),
+
+    def _tall(self, title, size, wide):
         im = shape([(0, 0), (1, 1)])
         with pen(im) as d:
             f = font(size, "New York")
-            return max((lines(d, 0, 0, 316, title, f, 0, 9) - 0) // f.line, 1)
+            return max((lines(d, 0, 0, wide, title, f, 0, 9)) // f.line, 1)
 
     def _list(self, pages):
         f = self._paper(f"Card {len(pages) + 1} of {len(pages) + 1}")
         with pen(f) as d:
-            for k, (n, title, views) in enumerate(pages):
+            for k, (n, title, views, _) in enumerate(pages):
                 y = 38 + k * 25
                 words(d, 52, y, f"{n}.", font(18, "New York"), 0, 1)
                 kind = font(18, "New York", "bold" if n == 1 else "")
@@ -91,7 +122,8 @@ class Wikipedia:
         f = self.cards[k].copy()
         if k < len(self.cards) - 1:                          # the hand, on its way to the next card
             step = np.clip((into - self.each + 16) / 9, 0, 1)
-            art.stamp(f, art.cairo("p"), round(330 + 112 * step), round(260 + 40 * step))
+            if step:
+                art.stamp(f, art.cairo("p"), round(492 - 50 * step), round(330 - 30 * step))
             if into >= self.each - 4:
                 f[290:318, 432:468] ^= True
         return f

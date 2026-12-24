@@ -2,7 +2,7 @@
 
 The card is the latest message sent to our ntfy topic. With no message, it's about the moon.
 
-The kind of clip art everybody pasted into MacPaint around 1990."""
+The kind of thing everybody pasted into MacPaint around 1990."""
 import datetime as dt
 import os
 import numpy as np
@@ -41,7 +41,7 @@ class Notice:
         self.frames = self.fps * EACH * (2 if self.message else len(self.cards))
 
         self.page = macui.desktop(("File", "Edit", "Goodies", "Font", "Style"), open="notice")
-        self.inside = macui.window(self.page, *self.box, "Clip Art")
+        self.inside = macui.window(self.page, *self.box, "Notice Board")
         # Level the card by turning the whole engraving, then dither it once.
         t = np.radians(TILT)
         c, s = np.cos(t) / SCALE, np.sin(t) / SCALE

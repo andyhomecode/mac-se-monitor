@@ -13,10 +13,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import flights
 import net
 from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, history, message, moon, plane, quotes, radar, radar_japan,
-                   reading, sonos, space, sports, squawks, sun, traffic, transit, water, weather, wisdom)
+                   reading, sonos, space, sports, squawks, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
 UTC = dt.timezone.utc
+KNOWN_SKY = {
+    "2026-12-24": dict(sun=272.68, moon=98.95, mercury=268.01, venus=226.22, mars=158.72, jupiter=146.81, saturn=8.1, neptune=1.65, pluto=304.14),
+    "1975-03-02": dict(sun=341.28, moon=222.53, mercury=314.36, venus=8.73, mars=299.45, jupiter=356.1, saturn=102.07, neptune=251.76, pluto=188.6)}
 
 
 class Moon(unittest.TestCase):
@@ -203,7 +206,7 @@ class City(unittest.TestCase):
 
     def test_games(self):
         side = lambda code, home, score=None: dict(team=dict(abbreviation=code, shortDisplayName=code), homeAway="home" if home else "away", score=score)
-        reply = dict(team=dict(abbreviation="NY", nextEvent=[dict(date="2026-12-25T17:00Z", competitions=[dict(
+        reply = dict(team=dict(abbreviation="NY", nextEvent=[dict(id="1", date="2026-12-25T17:00Z", competitions=[dict(
             status=dict(type=dict(state="in", shortDetail="Q3 5:21")), competitors=[side("SA", False, "80"), side("NY", True, dict(displayValue="92"))])])]))
         g = sports.game("Knicks", "basketball", reply)
         self.assertEqual((g["state"], g["us"]["score"], g["them"]["score"], g["them"]["code"], g["us"]["home"]), ("on", 92, 80, "SA", True))
@@ -211,8 +214,49 @@ class City(unittest.TestCase):
         self.assertTrue(sports.news(g, 0))
         self.assertFalse(sports.news(dict(g, state="soon"), g["time"] - 5 * 86400))
 
+    def _reply(self, plays, **more):
+        sides = [dict(id="1", homeAway="home", team=dict(abbreviation="NY"), linescores=[dict(displayValue="30")]),
+                 dict(id="2", homeAway="away", team=dict(abbreviation="SA"), linescores=[dict(displayValue="28")])]
+        return dict(header=dict(competitions=[dict(status=dict(period=2, displayClock="9:00"), competitors=sides)]), plays=plays,
+                    winprobability=[dict(homeWinPercentage=.6, tiePercentage=0)], **more)
+
+    def _play(self, **more):
+        return dict(dict(id="1", type=dict(text="Jump Shot"), text="Makes it", team=dict(id="1"), period=dict(number=2), homeScore=32, awayScore=28), **more)
+
+    def test_watching_basketball(self):
+        shot = self._play(shootingPlay=True, scoringPlay=True, scoreValue=2, coordinate=dict(x=25, y=10))
+        nowhere = self._play(shootingPlay=True, coordinate=dict(x=-214748340, y=-214748365), text="Misses a free throw")
+        got = sports.watch(dict(sport="basketball", us=dict(code="SA", home=False)), self._reply([shot, nowhere]))
+        self.assertEqual((got["shots"], got["chance"], got["lines"]["us"], got["period"]), ([[25, 10, 2, False]], .4, ["28"], 2))
+        self.assertEqual((got["plays"][0]["us"], got["plays"][0]["team"], len(got["big"])), (28, "them", 1))
+
+    def test_watching_baseball(self):
+        play = self._play(resultCount=dict(balls=3, strikes=2), outs=1, onSecond=dict(athlete=dict(id="7")), period=dict(number=2, type="Bottom"),
+                          participants=[dict(athlete=dict(id="7"), type="batter")], hitCoordinate=dict(x=100, y=80))
+        got = sports.watch(dict(sport="baseball", us=dict(code="NY", home=True)),
+                           self._reply([play], rosters=[dict(roster=[dict(athlete=dict(id="7", shortName="F. Lindor", displayName="x"))])]))["plays"][0]
+        self.assertEqual((got["balls"], got["strikes"], got["outs"], got["bases"], got["batter"], got["pitcher"], got["half"], got["hit"]),
+                         (3, 2, 1, [False, True, False], "F. Lindor", None, "bottom", [100, 80]))
+
+    def test_watching_football(self):
+        play = self._play(end=dict(down=2, distance=9, yardsToEndzone=64, team=dict(id="2")))
+        del play["team"]
+        drive = dict(team=dict(id="2"), plays=[play])
+        reply = self._reply(None, drives=dict(previous=[drive], current=drive))
+        got = sports.watch(dict(sport="football", us=dict(code="NY", home=True)), reply)["plays"]
+        self.assertEqual([(p["down"], p["to_go"], p["to_end_zone"], p["ball"], p["team"]) for p in got], [(2, 9, 64, "them", "them")])
+
 
 class Reading(unittest.TestCase):
+    def test_stories(self):
+        item = lambda n, alt: f"""<item><title>One &amp;amp; {n}</title><description>Words.</description><pubDate>Thu, 24 Dec 2026 05:00:00 -0500</pubDate>
+            <content:encoded><![CDATA[<img src='https://npr.brightspotcdn.com/x/resize/3000x2000!/format/webp/{n}' alt='{alt}'/>(Image credit: Pat Doe)]]></content:encoded></item>"""
+        rss = '<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>' + item(1, "A dog") + item(2, "GRAPHIC CONTENT") + item(3, "undefined") + "</channel></rss>"
+        got = reading.stories(rss)
+        self.assertEqual([address for _, address in got], ["https://npr.brightspotcdn.com/x/resize/480x320!/format/jpeg/1", None,
+                                                          "https://npr.brightspotcdn.com/x/resize/480x320!/format/jpeg/3"])
+        self.assertEqual((got[0][0]["title"], got[0][0]["shows"], got[0][0]["credit"], got[2][0]["shows"]), ("One & 1", "A dog", "Pat Doe", ""))
+
     def test_word(self):
         got = reading.word("""<rss><channel><item><title>advent</title><description><![CDATA[<p><strong>Merriam-Webster's Word of the Day for December 24 is:</strong></p>
             <p><strong>advent</strong> &#149; \\AD-vent\\&nbsp; &#149; <em>noun</em><br /><p>It means <em>arrival</em>.</p><p>// The <em>advent</em> of X.</p>
@@ -253,6 +297,39 @@ class Sonos(unittest.TestCase):
         self.assertEqual(sonos.track(say(dc_title="Help! (Remastered 2009)", dc_creator="Earth & Fire")), ("Earth & Fire", "Help!"))
         self.assertEqual(sonos.track(say(dc_title="x-stream", r_streamContent="ABBA - Waterloo")), ("ABBA", "Waterloo"))
         self.assertEqual([sonos.clean(t) for t in ("So Danco Samba - 1996 Remastered", "Layla")], ["So Danco Samba", "Layla"])
+
+
+class Zodiac(unittest.TestCase):
+    def test_against_jpl(self):                             # Horizons' answers, in degrees, for noon UTC
+        for day, right in KNOWN_SKY.items():
+            got = zodiac.longitudes(dt.datetime.fromisoformat(day + "T12:00+00:00").timestamp())
+            for name, degrees in right.items():
+                self.assertLess(abs((got[name] - degrees + 180) % 360 - 180), .15, (day, name))
+
+    def test_seasons(self):
+        sun = {b["name"]: b for b in zodiac.bodies(dt.datetime(2026, 12, 24, 12, tzinfo=UTC).timestamp())}["sun"]
+        self.assertEqual((sun["sign"], sun["backwards"]), ("capricorn", False))
+
+    def test_births(self):
+        noon, half = zodiac.births("2000-01-10, 2000-09-05 14:30")
+        self.assertEqual((dt.datetime.fromtimestamp(noon, UTC).hour, dt.datetime.fromtimestamp(half, UTC).strftime("%H:%M")), (17, "18:30"))
+        self.assertEqual(zodiac.births(""), [])
+
+
+class Cover(unittest.TestCase):
+    def test_cover_is_fetched_once_and_only_if_its_a_picture(self):
+        with tempfile.TemporaryDirectory() as folder:
+            meta = "<DIDL><upnp:albumArtURI>/getaa?s=1&amp;amp;u=x</upnp:albumArtURI></DIDL>"
+            position = "<TrackMetaData>" + meta.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "</TrackMetaData>"
+            store = Store(folder)
+            with mock.patch.object(net, "get", return_value=b"<html>") as get:
+                self.assertIsNone(sonos.cover(store, "192.0.2.1", position))
+                get.return_value = b"\xff\xd8jpeg"
+                name = sonos.cover(store, "192.0.2.1", position)
+                self.assertEqual(sonos.cover(store, "192.0.2.1", position), name)
+                self.assertEqual((get.call_count, get.call_args[0][0]), (2, "http://192.0.2.1:1400/getaa?s=1&u=x"))
+            self.assertRegex(name, r"^pictures/sonos/\w+\.jpg$")
+            self.assertIsNone(sonos.cover(store, "192.0.2.1", "<TrackMetaData></TrackMetaData>"))
 
 
 class Others(unittest.TestCase):

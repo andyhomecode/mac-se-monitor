@@ -119,6 +119,39 @@ class Scenes(WithFolder):
         with_, without = atc.frame(v.help_at + 30), atc._scope(v, v.help_at + 30)
         self.assertGreater(with_.sum(), without.sum() + 2000)
 
+    def test_horoscope_and_news_go_on_from_last_time(self):
+        for name in ("horoscope", "news"):
+            kind = show.SCENES[name]
+            with self.subTest(name), mock.patch.object(kind, "first", kind.__dict__["first"]):
+                s = kind(sample=True)
+                s.begin()
+                self.assertEqual(kind.first, 0)
+                s.begin()
+                self.assertEqual((kind.first, kind(sample=True).first), (3, 3))     # new data doesn't start it over
+
+    def test_a_couple_with_birthdays(self):
+        d = samples.ALL["zodiac"]()
+        self.put("zodiac", dict(d, people=[dict(bodies=d["bodies"]), dict(bodies=[dict(b, longitude_deg=(b["longitude_deg"] + 120) % 360) for b in d["bodies"]])]))
+        real, made_up = show.SCENES["chart"](), show.SCENES["chart"](sample=True)
+        self.assertEqual(made_up.couple, ("virgo", "capricorn"))
+        self.assertEqual(real.couple, ("capricorn", "capricorn"))
+        self.assertGreaterEqual(len(real.ties), 10)
+        self.assertEqual(real.frame(real.frames - 5).shape, (H, W))
+
+    def test_japanese_song(self):
+        import kanji
+        self.assertTrue(kanji.needed("\u30c7\u30a3\u30b9") and not kanji.needed("Caf\u00e9"))
+        self.assertGreater(kanji.picture("\u30c7\u30a3\u30b9").sum(), 30)
+        self.assertLessEqual(kanji.picture("\u30c7" * 50, width=200).shape[1], 200)
+        self.put("sonos", dict(playing=dict(room="Living Room", artist="", title="\u30c7\u30a3\u30b9", album="", at_s=None, of_s=None, cover="pictures/sonos/gone.jpg")))
+        self.assertEqual(show.SCENES["stereo"]().frame(3).shape, (H, W))
+
+    def test_letters_make_pictures(self):
+        import ascii
+        from PIL import Image
+        got = ascii.picture(Image.new("RGB", (300, 200), "white"), 20, 8)
+        self.assertEqual((len(got), {len(r) for r in got}), (8, {20}))
+
     def test_radar_shows_paths(self):
         now = int(time.time())
         d = samples.traffic()

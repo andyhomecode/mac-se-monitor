@@ -2,10 +2,12 @@
 
 Set SONOS_IP to the address of any speaker; the search for one can't get out of a Docker network.
 Only the speaker that leads a group knows what's playing, so this asks who leads each room."""
+import hashlib
 import html
 import os
 import re
 import socket
+import urllib.parse
 
 import net
 from feeds import Feed
@@ -69,6 +71,27 @@ def track(position):
     return artist, clean(title)
 
 
+def cover(store, ip, position):
+    """The album's cover, by way of the speaker, or None."""
+    address = html.unescape(tag(tag(position, "TrackMetaData"), "upnp:albumArtURI"))
+    if not address:
+        return None
+    name = f"pictures/sonos/{hashlib.sha1(address.encode()).hexdigest()[:12]}"
+    for end in (".jpg", ".png"):
+        if store.has_picture(name + end):
+            return name + end
+    try:
+        address = urllib.parse.urljoin(f"http://{ip}:1400/", address)
+        if not address.startswith(("http://", "https://")):
+            return None
+        body = net.get(address, 8)
+    except (OSError, ValueError) as e:
+        print("sonos: no cover,", net.clean(e), flush=True)
+        return None
+    end = ".jpg" if body[:2] == b"\xff\xd8" else ".png" if body.startswith(b"\x89PNG") else None
+    return end and store.picture(name + end, body)
+
+
 class Sonos(Feed):
     name, title, source = "sonos", "On the stereo", "the Sonos at home"
     every, keep, gap = 20, 120, 5
@@ -94,7 +117,8 @@ class Sonos(Feed):
             if artist or title:
                 seconds = lambda s: sum(int(n) * m for n, m in zip(s.split(":"), (3600, 60, 1))) if re.fullmatch(r"\d+:\d\d:\d\d", s) else None
                 return dict(playing=dict(room=room, artist=artist, title=title, album=html.unescape(tag(tag(position, "TrackMetaData"), "upnp:album")),
-                                         at_s=seconds(tag(position, "RelTime")), of_s=seconds(tag(position, "TrackDuration"))))
+                                         at_s=seconds(tag(position, "RelTime")), of_s=seconds(tag(position, "TrackDuration")),
+                                         cover=cover(store, ip, position)))
         return dict(playing=None)
 
     def empty(self, data):

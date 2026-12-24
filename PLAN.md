@@ -137,7 +137,7 @@ is in that project's `PLAN.md`, so change both together.
 | Moon | F13 | Moon |
 | Radar | F14 | Weather radar |
 | Airport | F15 | Plane on approach |
-| Clip Art | F16 | Latest message |
+| Notice Board | F16 | Latest message |
 | Toasters | F17 | Flying toasters |
 | Next | F18 | Next scene |
 | Sleep (power) | F19, on a short press | Turn the Mac on or off, at the smart outlet |
@@ -177,7 +177,7 @@ Right always leave the scene, so there's no way to get stuck. In ATC:
 - **Lock** stops the rotation, not the scene: it keeps moving and gets new data. Left, Right and the scene keys still work, and lock on
   the new scene. It runs out after an hour, against burn-in. A padlock shows in the menu bar, when there is one.
 - **Pause is only on the web page.** It freezes the picture with no time limit. There's no key for it, so it can't burn in the tube.
-- **Simpler scenes:** the knob does the one obvious thing, such as older messages in Clip Art. If there's nothing deeper,
+- **Simpler scenes:** the knob does the one obvious thing, such as older messages in Notice Board. If there's nothing deeper,
   pressing does nothing.
 
 ### How fast
