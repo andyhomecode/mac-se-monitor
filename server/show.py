@@ -32,6 +32,7 @@ SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane
 SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "moof": 18, "plane": 11, "train": 20,
            "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "atc": 56, "stocks": 18}
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
+LOCK = 3600                                                 # seconds a lock lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 
@@ -45,7 +46,7 @@ class Show:
         self.k, self.scene = self._find(-1, 1) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
-        self.locked, self.note = False, None                # note: (words, when it goes away)
+        self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away)
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
         self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
 
@@ -140,8 +141,10 @@ class Show:
         self._ask(self._only, self.names.index(name))
 
     def lock(self):
-        """Stay on one scene, or stop staying. It keeps moving and gets new data. Changing scene by hand locks on the new one."""
-        self.locked = not self.locked
+        """Stay on one scene, or stop staying. It keeps moving and gets new data. Changing scene by hand locks on the new one.
+
+        It runs out after an hour, to spare the tube."""
+        self.locked = None if self.locked else time.time() + LOCK
         self.note = "Locked" if self.locked else "Unlocked", time.time() + NOTE
         if self.job and not self.steps:                     # it was getting ready to move on, or to stay
             self.job.cancel()
@@ -177,6 +180,8 @@ class Show:
             return self.shown, 1
 
     def _tick(self):
+        if self.locked and time.time() > self.locked:
+            self.lock()
         left = SECONDS[self.scene.name] - (time.time() - self.start)
         if not self.change and not self.paused and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
             self._ask(*(self._stay, self.k) if self.locked else (self._find, self.k, 1))
@@ -202,6 +207,8 @@ class Show:
             if not self.paused:
                 self.i += 1
         self.shown = f
+        if self.locked:
+            f = macui.menu_lock(f)
         if self.note:
             words, until = self.note
             if time.time() < until:

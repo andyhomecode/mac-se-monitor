@@ -174,6 +174,24 @@ class Choices(WithFolder):
             s.lock()
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
+    def test_lock_runs_out(self):
+        with mock.patch.object(show, "LOCK", .5), mock.patch.dict(show.SECONDS, moof=.05, toasters=.05):
+            s = show.Show(["moof", "toasters"], sample=True)
+            s.lock()
+            self.assertTrue(wait(s, lambda: not s.locked))
+            self.assertEqual((s.scene.name, s.note[0]), ("moof", "Unlocked"))
+            self.assertTrue(wait(s, lambda: s.scene.name == "toasters"))
+
+    def test_padlock_only_in_a_menu_bar(self):
+        import macui
+        desk, black = macui.desktop(), np.zeros((H, W), bool)
+        locked = macui.menu_lock(desk)
+        y, x = np.nonzero(desk != locked)
+        self.assertGreater(len(y), 40)
+        self.assertLess(y.max(), macui.MENU_H - 1)
+        self.assertIs(macui.menu_lock(black), black)
+        self.assertTrue(macui.menu_lock(~black).all())      # all white isn't a menu bar
+
     def test_excuses(self):
         s = show.Show(["moof", "plane", "stocks"], skip=True)
         self.assertEqual(s._excuse("stocks"), "Sorry, no word from the data service yet.")

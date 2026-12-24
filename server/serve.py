@@ -57,6 +57,7 @@ async function look() {
     }
     for (const [what, on] of [["pause", s.paused], ["lock", s.locked]])
       document.querySelector(`[data-do=${what}]`).setAttribute("aria-pressed", on)
+    document.querySelector("[data-do=lock]").textContent = s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min left` : "Lock"
     if (Date.now() > hold) pick.value = s.scene
   } catch {}                                                // the server's restarting, say
 }
@@ -150,7 +151,8 @@ def handler(screen):
                 ok = time.time() - screen.beat < 60
                 self.reply(200 if ok else 503, dict(ok=ok))
             elif self.path == "/status.json":
-                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=show.locked,
+                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=bool(show.locked),
+                                     lock_left=round(max(show.locked - time.time(), 0)) if show.locked else None,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 screen.look()

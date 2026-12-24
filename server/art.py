@@ -129,6 +129,9 @@ def stocks_logo(t):
 MOON = _from_text(["".join("X" if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 196 and (x - 21) ** 2 + (y - 11) ** 2 >= 130
                            else "." if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 225 else " " for x in range(32))
                    for y in range(32)])
+# Ours: there's no padlock on the 1984 disk, in the Finder or in Cairo.
+PADLOCK = _from_text(["   XXXXX   ", "  X.....X  ", "  X.XXX.X  ", "  X.X X.X  ", "  X.X X.X  ", "XXXXXXXXXXX", "X.........X",
+                      "X...XXX...X", "X...XXX...X", "X....X....X", "X....X....X", "X.........X", "XXXXXXXXXXX"])
 TINY_MAC = _from_text([" XXXXXXXXX ", "X.........X", "X.XXXXXXX.X", "X.X.....X.X", "X.X.X.X.X.X", "X.X.....X.X",
                        "X.X.XXX.X.X", "X.X.....X.X", "X.XXXXXXX.X", "X.........X", "X.....XXX.X", "X.........X",
                        "XXXXXXXXXXX", " X.......X ", " XXXXXXXXX "])

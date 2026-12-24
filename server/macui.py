@@ -130,6 +130,17 @@ def alert(d, w, h, x=0, y=0):
     d.rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 1, 0, 2)
 
 
+def menu_lock(f):
+    """A copy of a frame with a padlock at the right of the menu bar. The frame itself if the menu bar isn't showing."""
+    ink, mask = art.TINY_MAC
+    h, w = ink.shape
+    if not f[1:MENU_H - 1, 470:500].all() or (f[2:2 + h, 17:17 + w] != ink)[mask].any():
+        return f
+    f = f.copy()
+    art.stamp(f, art.PADLOCK, 480, 3)
+    return f
+
+
 def note(f, words):
     """A copy of a frame with a word or two in a small box in the middle."""
     im = Image.fromarray(f)

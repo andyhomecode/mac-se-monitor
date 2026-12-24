@@ -166,7 +166,7 @@ Right always leave the scene, so there's no way to get stuck. In ATC:
 - **Fast turns:** there are 20 clicks per turn, each a separate key press. Skip to the latest position instead of playing
   a move for each. Move the highlight at once, but wait for 300 ms of rest before fetching anything.
 - **Lock** stops the rotation, not the scene: it keeps moving and gets new data. Left, Right and the scene keys still work, and lock on
-  the new scene. Against burn-in, the director should end a lock after a while, or overnight.
+  the new scene. It runs out after an hour, against burn-in. A padlock shows in the menu bar, when there is one.
 - **Simpler scenes:** the knob does the one obvious thing, such as older messages in Clip Art. If there's nothing deeper,
   pressing does nothing.
 
