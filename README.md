@@ -2,7 +2,7 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 47 scenes. A server draws the pictures, an
+well in New Paltz is. There are 53 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
@@ -97,6 +97,12 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document and the bomb are from
   posters of her icons. Kermit's frog is from [Mac Kermit](https://www.kermitproject.org/mac.html), Columbia University, off a
   screenshot. The rest were drawn for this project in their spirit.
+- Subway: the MTA's [live feeds and timetable](https://www.mta.info/developers). The map is drawn by `bs-mac-display-service/getsubway.py`, after
+  Massimo Vignelli's of 1972, and isn't the MTA's
+- The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
+- The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
+- Museum: [The Met's Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) pictures, CC0. Two are in `bs-mac-display-service/data/sample/`
+- Restaurant inspections: NYC Health, on [NYC Open Data](https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j)
 - Engraved hands, public domain, from Wikimedia Commons:
   [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;
   [pointing hand](https://commons.wikimedia.org/wiki/File:Right_Index_1_from_Cincinnati_Type_Foundry_1882.png), Cincinnati Type Foundry, 1882

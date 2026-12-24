@@ -201,7 +201,7 @@ def loading(home, words, picture, start):
 
 def _folder(name, shut):
     """A folder's window, opening or shutting."""
-    small, big, bare = macui.icon_box(name), macui.FOLDER_BOX, macui.desktop()
+    small, big, bare = macui.icon_box(name), macui.folder_box(name), macui.desktop()
     if shut:
         yield from zoom(bare, big, small, 7)
         return

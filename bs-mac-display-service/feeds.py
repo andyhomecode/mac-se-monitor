@@ -77,7 +77,8 @@ def maybe(feed, sample=False, when=None):
 
 
 def picture(name):
-    return Image.open(io.BytesIO(_get(name)))
+    """One the data service saved, or one of the few that come with the made-up data."""
+    return Image.open(os.path.join(DATA, name)) if name.startswith("sample/") else Image.open(io.BytesIO(_get(name)))
 
 
 def status():

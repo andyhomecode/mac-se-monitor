@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 47, one for every source worth having and four that teach Japanese.
+The scenes are ahead of the hardware: there are 53.
 
 ## Where things stand
 
@@ -19,7 +19,7 @@ running on the thinkcentre.
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 50-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 47 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 53 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -88,9 +88,9 @@ folders on the desktop:
 |---|---|
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg |
 | Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
-| Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen |
-| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock |
-| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts |
+| Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen, the sea |
+| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock, the living subway, the harbor, restaurant inspections |
+| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, the museum |
 | Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
 | Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
 
@@ -244,6 +244,17 @@ Each step uses only things already proven by the one before.
 - Smart outlet, night schedule, maybe an occupancy sensor
 - Moving images around against burn-in
 - More scenes and data sources (see Server structure), and a live test of the plane feed
+
+### Ships in the harbor
+
+The harbor only has ferries. Cargo ships, tugs and liners say where they are by radio (AIS), and the free service that passed that on,
+aisstream.io, stopped giving out keys and closes on December 31, 2026. We could listen ourselves: a USB radio stick (RTL-SDR, about $30), a small
+VHF antenna at a window, and the AIS-catcher program on the thinkcentre. The East River is close enough. The `harbor` feed would get
+`kind: "ship"` with a name, what it is, and where it's bound. AISHub gives access to everyone else's in return for sharing.
+
+### Make the older scenes readable from 8 feet
+
+The rule came on 2026-12-24, after most of them. Go through them, largest offenders first: 311, Departures, Deep Space, Weather, the calendar's details.
 
 ### The speaker
 

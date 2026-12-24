@@ -91,3 +91,35 @@ def ago(t, now):
             n = int(s // size)
             return f"{n} {name}{'s' * (n != 1)} ago"
     return "just now"
+
+
+def large(d, x, y, text, width, sizes=(72, 48, 36, 24, 18), ink=1, align=0, name="New York", style=""):
+    """One line, as large as fits: this is seen from across a room. Returns how tall its line is."""
+    f = next((font(s, name, style) for s in sizes if font(s, name, style).getlength(plain(str(text))) <= width), font(sizes[-1], name, style))
+    text = plain(str(text))
+    if f.getlength(text) > width:
+        while text and f.getlength(text + "\u2026") > width:
+            text = text[:-1].rstrip()
+        text += "\u2026"
+    words(d, x, y, text, f, ink, align)
+    return f.line
+
+
+def paragraph(d, x, y, text, width, height, sizes=(36, 24, 18, 14), ink=1, align=0, name="New York"):
+    """Several lines, as large as they fit in a box. Returns where they end."""
+    for s in sizes:
+        f = font(s, name)
+        rows = wrap(d, plain(text), f, width, 99)
+        if len(rows) * f.line <= height and all(f.getlength(r) <= width for r in rows):
+            break
+    return lines(d, x, y, width, text, f, ink, max(height // f.line, 1), align=align)
+
+
+def halo(f, g, wide=3):
+    """Put white words, g, on a picture, with black around them so they can be read over anything."""
+    fat = g.copy()
+    for _ in range(wide):
+        p = np.pad(fat, 1)
+        fat = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    f[fat] = False
+    f[g] = True

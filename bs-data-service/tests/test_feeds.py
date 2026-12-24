@@ -2,6 +2,7 @@
 import datetime as dt
 import json
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -11,15 +12,107 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import flights
+import gtfs
 import net
-from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, history, message, moon, plane, quotes, radar, radar_japan,
-                   reading, sonos, space, sports, squawks, sun, traffic, transit, water, weather, wisdom, zodiac)
+import places
+from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan,
+                   reading, sea, sonos, space, sports, squawks, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
 UTC = dt.timezone.utc
 KNOWN_SKY = {
     "2026-12-24": dict(sun=272.68, moon=98.95, mercury=268.01, venus=226.22, mars=158.72, jupiter=146.81, saturn=8.1, neptune=1.65, pluto=304.14),
     "1975-03-02": dict(sun=341.28, moon=222.53, mercury=314.36, venus=8.73, mars=299.45, jupiter=356.1, saturn=102.07, neptune=251.76, pluto=188.6)}
+
+
+def pack(fields):
+    """The other way around from gtfs.fields, for making up answers: {number: a value or a list of them}."""
+    def number(n):
+        out = b""
+        while n > 127:
+            out += bytes([n & 127 | 128])
+            n >>= 7
+        return out + bytes([n])
+    out = b""
+    for k, many in fields.items():
+        for v in many if isinstance(many, list) else [many]:
+            v = pack(v) if isinstance(v, dict) else v.encode() if isinstance(v, str) else v
+            out += number(k << 3) + number(v) if isinstance(v, int) else number(k << 3 | 5) + struct.pack("<f", v) if isinstance(v, float) else number(k << 3 | 2) + number(len(v)) + v
+    return out
+
+
+class Transit(unittest.TestCase):
+    def test_subway_trains(self):
+        now = 1798140000
+        trip = {1: "089450_G..S14R", 5: "G"}
+        body = pack({2: [{1: "1", 3: {1: trip, 2: [{2: {2: now + 60}, 4: "F27S"}, {2: {2: now + 160}, 4: "G30S"}]}},
+                         {1: "2", 4: {1: trip, 5: now - 40, 7: "F26S"}},
+                         {1: "3", 3: {1: {1: "later", 5: "G"}, 2: [{2: {2: now + 5000}, 4: "F27S"}]}}, {1: "4", 4: {1: {1: "later", 5: "G"}, 5: now, 7: "F26S"}}]})
+        self.assertEqual(subway_map.trains(body, now), [dict(id="089450_G..S14R", line="G", way="S", to="G30", last="F26", left=now - 40, stops=[["F27", now + 60], ["G30", now + 160]])])
+        self.assertRaises(ValueError, gtfs.fields, body[:-3])
+
+    def test_staten_island_ferry_by_the_timetable(self):
+        noon = dt.datetime(2026, 12, 24, 12, 10, tzinfo=places.ZONE).timestamp()
+        stops = [dict(stop_id="a", stop_name="St. George Ferry Terminal"), dict(stop_id="b", stop_name="Whitehall Ferry Terminal")]
+        days = dict.fromkeys(harbor.DAYS[:5], "1") | dict.fromkeys(harbor.DAYS[5:], "0")
+        table = ([], stops, [dict(days, service_id="week", start_date="20260101", end_date="20271231")], [dict(service_id="week", date="20261225", exception_type="2")],
+                 [dict(trip_id="t", service_id="week", shape_id="s")],
+                 [dict(trip_id="t", stop_sequence="1", stop_id="a", departure_time="12:00:00", arrival_time="12:00:00"), dict(trip_id="t", stop_sequence="2", stop_id="b", departure_time="12:25:00", arrival_time="12:25:00")],
+                 [dict(shape_id="s", shape_pt_sequence="1", shape_pt_lat="40.64", shape_pt_lon="-74.07"), dict(shape_id="s", shape_pt_sequence="2", shape_pt_lat="40.70", shape_pt_lon="-74.01")])
+        boat, = harbor.staten(table, noon)
+        self.assertEqual((boat["to"], boat["live"]), ("Whitehall", False))
+        self.assertAlmostEqual(boat["lat"], 40.664, places=2)
+        self.assertTrue(8 < boat["speed_kt"] < 14 and 30 < boat["heading_deg"] < 50)
+        self.assertEqual(harbor.staten(table, noon + 86400), [])                   # not on Christmas
+
+
+class Sea(unittest.TestCase):
+    def test_the_latest_of_each(self):
+        found = sea.readings("""#YY  MM DD hh mm WDIR WSPD GST  WVHT   DPD   APD MWD   PRES  ATMP  WTMP  DEWP  VIS PTDY  TIDE
+#yr  mo dy hr mn degT m/s  m/s     m   sec   sec degT   hPa  degC  degC  degC  nmi  hPa    ft
+2026 12 24 19 40  MM   MM   MM    MM    MM    MM  MM     MM    MM  11.2    MM   MM   MM    MM
+2026 12 24 19 10 160 11.0 16.0   5.7    12   8.2 159     MM    MM  11.0    MM   MM   MM    MM
+2026 12 24 10 10 160 11.0 16.0   1.7     9   8.2 159     MM    MM  11.0    MM   MM   MM    MM
+2026 12 24 09""")
+        self.assertEqual((found["wave_m"], found["period_s"], found["water_c"], found["wind_mps"]), (5.7, 12, 11.2, 11))
+        self.assertEqual(found["time"], dt.datetime(2026, 12, 24, 19, 10, tzinfo=UTC).timestamp())
+
+
+class Inspected(unittest.TestCase):
+    def test_a_visit_put_back_together(self):
+        row = lambda **k: dict(dict(camis="1", dba="JOE'S  PIZZA & BAR", boro="Manhattan", building="7", street="CARMINE STREET", inspection_date="2026-12-15T00:00:00.000", score="31",
+                                    action="Violations were cited in the following area(s).", inspection_type="Cycle Inspection / Initial Inspection", latitude="40.73", longitude="-74.0"), **k)
+        found = inspections.cases([row(violation_code="10F", critical_flag="Not Critical"), row(violation_code="04L", critical_flag="Critical"),
+                                   row(inspection_date="2026-11-01T00:00:00.000", score="5", grade="A"), row(camis="2", dba="SHUT", score="12", action="Establishment Closed by DOHMH."),
+                                   row(camis="3", dba="AGAIN", score="9", grade="A", action="Establishment re-opened by DOHMH."), row(camis="4", dba="CLEAN", score="0", grade="A"),
+                                   row(camis="5", dba="NOT YET", inspection_date="1900-01-01T00:00:00.000", score=None)])
+        self.assertEqual([c["name"] for c in found], ["Shut", "Joe's Pizza & Bar", "Again", "Clean"])
+        joe = found[1]
+        self.assertEqual((joe["score"], joe["grade"], [v["code"] for v in joe["violations"]]), (31, None, ["04L", "10F"]))       # the city hasn't graded it, so neither do we
+        self.assertEqual([c["closed"] for c in found], [True, False, False, False])
+
+
+class Museum(unittest.TestCase):
+    def test_only_whats_free_to_show(self):
+        o = dict(isPublicDomain=True, primaryImageSmall="https://x/y 1.jpg", classification="Prints", title=" The Wave ", objectID=1)
+        self.assertEqual(museum.label(o)["title"], "The Wave")
+        self.assertIsNone(museum.label(dict(o, isPublicDomain=False)))
+        self.assertIsNone(museum.label(dict(o, classification="Coins")))
+
+
+class OldPaper(unittest.TestCase):
+    def test_a_hundred_years_before(self):
+        self.assertEqual(old_paper.then(dt.date(2026, 12, 24)), dt.date(1926, 12, 24))
+        self.assertEqual(old_paper.then(dt.date(2028, 2, 29)), dt.date(1928, 2, 29))
+        self.assertEqual(old_paper.then(dt.date(2000, 2, 29)), dt.date(1900, 2, 28))
+
+    def test_headlines_by_their_size(self):
+        line = lambda x, y, h, words: f'<TextLine HPOS="{x}" VPOS="{y}" WIDTH="2200" HEIGHT="{h}">' + "".join(f'<String HEIGHT="{h}" CONTENT="{w}"/>' for w in words.split()) + "</TextLine>"
+        found = old_paper.headlines('<alto xmlns="http://x"><Page WIDTH="20000" HEIGHT="27000">' + line(600, 3000, 450, "HONDURAN VESSEL") + line(620, 3580, 450, "SEIZED IN BAY")
+                                    + line(3000, 3010, 300, "Rainy Christmas Is Forecast") + line(3000, 6000, 90, "The text of the story itself") + line(3000, 9000, 460, "~|_ ]]&lt;&lt; x") + "</Page></alto>")
+        self.assertEqual([h["text"] for h in found], ["HONDURAN VESSEL SEIZED IN BAY", "Rainy Christmas Is Forecast"])
+        self.assertEqual((found[0]["x"], found[0]["y"]), (.03, .1111))
+        self.assertAlmostEqual(found[0]["h"], 1030 / 27000, places=3)
 
 
 class Moon(unittest.TestCase):

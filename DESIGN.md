@@ -126,6 +126,10 @@ Long, unshielded wires ruined the HDMI signals, so:
 
 ### Look
 
+- **It's seen from about 8 feet away,** on a 9-inch screen. At that distance letters 10 dots tall are the smallest anyone can read. So what
+  matters is 24 point or larger, one idea to a screen, with thick lines and big pictures. `paint.large()` and `paint.paragraph()` pick the
+  largest type that fits. Smaller than 18 is only for what nobody needs to read. Scenes from before December 24, 2026, weren't all made to this rule.
+
 - `bs-mac-display-service/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
   scroll bars, alert box, buttons, check boxes, rounded screen corners. Use them so the
   scenes match.
@@ -157,6 +161,14 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the web page's menu, plays one when there's none on. It never comes round by itself.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
+- **The subway is Vignelli's map of 1972:** every line at 0, 45 or 90 degrees, and side by side where they share a street. `getsubway.py` works
+  that out from the real places. All the trains crawl along it, a little ahead of the clock, from the MTA's times for their next few
+  stations. Then we ride a couple of them.
+- **The sea is as high as the buoy says,** made of plain waves on top of each other, and seen from a small boat through a long lens. Only the duck isn't to scale.
+- **The harbor is through a periscope** in the Upper Bay, with the real ferries at their real bearings. They're drawn a little large, so they can be made out.
+- **A hundred years ago comes spinning in** like a newspaper in a movie. The Library of Congress knows where each word is on the page, so
+  the largest headlines can be cut out. Ones with words that were ordinary then, and are slurs now, are left in the archive.
+- **The inspector is a detective,** but only the voice is made up. Names, dates, points and grades are the city's, and when the city hasn't given a grade it says so.
 - **The Genki folder teaches beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, and two of
   Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.

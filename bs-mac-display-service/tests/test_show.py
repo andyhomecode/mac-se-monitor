@@ -261,6 +261,48 @@ class Scenes(WithFolder):
         self.put("sp500", d)
         self.assertEqual(show.SCENES["stocks"]().stops(), 3)
 
+    def test_the_subway_map_is_vignellis(self):
+        import scenes.subway as subway
+        city = subway._city()
+        for name in ("Coney Island-Stillwell Av", "Van Cortlandt Park-242 St", "Times Sq-42 St", "East Broadway"):
+            self.assertIn(name, [s[1] for s in city["stations"].values()])
+        d = np.array([city["places"][j] - city["places"][i] for i, j in city["links"]])
+        off = np.degrees(np.abs((np.arctan2(d[:, 1], d[:, 0]) + np.pi / 8) % (np.pi / 4) - np.pi / 8))
+        self.assertGreater((off < 5).mean(), .9)            # nearly all of it at 0, 45 or 90 degrees
+        s = show.SCENES["subway"](sample=True)
+        train = s.rides[0]
+        (a, _), (b, _) = s._spot(train, train.legs[0][0]), s._spot(train, train.legs[-1][1])
+        self.assertGreater(np.hypot(*(a - b)), .3)
+        self.assertEqual(train.where(train.legs[0][1] + 1, city)[0], train.legs[0][2][-1])                    # it's in the station when the MTA said
+
+    def test_the_sea_is_as_high_as_the_buoy_says(self):
+        from scenes.sea import Water
+        for high, period in ((.5, 5), (5, 12)):
+            r = np.random.default_rng(1)
+            up = Water(high, period).at(r.uniform(0, 9e4, 4000), r.uniform(0, 9e4, 4000), 3.)[0]
+            self.assertAlmostEqual(4 * up.std() / high, 1, delta=.08)
+
+    def test_old_headlines_we_wont_put_up(self):
+        from scenes.oldpaper import NOT_THESE
+        self.assertTrue(NOT_THESE.search("REBECCA, COON SENT FOR PRESIDENT'S MEAL"))
+        for fine in ("TYCOON DIES", "GRAPE HARVEST BEGINS", "JAPAN MOURNS EMPEROR", "RACCOON LOOSE IN WHITE HOUSE"):
+            self.assertIsNone(NOT_THESE.search(fine), fine)
+
+    def test_the_inspector_never_makes_up_a_grade(self):
+        d = samples.ALL["inspections"]()
+        s = show.SCENES["inspections"](sample=True)
+        self.assertTrue(any(c["grade"] is None and not c["closed"] for c in d["cases"]))
+        with mock.patch("scenes.inspections.words") as said, mock.patch("scenes.inspections.large"):
+            s._verdict(d["cases"][0], 2)
+            self.assertIn("Grade pending", [str(c.args[3]) for c in said.call_args_list])
+
+    def test_folders_with_more_in_them_are_taller(self):
+        for folder in macui.FOLDERS:
+            x, y, w, h = macui.folder_box(folder)
+            self.assertLess(y + h, H)
+            for name, *_ in macui.FOLDERS[folder]:
+                self.assertLess(macui.icon_box(name)[1] + 47, y + h, name)
+
     def test_japanese_lessons(self):
         for text, said in (("こんにち=は。", "konnichiwa."), ("わたし-は がくせい です。", "watashi wa gakusei desu."), ("これ-を ください。", "kore o kudasai."),
                            ("いってらっしゃい", "itterasshai"), ("まっちゃ", "matcha"), ("きんようび", "kin'youbi"), ("コーヒー", "koohii"), ("おちゃ じゅう きょう", "ocha juu kyou")):

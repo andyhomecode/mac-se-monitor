@@ -31,24 +31,30 @@ from scenes.dsn import DSN
 from scenes.gazette import Gazette
 from scenes.genki import Hiragana, Numbers, Phrases, Vocabulary
 from scenes.horoscope import Horoscope
+from scenes.harbor import Harbor
 from scenes.hurricanes import Hurricanes
 from scenes.iceberg import Iceberg
+from scenes.inspections import Inspections
 from scenes.iss import ISS
 from scenes.japan import Japan
 from scenes.launch import Launch
 from scenes.magic8 import Magic8
 from scenes.moon import Moon
+from scenes.museum import Museum
 from scenes.news import News
 from scenes.notice import Notice
+from scenes.oldpaper import OldPaper
 from scenes.philosophy import Philosophy
 from scenes.plane import Plane
 from scenes.power import Power
 from scenes.quakes import Quakes
 from scenes.radar import Radar
 from scenes.ransom import Ransom
+from scenes.sea import Sea
 from scenes.sports import Pretend, Sports
 from scenes.stereo import Stereo
 from scenes.stocks import Bitcoin, Stocks, Yen
+from scenes.subway import Subway
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
 from scenes.volcanoes import Volcanoes
@@ -62,12 +68,12 @@ from scenes.word import Word
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
 SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
-          "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
-          "departures": Departures, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
+          "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
+          "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
-          "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
+          "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
+          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}

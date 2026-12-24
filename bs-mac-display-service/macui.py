@@ -19,11 +19,13 @@ FOLDERS = {
     "Space": [("iss", icons.STATION, "Station"), ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"),
               ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("well", icons.WELL, "New Paltz"),
-              ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen")],
+              ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea")],
     "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
-                 ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt")],
+                 ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt"),
+                 ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.DETECTIVE, "Inspector")],
     "Reading": [("news", art.as_icon(art.kermit()), "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
-                ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy")],
+                ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"),
+                ("oldpaper", icons.PRESS, "Old News"), ("museum", icons.FRAME, "Museum")],
     "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
              ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
@@ -32,7 +34,7 @@ COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name
 COLUMNS[1].append(("Genki", art.original("folder"), "Genki"))                    # the third is full
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
-FOLDER_BOX = 5, 44, 240, 156                               # a folder's window
+FOLDER_BOX = 5, 44, 240, 156                               # a folder's window, with two rows in it
 MENU_H, TITLE_H, INFO_H, SCROLL_H = 20, 19, 18, 16
 
 
@@ -184,9 +186,15 @@ def desktop(menus=("File", "Edit", "View", "Special"), open=None, picked=None, f
             icon(f, (ink ^ (name == picked), mask), label, icon_box(name)[0] + 16, icon_box(name)[1], name == picked)
     show(i for column in COLUMNS for i in column)
     if folder:
-        f[window(f, *FOLDER_BOX, folder, (f"{len(FOLDERS[folder])} items", "7,204K available"))] = True
+        f[window(f, *folder_box(folder), folder, (f"{len(FOLDERS[folder])} items", "7,204K available"))] = True
         show(FOLDERS[folder])
     return round_corners(f)
+
+
+def folder_box(folder):
+    """Where a folder's window goes. Three icons to a row."""
+    x, y, w, h = FOLDER_BOX
+    return x, y, w, h + max((len(FOLDERS[folder]) - 1) // 3 - 1, 0) * 56
 
 
 def icon_box(name):
