@@ -148,6 +148,13 @@ Long, unshielded wires ruined the HDMI signals, so:
   only airliners using that airport, going by the route on file for the flight number; no route on file means it's shown.
   The lines are paths really flown, solid for the last five minutes and dotted before. Up close, faint dots show where
   everyone else has been, which draws the approaches. It ends with the last hour and a half in 14 seconds, with a clock.
+- **Balloon Help points things out** (`macui.explain`): the arrow goes over, and a System 7 speech balloon says what it is. It's
+  1991, not 1984, but too good to leave out. So far: a couple of planes at each airport, the iceberg's last sighting,
+  New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.
+- **Alerts are alert boxes,** with the talking Mac twice its size. The menu bar blinks first, as it did with the sound off, and the arrow clicks OK.
+- **Power is SimCity:** twenty blocks, shared out by where the electricity comes from.
+- **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
+- Seals and the USGS badge hold still. Only NASA's worm draws in.
 - **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.
 - The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.

@@ -104,6 +104,9 @@ In this order:
 - [x] **S1. Split up the feeds,** and run them as the data service (2026-12-24). The preview reads only what it shares.
       Checked against the old code on the same recorded replies: every scene came out pixel for pixel the same.
       *Done when:* the preview runs with the network unplugged, on the last good data.
+- [ ] **S5. Google Calendar.** The wall calendar shows only holidays now. Later it should show our own events, from Google Calendar:
+      a new feed in the data service, with the login in `settings.env`. The web page and JSON are open to anyone on the home
+      network, so decide first how much of an event to share.
 - [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes. Started: scenes name the
       feeds they use and need, and `bs-mac-display-service/show.py` goes round in order, skipping any with nothing to say, for the preview and the
       display alike. New scenes say their own length, and alerts interrupt. Still to come: icon in the scene, weights, night hours.

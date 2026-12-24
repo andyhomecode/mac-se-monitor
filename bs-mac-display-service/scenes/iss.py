@@ -5,6 +5,7 @@ import numpy as np
 
 import feeds
 import logos
+import macui
 from paint import black, pattern, pen, words
 from places import HOME, miles
 from screen import H, W, font
@@ -105,4 +106,7 @@ class ISS:
             for k, (label, value, more) in enumerate(cells):
                 cx = 14 + k * 125
                 words(d, cx, 271, label, font(12)); words(d, cx, 289, value, big); words(d, cx, 317, more, small, not up or k != 2 or i // 4 % 2)
+        if 8 * FPS < i < 17 * FPS:
+            macui.explain(f, self.map.at(HOME[1], HOME[0]), "You are here", "It's up there now. Go outside and wave!" if up
+                          else f"The station is {away:,.0f} miles away. Within {SEEN:,}, it's in your sky.", i - 8 * FPS, (420, 230))
         return f

@@ -9,7 +9,7 @@ it has really flown: solid for the last few minutes, dotted before that. Small c
 
 Now and then the arrow drags a box around an airport and the scope zooms in on it. There it
 shows only airliners going in or out, with where from or where to. One whose route isn't on
-file is shown too, without a city. The faint dots are the paths of the planes that came before.
+file is shown too, without a city. The arrow points at a couple, and Balloon Help says who they are. The faint dots are the paths of the planes that came before.
 
 At the end, everything that's flown over in the last hour and a half goes by in a few seconds.
 
@@ -43,13 +43,26 @@ EMERGENCY = {"7500": "HIJ", "7600": "RDO", "7700": "EMRG"}  # what a real scope 
 FPS = 15
 # One leg of the tour, in frames: the region, the arrow, dragging the box, zooming in, the airport, zooming out.
 ZOOM = 7 + transitions.TRAIL
-LOOK, REACH, DRAG, STAY = 5 * FPS, 12, 14, 10 * FPS
+LOOK, REACH, DRAG, STAY = 5 * FPS, 12, 14, 13 * FPS
+HELP, EACH = round(2.2 * FPS), round(5.2 * FPS)            # when the first balloon comes up close, and how long each one gets
 LEG = LOOK + REACH + DRAG + ZOOM + STAY + ZOOM
 POP_AT, POP = FPS, 6                                        # when the delays pop up, and how long that takes
 LAST = FPS                                                  # one more look at the region
 LAPSE, HOLD = 14 * FPS, 3 * FPS                             # then the last hour and a half again, and how long the result stays
 _y, _x = np.mgrid[0:H, 0:W]
 DOTS, FAINT = (_x + 2 * _y) % 5 < 2, (_x + 2 * _y) % 5 == 0
+
+
+# What to call an airplane, by the start of its type code
+MAKES = (("B73", "Boeing 737"), ("B3", "Boeing 737"), ("B74", "Boeing 747"), ("B75", "Boeing 757"), ("B76", "Boeing 767"), ("B77", "Boeing 777"), ("B78", "Boeing 787"),
+         ("BCS", "Airbus A220"), ("A19", "Airbus A319"), ("A20", "Airbus A320"), ("A21", "Airbus A321"), ("A31", "Airbus A31"), ("A32", "Airbus A32"), ("A33", "Airbus A330"),
+         ("A35", "Airbus A350"), ("A38", "Airbus A380"), ("E17", "Embraer 170"), ("E75", "Embraer 175"), ("E19", "Embraer 190"), ("CRJ", "Canadair jet"))
+
+
+def make(code):
+    """"B738" is a Boeing 737. Empty if we don't know."""
+    name = next((n for start, n in MAKES if code.startswith(start)), "")
+    return name + code[3] if name in ("Airbus A31", "Airbus A32") else name
 
 
 class View:
@@ -106,6 +119,7 @@ class ATC:
             v.planes = [p for p in flights[code] if self._route(p, code)]
             self._map(v, f"{name}: {len(v.planes)} airliner{'s' * (len(v.planes) != 1)}, {self.source}")
             self._tags(v)
+            self._helps(v, name)
             r = View(LON, LAT, MILE, RING, 0 if k == 0 else self.close[k - 1].end - ZOOM / FPS, v.start + ZOOM / FPS)
             r.pop, r.pop_at = everywhere, POP_AT if k == 0 else -POP            # only pops up the first time
             r.planes = [p for p in map(lambda p: self._plane(p, r), sky["planes"]) if p]
@@ -126,6 +140,43 @@ class ATC:
         self.lapse.pop, self.lapse.planes = None, []
         n = len(self.tracks)
         self._map(self.lapse, f"{n} planes since {dt.datetime.fromtimestamp(self.since):%-I:%M %p}, {self.source}", paths=False)
+
+    def _helps(self, v, airport):
+        """Which planes get a balloon up close, and what it says. One coming and one going, if there are."""
+        v.helps, v.help_at = [], round(v.start * FPS) + ZOOM + HELP
+        middle = v.start + (ZOOM + HELP + EACH) / FPS
+
+        def clear(p):
+            x, y = p["x"] + p["dx"] * middle, p["y"] + p["dy"] * middle
+            return 24 < x < W - 24 and 30 < y < H - 30 and not (v.pop is not None and y < v.pop.shape[0] + 20 and x > W - v.pop.shape[1] - 20)
+        known = sorted((p for p in v.planes if p["city"] and clear(p)), key=lambda p: p["far"])
+        first = known[:1]
+        other = [p for p in known if first and p["place"][:2] != first[0]["place"][:2]] or known[1:]
+        for p in first + other[:1]:
+            trip = f"from {airport} to {p['city']}" if p["place"].startswith("to") else f"from {p['city']} to {airport}"
+            what = make(p["type"])
+            what = f" {'An' if what[0] in 'AE' else 'A'} {what} at" if what else " It's at"
+            v.helps.append((p, p["name"], (f"{p['airline']}, {trip}." if p["airline"] else f"F{trip[1:]}.") + f"{what} {round(p['alt'], -2):,.0f} feet."))
+
+    def _help(self, f, v, i):
+        """The arrow visits those planes, and a balloon says who each one is."""
+        n, into = divmod(i - v.help_at, EACH)
+        if not 0 <= n < len(v.helps):
+            return
+        t = i / self.fps
+        p, title, text = v.helps[n]
+        at = self._seen(p, t)
+        start = self._seen(v.helps[n - 1][0], t) if n else (W - 60, H - 50)
+        h, w = v.pop.shape if v.pop is not None else (0, 0)
+        macui.explain(f, at, title, text, into, start, 150, (W - w - 8, 8, w, h) if h else None)
+
+    @staticmethod
+    def _seen(p, t):
+        """Where a plane was when the beam last passed over it."""
+        x, y, turn = p["x"] + p["dx"] * t, p["y"] + p["dy"] * t, t / TURN
+        at = np.arctan2(x - W // 2, H // 2 - y) / (2 * np.pi)
+        seen = max(t - (turn - at) % 1 * TURN, 0)
+        return p["x"] + p["dx"] * seen, p["y"] + p["dy"] * seen
 
     def _delay_box(self, delays):
         """A little alert listing the delays, or None if there aren't any."""
@@ -172,7 +223,7 @@ class ATC:
         if not (3 < mx < W - 3 and 3 < my < H - 3):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
-        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], way=way, vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
+        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
                     lines=(p["name"] or "?", f"{round(p['alt'] / 100):03d}", f"{round(p['knots'] / 10):02d}"),
                     last=v.xy(*p["path"][-1][1:3]) if p["path"] else (x, y), alarm=EMERGENCY.get(p["squawk"]), tag=None,
                     far=np.hypot(mx - W / 2, my - H / 2))
@@ -186,12 +237,13 @@ class ATC:
         codes = [c for c, _ in p["stops"]]
         if code not in codes:
             return False
+        city = dict(p["stops"])
         legs = [("to", b) for a, b in zip(codes, codes[1:]) if a == code] + \
                [("from", a) for a, b in zip(codes, codes[1:]) if b == code]
         # On a round trip it could be either, so go by whether it's climbing.
         likely = [leg for leg in legs if leg[0] == ("to" if p["way"] == "up" else "from")] or legs
         if likely:
-            p["place"] = " ".join(likely[0])
+            p["place"], p["city"] = " ".join(likely[0]), city[likely[0][1]]
         return True
 
     def _paths(self, v, tracks, until, solid=None, dots=DOTS):
@@ -342,7 +394,9 @@ class ATC:
             return f
         k -= LOOK + REACH + DRAG
         if ZOOM <= k < ZOOM + STAY:
-            return self._scope(near, i)
+            f = self._scope(near, i)
+            self._help(f, near, i)
+            return f
         a, b, n, r = (box, full, k, leg) if k < ZOOM else (full, box, k - ZOOM - STAY, leg + 1)
         under = self._scope(self.region[r], i)
         return next(itertools.islice(transitions.zoom(under, a, b, ZOOM - transitions.TRAIL), n, None))

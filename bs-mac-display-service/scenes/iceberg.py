@@ -6,11 +6,12 @@ import numpy as np
 import art
 import feeds
 import icons
+import macui
 from paint import black, fill, pattern, pen, shape, words
 from screen import H, W, font
 from world import _rings
 
-FPS, SECONDS, SEA = 12, 18, 118
+FPS, SECONDS, SEA = 12, 20, 118
 # Manhattan, roughly: miles east and north of the Battery
 ISLAND = ((0, 0), (.6, .5), (1.6, 1.0), (2.0, 1.9), (2.0, 3.0), (2.7, 4.6), (3.5, 6.0), (4.3, 7.2), (4.3, 8.4), (4.5, 9.6), (5.0, 11.4), (4.9, 12.8), (4.4, 13.0),
           (4.0, 11.6), (3.2, 9.6), (2.2, 7.4), (1.2, 5.3), (.4, 3.6), (-.1, 1.8), (-.3, .6))
@@ -26,6 +27,8 @@ class Iceberg:
     def __init__(self, sample=False, when=None):
         b = feeds.facts("iceberg", sample)[0]["iceberg"]
         self.path = b["path"]
+        seen, since = (dt.datetime.fromtimestamp(b[k]) for k in ("seen", "tracked_since"))
+        self.help = f"Iceberg {b['name']}", f"It was here on {seen:%B %-d}. The line joins {len(b['path'])} real sightings by satellite since {since:%Y}."
         f = black()
         gy, gx = np.mgrid[0:H, 0:W]
         above = shape([(40, SEA), (52, 92), (74, 84), (88, 52), (104, 40), (120, 58), (132, 50), (150, 74), (172, 80), (190, 104), (204, SEA)])
@@ -103,4 +106,5 @@ class Iceberg:
         fish = art.cairo('"', 1, night=True)
         art.stamp(f, fish, 234 - int(t * 12) % 280, 232 + int(4 * np.sin(t * 2)))
         f[:, 234:240] &= self.still[:, 234:240]
+        macui.explain(f, self.pts[-1], *self.help, i - 7 * FPS, (300, 320), 78)
         return f

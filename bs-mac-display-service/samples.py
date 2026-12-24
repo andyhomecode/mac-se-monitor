@@ -44,7 +44,8 @@ def traffic():
         lon, lat, alt, knots, track, climb = map(float, n)
         private = name[1].isdigit()
         out.append(dict(name=name, lon=lon, lat=lat, altitude_ft=alt, speed_kt=knots, track_deg=track, climb_fpm=climb,
-                        squawk="1200" if private else "", age_s=0, airline="" if private else "An airline", route=None))
+                        squawk="1200" if private else "", age_s=0, airline="" if private else "An airline", type_code="",
+                        route=[dict(code="LGA", city="New York"), dict(code="ATL", city="Atlanta")] if name == "DAL2140" else None))
     return dict(planes=out)
 
 

@@ -8,6 +8,7 @@ import numpy as np
 import craft
 import feeds
 import logos
+import macui
 import sky
 from paint import black, pen, words
 from screen import H, W, font
@@ -76,4 +77,7 @@ class Voyagers:
                 d.line((x, 244, x + 24, 244), 0) if n % 15 == 0 and x > 330 else None
                 x += 28
             words(d, x + 8, 238, "miles", font(18, "New York", "bold"))
+        if FPS * 4 < n < FPS * EACH - 8:
+            macui.explain(f, (124, 133 + 3 * np.sin(t * .7)), "The Golden Record", "Hellos in 55 languages, whales, Bach and Chuck Berry. Whoever finds it will need a turntable.",
+                          n - FPS * 4, (330, 210), 110)
         return f

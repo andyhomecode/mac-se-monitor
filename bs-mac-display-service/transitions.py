@@ -164,7 +164,7 @@ def _progress(f, bar, done):
     f[y0 + 2:y1 - 1, x0 + 2:x1 - 1] = (gx - x0 - 2 >= (x1 - x0 - 3) * done) & ((gx + 2 * gy) % 4 != 0)
 
 
-def splash(home, logo, start):
+def splash(home, logo, start, seconds=SPLASH):
     """A program showing off its logo, which can move, while it loads."""
     ph, pw = logo(0)[0].shape
     box = x, y, w, h = (W - pw - 12) // 2, (H - ph - 40) // 2, pw + 12, ph + 40
@@ -172,7 +172,7 @@ def splash(home, logo, start):
     macui.alert(d, w, h, x, y)
     still = np.array(im)
     yield from zoom(home, start, box)
-    for i in range(round(SPLASH * FPS)):
+    for i in range(round(seconds * FPS)):
         f = still.copy()
         art.stamp(f, logo(i / FPS), x + 6, y + 20)
         yield f
@@ -227,7 +227,7 @@ def opening(new, now, inside=False):
     if ask:
         yield from dialog(home, new.title, start)
     elif logo:
-        yield from splash(home, logo, start)
+        yield from splash(home, logo, start, getattr(new, "splash_for", SPLASH))
     elif load:
         yield from loading(home, *load, start)
     elif new.box:

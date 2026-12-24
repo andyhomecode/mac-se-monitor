@@ -1,4 +1,6 @@
-"""A wall calendar: this month and next, with American and Japanese holidays, and how long until the season changes."""
+"""A wall calendar: this month and next, with American and Japanese holidays, and how long until the season changes.
+
+Later it will show our own events too, from Google Calendar: S5 in PLAN.md."""
 import calendar as months
 import datetime as dt
 

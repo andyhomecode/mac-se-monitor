@@ -81,6 +81,8 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Splash screens: the 1980s [USGS logo](https://commons.wikimedia.org/wiki/File:Usgs_Logo_Old.gif) and
   [NASA's worm](https://commons.wikimedia.org/wiki/File:NASA_Worm_logo_(black).svg), from Wikimedia Commons. This isn't a NASA or USGS
   project, and neither endorses it
+- The [seal of New York City](https://commons.wikimedia.org/wiki/File:Seal_of_New_York_City_BW.svg), on 311's splash screen: public domain,
+  from Wikimedia Commons. The city has nothing to do with this either
 - Clip Art's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA

@@ -1,18 +1,19 @@
-"""We interrupt this program: the Emergency Broadcast System, for bad weather, the city's emergencies,
+"""Alert boxes, with the Mac that has something to say: for bad weather, the city's emergencies,
 airplanes in trouble nearby, and storms on the sun big enough to see from here. If there's nothing of the kind, it stays away.
 
 Weather alerts that aren't serious, such as a flood watch, only show when it's this scene's turn."""
 import datetime as dt
 import re
 
-import numpy as np
-
+import art
 import feeds
+import macui
+import transitions
 from paint import black, lines, pen, plain, words
 from places import compass
 from screen import H, W, font
 
-FPS, INTRO, EACH, MOST = 15, 4, 11, 4
+FPS, EACH, MOST, MENU = 15, 12, 4, macui.MENU_H
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|ended|cancel", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 
@@ -53,70 +54,57 @@ class Alert:
     uses = "squawks", "weather_alerts", "city_alerts", "aurora"
     any_of = uses                                           # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
-    box, enter, title = None, "iris", "Alerts"
+    box, enter, title = None, "wipe", "Alerts"
 
     def __init__(self, sample=False, when=None):
         found = bulletins(sample)
         if not found:
             raise feeds.Nothing
         self.urgent = {b[0] for b in found if b[4]}         # the show brings these on right away, once
-        self.slides = [self._slide(b, k, len(found)) for k, b in enumerate(found)]
-        self.seconds = INTRO + EACH * len(found)
+        self.desk = macui.desktop(folder="Weather")
+        self.boxes = [self._box(b, k, len(found)) for k, b in enumerate(found)]
+        self.seconds = EACH * len(found)
         self.frames = FPS * self.seconds
-        f = black()
-        with pen(f) as d:
-            words(d, 256, 226, "Emergency", font(36, "New York"), 1, .5); words(d, 256, 268, "Broadcast System", font(36, "New York"), 1, .5)
-            words(d, 256, 316, "This is not a test." if self.urgent else "Nothing serious. Remain calm.", font(12), 1, .5)
-        self.first = f
 
     @staticmethod
-    def _slide(bulletin, k, of):
-        _, head, text, who, _ = bulletin
-        f = black()
-        gy, gx = np.mgrid[0:H, 0:W]
-        edge = (gx < 14) | (gx >= W - 14) | (gy < 14) | (gy >= H - 14)
-        f[edge] = ((gx + gy) // 12 % 2 == 0)[edge]
-        with pen(f) as d:
-            d.rectangle((14, 14, W - 15, H - 15), None, 1); d.rectangle((17, 17, W - 18, H - 18), None, 1)
-            d.polygon([(66, 34), (106, 104), (26, 104)], 1); d.polygon([(66, 44), (97, 99), (35, 99)], 0); words(d, 67, 60, "!", font(36, "New York", "bold"), 1, .5)
-            size = next((s for s in (36, 24, 18) if font(s, "New York").getlength(head) < 370), 0)
-            big = font(size or 18, "New York")
-            if size:
-                words(d, 118, 70 - big.line // 2, head, big)
-            else:
-                lines(d, 118, 48, 370, head, big, 1, 2)
-            d.line((30, 114, W - 30, 114), 1)
-            for s in (24, 18, 14, 12):
-                body = font(s, "New York")
-                blank = black()
-                with pen(blank) as p:
-                    rows = lines(p, 0, 0, 440, text, body, 1, 99) // body.line
-                if rows * body.line <= 176:
-                    break
-            lines(d, 34, 124, 440, text, body, 1, 176 // body.line)
-            words(d, 34, 304, who, font(12)); words(d, W - 34, 304, f"{k + 1} of {of}" if of > 1 else "", font(12), 1, 1)
-        return f
+    def _box(bulletin, k, of):
+        """An alert box with the talking Mac, twice as big as life. (box, how it looks, how it looks with OK pressed, where OK is)"""
+        _, head, text, who, serious = bulletin
+        big, chicago, small = font(24), font(12), font(9, "Geneva")
+        w, wide = 456, 456 - 112
+        title = big if big.getlength(head) <= wide else font(18, "New York", "bold")
+        blank = black()
+        with pen(blank) as d:
+            rows = min(lines(d, 0, 0, wide, text, chicago, 1, 99, 17) // 17, 11)
+            top = lines(d, 0, 0, wide, head, title, 1, 2)
+        h = max(24 + top + 8 + rows * 17 + 54, 150)
+        x, y = (W - w) // 2, MENU + (H - MENU - h) // 2
+        looks = []
+        for pressed in (False, True):
+            f = black()
+            with pen(f) as d:
+                macui.alert(d, w, h, x, y)
+                lines(d, x + 94, y + 20, wide, head, title, 0, 2)
+                lines(d, x + 94, y + 28 + top, wide, text, chicago, 0, 11, 17)
+                words(d, x + 94, y + h - 32, who + (f"  \u2022  {k + 1} of {of}" if of > 1 else ""), small, 0)
+                macui.button(d, x + w - 90, y + h - 38, 66, "OK", pressed=pressed)
+            art.stamp(f, art.bigger(art.original("note")), x + 18, y + 20)
+            looks.append(f)
+        return (x, y, w, h), *looks, (x + w - 52, y + h - 26)
 
     def frame(self, i):
-        if i < INTRO * FPS:
-            f = self.first.copy()
-            with pen(f) as d:                                # rings going out from a tower
-                for k in range(5):
-                    r = (i * 2.2 + k * 27) % 135
-                    if r > 8:
-                        d.arc((256 - r, 92 - r, 256 + r, 92 + r), -62, 62, 1, 2); d.arc((256 - r, 92 - r, 256 + r, 92 + r), 118, 242, 1, 2)
-                d.polygon([(256, 92), (290, 214), (222, 214)], 0)
-                d.line([(222, 214), (256, 92), (290, 214)], 1, 3)
-                for k in range(5):
-                    a = 6.5 * (k + 1)
-                    y = 92 + (k + 1) * 23.4
-                    d.line((256 - a, y, 256 + a, y), 1); d.line((256 - a, y, 256 + a * .8, y - 23), 1); d.line((256 + a, y, 256 - a * .8, y - 23), 1)
-                d.ellipse((250, 86, 262, 98), 1)
-            return f
-        k, into = divmod(i - INTRO * FPS, EACH * FPS)
-        f = self.slides[k % len(self.slides)].copy()
-        gy, gx = np.ogrid[0:H, 0:W]                          # the stripes creep around the edge
-        move = i // 2
-        f[:14] = (gx + gy[:14] - move) // 12 % 2 == 0
-        f[-14:] = (gx + gy[-14:] + move) // 12 % 2 == 0
+        k, n = divmod(i, EACH * FPS)
+        (x, y, w, h), look, pressed, ok = self.boxes[k % len(self.boxes)]
+        f = self.desk.copy()
+        last = EACH * FPS - n                               # frames left for this one
+        if n < 14:                                          # the Mac's silent beep: the menu bar blinks
+            if n // 3 % 2:
+                f[:MENU] ^= True
+        if 6 <= n < 14:
+            for go in ((n - 5) / 9, max((n - 7) / 9, .04)):
+                transitions.outline(f, x + w * (1 - go) / 2, y + h * (1 - go) / 2, w * go, h * go, n % 2 == 0)
+        elif n >= 14 and last > 4:
+            f[y:y + h, x:x + w] = (pressed if last < 10 else look)[y:y + h, x:x + w]
+            if last < 34:
+                art.stamp(f, art.POINTER, *macui.glide((W // 2, H - 30), ok, (34 - last) / 20))
         return f

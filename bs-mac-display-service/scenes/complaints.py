@@ -5,11 +5,13 @@ import numpy as np
 
 import art
 import feeds
-import icons
-from paint import ago, black, lines, pattern, pen, words
+import logos
+import macui
+from paint import ago, black, lines, pattern, pen, shape, words
 from screen import H, W, bayer, font
 
 FPS, EACH, MOST = 15, 5, 7
+PHONE = 392, 98                                             # where it is on the desk
 SLIP_W, SLIP_H = 232, 292
 SAYS = {"Rodent": "Someone met a rat", "Noise - Residential": "It's the neighbors", "Noise - Street/Sidewalk": "It's the street", "Noise - Commercial": "It's the bar",
         "Noise - Vehicle": "It's a car", "Noise - Park": "It's the park", "Noise - Helicopter": "It's a helicopter", "Illegal Parking": "It's in the way",
@@ -18,12 +20,55 @@ PICTURES = (("Noise", "&"), ("Rodent", "z"), ("Parking", "l"), ("Food", "5"), ("
             ("Bike", "e"), ("Taxi", "l"), ("Fireworks", "u"), ("Smoking", "|"), ("Vendor", "!"), ("Poison Ivy", "w"), ("Bees", "d"), ("Mosq", "d"), ("Vehicle", "l"), ("Dining", "6"))
 
 
+def phone(f, x, y, shown="", key=None):
+    """The Calculator desk accessory, if it had been a telephone. key: the one being pressed."""
+    small, chicago = font(9, "Geneva"), font(12)
+    w, top = 107, y + 30
+    with pen(f) as d:
+        d.rounded_rectangle((x + 3, top + 3, x + w + 3, y + 235), 7, 0)
+        d.rounded_rectangle((x, top, x + w, y + 232), 7, 1, 0)
+    body = shape((x + 1, top + 17, x + w - 1, y + 231), "rounded_rectangle", 6)
+    body = body[:f.shape[0], :f.shape[1]]
+    f[body] = pattern(.5)[:f.shape[0], :f.shape[1]][body]
+    with pen(f) as d:
+        d.rounded_rectangle((x, top, x + w, y + 232), 7, None, 0)
+        d.rounded_rectangle((x, top, x + w, top + 24), 7, 0); d.rectangle((x + 1, top + 18, x + w - 1, top + 24), 0)
+        words(d, x + w / 2 + 6, top + 8, "Telephone", chicago, 1, .5); d.rectangle((x + 7, top + 9, x + 17, top + 19), 0, 1)
+        d.rectangle((x + 7, top + 32, x + w - 7, top + 51), 1, 0); words(d, x + w - 12, top + 34, shown, chicago, 0, 1)
+        for n, c in enumerate("123456789*0#"):
+            kx, ky = x + 7 + n % 3 * 33, top + 58 + n // 3 * 28
+            d.rectangle((kx + 2, ky + 2, kx + 29, ky + 24), 0); d.rectangle((kx, ky, kx + 27, ky + 22), int(c != key), 0)
+            words(d, kx + 14, ky + 5, c, chicago, int(c == key), .5)
+        d.rectangle((x + 9, top + 173, x + w - 6, top + 195), 0); d.rectangle((x + 7, top + 171, x + w - 8, top + 193), 1, 0)
+        words(d, x + w / 2, top + 176, "Hang Up", chicago, 0, .5)
+        # The receiver, lying across the top
+        for grow, ink in ((2, 1), (0, 0)):
+            d.rounded_rectangle((x - 6 - grow, y + 2 - grow, x + w + 6 + grow, y + 16 + grow), 8, ink)
+            for a in (x - 8, x + w - 20):
+                d.rounded_rectangle((a - grow, y + 6 - grow, a + 28 + grow, y + 31 + grow), 6, ink)
+        d.line((x + 6, y + 6, x + w - 6, y + 6), 1)
+
+
+def dial(t):
+    """The splash screen: the city's seal, and somebody calling 3-1-1."""
+    f = np.ones((264, 400), bool)
+    seal = logos.picture("nyc")
+    f[8:8 + seal.shape[0], 14:14 + seal.shape[1]] = ~seal
+    presses = (.7, "3"), (1.25, "1"), (1.8, "1")
+    key = next((c for at, c in presses if at <= t < at + .25), None)
+    phone(f, 270, 12, "".join(c for at, c in presses if t >= at), key)
+    spots = {c: (270 + 7 + n % 3 * 33 + 15, 12 + 30 + 58 + n // 3 * 28 + 12) for n, c in enumerate("123")}
+    at = macui.glide((350, 240), spots["3"], t / .6) if t < .95 else macui.glide(spots["3"], spots["1"], (t - .95) / .25)
+    art.stamp(f, art.POINTER, *at)
+    return f, np.ones_like(f)
+
+
 class Complaints:
     name, fps, seconds, frames = "complaints", FPS, EACH * MOST, FPS * EACH * MOST
     uses = needs = "complaints",
     nothing = "nobody has complained about anything. Sorry!"
     box, enter, title = None, "wipe", "311"
-    loading = "Please hold\u2026", art.bigger(icons.PHONE)
+    splash, splash_for = staticmethod(dial), 2.9
 
     def __init__(self, sample=False, when=None):
         d, self.time, _ = feeds.facts("complaints", sample)
@@ -37,26 +82,11 @@ class Complaints:
         f = self.desk = black()
         gy, gx = np.mgrid[0:H, 0:W]
         f[:] = bayer(.13 + .05 * np.sin(gy / 3. + 2 * np.sin(gx / 60)) + .04 * np.sin(gy / 13), 4)               # a wooden desk
-        self._phone(f)
+        phone(f, *PHONE, "311")
         with pen(f) as p:
             p.rectangle((398, 14, 500, 70), 0, 1)
             words(p, 449, 18, "311", font(24, "New York", "bold"), 1, .5); words(p, 449, 46, f"{sum(c['calls'] for c in every):,} calls", font(9, "Geneva"), 1, .5)
             words(p, 449, 57, f"in {d['days']} days", font(9, "Geneva"), 1, .5)
-
-    def _phone(self, f):
-        """A push-button phone, from above."""
-        with pen(f) as d:
-            d.rounded_rectangle((398, 88, 500, 326), 10, 0, 1)
-            d.rounded_rectangle((404, 98, 430, 316), 12, 1); d.rounded_rectangle((409, 134, 425, 280), 6, 0, 1)
-            for n, c in enumerate("123456789*0#"):
-                x, y = 439 + n % 3 * 19, 170 + n // 3 * 24
-                d.rounded_rectangle((x, y, x + 15, y + 17), 3, 1); words(d, x + 8, y + 3, c, font(9, "Geneva"), 0, .5)
-            d.rectangle((440, 104, 491, 154), None, 1)
-            for y in range(110, 150, 8):
-                d.line((445, y, 486, y), 1)
-            for n in range(5):
-                d.rectangle((440 + n * 11, 280, 446 + n * 11, 288), None, 1)
-            d.line((416, 326, 416, 341), 1, 3)
 
     def _slip(self, c):
         """The pink slip (it's white here)."""
@@ -100,4 +130,4 @@ class Complaints:
             f[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + SLIP_W + 4] &= pattern(.05)[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + SLIP_W + 4]
             art.stamp(f, (self.slips[m], np.ones_like(self.slips[m])), x, y)
         ring = n > FPS * EACH - 10 and n // 2 % 2           # the phone, about the next one
-        return np.vstack([f[:88], np.hstack([f[88:, :398], np.roll(f[88:, 398:], 2, 1)])]) if ring else f
+        return np.vstack([f[:92], np.hstack([f[92:, :380], np.roll(f[92:, 380:], 2, 1)])]) if ring else f

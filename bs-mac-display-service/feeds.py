@@ -205,7 +205,7 @@ def traffic(sample=False):
         return [(t, lon, lat, feet or 0) for t, lat, lon, feet in p.get("path") or []]
     found, live = data("traffic", sample=sample)
     planes = [dict(name=p["name"], lon=p["lon"], lat=p["lat"], alt=p["altitude_ft"], knots=p["speed_kt"], track=p["track_deg"],
-                   climb=p["climb_fpm"], path=path(p), squawk=p["squawk"], age=p["age_s"], airline=p["airline"],
+                   climb=p["climb_fpm"], path=path(p), squawk=p["squawk"], age=p["age_s"], airline=p["airline"], type=p.get("type_code") or "",
                    stops=[(s["code"], s["city"]) for s in p["route"] or []]) for p in found["data"]["planes"]]
     return dict(time=dt.datetime.fromtimestamp(found["as_of"], dt.timezone.utc), planes=planes, past=[path(p) for p in found["data"].get("past", ())], live=live)
 

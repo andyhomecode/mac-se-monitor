@@ -4,6 +4,7 @@ import numpy as np
 import art
 import feeds
 import icons
+import macui
 from paint import black, pen, words
 from screen import W, font
 
@@ -67,4 +68,8 @@ class CO2:
             art.stamp(f, small_mac, int(self.mac) - 5, int(np.interp(self.mac, self.x, self.y)) - 26)
             with pen(f) as d:
                 words(d, self.mac, np.interp(self.mac, self.x, self.y) - 40, "1984", font(9, "Geneva"), 0, .5)
+            then = np.interp(self.mac, self.x, self.y)
+            if go == 1:
+                macui.explain(f, (self.mac, then - 16), "1984", f"The Macintosh comes out. There's {np.interp(self.mac, self.x, self.v):.0f} parts per million in the air. It's {self.v[-1]:.0f} now.",
+                              i - round((DRAW + 1) * FPS), (430, 300))
         return f

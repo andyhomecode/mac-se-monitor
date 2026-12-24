@@ -61,12 +61,14 @@ def pattern(name):
     return np.tile(tile, (H // 8 + 1, W // 8))[:H, :W]
 
 
-def shape(points, kind="polygon"):
-    """Where a shape is, True inside. kind: polygon, ellipse, rectangle."""
+def shape(points, kind="polygon", radius=0):
+    """Where a shape is, True inside. kind: polygon, ellipse, rectangle, rounded_rectangle."""
     im = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(im)
     if kind == "polygon":
         d.polygon([tuple(p) for p in points], 1, 1)
+    elif kind == "rounded_rectangle":
+        d.rounded_rectangle(points, radius, 1, 1)
     else:
         getattr(d, kind)(points, 1, 1)
     return np.array(im)

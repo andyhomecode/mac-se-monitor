@@ -13,15 +13,15 @@ def _ink(name):
     return ~np.asarray(Image.open(os.path.join(DATA, name + ".png")).convert("1"), bool)
 
 
+def picture(name):
+    """A logo by itself, True where there's ink."""
+    return _ink(name)
+
+
 def usgs(t):
-    """The Geological Survey's hammer and pick, until 1997. It arrives with a small earthquake."""
+    """The Geological Survey's seal, with its hammer and pick, until 1997. It holds still, as a seal should."""
     ink = np.pad(_ink("usgs"), 12)
-    h, w = ink.shape
-    y = np.arange(h)[:, None]
-    much = 26 * max(1 - t / .7, 0) ** 2
-    shift = np.rint(much * np.sin(y / 9 + t * 40)).astype(int)
-    out = np.take_along_axis(ink, (np.arange(w)[None] + shift) % w, 1)
-    return ~out, np.ones_like(out)
+    return ~ink, np.ones_like(ink)
 
 
 def nasa(t):
