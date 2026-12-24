@@ -165,7 +165,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - `~/code/andysbullshitdisplay`: lots of data feeds, and a PC build (`host/`)
   that runs them. They're written for 8 characters, so we'd want the data
   underneath, not the finished text. **Decided 2026-12-22:** leave that project alone
-  and use it as inspiration; this repo has its own small feeds in `server/feeds.py`.
+  and use it as inspiration; this repo has its own small feeds in `data-service/feeds/`. It may read ours instead one day.
 - `~/code/led-weather`: radar fetching, and the same send-a-clip,
   play-it-locally plan.
 

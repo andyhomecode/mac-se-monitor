@@ -7,7 +7,7 @@ ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
-**Status:** the FPGA drives the CRT. The server draws the scenes, but only previews them on a PC so far. The Wi-Fi
+**Status:** the FPGA drives the CRT. The server draws the scenes, but only for a web page and a preview on a PC so far. The Wi-Fi
 part isn't built. See [DESIGN.md](DESIGN.md) for how it works and [PLAN.md](PLAN.md) for
 what's next.
 
@@ -16,17 +16,35 @@ what's next.
 > [`hdmi-final`](https://github.com/andyhomecode/mac-se-monitor/tree/hdmi-final).
 > [Video of it running](https://youtube.com/shorts/68_aQ-0gMAc).
 
-## Server
+## The two services
+
+One fetches the data, the other draws the show. They run in Docker on the thinkcentre:
+
+    cp settings.env.example settings.env   # once: put the ntfy topic in it
+    docker compose up -d --build           # start them, or update them after a git pull
+    docker compose logs -f                 # see what they're up to
+
+| | Folder | Address | |
+|---|---|---|---|
+| Data service | `data-service/` | <http://thinkcentre.local:8342> | Fetches everything, and says how each source is doing. [Its format](data-service/README.md) |
+| Display service | `server/` | <http://thinkcentre.local:8343> | Draws the show from that, skipping scenes with nothing to say. Never uses the internet |
+
+They share a folder (a Docker volume). The data service also hands out the same files over HTTP, for other displays.
+
+## Seeing the scenes on a PC
 
     python3 server/getfonts.py             # once: get the 1984 Mac fonts and icons
+    export MAC_DATA=http://thinkcentre.local:8342
     python3 server/preview.py              # all the scenes, in a window
     python3 server/preview.py radar        # just one
     python3 server/preview.py --show       # one movie of the whole show, server/out/show.mp4
     python3 server/preview.py --out        # PNG, MP4 and raw clips in server/out/
 
+Without `MAC_DATA` it looks for a data service on the same computer: `python3 data-service/serve.py`. It can also be a folder.
+
 Keys: space pauses, left/right change scene, s saves a picture, z changes size,
-r fetches again, q quits. `--sample` uses a made-up plane, and `--when
-2026-11-27T12:00` (UTC) replays old radar.
+r fetches again, q quits. `--sample` makes everything up, and `--when
+2026-11-27T12:00` (UTC) replays old radar. Unlike the display, the preview shows every scene, with made-up data if it has to.
 
 Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`.
 
@@ -37,8 +55,11 @@ unpacks them into `server/data/fonts.npz`. In a scene: `font(12)` is Chicago, `f
 `font(24, "New York", "bold")`, and `art.cairo("z")` is the dogcow.
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
-`server/scenes/`, and list it in `preview.py`. How it opens (window, dialog, loading box) is a few
-attributes, listed at the top of `server/transitions.py`. Fetching goes in `server/feeds.py`.
+`server/scenes/`, and list it in `show.py`. `uses` names the feeds it reads, and `needs` the ones it can't do without. How it opens (window, dialog, loading box) is a few
+attributes, listed at the top of `server/transitions.py`. Fetching goes in `data-service/feeds/`,
+and `server/feeds.py` turns the answers into what scenes like.
+
+Tests: `python3 -m unittest discover data-service/tests`, and the same with `server/tests`.
 
 ### Where things come from
 
@@ -52,7 +73,7 @@ attributes, listed at the top of `server/transitions.py`. Fetching goes in `serv
 - Radar for Japan: the [Japan Meteorological Agency](https://www.jma.go.jp/bosai/nowc/); its map: [Natural Earth](https://www.naturalearthdata.com/)
 - ATC map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
 - Clip Art's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
-  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `$NTFY_TOPIC` or its `secrets.h`
+  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
 - Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
 - Toasters: after After Dark, by Berkeley Systems
@@ -64,7 +85,9 @@ attributes, listed at the top of `server/transitions.py`. Fetching goes in `serv
 
 ## What's here
 
-- `server/`: gets the data and draws the scenes, with a preview for the PC. It will send them to the ESP32
+- `data-service/`: gets the data and shares it
+- `server/`: the display service. Draws the scenes, with a preview for the PC. It will send them to the ESP32
+- `compose.yaml`: runs both
 - `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
   with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) in `~/tools/`
 - `docs/`: how the Mac's video works, and the build log

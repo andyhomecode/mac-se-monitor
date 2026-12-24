@@ -1,0 +1,127 @@
+"""The shared folder, over HTTP. Same names, same JSON.
+
+  GET  /                          a page for people
+  GET  /v1/status.json            how every feed is doing
+  GET  /v1/feeds/moon.json        what a feed last found
+  GET  /v1/feeds/moon.json?when=2026-11-27T12:00Z     at another time, for the feeds that can
+  GET  /v1/pictures/...           pictures a feed's answer points to
+  POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
+  GET  /healthz                   for Docker"""
+import datetime as dt
+import html
+import re
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+import net
+from store import VERSION, encode
+
+TYPES = {"json": "application/json; charset=utf-8", "png": "image/png", "jpg": "image/jpeg", "gif": "image/gif"}
+PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="refresh" content="30"><title>Mac SE data service</title><style>
+body{font:15px/1.4 Geneva,Verdana,sans-serif;margin:2em;color:#000;background:#fff}
+table{border-collapse:collapse}td,th{border-bottom:1px solid #000;padding:.4em 1em .4em 0;text-align:left;vertical-align:top}
+.bad{background:#000;color:#fff;padding:0 .4em}</style>
+<h1>Mac SE data service</h1><p>%s</p><table><tr><th>Feed<th>State<th>Last answer<th>Next look<th>Notes</tr>%s</table>
+<p><a href="/v1/status.json">The same, as JSON</a></p></html>"""
+
+
+def ago(t, now):
+    if not t:
+        return "never"
+    s, after = abs(int(now - t)), "ago" if t <= now else "from now"
+    n, unit = next((s // size, unit) for size, unit in ((86400, "d"), (3600, "h"), (60, "min"), (1, "s")) if s >= size or size == 1)
+    return f"{n} {unit} {after}"
+
+
+def page(status):
+    now, rows = status["now"], ""
+    for name, f in status["feeds"].items():
+        bad = f["state"] not in ("ok", "off", "waiting")
+        notes = ", ".join(filter(None, ("nothing to report" if f["empty"] else "", "" if f["usable"] or f["state"] == "off" else "too old to show"
+                                        if f["fetched"] else "no answer yet", f["error"])))
+        cells = (f'<a href="/v1/{f["path"]}">{html.escape(f["title"])}</a><br>{html.escape(f["source"])}',
+                 f'<span class="{"bad" if bad else ""}">{f["state"]}</span>', ago(f["fetched"], now),
+                 "" if f["next"] is None else ago(f["next"], now) if f["next"] > now else "now", html.escape(notes))
+        rows += "<tr>" + "".join(f"<td>{c}" for c in cells) + "</tr>"
+    return (PAGE % ("Everything's fine." if status["ok"] else "Some feeds need a look.", rows)).encode()
+
+
+def unix(words):
+    """"2026-11-27T12:00Z" -> Unix time. UTC unless it says otherwise."""
+    t = dt.datetime.fromisoformat(words)
+    return (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)).timestamp()
+
+
+def handler(runner):
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 15                                        # seconds, for a caller that goes quiet
+        server_version, sys_version = "MacSE", ""
+
+        def reply(self, code, body, kind="json"):
+            body = body if isinstance(body, bytes) else encode(body)
+            self.send_response(code)
+            self.send_header("Content-Type", TYPES.get(kind, "text/html; charset=utf-8"))
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def do_GET(self):
+            url = urlsplit(self.path)
+            if url.path == "/":
+                return self.reply(200, page(runner.status()), "html")
+            if url.path == "/healthz":
+                ok = runner.healthy()
+                return self.reply(200 if ok else 503, dict(ok=ok))
+            name = url.path.removeprefix(f"/{VERSION}/") if url.path.startswith(f"/{VERSION}/") else ""
+            if name == "status.json":
+                return self.reply(200, runner.status())
+            when = parse_qs(url.query).get("when")
+            if when:
+                return self.replay(name, when[0])
+            path = runner.store.path(name)
+            try:
+                with open(path or "", "rb") as f:
+                    body = f.read()
+            except OSError:
+                return self.reply(404, dict(error="nothing here (yet)"))
+            self.reply(200, body, name.rsplit(".", 1)[1])
+
+        do_HEAD = do_GET
+
+        def replay(self, name, when):
+            m = re.fullmatch(r"feeds/(\w+)\.json", name)
+            job = m and runner.jobs.get(m[1])
+            if not job or not job.feed.replay:
+                return self.reply(404, dict(error="this feed only knows about now"))
+            try:
+                when = unix(when)
+                if not 0 < when < time.time() + 366 * 86400:
+                    raise ValueError
+            except (ValueError, OverflowError):
+                return self.reply(400, dict(error="when should look like 2026-11-27T12:00Z"))
+            try:
+                self.reply(200, runner.replay(m[1], when))
+            except (OSError, ValueError, KeyError) as e:
+                self.reply(502, dict(error=net.clean(e)))
+
+        def do_POST(self):
+            m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
+            if not m or m[1] not in runner.jobs:
+                return self.reply(404, dict(error="nothing here"))
+            runner.refresh(m[1])
+            self.reply(200, runner.status()["feeds"][m[1]])
+
+        def log_message(self, *args):                       # the feeds' own messages are what matters
+            pass
+
+    return Handler
+
+
+def serve(runner, host, port):
+    server = ThreadingHTTPServer((host, port), handler(runner))
+    server.daemon_threads = True
+    return server

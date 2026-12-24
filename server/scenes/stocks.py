@@ -27,6 +27,7 @@ def ticks(lo, hi, most=5):
 class Stocks:
     name, fps = "stocks", 15
     frames = fps * EACH * len(BUTTONS)
+    uses = needs = "sp500",
     box, enter = None, "wipe"
     title, splash = "Stocks", staticmethod(art.stocks_logo)
 

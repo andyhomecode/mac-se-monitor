@@ -57,12 +57,12 @@ class View:
 
 class ATC:
     name, fps, frames = "atc", FPS, LEG * len(TOUR) + LAST
+    uses, needs = ("traffic", "airport_delays"), ("traffic",)
     box, enter, title = None, "iris", "ATC"
     loading = "Counting the airplanes\u2026", art.bigger(art.SCOPE)
 
     def __init__(self, sample=False, when=None):
-        dlon, dlat = 38 / 60 / np.cos(np.radians(LAT)), 24 / 60
-        sky = feeds.traffic(tuple(round(float(v), 2) for v in (LAT - dlat, LON - dlon, LAT + dlat, LON + dlon)), sample)
+        sky = feeds.traffic(sample)
         self.small = font(9, "Monaco")
         clock = sky["time"].astimezone().strftime("%-I:%M %p")
         self.source = f"OpenSky, {clock}" if sky["live"] else "all made up"
@@ -83,11 +83,9 @@ class ATC:
             flights[code] = [p for p in map(lambda p: self._plane(p, v), sky["planes"])
                              if p and re.fullmatch(r"[A-Z]{3}\d\w*", p["name"])]
             self.close.append(v)
-        names = sorted({p["name"] for planes in flights.values() for p in planes})
-        routes = {} if sample else feeds.routes(names)
         for k, ((code, name), v) in enumerate(zip(TOUR, self.close)):
             v.pop, v.pop_at = self._delay_box([e for e in delays if e["code"] == code]), round(v.start * FPS) + ZOOM + POP_AT // 2
-            v.planes = [p for p in flights[code] if self._route(p, code, routes.get(p["name"]))]
+            v.planes = [p for p in flights[code] if self._route(p, code)]
             self._map(v, f"{name}: {len(v.planes)} airliner{'s' * (len(v.planes) != 1)}, {self.source}")
             self._tags(v)
             r = View(LON, LAT, MILE, RING, 0 if k == 0 else self.close[k - 1].end - ZOOM / FPS, v.start + ZOOM / FPS)
@@ -152,18 +150,18 @@ class ATC:
         if not (3 < mx < W - 3 and 3 < my < H - 3):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
-        return dict(x=x, y=y, dx=dx, dy=dy, way=way, vfr=p["squawk"] == "1200", name=p["name"], place="",
+        return dict(x=x, y=y, dx=dx, dy=dy, way=way, vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
                     lines=(p["name"] or "?", f"{round(p['alt'] / 100):03d}", f"{round(p['knots'] / 10):02d}"),
                     alarm=EMERGENCY.get(p["squawk"]), tag=None,
                     far=np.hypot(mx - W / 2, my - H / 2))
 
-    def _route(self, p, code, stops):
+    def _route(self, p, code):
         """Does it use this airport? If so, note where from or where to.
 
         Not on file counts as yes for the airlines we know; the rest are mostly private jets."""
-        if not stops:
-            return p["name"][:3] in feeds.NAMES["airlines"]
-        codes = [c for c, _ in stops]
+        if not p["stops"]:
+            return bool(p["airline"])
+        codes = [c for c, _ in p["stops"]]
         if code not in codes:
             return False
         legs = [("to", b) for a, b in zip(codes, codes[1:]) if a == code] + \

@@ -21,11 +21,12 @@ SS = 3                      # supersampling
 
 class Moon:
     name, fps, frames = "moon", 1, 1
+    uses = needs = "moon",
     box = 12, 30, 309, 303              # where its window is, for zooming
 
     def __init__(self, sample=False, when=None):
         now = when or dt.datetime.now().astimezone()
-        m = feeds.moon(now)
+        m = feeds.moon(when, sample)
         ra, dec = sky.moon_place(now)
         self.windowed = f = macui.desktop(open="moon")
         inside = macui.window(f, *self.box, "Moon")

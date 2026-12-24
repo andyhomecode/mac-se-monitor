@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""The display service: runs the show without a screen, and hands out the picture. It never uses the internet.
+
+  python3 server/serve.py        run it, on http://localhost:8343
+
+  GET  /                the show, in a web page
+  GET  /screen.png      the picture right now
+  GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
+  GET  /stream          every picture, one after another (multipart PNG)
+  GET  /status.json     which scene is on
+  POST /next /previous /pause /again /show/<scene>
+
+Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
+or address. When nobody's watching, it draws once a second instead of every frame."""
+import argparse
+import io
+import json
+import os
+import signal
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import feeds
+from screen import pack
+from show import SCENES, Show
+
+IDLE = 30                                                   # seconds after the last look before it slows down
+STREAMS = 8                                                 # most watchers at once
+PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Mac SE</title><style>
+body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center}
+img{width:min(96vw,1024px);aspect-ratio:512/342;image-rendering:pixelated;background:#000}
+button{font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}</style>
+<img src="/stream" alt="What the Mac SE is showing"><div>
+<button data-do="previous">Previous</button> <button data-do="pause">Pause</button> <button data-do="next">Next</button></div>
+<script>for (const b of document.querySelectorAll("button")) b.onclick = () => fetch("/" + b.dataset.do, {method: "POST"})</script></html>"""
+
+
+class Screen:
+    """The picture that's up, for everyone who's looking."""
+
+    def __init__(self, show):
+        self.show, self.changed, self.wake = show, threading.Condition(), threading.Event()
+        self.frame, self.number, self.looked, self.beat, self.streams = show.shown, 0, 0, time.time(), 0
+        self.keys, self.stopping = [], False                # keys: things for the show to do, between two pictures
+
+    def run(self):
+        due = time.time()
+        while not self.stopping:
+            while self.keys:
+                self.keys.pop(0)()
+            start = time.time()
+            frame, delay = self.show.tick()
+            with self.changed:
+                self.frame, self.number, self.beat = frame, self.number + 1, time.time()
+                self.changed.notify_all()
+            if time.time() - self.looked > IDLE:
+                delay = 1
+            due = max(due + delay, start)
+            if self.wake.wait(max(due - time.time(), 0)):
+                self.wake.clear()
+                due = time.time()
+
+    def look(self):
+        idle = time.time() - self.looked > IDLE
+        self.looked = time.time()
+        if idle:
+            self.wake.set()
+
+    def press(self, what):
+        self.keys.append(what)
+        self.look()
+        self.wake.set()
+
+    def after(self, number):
+        """The first picture newer than that one, and its number."""
+        self.look()
+        with self.changed:
+            self.changed.wait_for(lambda: self.number > number, 5)
+            return self.frame, self.number
+
+
+def png(frame):
+    out = io.BytesIO()
+    Image.fromarray(frame).save(out, "PNG", compress_level=1)
+    return out.getvalue()
+
+
+def handler(screen):
+    show = screen.show
+
+    def pause():
+        show.paused = not show.paused
+    keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/again": show.again}
+    keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
+
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 15
+        server_version, sys_version = "MacSE", ""
+
+        def reply(self, code, body, kind="application/json"):
+            body = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path == "/":
+                self.reply(200, PAGE, "text/html; charset=utf-8")
+            elif self.path == "/healthz":
+                ok = time.time() - screen.beat < 60
+                self.reply(200 if ok else 503, dict(ok=ok))
+            elif self.path == "/status.json":
+                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, scenes=show.names))
+            elif self.path == "/screen.png":
+                screen.look()
+                self.reply(200, png(screen.frame), "image/png")
+            elif self.path == "/screen.bin":
+                screen.look()
+                self.reply(200, pack(screen.frame), "application/octet-stream")
+            elif self.path == "/stream" and self.command == "GET":
+                self.stream()
+            else:
+                self.reply(404, dict(error="nothing here"))
+
+        do_HEAD = do_GET
+
+        def stream(self):
+            if screen.streams >= STREAMS:
+                return self.reply(503, dict(error="too many people watching"))
+            screen.streams += 1
+            try:
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                n = 0
+                while not screen.stopping:
+                    frame, n = screen.after(n)
+                    body = png(frame)
+                    self.wfile.write(b"--frame\r\nContent-Type: image/png\r\nContent-Length: %d\r\n\r\n%s\r\n" % (len(body), body))
+            except OSError:                                 # they left
+                pass
+            finally:
+                screen.streams -= 1
+
+        def do_POST(self):
+            if self.path not in keys:
+                return self.reply(404, dict(error="nothing here"))
+            screen.press(keys[self.path])
+            self.reply(202, dict(ok=True))
+
+        def log_message(self, *args):
+            pass
+
+    return Handler
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--data", help="the data service's address, or its folder")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to let other machines in")
+    ap.add_argument("--port", type=int, default=8343)
+    a = ap.parse_args()
+    feeds.WHERE = a.data or feeds.WHERE
+    screen = Screen(Show(list(SCENES), skip=True))
+    server = ThreadingHTTPServer((a.host, a.port), handler(screen))
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+
+    def stop(*_):
+        screen.stopping = True
+        screen.wake.set()
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, stop)
+    print(f"the show, on http://{a.host}:{a.port}, with data from {feeds.WHERE}", flush=True)
+    screen.run()
+    server.server_close()
+
+
+if __name__ == "__main__":
+    main()

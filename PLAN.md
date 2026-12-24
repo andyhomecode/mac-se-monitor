@@ -3,7 +3,7 @@
 What's next, what's done, and what we've learned. The design itself is in
 [DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
 
-Last updated 2026-12-23.
+Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
 More scenes, nicer graphics and new data sources come last. The four first scenes
@@ -11,15 +11,16 @@ are enough to test with.
 
 ## Where things stand
 
-**Start here next: S1, the data service** (under Server structure). Split up `feeds.py` and run it as its own service. Do ATC and radar
-first, since they're the hardest, then move the rest.
+**Start here next: S2, the director** (under Server structure), or the SPI protocol (step 2). The data service (S1) is done and
+running on the thinkcentre.
 
 | Part | Status |
 |---|---|
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Server | `server/` fetches the data, draws the scenes and previews them on a PC, and can write raw clips. Serving them over Wi-Fi isn't started |
+| Data service | `data-service/` runs in Docker on the thinkcentre: 10 feeds, as files and over HTTP, with a status page |
+| Display service | `server/` runs there too: picks and draws the scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -55,7 +56,7 @@ Nothing here needs hardware.
 
 Most of the data sources on [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay) will
 come to this server later. Before adding any, split the server into four parts, running as two services on the
-thinkcentre. Decided 2026-12-23; nothing built.
+thinkcentre. Decided 2026-12-23. The two services were split 2026-12-24; the display service is still being divided up.
 
 - **The data service** runs the feeds: it fetches, prepares and saves.
 - **The display service** runs the scenes, the director and the clip maker, and handles the keys. It never uses the
@@ -67,7 +68,7 @@ between pictures. For something wanted right now, such as the route of the plane
 short local request, shows what it already has, and fills in the rest when it comes.
 
 **Where to split the preparation:** the data service hands over facts, such as rain on the screen's grid or a list of
-planes. Anything about looks (dithering, fonts, layout) stays in the scenes, so changing a look never touches the data service.
+planes. Anything about looks (dithering, fonts, layout, wording) stays in the scenes, so changing a look never touches the data service.
 
 - **Feeds** get the data. One small file per source, instead of one big `feeds.py`. Each says how often to refresh
   and when its data is too old to show. The last good answer stays on disk.
@@ -77,8 +78,9 @@ planes. Anything about looks (dithering, fonts, layout) stays in the scenes, so 
   night hours and burn-in. The PC preview uses the same director as the real display.
 - **The clip maker** draws clips ahead of time, so the next one is ready when it's needed.
 
-This server gets its own copy of every feed and shares no code with the other project. The ntfy topic and any keys
-(MTA buses need one) go in a private settings file here, ignored by git. Today the topic is read from the other project.
+This server gets its own copy of every feed and shares no code with the other project. The other display may read this data service
+instead of fetching for itself: [how that would work](data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
+(MTA buses need one) go in `settings.env`, ignored by git.
 
 **About 10 new scenes, not 40.** Most sources share a layout:
 
@@ -94,9 +96,12 @@ The desktop is already full at 12 icons, so new ones go in folders that open.
 
 In this order:
 
-- [ ] **S1. Split up the feeds,** and run them as the data service. The preview reads only the shared folder.
+- [x] **S1. Split up the feeds,** and run them as the data service (2026-12-24). The preview reads only what it shares.
+      Checked against the old code on the same recorded replies: every scene came out pixel for pixel the same.
       *Done when:* the preview runs with the network unplugged, on the last good data.
-- [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes.
+- [ ] **S2. Scenes describe themselves, and the director picks.** Try it on two or three scenes. Started: scenes name the
+      feeds they use and need, and `server/show.py` goes round in order, skipping any with nothing to say, for the preview and the
+      display alike. Still to come: length and icon in the scene, weights, alerts, night hours.
       *Done when:* adding a scene means adding one file.
 - [ ] **S3. Move the rest of the 12 scenes over.** *Done when:* they look the same as before.
 - [ ] **S4. Add new sources,** a group at a time. The other project's recorded replies can serve as test data.
@@ -270,6 +275,9 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **The Sleep key is the power key** (2026-12-23). It switches the smart outlet instead of blanking the screen. Holding it
   opens the keypad's settings, which leaves holding the knob free for going back.
 - **Two services, data and display** (2026-12-23), sharing a folder, instead of background threads in one program.
+- **Docker on the thinkcentre** (2026-12-24), one container each. The shared folder is a volume the display can only read.
+- **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
+- **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.
 - **The keypad connects to the thinkcentre** (2026-12-23), because the ESP32 loses power with the Mac.
 - **Left and Right change scene, the knob works inside it** (2026-12-23), not the other way round. The knob suits long

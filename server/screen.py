@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 W, H = 512, 342
 FRAME_BYTES = W * H // 8
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA, CACHE = os.path.join(HERE, "data"), os.path.join(HERE, "cache")
+DATA = os.path.join(HERE, "data")
 
 
 class Strike:

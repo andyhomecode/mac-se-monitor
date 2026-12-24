@@ -47,18 +47,11 @@ class Plane:
     name, fps, frames = "plane", 30, 30 * 11
     box, enter, title = None, "venetian blinds", "Airport"
     loading = "Looking out the window\u2026", art.bigger(art.JET)
+    uses = needs = "plane",
     SPEED = 4      # pixels per frame
 
     def __init__(self, sample=False, when=None):
-        self.p = None
-        if not sample:
-            try:
-                self.p = feeds.plane()
-            except (OSError, ValueError) as e:
-                print("plane:", e)
-            if not self.p:
-                print("plane: nobody on approach right now, so using a sample one")
-        self.p = self.p or feeds.SAMPLE_PLANE
+        self.p = feeds.plane(sample)
         self.ink, self.mask = jet()
         self.sky, self.city = self._sky(when or dt.datetime.now().astimezone()), self._city()
         self.boxes, self.box_at = self._dialog()

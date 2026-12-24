@@ -29,12 +29,12 @@ def _cut(name):
 
 class Notice:
     name, fps = "notice", 20
-    fresh = True                                # look for a new message each time it comes round
+    uses, needs = ("message", "moon"), ("moon",)
     box = 8, 28, W - 17, H - 36
 
     def __init__(self, sample=False, when=None):
-        m = feeds.moon(when or dt.datetime.now(dt.timezone.utc))
-        full = m["next_full"].astimezone()
+        m = feeds.moon(when, sample)
+        full = m["next_full"]
         self.cards = [("To-Night!", "The Moon,", f"{m['lit'] * 100:.0f}% lit."),
                       ("Take Notice", "Full moon", full.strftime("%A, %b %-d."))]
         self.message = feeds.message(sample)
@@ -83,7 +83,7 @@ class Notice:
         head = ("Urgent! " if m["urgent"] else "") + plain(m["title"]) or "Take Notice"
         centered(CARD[1] - 5, wrap(d, head, font(12), width, 1)[0], font(12))
         top, foot = CARD[1] + 12, CARD[1] + CARD_H - 18
-        if m.get("sent"):
+        if m["sent"]:
             foot -= 12
             small = font(9, "Geneva")
             centered(foot + 1, dt.datetime.fromtimestamp(m["sent"]).strftime("%a %-I:%M %p"), small)

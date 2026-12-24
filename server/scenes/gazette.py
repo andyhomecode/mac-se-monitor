@@ -1,7 +1,6 @@
 """Today in history as a front page: London for the masthead, New York for the news, Geneva for the small print.
 
 The stories are Wikipedia's hand-picked ones for the date."""
-import datetime as dt
 import unicodedata
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
@@ -51,17 +50,12 @@ def wrap(d, text, f, width, most):
 
 class Gazette:
     name, fps, frames = "gazette", 1, 1
+    uses = needs = "history",
     box = 6, 24, W - 14, H - 30
 
     def __init__(self, sample=False, when=None):
-        day = (when or dt.datetime.now()).astimezone()
-        stories = None
-        if not sample:
-            try:
-                stories = feeds.on_this_day(day)
-            except (OSError, ValueError, KeyError) as e:
-                print("gazette:", e)
-        stories = [dict(s, text=plain(s["text"]), title=plain(s["title"])) for s in stories or feeds.SAMPLE_HISTORY]
+        day, stories = feeds.on_this_day(when, sample)
+        stories = [dict(s, text=plain(s["text"]), title=plain(s["title"])) for s in stories]
 
         f = macui.desktop(("File", "Edit", "Search", "Format", "Font", "Style"), open="gazette")
         inside = macui.window(f, *self.box, "Today in History")
@@ -119,11 +113,11 @@ class Gazette:
             d.text((x, y), line, 0, body)
             y += body.line
 
-    def _picture(self, path, tall):
-        if not path:
+    def _picture(self, im, tall):
+        if not im:
             ink = np.pad(art.TINY_MAC[0] | ~art.TINY_MAC[1], 3, constant_values=True)
             return Image.fromarray(ink.repeat(5, 0).repeat(5, 1))
-        im = Image.open(path).convert("RGBA")
+        im = im.convert("RGBA")
         paper = Image.new("RGBA", im.size, "white")
         paper.alpha_composite(im)
         g = ImageOps.autocontrast(paper.convert("L"), 1)

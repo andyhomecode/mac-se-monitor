@@ -8,6 +8,11 @@
   python3 server/preview.py --sample        use made-up planes and prices, and no news
   python3 server/preview.py radar --when 2026-11-27T12:00    an old storm (UTC)
 
+The data comes from the data service, on this computer unless --data or $MAC_DATA says otherwise:
+
+  python3 server/preview.py --data http://thinkcentre.local:8342
+  python3 server/preview.py --data some/folder
+
 In the window: space pauses, left/right change scene, s saves a picture,
 z changes size, r fetches again, q quits.
 """
@@ -23,26 +28,11 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import feeds
 import transitions
 from screen import W, H, FRAME_BYTES, pack
-from scenes.adventure import Adventure
-from scenes.atc import ATC
-from scenes.gazette import Gazette
-from scenes.moof import Moof
-from scenes.moon import Moon
-from scenes.notice import Notice
-from scenes.plane import Plane
-from scenes.radar import Radar
-from scenes.ransom import Ransom
-from scenes.stocks import Stocks
-from scenes.toasters import Toasters
-from scenes.train import Train
+from show import SCENES, Show
 
-SCENES = {"moon": Moon, "gazette": Gazette, "radar": Radar, "moof": Moof, "plane": Plane, "train": Train,
-          "notice": Notice, "ransom": Ransom, "toasters": Toasters, "adventure": Adventure,
-          "atc": ATC, "stocks": Stocks}
-SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "moof": 18, "plane": 11, "train": 20,
-           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "atc": 56, "stocks": 18}
 OUT = os.path.join(HERE, "out")
 
 
@@ -65,7 +55,7 @@ def write(scene):
 SHOW = {"atc": 25, "radar": 28}                             # seconds in --show, if not 5: long enough to get around
 
 
-def show(scenes, seconds=5, fps=60):
+def film(scenes, seconds=5, fps=60):
     """One movie of every scene in turn, with the changes between them. Ends where it began."""
     def play():
         for k, s in enumerate(scenes):
@@ -94,7 +84,7 @@ def movie(path, frames, fps):
         raise SystemExit("ffmpeg failed")
 
 
-def window(names, make):
+def window(show):
     import tkinter as tk
     try:
         from PIL import ImageTk
@@ -106,50 +96,24 @@ def window(names, make):
     label = tk.Label(root, bd=0, bg="black")
     label.pack(padx=24, pady=24)
     label.image = None
-    print("fetching...")
-    st = dict(scenes=[make(n) for n in names], k=0, i=0, zoom=2, paused=False, start=time.time(),
-              shown=np.zeros((H, W), bool), change=None, due=time.time())
-
-    def go(step):
-        old = st["scenes"][st["k"]]
-        was = old.frame(0) if st["change"] else st["shown"]       # already changing: skip ahead
-        st.update(k=(st["k"] + step) % len(names), i=0)
-        if getattr(st["scenes"][st["k"]], "fresh", False):
-            st["scenes"][st["k"]] = make(names[st["k"]])
-        new = st["scenes"][st["k"]]
-        st["change"] = transitions.change(old, was, new, new.frame(0))
-
-    first = st["scenes"][0]
-    st["change"] = transitions.opening(first, first.frame(0))
+    st = dict(zoom=2, due=time.time())
 
     def key(e):
         k = e.keysym.lower()
         if k in ("q", "escape"): root.destroy()
-        elif k == "space": st["paused"] = not st["paused"]
-        elif k == "right": go(1)
-        elif k == "left": go(-1)
+        elif k == "space": show.paused = not show.paused
+        elif k == "right": show.go(1)
+        elif k == "left": show.go(-1)
         elif k == "z": st["zoom"] = st["zoom"] % 3 + 1
-        elif k == "r": st["scenes"][st["k"]] = make(names[st["k"]]); st["i"] = 0
+        elif k == "r": show.again()
         elif k == "s":
             os.makedirs(OUT, exist_ok=True)
             path = os.path.join(OUT, time.strftime("shot_%Y%m%d_%H%M%S.png"))
-            Image.fromarray(st["shown"]).save(path); print("saved", path)
+            Image.fromarray(show.shown).save(path); print("saved", path)
 
     def tick():
         t0 = time.time()
-        s = st["scenes"][st["k"]]
-        f = next(st["change"], None) if st["change"] else None
-        delay = 1 / transitions.FPS
-        if f is None:
-            if st["change"]:
-                st.update(change=None, start=time.time())
-            f = s.frame(st["i"] % s.frames)
-            delay = 1 / max(s.fps, 10)
-        if not st["change"] and not st["paused"]:
-            st["i"] += 1
-            if len(names) > 1 and time.time() - st["start"] > SECONDS[s.name]:
-                go(1)
-        st["shown"] = f
+        f, delay = show.tick()
         z = st["zoom"]
         big = (f * np.uint8(255)).repeat(z, 0).repeat(z, 1)
         if ImageTk:
@@ -174,19 +138,21 @@ ap.add_argument("scenes", nargs="*", metavar="scene", help=", ".join(SCENES) + "
 ap.add_argument("--out", action="store_true")
 ap.add_argument("--show", action="store_true")
 ap.add_argument("--sample", action="store_true")
+ap.add_argument("--data", help="the data service's address, or its folder")
 ap.add_argument("--when", type=lambda s: dt.datetime.fromisoformat(s).replace(tzinfo=dt.timezone.utc),
-                help="UTC time for the moon and radar")
+                help="UTC time for the moon, radar and history")
 
 if __name__ == "__main__":
     a = ap.parse_args()
+    feeds.WHERE = a.data or feeds.WHERE
     names = a.scenes or list(SCENES)
     if set(names) - set(SCENES):
         ap.error("scenes are: " + ", ".join(SCENES))
     make = lambda n: SCENES[n](sample=a.sample, when=a.when)
     if a.show:
-        show([make(n) for n in names])
+        film([make(n) for n in names])
     elif a.out:
         for n in names:
             write(make(n))
     else:
-        window(names, make)
+        window(Show(names, a.sample, a.when))

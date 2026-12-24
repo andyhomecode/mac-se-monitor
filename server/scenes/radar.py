@@ -14,21 +14,17 @@ import transitions
 
 ZOOM = 7 + transitions.TRAIL                                # frames to zoom out
 WIPE = 12                                                   # and to wipe
+CLEAR = dict(bbox=(-78.542, 38.4, -69.458, 43.0),           # what to show around New York when there's nothing at all
+             shots=[(dt.datetime.now(dt.timezone.utc), np.full((H, W), -99.0))])
 
 
 class Region:
-    """A map, and its radar pictures. lat and lon are the middle; span is its height in degrees."""
+    """A map, and its radar pictures. home is the (lon, lat) that blinks."""
 
-    def __init__(self, name, lat, lon, span, home, zone=None):
-        self.name, self.home, self.zone = name, home, zone
-        half = span * W / H / np.cos(np.radians(lat)) / 2   # keep the map's shape true
-        self.south, self.north = round(lat - span / 2, 3), round(lat + span / 2, 3)
-        self.west, self.east = round(lon - half, 3), round(lon + half, 3)
-        self.shots, self.cache = [], {}
-
-    @property
-    def bbox(self):
-        return self.west, self.south, self.east, self.north
+    def __init__(self, name, found, rings, home, zone=None):
+        self.name, self.home, self.zone, self.shots, self.cache = name, home, zone, found["shots"], {}
+        self.west, self.south, self.east, self.north = found["bbox"]
+        self.outline(rings)
 
     def xy(self, lon, lat):
         return (lon - self.west) / (self.east - self.west) * W, (self.north - lat) / (self.north - self.south) * H
@@ -61,6 +57,7 @@ class Region:
 
 class Radar:
     name, fps = "radar", 12
+    uses, needs = ("radar_newyork", "radar_us", "radar_japan"), ("radar_newyork",)
     box, enter = None, "iris"
     title, dialog = "Weather Radar", True
     REPEAT = 2    # screen frames per radar frame
@@ -69,21 +66,13 @@ class Radar:
 
     def __init__(self, sample=False, when=None):
         here = -73.99, 40.72
-        near = Region("New York", 40.7, -74.0, 4.6, here)
-        country = Region("United States", 37.6, -95.7, 32.1, here)
-        japan = Region("Japan", 38.0, 137.6, 16.6, (139.69, 35.69), ZoneInfo("Asia/Tokyo"))
-        for r in (near, country):
-            r.outline(feeds.state_rings())
-        japan.outline(feeds.japan_rings())
+        names = ("newyork", "us") if when else ("newyork", "us", "japan")       # Japan's only goes back three hours
         with ThreadPoolExecutor(3) as pool:
-            jobs = [(near, pool.submit(feeds.radar, near.bbox, (W, H), when)),
-                    (country, pool.submit(feeds.radar, country.bbox, (W, H), when))]
-            if not when:                                    # Japan's only goes back three hours
-                jobs.append((japan, pool.submit(feeds.japan_radar, japan.bbox, (W, H))))
-            for r, job in jobs:
-                r.shots = job.result()
-        near.shots = near.shots or [(dt.datetime.now(dt.timezone.utc), np.full((H, W), -99.0))]
-        self.regions = [r for r, _ in jobs if r.shots]
+            found = dict(zip(names, pool.map(lambda name: feeds.radar(name, when), names)))
+        near = Region("New York", found["newyork"] or CLEAR, feeds.state_rings(), here)
+        country = found["us"] and Region("United States", found["us"], feeds.state_rings(), here)
+        japan = found.get("japan") and Region("Japan", found["japan"], feeds.japan_rings(), (139.69, 35.69), ZoneInfo("Asia/Tokyo"))
+        self.regions = [r for r in (near, country, japan) if r]
         area = lambda level: np.mean([(d >= level).mean() for _, d in near.shots[-3:]])
         near.name = "New York: " + ("pouring" if area(40) > .02 else "raining" if area(25) > .05 else "showers" if area(15) > .01 else "dry")
 
@@ -96,9 +85,10 @@ class Radar:
             self.legs.append((at, play, change, r, new))
             at += play + change
         self.frames = at
-        x, y = country.xy(near.west, near.north)
-        x1, y1 = country.xy(near.east, near.south)
-        self.spot = x, y, x1 - x, y1 - y                    # where the first map is on the second
+        if country:                                         # where the first map is on the second
+            x, y = country.xy(near.west, near.north)
+            x1, y1 = country.xy(near.east, near.south)
+            self.spot = x, y, x1 - x, y1 - y
 
     def frame(self, i):
         at, play, change, r, new = next(leg for leg in reversed(self.legs) if i >= leg[0])

@@ -4,6 +4,9 @@ impl/
 
 # Server
 server/cache/
+data-service/shared/
+settings.env
+.env
 server/out/
 server/data/fonts.npz
 server/data/icons.npz
