@@ -350,6 +350,15 @@ class Others(unittest.TestCase):
         r = dict(timestamp=[1, 2, 3], indicators=dict(quote=[dict(close=[5.00001, None, 7], low=[4, None, 6], high=[6, None, 8])]))
         self.assertEqual(quotes.series(r), dict(time=(1, 3), close=[5.0, 7], low=[4, 6], high=[6, 8]))
 
+    def test_ten_years_of_prices_are_asked_once_a_day(self):
+        day = dict(timestamp=[1], indicators=dict(quote=[dict(close=[5], low=[4], high=[6])]),
+                   meta=dict(tradingPeriods=[[dict(start=1, end=2)]], regularMarketTime=1, regularMarketPrice=5, chartPreviousClose=4, exchangeTimezoneName="UTC"))
+        q, asked = quotes.Quote("x", "X", "X"), []
+        with mock.patch.object(q, "_get", lambda span, step: asked.append(span) or day):
+            self.assertEqual(q.fetch(None)["decade"]["close"], [5])
+            q.fetch(None)
+        self.assertEqual(asked, ["1d", "1y", "10y", "1d", "1y"])
+
     def test_history_puts_the_pictured_one_first(self):
         page = dict(titles=dict(normalized="T"), thumbnail=dict(source="http://p"))
         got = history.stories(dict(selected=[dict(year=1, text="No picture.", pages=[{}]), dict(year=2, text="A.", pages=[page]),
@@ -378,11 +387,11 @@ class Others(unittest.TestCase):
             def get(url, timeout=20):
                 asked.append(url)
                 if "AAL1" in url:
-                    return b'{"_airports":[{"iata":"MIA","location":"Miami"}]}'
+                    return b'{"_airports":[{"iata":"MIA","location":"Miami","lat":25.8,"lon":-80.3}]}'
                 raise net.Refused(404, {})
             with mock.patch.object(net, "get", get):
                 for _ in range(2):
-                    self.assertEqual(flights.routes(["AAL1", "DAL2", "N123"], store), dict(AAL1=[dict(code="MIA", city="Miami")], DAL2=None, N123=None))
+                    self.assertEqual(flights.routes(["AAL1", "DAL2", "N123"], store), dict(AAL1=[dict(code="MIA", city="Miami", lat=25.8, lon=-80.3)], DAL2=None, N123=None))
             self.assertEqual(len(asked), 2)
             with mock.patch.object(net, "get", side_effect=OSError("down")) as get:
                 flights.routes([f"UAL{n}" for n in range(50)], store)

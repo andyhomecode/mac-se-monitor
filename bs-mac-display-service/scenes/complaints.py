@@ -74,7 +74,8 @@ class Complaints:
         d, self.time, _ = feeds.facts("complaints", sample)
         rng = np.random.default_rng(int(self.time) // 3600)
         every = d["complaints"]
-        some = [every[k] for k in rng.permutation(len(every))[:MOST]]
+        some = self.some = [every[k] for k in rng.permutation(len(every))[:MOST]]
+        self.every, self.slip_for = sorted(every, key=lambda c: -c["calls"]), {}
         self.slips = [self._slip(c) for c in some]
         self.frames = FPS * EACH * len(some)
         self.at = [(int(rng.integers(20, 150)), int(rng.integers(8, 42))) for _ in some]
@@ -119,6 +120,13 @@ class Complaints:
         art.stamp(f, (ink, mask), SLIP_W - 12 - ink.shape[1], 190)
         return f
 
+    @staticmethod
+    def _lay(f, slip, x, y):
+        """A slip on the desk, and its shadow."""
+        under = np.s_[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + SLIP_W + 4]
+        f[under] &= pattern(.05)[under]
+        art.stamp(f, (slip, np.ones_like(slip)), x, y)
+
     def frame(self, i):
         k, n = divmod(i, FPS * EACH)
         f = self.desk.copy()
@@ -127,7 +135,29 @@ class Complaints:
             if m == k:                                      # it lands from above
                 go = min(n / 7, 1)
                 y = int(y - (1 - go) ** 2 * 340)
-            f[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + SLIP_W + 4] &= pattern(.05)[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + SLIP_W + 4]
-            art.stamp(f, (self.slips[m], np.ones_like(self.slips[m])), x, y)
+            self._lay(f, self.slips[m], x, y)
         ring = n > FPS * EACH - 10 and n // 2 % 2           # the phone, about the next one
         return np.vstack([f[:92], np.hstack([f[92:, :380], np.roll(f[92:, 380:], 2, 1)])]) if ring else f
+
+    # -- by hand: every complaint there is, the most calls first --------------------
+
+    paged = flat = True
+
+    def stops(self):
+        return len(self.every)
+
+    def first_stop(self, i):
+        return self.every.index(self.some[i // (FPS * EACH)])
+
+    def pick(self, n, opened, t, age):
+        f = self.desk.copy()
+        for m in (n - 1, n):
+            if m not in self.slip_for:
+                self.slip_for[m] = self._slip(self.every[m])
+            slip, x, y = self.slip_for[m], 84 + m * 37 % 60 - 30, 24 + m * 23 % 24 - 10
+            if m == n:
+                y = int(y - (1 - min(age * 4, 1)) ** 2 * 340)
+            self._lay(f, slip, x, y)
+        with pen(f) as d:
+            d.rectangle((398, 74, 500, 88), 0); words(d, 449, 76, f"{n + 1} of {len(self.every)}", font(9, "Geneva"), 1, .5)
+        return f

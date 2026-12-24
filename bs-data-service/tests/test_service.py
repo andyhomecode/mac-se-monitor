@@ -66,6 +66,13 @@ class Service(unittest.TestCase):
         again = Runner({"pretend": self.feed}, self.store)
         self.assertAlmostEqual(again.jobs["pretend"].due, time.time() + 100, delta=3)
 
+    def test_changed_code_asks_again(self):
+        self.runner.run("pretend")
+        with mock.patch("runner.code", return_value="newer"):
+            again = Runner({"pretend": self.feed}, self.store).jobs["pretend"]
+        self.assertEqual(again.due, 0)
+        self.assertTrue(again.last)                         # the old answer still stands until the new one's in
+
     def test_damaged_file(self):
         with open(self.store.path("feeds/pretend.json"), "w") as f:
             f.write('{"half')

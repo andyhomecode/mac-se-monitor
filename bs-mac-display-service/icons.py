@@ -1,6 +1,11 @@
 """Desktop icons for the scenes in folders. The sun, television, light bulb, flash of stars and fir tree are Kare's, from Cairo.
 The rest are ours: neither Cairo nor the 1984 disk had a satellite dish."""
+import os
+
+import numpy as np
+
 from art import _draw, as_icon, cairo
+from screen import DATA
 
 
 def draw(paint):
@@ -245,3 +250,15 @@ def WHEEL(s, l):
                  ((5, 6), (9, 9)), ((22, 22), (26, 25)), ((26, 6), (22, 9)), ((5, 25), (9, 22))):
         l([a, b])
     l([(8, 19), (21, 9), (18, 23), (8, 19)], 1)
+
+
+def letter(char):
+    """A Japanese letter on a card. Straight from the file: kanji.py needs the desktop, and the desktop needs this."""
+    with np.load(os.path.join(DATA, "kanji.npz")) as z:
+        lit = np.unpackbits(z["pictures"][list(z["codes"]).index(ord(char))], axis=1)[:, :14].astype(bool)
+    ink, mask = _draw(32, 32, lambda s, l: (s([(3, 3), (30, 3), (30, 30), (3, 30)], 0), s([(1, 1), (28, 1), (28, 28), (1, 28)])))
+    ink[8:8 + len(lit), 8:22][lit] = False
+    return ink, mask
+
+
+NUMBERS, HIRAGANA, VOCABULARY, PHRASES = map(letter, "数あ語話")

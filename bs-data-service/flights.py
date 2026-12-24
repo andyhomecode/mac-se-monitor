@@ -47,14 +47,14 @@ def _stops(callsign):
         if e.code != 404:
             raise
         found = {}                                          # no route on file
-    return [dict(code=s.get("iata") or "", city=s.get("location") or "") for s in found.get("_airports") or []]
+    return [dict(code=s.get("iata") or "", city=s.get("location") or "", lat=s.get("lat"), lon=s.get("lon")) for s in found.get("_airports") or []]
 
 
 def routes(callsigns, store):
-    """{callsign: [{code, city}, ...]} in flying order. None if there's no route on file, or no answer."""
+    """{callsign: [{code, city, lat, lon}, ...]} in flying order. None if there's no route on file, or no answer."""
     with _one_at_a_time:
         now = time.time()
-        known = {cs: e for cs, e in (store.cache("routes") or {}).items() if now - e["asked"] < KEEP}
+        known = {cs: e for cs, e in (store.cache("routes") or {}).items() if now - e["asked"] < KEEP and all("lat" in s for s in e["stops"])}
         new = sorted({cs for cs in callsigns if cs not in known and AIRLINER.fullmatch(cs)})
         down = []                                           # two failures: stop asking
 

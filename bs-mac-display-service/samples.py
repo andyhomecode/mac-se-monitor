@@ -45,7 +45,7 @@ def traffic():
         private = name[1].isdigit()
         out.append(dict(name=name, lon=lon, lat=lat, altitude_ft=alt, speed_kt=knots, track_deg=track, climb_fpm=climb,
                         squawk="1200" if private else "", age_s=0, airline="" if private else "An airline", type_code="",
-                        route=[dict(code="LGA", city="New York"), dict(code="ATL", city="Atlanta")] if name == "DAL2140" else None))
+                        route=[dict(code="LGA", city="New York", lat=40.777, lon=-73.873), dict(code="ATL", city="Atlanta", lat=33.637, lon=-84.428)] if name == "DAL2140" else None))
     return dict(planes=out)
 
 
@@ -64,14 +64,15 @@ def sp500():
         prices = [float(v) for v in 5000 + w - w[-1]]
         return dict(time=[first + step * k for k in range(n)], close=prices, low=prices, high=prices)
     year, day = walk(365, 45, 86400, at - 364 * 86400), walk(60, 5, 300, at)
-    return dict(as_of=day["time"][-1], price=5000., previous_close=4980., timezone=None, opens=at, closes=at + 23400, day=day, year=year)
+    decade = walk(522, 60, 7 * 86400, at - 521 * 7 * 86400)
+    return dict(as_of=day["time"][-1], price=5000., previous_close=4980., timezone=None, opens=at, closes=at + 23400, day=day, year=year, decade=decade)
 
 
 def _money(name, price, size):
     def make():
         d = sp500()
         at = price / d["price"]
-        for k in ("day", "year"):
+        for k in ("day", "year", "decade"):
             d[k] = dict(d[k], **{n: [v * at for v in d[k][n]] for n in ("close", "low", "high")})
         return dict(d, price=price, previous_close=price * (1 - size))
     make.__name__ = name

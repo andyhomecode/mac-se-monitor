@@ -2,7 +2,7 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 43 scenes. A server draws the pictures, an
+well in New Paltz is. There are 47 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
@@ -85,7 +85,10 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
   from Wikimedia Commons. The city has nothing to do with this either
 - The Notice Board's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
-- Japanese song titles: X11's 14-dot k14 font, in the public domain, in `bs-mac-display-service/data/kanji.npz`
+- Japanese: X11's 14-dot k14 font, in the public domain, in `bs-mac-display-service/data/kanji.npz`
+- The large hiragana, written stroke by stroke: from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel,
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so is our version, `bs-mac-display-service/data/kana.json`
+- The Genki folder's words, phrases and hints are our own (`bs-mac-display-service/lessons.py`). They aren't from the textbook of that name
 - News photos are from [NPR](https://www.npr.org) and its photographers, covers from the Sonos, and the pictures in the top ten
   from Wikipedia. They're fetched for this one screen and never kept in this repo
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA

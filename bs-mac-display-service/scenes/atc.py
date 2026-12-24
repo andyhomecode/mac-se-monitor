@@ -27,6 +27,7 @@ import art
 import feeds
 import macui
 import transitions
+import world
 from places import compass
 from scenes.gazette import plain, wrap
 
@@ -230,7 +231,7 @@ class ATC:
         if not (3 < mx < W - 3 and 3 < my < H - 3):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
-        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, knots=p["knots"], track=p["track"], squawk=p["squawk"], vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
+        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, spots=p["spots"], knots=p["knots"], track=p["track"], squawk=p["squawk"], vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
                     lines=(p["name"] or "?", f"{round(p['alt'] / 100):03d}", f"{round(p['knots'] / 10):02d}"),
                     last=v.xy(*p["path"][-1][1:3]) if p["path"] else (x, y), alarm=EMERGENCY.get(p["squawk"]), tag=None,
                     far=np.hypot(mx - W / 2, my - H / 2))
@@ -388,6 +389,7 @@ class ATC:
         """The planes on the scope, clockwise from north, as the beam finds them. After a minute with no news of them they stop where they are."""
         if not hasattr(self, "hand"):
             v = self.hand = View(LON, LAT, MILE, RING, 0, 60)
+            self.papers = {}
             v.pop, v.planes = None, []
             v.planes = sorted((p for p in map(lambda p: self._plane(p, v), self.sky) if p),
                               key=lambda p: np.arctan2(p["x"] - W / 2, H / 2 - p["y"]) % (2 * np.pi))
@@ -400,17 +402,24 @@ class ATC:
             self._tags(v)
         return len(self.hand.planes)
 
+    open_for = 15                                           # seconds the details stay up
+
     def pick(self, n, opened, t, age):
-        """The scope with a box around one plane, and its details if it's open."""
+        """The scope with a box around one plane and its trail blinking, and its details if it's open."""
         v = self.hand
         p = v.planes[n]
         f = self._scope(v, round(t * self.fps))
         beam_at = min(self._last(p, t), v.end)
         x, y = round(p["x"] + p["dx"] * beam_at), round(p["y"] + p["dy"] * beam_at)
         r = 9 + round(10 * max(1 - age * 5, 0))              # it closes in on the plane
+        im, d = canvas()
+        trail = self._trail(p["path"], self.now) if len(p["path"]) > 1 else [(x - p["dx"] * TRAIL, y - p["dy"] * TRAIL)]
+        d.line([(x, y), *trail], 1, 3)
+        f[bits(im)] = age * 3 % 1 < .6
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
+        d.rectangle((x - 2, y - 2, x + 2, y + 2), 1, 0)
         for a in (-1, 1):
             for b in (-1, 1):
                 d.line((x + a * r, y + b * (r - 5), x + a * r, y + b * r, x + a * (r - 5), y + b * r), 1, 2)
@@ -419,18 +428,85 @@ class ATC:
         if not opened:
             macui.caption(f, ", ".join(filter(None, (p["name"] or "No name", p["airline"] or ("private plane" if p["vfr"] else ""), trip))), W - 10, H - 18, True)
             return f
-        rows = [("Airline", p["airline"] or ("Private" if p["vfr"] else "Not on file")), ("Airplane", make(p["type"]) or p["type"] or "Not on file"), ("Route", trip or "Not on file"),
-                ("Altitude", f"{p['alt']:,.0f} feet" + dict(up=", climbing", down=", descending").get(p["way"], "")),
-                ("Speed", f"{p['knots']:.0f} knots, {p['knots'] * 1.151:.0f} mph"), ("Heading", f"{compass(p['track'])}, {p['track']:.0f}\u00b0"),
-                ("Squawk", (p["squawk"] or "None") + (f", {p['alarm']}!" if p["alarm"] else ", flying by eye" if p["vfr"] else ""))]
-        w = min(max(font(12).getlength(plain(a)) for _, a in rows) + 136, 330)
-        box = (W - int(w) - 14 if x < W / 2 else 12), 30 if y > H / 2 else H - 196, int(w), 158
+        box = (W - 250 if x < W / 2 else 8), 12, 242, 312
         if age < .3:
             macui.opening(f, (x - 9, y - 9, 18, 18), box, age / .3)
             return f
-        ink, mask = art.JET
-        macui.info(f, box, p["name"] or "No name", [(a, plain(b)) for a, b in rows], (ink, mask))
+        if n not in self.papers:
+            self.papers[n] = self._paper(p, box, trip)
+        look, ways, m = self.papers[n]
+        bx, by, bw, bh = box
+        f[by:by + bh + 1, bx:bx + bw + 1] = look[by:by + bh + 1, bx:bx + bw + 1]
+        self._route_line(f, p, ways, m, age)
         return f
+
+    def _paper(self, p, box, trip):
+        """A plane's details, with a map of where it's going: (the window, the ways to draw on the map, the map)."""
+        x, y, w, h = box
+        small = font(12)
+        rows = [("Airline", p["airline"] or ("Private" if p["vfr"] else "Not on file")), ("Airplane", make(p["type"]) or p["type"] or "Not on file"), ("Route", trip or "Not on file"),
+                ("Altitude", f"{p['alt']:,.0f} ft" + dict(up=", climbing", down=", descending").get(p["way"], "")),
+                ("Speed", f"{p['knots']:.0f} knots, {p['knots'] * 1.151:.0f} mph"), ("Heading", f"{compass(p['track'])}, {p['track']:.0f}\u00b0"),
+                ("Squawk", (p["squawk"] or "None") + (f", {p['alarm']}!" if p["alarm"] else ", flying by eye" if p["vfr"] else ""))]
+        f = np.zeros((H, W), bool)
+        for k, (what, answer) in enumerate(rows):
+            answer = plain(answer)
+            while small.getlength(answer) > w - 88:
+                answer = answer[:-2].rstrip() + "\u2026"
+            rows[k] = what, answer
+        macui.info(f, box, p["name"] or "No name", rows)
+        lat = self.hand.lat - (p["y"] - H / 2) / self.hand.mile / 60                      # where it is, back from the scope
+        lon = self.hand.lon + (p["x"] - W / 2) / self.hand.mile / 60 / np.cos(np.radians(LAT))
+        p["here"] = lon, lat
+        spots = [(a, b) for _, a, b in p["spots"]]
+        if len(spots) > 1:
+            ways = [world.great_circle(a, b) for a, b in zip(spots, spots[1:])]
+            for one, two in zip(ways, ways[1:]):            # keep them on the same side of the world
+                two[:, 0] += 360 * round((one[-1, 0] - two[0, 0]) / 360)
+        else:                                               # nobody says where to, so only straight on
+            far = 4.
+            ways = [np.array([(lon + k * far * np.sin(np.radians(p["track"])) / np.cos(np.radians(lat)), lat + k * far * np.cos(np.radians(p["track"]))) for k in np.linspace(0, 1, 30)])]
+        frame = x + 10, y + 152, w - 20, h - 162
+        m = world.around(frame, np.vstack([*ways, [(lon, lat)]]))
+        mx, my, mw, mh = frame
+        f[m.inside] = False
+        f[m.land] = bayer(np.full((H, W), .22))[m.land]
+        f[m.states] = True
+        f[m.coast] = True
+        im = Image.fromarray(f)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        d.rectangle((mx - 1, my - 1, mx + mw, my + mh), None, 0)
+        known = {code: way[k] for way, pair in zip(ways, zip(p["spots"], p["spots"][1:])) for (code, _, _), k in zip(pair, (0, -1))}
+        for code, spot in known.items():
+            ax, ay = m.at(*spot)
+            tx, ty = min(max(ax - 9, mx + 2), mx + mw - 21), ay + 5 if ay + 17 < my + mh else ay - 17
+            d.rectangle((tx - 1, ty, tx + len(code) * 6, ty + 10), 0)
+            d.text((tx, ty), code, 1, self.small)
+            d.ellipse((ax - 3, ay - 3, ax + 3, ay + 3), 1, 0)
+        if not known:
+            macui_words = f"Headed {compass(p['track'])}"
+            d.rectangle((mx + 3, my + 3, mx + 7 + int(self.small.getlength(macui_words)), my + 14), 0)
+            d.text((mx + 5, my + 3), macui_words, 1, self.small)
+        return np.array(im), ways, m
+
+    @staticmethod
+    def _route_line(f, p, ways, m, age):
+        """The route, in dashes that move the way the plane does, and the plane where it really is."""
+        im = Image.fromarray(f)
+        d = ImageDraw.Draw(im)
+        for way in ways:
+            for run in m.track(way):
+                run = np.array(run)
+                far = np.r_[0, np.cumsum(np.hypot(*np.diff(run, axis=0).T))]
+                for s in np.arange(-8 + age * 14 % 8, far[-1], 8):
+                    a, b = max(s, 0), min(s + 5, far[-1])
+                    if b > a:
+                        d.line([(np.interp(q, far, run[:, 0]), np.interp(q, far, run[:, 1])) for q in (a, (a + b) / 2, b)], 1, 2)
+        x, y = m.at(*p["here"])
+        r = 4 if age * 2 % 1 < .6 else 2
+        d.ellipse((x - r - 1, y - r - 1, x + r + 1, y + r + 1), 0); d.ellipse((x - r, y - r, x + r, y + r), 1)
+        f[m.inside] = np.asarray(im)[m.inside]
 
     def frame(self, i):
         leg, k = divmod(i, LEG)

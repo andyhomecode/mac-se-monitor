@@ -107,7 +107,9 @@ class Horoscope:
 
     def frame(self, i):
         k, into = divmod(i, FPS * EACH)
-        sign = self.signs[(max(self.first, 0) + k) % len(self.signs)]
+        return self._draw(self.signs[(max(self.first, 0) + k) % len(self.signs)], into)
+
+    def _draw(self, sign, into):
         if sign not in self.pages:
             self.pages[sign] = self._page(sign, self.words[sign])
         f, runs, stars, label = self.pages[sign]
@@ -131,3 +133,19 @@ class Horoscope:
             if label and into > FPS * 4:
                 words(d, min(max(label[1][0], 54), 196), min(label[1][1] + 9, 328), label[0], font(9, "Geneva"), 1, .5)
         return f
+
+    # -- by hand: all twelve, in the order they are along the top -----------------
+
+    paged = flat = True
+
+    def _round(self):
+        return [s for s in glyphs.SIGNS if s in self.words]
+
+    def stops(self):
+        return len(self._round())
+
+    def first_stop(self, i):
+        return self._round().index(self.signs[(max(self.first, 0) + i // (FPS * EACH)) % len(self.signs)])
+
+    def pick(self, n, opened, t, age):
+        return self._draw(self._round()[n], int(age * FPS))

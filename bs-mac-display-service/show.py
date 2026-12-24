@@ -29,6 +29,7 @@ from scenes.debt import Debt
 from scenes.departures import Departures
 from scenes.dsn import DSN
 from scenes.gazette import Gazette
+from scenes.genki import Hiragana, Numbers, Phrases, Vocabulary
 from scenes.horoscope import Horoscope
 from scenes.hurricanes import Hurricanes
 from scenes.iceberg import Iceberg
@@ -63,12 +64,12 @@ from scenes.word import Word
 SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
-          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "toasters": Toasters,
+          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
           "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
-          "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "ransom": Ransom,
+          "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
 SECONDS = {"moon": 8, "radar": 29, "plane": 11,
            "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}
@@ -273,7 +274,9 @@ class Show:
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again.
 
         A scene that can do that has stops(), how many things there are, and pick(which, is it open?, seconds since the
-        wheel was first used, seconds since the last press), the picture. It can say where to begin, with first_stop()."""
+        wheel was first used, seconds since the last press), the picture. It can say where to begin, with first_stop(frame).
+        paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
+        open_for: how many seconds an open one stays open."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -293,10 +296,13 @@ class Show:
             self.list["when"] = now
         elif not self.change:
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
-            if not many:
+            paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
+            if flat and not way and many:
+                self.note = "That\u2019s all there is", now + NOTE
+            elif not many:
                 self.note = "Nothing to pick here", now + NOTE
             elif not self.wheel:
-                self.wheel = dict(n=getattr(self.scene, "first_stop", int)(), open=not way, began=now, moved=now, when=now)
+                self.wheel = dict(n=(self._first_stop() + (way if paged and way else 0)) % many, open=not way, began=now, moved=now, when=now)
             else:
                 w = self.wheel
                 w["when"] = now
@@ -306,11 +312,17 @@ class Show:
                 else:
                     w["open"], w["moved"] = not w["open"], now
 
+    def _first_stop(self):
+        return self.scene.first_stop(self.i % self.scene.frames) if hasattr(self.scene, "first_stop") else 0
+
     def _hands(self):
         """Is someone using the keys? Then the show waits."""
         now = time.time()
         if self.list and now - self.list["when"] > LIST:
             self.list = None
+        w, long = self.wheel, getattr(self.scene, "open_for", HANDS)
+        if w and w["open"] and now - w["when"] > long:      # close it, and wait a little before going on
+            w.update(open=False, moved=now, when=now - HANDS + 6)
         if self.wheel and now - self.wheel["when"] > HANDS:
             self.wheel, self.i, self.start = None, 0, now
         return bool(self.list or self.wheel)

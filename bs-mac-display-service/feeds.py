@@ -206,7 +206,8 @@ def traffic(sample=False):
     found, live = data("traffic", sample=sample)
     planes = [dict(name=p["name"], lon=p["lon"], lat=p["lat"], alt=p["altitude_ft"], knots=p["speed_kt"], track=p["track_deg"],
                    climb=p["climb_fpm"], path=path(p), squawk=p["squawk"], age=p["age_s"], airline=p["airline"], type=p.get("type_code") or "",
-                   stops=[(s["code"], s["city"]) for s in p["route"] or []]) for p in found["data"]["planes"]]
+                   stops=[(s["code"], s["city"]) for s in p["route"] or []],
+                   spots=[(s["code"], s["lon"], s["lat"]) for s in p["route"] or [] if s.get("lat") is not None]) for p in found["data"]["planes"]]
     return dict(time=dt.datetime.fromtimestamp(found["as_of"], dt.timezone.utc), planes=planes, past=[path(p) for p in found["data"].get("past", ())], live=live)
 
 
@@ -233,7 +234,7 @@ def airport_delays(codes, sample=False):
 
 
 def stocks(sample=False, name="sp500"):
-    """dict(price, before, time, opens, closes, day, year, live). day and year are [(time, price, low, high)].
+    """dict(price, before, time, opens, closes, day, year, live). day, year and decade are [(time, price, low, high)]; decade can be empty.
 
     before is the previous day's close. opens and closes are that trading day's hours."""
     found, live = data(name, sample=sample)
@@ -242,4 +243,4 @@ def stocks(sample=False, name="sp500"):
     when = lambda t: dt.datetime.fromtimestamp(t, zone) if zone else _local(t)
     series = lambda s: [(when(t), *p) for t, *p in zip(s["time"], s["close"], s["low"], s["high"])]
     return dict(price=d["price"], before=d["previous_close"], time=when(found["as_of"]), opens=when(d["opens"]),
-                closes=when(d["closes"]), day=series(d["day"]), year=series(d["year"]), live=live)
+                closes=when(d["closes"]), day=series(d["day"]), year=series(d["year"]), decade=series(d["decade"]) if d.get("decade") else [], live=live)

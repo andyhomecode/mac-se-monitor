@@ -21,6 +21,7 @@ can read the latest message.
 | `state` | `ok`, `failing` (the last try didn't work), `waiting` (hasn't tried yet), `stale` (too old, not refreshed yet), or `off` (not set up) |
 | `error`, `error_time`, `failures` | What went wrong last, when, and how many times in a row |
 | `fetched`, `as_of`, `expires` | When we got it, what time it describes, and when it's too old to show |
+| `code` | A fingerprint of the code that got it. Only for the service itself |
 | `tried`, `next`, `every`, `took_ms`, `busy` | When it last looked and looks next, how often, how long it took, and whether it's looking now |
 
 A feed can be `failing` and still `usable`: the last good answer stays until it expires. At the top, `ok` is true if every feed
@@ -43,8 +44,8 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | `message` | 20 s | `urgent` and `latest`, each null or `title`, `text`, `priority`, `sent`, `until` (when to stop showing it) |
 | `plane` | 20 s | `plane`: null or `flight`, `airline`, `type`, `type_code`, `altitude_ft`, `lat`, `lon`, `origin` (null or `code`, `city`) |
 | `airport_delays` | 5 min | `airports`: `code`, `reason`, and `kind`: `ground_stop` (`until`), `ground_delay` (`average_min`), `late` (`direction`, `least_min`, `most_min`) or `closed` |
-| `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day` and `year`, each with side-by-side lists `time`, `close`, `low`, `high` |
-| `traffic` | 30 s | `box`; `planes`: `id`, `name`, `airline`, `type_code`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`), `path`; and `past`: `name` and `path` of those that have landed or left |
+| `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day`, `year` and `decade` (weekly, or null), each with side-by-side lists `time`, `close`, `low`, `high` |
+| `traffic` | 30 s | `box`; `planes`: `id`, `name`, `airline`, `type_code`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`, `lat`, `lon`), `path`; and `past`: `name` and `path` of those that have landed or left |
 | `squawks` | 2 min | `planes` in trouble within 150 miles: `squawk`, `kind` (`hijack`, `emergency`, `radio_failure`), `flight`, `type`, `miles`, `bearing_deg`, `altitude_ft` |
 | `history` | midnight | `date`, and `stories`: `year`, `title`, `text`, `picture` (null, except maybe the first) |
 | `radar_newyork`, `radar_us`, `radar_japan` | 5 min | `bbox`, `width`, `height`, `dbz`, and `frames`, oldest first: `time`, `picture` |
@@ -128,7 +129,7 @@ one going. `format` and `/v1/` are for the day that isn't enough.
 Put a file in `feeds/` with a class and `FEEDS = [...]`; that's all. `feeds/airport_delays.py` is a simple one.
 `fetch()` returns the facts or raises an error, and `runner.py` does the rest: timing, retries, saving, status. After a failure it
 waits 1 minute, then 2, 4 and so on, up to 5 to 30 minutes, or as long as the website asks. It picks up where it left off after a restart,
-so restarting doesn't ask everyone again. Some sites count questions per home, not per computer (The Space Devs: 15 an hour; USGS water: 50),
+so restarting doesn't ask everyone again. Only a feed whose own code has changed is asked at once. Some sites count questions per home, not per computer (The Space Devs: 15 an hour; USGS water: 50),
 so **don't leave a second copy running**.
 
 Keys go in `settings.env` (see `settings.env.example`). List any new one in `SECRETS` in `net.py`, which keeps it out of errors and logs.

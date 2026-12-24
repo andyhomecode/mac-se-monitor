@@ -136,7 +136,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters).
-- **The desktop has six folders** for the scenes that don't fit on it. One opens on the way to a scene and closes after, and stays open
+- **The desktop has seven folders** for the scenes that don't fit on it. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
 - **Each source looks like the 1988 thing that would have shown it:** The Weather Channel's Local on the 8s, Mission Control's map,
@@ -157,6 +157,11 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the web page's menu, plays one when there's none on. It never comes round by itself.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
+- **The Genki folder teaches beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, and two of
+  Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
+  things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.
+- **An airplane's details have a map of its route,** a great circle, with the airplane where it really is. It's from the route on file for
+  the flight number. With none on file, the map only says which way it's headed: nothing's made up.
 - **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.

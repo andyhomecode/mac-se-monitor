@@ -1,6 +1,6 @@
 """The S&P 500 the way a 1984 Mac would chart it: a big quote, radio buttons, MacPaint patterns.
 
-The mouse picks today, then three months, then a year. The fill runs between the line and
+The mouse picks today, then three months, a year and ten years, and the wheel does the same. The fill runs between the line and
 where that stretch began: diagonal stripes above it, dots below. Drawn in black on white, then
 swapped, because a white full screen would wear the tube."""
 import datetime as dt
@@ -15,7 +15,7 @@ import macui
 EACH = 6                                                    # seconds per view
 DRAW = 1.2                                                  # seconds the line takes to draw itself
 LEFT, RIGHT, TOP, FOOT = 20, 456, 80, 302                  # the plot
-BUTTONS = ((22, "Today"), (112, "3 Months"), (222, "1 Year"))
+BUTTONS = ((22, "Today"), (112, "3 Months"), (222, "1 Year"), (312, "10 Years"))      # the last only if we have them
 BUTTON_Y = 322
 
 
@@ -29,6 +29,7 @@ class Stocks:
     name, fps = "stocks", 15
     seconds = EACH * len(BUTTONS)
     frames = fps * seconds
+    paged = flat = True
     uses = needs = "sp500",
     box, enter = None, "wipe"
     title, splash = "Stocks", staticmethod(art.stocks_logo)
@@ -45,11 +46,18 @@ class Stocks:
         quarter = [p for p in year if p[0] >= s["time"] - dt.timedelta(days=92)]
         open_for = (s["closes"] - s["opens"]).total_seconds() / 3600
         hours = [(s["opens"].replace(minute=0) + dt.timedelta(hours=k)) for k in (range(1, 8) if open_for < 12 else range(3, 24, 3))]
+        decade = [p for p in s["decade"] if p[0] < s["time"]] + [now]
+        self.buttons = BUTTONS[:4 if len(decade) > 100 else 3]
+        self.seconds = EACH * len(self.buttons)
+        self.frames = self.fps * self.seconds
         self.views = [
             self._view(0, day, s["before"], (s["opens"], s["closes"]), "last close",
                        [(t, f"{t:%-I}" if t.hour != 12 else "noon") for t in hours if t <= s["closes"]]),
             self._view(1, quarter, quarter[0][1], (quarter[0][0], now[0]), "3 months ago", self._months(quarter)),
             self._view(2, year, year[0][1], (year[0][0], now[0]), "a year ago", self._months(year))]
+        if len(self.buttons) > 3:
+            firsts = [b[0] for a, b in zip(decade, decade[1:]) if a[0].year != b[0].year]
+            self.views.append(self._view(3, decade, decade[0][1], (decade[0][0], now[0]), "10 years ago", [(t, f"{t:%Y}") for t in firsts]))
 
     def _months(self, points):
         """The first trading day of each month, with its name."""
@@ -76,9 +84,9 @@ class Stocks:
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
-        d.text((x + 34, 16), f"{percent:+.2f}%", 0, font(24))
+        d.text((x + 34, 16), f"{percent:+,.2f}%" if abs(percent) < 1000 else f"{percent:+,.0f}%", 0, font(24))
         d.text((x + 34, 44), f"{change:+,.2f} " + ("today" if s["time"].date() == dt.datetime.now(s["time"].tzinfo).date()
-               else f"{s['time']:%A}" if k == 0 else "") if k == 0 else f"{change:+,.2f} in " + ("3 months", "a year")[k - 1],
+               else f"{s['time']:%A}" if k == 0 else "") if k == 0 else f"{change:+,.2f} in " + ("3 months", "a year", "10 years")[k - 1],
                0, chicago)
         values = [p[1] for p in points]
         low, high = self.extremes(points)
@@ -86,7 +94,7 @@ class Stocks:
                                             ("As of", f"{s['time']:%-I:%M %p}"))):
             d.text((410, 14 + n * 13), label, 0, small)
             d.text((496 - int(d.textlength(value, small)), 14 + n * 13), value, 0, small)
-        for n, (bx, label) in enumerate(BUTTONS):
+        for n, (bx, label) in enumerate(self.buttons):
             macui.radio_button(d, bx, BUTTON_Y, label, n == k)
         # axes
         lo, hi = min(values + [start]), max(values + [start])
@@ -142,13 +150,24 @@ class Stocks:
 
     def frame(self, i):
         k, i = divmod(i, self.fps * EACH)
-        t = i / self.fps
+        return self._look(k, i / self.fps)
+
+    def stops(self):
+        return len(self.views)
+
+    def first_stop(self, i):
+        return i // (self.fps * EACH)
+
+    def pick(self, n, opened, t, age):
+        return self._look(n, min(age, EACH - 1.2))
+
+    def _look(self, k, t):
         blank, full, wide = self.views[k]
         f = full.copy()
         if t < DRAW:                                        # draw it from the left
             edge = LEFT + int(wide * t / DRAW)
             f[TOP - 4:FOOT, edge:RIGHT + 5] = blank[TOP - 4:FOOT, edge:RIGHT + 5]
-        spot = lambda n: (BUTTONS[n % len(BUTTONS)][0] + 5, BUTTON_Y + 5)
+        spot = lambda n: (self.buttons[n % len(self.buttons)][0] + 5, BUTTON_Y + 5)
         at = macui.glide(spot(k), spot(k + 1), (t - (EACH - 1.2)) / .8)         # on its way to the next button
         art.stamp(f, art.POINTER, *at)
         return f

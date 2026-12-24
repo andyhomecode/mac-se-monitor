@@ -65,6 +65,44 @@ class Map:
                 self.north - (gy + .5 - self.y) / self.h * (self.north - self.south))
 
 
+@functools.lru_cache(None)
+def _states():
+    with open(os.path.join(DATA, "states.json")) as f:
+        shapes = [s["geometry"] for s in json.load(f)["features"]]
+    return [ring for g in shapes for part in (g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]]) for ring in part]
+
+
+def great_circle(a, b, n=60):
+    """The shortest way between two (lon, lat), as n + 1 points. The longitudes run on past 180 instead of jumping."""
+    p, q = (np.array([np.cos(np.radians(la)) * np.cos(np.radians(lo)), np.cos(np.radians(la)) * np.sin(np.radians(lo)), np.sin(np.radians(la))]) for lo, la in (a, b))
+    angle = np.arccos(np.clip(p @ q, -1, 1))
+    k = np.linspace(0, 1, n + 1)[:, None]
+    way = (np.sin((1 - k) * angle) * p + np.sin(k * angle) * q) / np.sin(angle) if angle > 1e-6 else np.repeat(p[None], n + 1, 0)
+    lon = np.degrees(np.unwrap(np.arctan2(way[:, 1], way[:, 0])))
+    return np.column_stack([lon, np.degrees(np.arcsin(np.clip(way[:, 2], -1, 1)))])
+
+
+def around(box, points, least=5):
+    """A map in a box with all of those (lon, lat) in it, and some room. least: degrees north to south, at least."""
+    points = np.asarray(points, float)
+    (west, south), (east, north) = points.min(0), points.max(0)
+    mid = (south + north) / 2
+    lean = max(np.cos(np.radians(mid)), .3)
+    tall = max((north - south) * 1.3, (east - west) * 1.25 * lean * box[3] / box[2], least)
+    wide = tall / lean * box[2] / box[3]
+    middle = (west + east) / 2
+    m = Map(box, middle - wide / 2, middle + wide / 2, mid - tall / 2, mid + tall / 2)
+    if tall < 40:                                           # close enough for the states to help
+        im = Image.new("1", (W, H), 0)
+        d = ImageDraw.Draw(im)
+        for ring in _states():
+            d.line([m._at(lon + turn, lat) for turn in (0,) for lon, lat in ring], 1)
+        m.states = np.asarray(im) & m.inside
+    else:
+        m.states = np.zeros((H, W), bool)
+    return m
+
+
 def sun_overhead(t):
     """(lon, lat) where the sun is straight up at Unix time t, within a degree."""
     n = t / 86400 + 2440587.5 - 2451545

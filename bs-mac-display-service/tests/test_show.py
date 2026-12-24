@@ -11,6 +11,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import feeds
+import lessons
 import macui
 import samples
 import show
@@ -199,6 +200,92 @@ class Scenes(WithFolder):
         s.wheel["when"] -= show.HANDS + 1
         s.tick()
         self.assertIsNone(s.wheel)
+
+    def test_every_page_by_wheel(self):
+        """Everything that can be picked draws, on its way and open, and no two in a row are alike."""
+        for name, kind in show.SCENES.items():
+            if name in ("alert", "atc", "calendar") or not hasattr(kind, "pick"):
+                continue
+            with self.subTest(name):
+                s = kind(sample=True)
+                self.assertGreater(s.stops(), 1)
+                if hasattr(s, "first_stop"):
+                    self.assertIn(s.first_stop(s.frames - 1), range(s.stops()))
+                last = None
+                for n in range(s.stops()):
+                    for opened in (False,) if getattr(kind, "flat", False) else (False, True):
+                        for age in (0, .2, 9):
+                            f = s.pick(n, opened, 90, age)
+                            self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
+                        if not opened:
+                            self.assertTrue(last is None or (f ^ last).any(), n)
+                            last = f
+
+    def test_pages_go_on_from_the_one_thats_up(self):
+        s = show.Show(["numbers", "horoscope"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        s.go_to("horoscope")
+        self.assertTrue(wait(s, lambda: s.scene.name == "horoscope" and not s.change))
+        here = s._first_stop()
+        s.key("right")
+        self.assertEqual(s.wheel["n"], (here + 1) % 12)
+        s.key("down")
+        self.assertEqual((s.note[0], s.wheel["open"]), ("That\u2019s all there is", False))
+
+    def test_an_airplanes_window_closes_itself(self):
+        s = show.Show(["atc", "moon"], sample=True)
+        s.go_to("atc")
+        self.assertTrue(wait(s, lambda: s.scene.name == "atc" and not s.change))
+        s.key("down")
+        self.assertTrue(s.wheel["open"])
+        s.wheel["when"] -= s.scene.open_for + 1
+        s.tick()
+        self.assertFalse(s.wheel["open"])                   # still picked, for a little while
+        s.wheel["when"] -= 7
+        s.tick()
+        self.assertIsNone(s.wheel)
+
+    def test_a_picked_airplanes_trail_blinks(self):
+        atc = show.SCENES["atc"](sample=True)
+        atc.stops()
+        n = next(k for k, p in enumerate(atc.hand.planes) if len(p["spots"]) == 2)
+        self.assertGreater(len({atc.pick(n, False, 5, 2 + k / 10).tobytes() for k in range(12)}), 1)
+        self.assertEqual([c for c, *_ in atc.hand.planes[n]["spots"]], ["LGA", "ATL"])
+        on = atc.pick(n, True, 5, 5)
+        self.assertGreater((on ^ atc.pick(n, False, 5, 5)).sum(), 5000)
+
+    def test_ten_years_only_when_theres_data(self):
+        self.assertEqual(show.SCENES["stocks"](sample=True).stops(), 4)
+        d = samples.ALL["sp500"]()
+        d.pop("decade")                                     # as from an older data service
+        self.put("sp500", d)
+        self.assertEqual(show.SCENES["stocks"]().stops(), 3)
+
+    def test_japanese_lessons(self):
+        for text, said in (("こんにち=は。", "konnichiwa."), ("わたし-は がくせい です。", "watashi wa gakusei desu."), ("これ-を ください。", "kore o kudasai."),
+                           ("いってらっしゃい", "itterasshai"), ("まっちゃ", "matcha"), ("きんようび", "kin'youbi"), ("コーヒー", "koohii"), ("おちゃ じゅう きょう", "ocha juu kyou")):
+            self.assertEqual(lessons.romaji(text), said)
+        said = lambda n: (" ".join(lessons.romaji(p[1]) for p in lessons.parts(n)), "".join(p[2] for p in lessons.parts(n)))
+        self.assertEqual(said(365), ("sanbyaku rokujuu go", "三百六十五"))
+        self.assertEqual(said(18600), ("ichiman hassen roppyaku", "一万八千六百"))
+        self.assertEqual(said(1000000), ("hyakuman", "百万"))
+        self.assertEqual(list(lessons.KANA), [c for column in lessons.CHART for c in column if c != " "])
+        for word, *_ in lessons.KANA.values():
+            self.assertTrue(lessons.romaji(word).isascii(), word)
+        for text in [t for w in lessons.WORDS for t in (w[1], w[4])] + [t for p in lessons.PHRASES for t in (p[0], p[2])]:
+            self.assertTrue(lessons.romaji(text).replace("\u201c", "").replace("\u201d", "").isascii(), text)
+        for _, counted in lessons.COUNTERS:
+            self.assertEqual(len(counted.split()), 10)
+
+    def test_lessons_go_on_from_last_time(self):
+        kind = show.SCENES["hiragana"]
+        with mock.patch.object(kind, "first", 0):
+            seen = []
+            for _ in range(3):
+                s = kind(sample=True)
+                s.begin()
+                seen.append(s.first_stop(0))
+            self.assertEqual(seen, [0, kind.visit, 2 * kind.visit])
 
     def test_keys_where_theres_nothing_to_pick(self):
         s = show.Show(["moon", "toasters"], sample=True)

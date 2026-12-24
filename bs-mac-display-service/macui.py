@@ -25,8 +25,11 @@ FOLDERS = {
     "Reading": [("news", art.as_icon(art.kermit()), "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
                 ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy")],
     "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
-             ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")]}
-COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS])
+             ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
+    "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
+              ("phrases", icons.PHRASES, "Phrases")]}
+COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name != "Genki"])
+COLUMNS[1].append(("Genki", art.original("folder"), "Genki"))                    # the third is full
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
 FOLDER_BOX = 5, 44, 240, 156                               # a folder's window

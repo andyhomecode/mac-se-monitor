@@ -1,4 +1,6 @@
 """Keeps every feed fresh, each in a thread of its own, so one slow website can't hold up the rest."""
+import hashlib
+import inspect
 import threading
 import time
 import traceback
@@ -10,6 +12,12 @@ BEAT = 30                                                   # seconds between st
 STUCK = 900                                                 # seconds overdue before we call a thread stuck
 
 
+def code(feed):
+    """A fingerprint of the file a feed is written in, so we can tell when an old answer came from an older version."""
+    with open(inspect.getfile(type(feed)), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:12]
+
+
 class Job:
     """One feed, and how it's doing."""
 
@@ -17,7 +25,9 @@ class Job:
         self.feed, self.last = feed, last                   # last: the envelope of its latest good answer
         self.tried = self.took = self.error = self.error_time = None
         self.failures, self.busy = 0, False
-        self.due = feed.next(last["fetched"]) if last else 0            # so a restart doesn't ask everyone again
+        self.code = code(feed)
+        same = last and last.get("code") == self.code       # so a restart doesn't ask everyone again, but an update does
+        self.due = feed.next(last["fetched"]) if same else 0
         self.lock, self.kick, self.thread = threading.Lock(), threading.Event(), None
 
     def again(self):
@@ -48,7 +58,7 @@ class Runner:
     def envelope(self, feed, data, now):
         data = dict(data)
         return dict(format=FORMAT, feed=feed.name, title=feed.title, source=feed.source, fetched=int(now),
-                    as_of=int(data.pop("as_of", now)), expires=int(feed.expires(now)), empty=feed.empty(data), data=data)
+                    as_of=int(data.pop("as_of", now)), expires=int(feed.expires(now)), empty=feed.empty(data), code=self.jobs[feed.name].code, data=data)
 
     def run(self, name):
         """Look once, now. True if it worked."""

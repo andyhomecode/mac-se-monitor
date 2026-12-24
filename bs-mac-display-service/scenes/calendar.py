@@ -297,7 +297,7 @@ class Calendar:
     def stops(self):
         return len(self._events())
 
-    def first_stop(self):
+    def first_stop(self, i):
         return next((n for n, e in enumerate(self._events()) if e[1] >= self.today), 0)
 
     def pick(self, n, opened, t, age):

@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 43, for every source worth having, so no more until the CRT shows one.
+The scenes are ahead of the hardware: there are 47, one for every source worth having and four that teach Japanese.
 
 ## Where things stand
 
@@ -19,7 +19,7 @@ running on the thinkcentre.
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 50-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 43 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 47 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -81,7 +81,7 @@ This server gets its own copy of every feed and shares no code with the other pr
 instead of fetching for itself: [how that would work](bs-data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
 (MTA buses need one) go in `settings.env`, ignored by git.
 
-The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). They're in six
+The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). They're in seven
 folders on the desktop:
 
 | Folder | Scenes |
@@ -92,6 +92,7 @@ folders on the desktop:
 | New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock |
 | Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts |
 | Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
+| Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
 
 Left out: the other project's retirement countdown and the one to a video game.
 
@@ -169,7 +170,8 @@ here when it does.
 | Left, Right | The knob: moves the highlight. Goes on to the next one's details if they're open |
 | Down | The knob's press: opens the details, and closes them again |
 
-It works in the alerts, the calendar and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
+It works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Genki
+lessons, and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
 key the scene runs itself again. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`. The plan for the
 real keys is below.
 
@@ -242,6 +244,22 @@ Each step uses only things already proven by the one before.
 - Smart outlet, night schedule, maybe an occupancy sensor
 - Moving images around against burn-in
 - More scenes and data sources (see Server structure), and a live test of the plane feed
+
+### The speaker
+
+Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not started.
+
+- **Where it plugs in:** the SE's speaker goes to the logic board, not the analog board (service guide, volume 1, page 2), so with our
+  electronics in place of the logic board nothing else drives it. Measure it before choosing an amplifier: resistance, and which wire is which.
+- **The right tool is the ESP32, with a small I2S amplifier** such as a MAX98357A. It can play recordings, so it can do any sound: the
+  real Beep, Boing, Clink-Klank, Monkey and Sosumi, a modem dialing for the news, a click for the knob. It already gets
+  things over Wi-Fi and has the memory. It needs three free pins, 5 V and ground.
+- **The FPGA could only do the Beep simply:** a square wave from a counter, on one pin, through a transistor and a capacitor. It's the
+  most like 1984, and has perfect timing, but any other sound would need memory and a player. Keep it as a quick first test.
+- **Never drive the speaker straight from a pin** of either one.
+- **How it would work:** a scene names a sound along with its picture, and the server sends it before it's needed, so it plays at once.
+  Volume, a mute key, and quiet at night. Critical alerts beep first, since the menu bar only blinks because there's no sound.
+- *Done when:* an urgent message beeps on the real speaker as its box opens.
 
 ### Things the spare FPGA room could do
 

@@ -27,7 +27,7 @@ class Wikipedia:
         self.day = dt.date.fromisoformat(d["date"])
         pages = [(n, p["title"], p["views"], p) for n, p in enumerate(d["pages"][:10], 1)]
         self.cards = [self._card(*p, len(pages)) for p in reversed(pages)] + [self._list(pages)]
-        self.each = round(EACH * FPS)
+        self.each, self.pages, self.large = round(EACH * FPS), d["pages"][:10], {}
         self.frames = self.each * len(pages) + LAST * FPS
         self.seconds = self.frames / FPS
 
@@ -127,3 +127,37 @@ class Wikipedia:
             if into >= self.each - 4:
                 f[290:318, 432:468] ^= True
         return f
+
+    # -- by hand ----------------------------------------------------------------
+
+    paged = True
+
+    def stops(self):
+        return len(self.cards)
+
+    def first_stop(self, i):
+        return min(i // self.each, len(self.cards) - 1)
+
+    def pick(self, n, opened, t, age):
+        """A card, and if it's open its picture as large as the screen."""
+        f = self.cards[n]
+        if not opened or n == len(self.cards) - 1:
+            return f.copy()
+        page = self.pages[-1 - n]
+        if n not in self.large:
+            full = black()
+            try:
+                pic = self._photo(feeds.picture(page["picture"]), W, H)[0] if page.get("picture") else None
+            except OSError:
+                pic = None
+            if pic is None:                                 # no picture: all there is to say about it
+                with pen(full) as d:
+                    y = lines(d, 24, 20, W - 48, page["title"], font(36, "New York"), 1, 2)
+                    lines(d, 24, y + 8, W - 48, page.get("words") or page.get("about") or "", font(14, "New York"), 1, (H - y - 20) // 18, 18)
+            else:
+                ph, pw = pic.shape
+                full[(H - ph) // 2:(H - ph) // 2 + ph, (W - pw) // 2:(W - pw) // 2 + pw] = pic
+                macui.caption(full, page["title"], 12, H - 18)
+            self.large[n] = full
+        import transitions
+        return transitions.effect("iris", f, self.large[n], age / .5) if age < .5 else self.large[n].copy()

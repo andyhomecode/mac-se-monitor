@@ -2,6 +2,7 @@
 
 Same source and rules as andysbullshitdisplay, src/feeds/quotes.cpp: work out the change from the previous close."""
 import json
+import time
 
 import net
 from feeds import Feed
@@ -22,9 +23,21 @@ class Quote(Feed):
 
     def __init__(self, name, title, symbol):
         self.name, self.title, self.symbol = name, title, symbol
+        self.decade, self.asked = None, 0
 
     def _get(self, span, step):
         return json.loads(net.get(QUOTES.format(self.symbol, span, step)))["chart"]["result"][0]
+
+    def _decade(self):
+        """Ten years, a price a week. Asked once a day, and we can do without it."""
+        if time.time() - self.asked > 86400:
+            self.asked = time.time() - 86400 + 3600         # if it fails, not again for an hour
+            try:
+                self.decade = series(self._get("10y", "1wk"))
+                self.asked = time.time()
+            except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
+                print(f"{self.name}: no ten years,", net.clean(e), flush=True)
+        return self.decade
 
     def fetch(self, store, when=None):
         day, year = self._get("1d", "5m"), self._get("1y", "1d")
@@ -32,7 +45,7 @@ class Quote(Feed):
         hours = meta["tradingPeriods"][0][0]                # the day shown; short before some holidays
         return dict(as_of=meta["regularMarketTime"], price=meta["regularMarketPrice"], previous_close=meta["chartPreviousClose"],
                     timezone=meta["exchangeTimezoneName"], opens=hours["start"], closes=hours["end"],
-                    day=series(day), year=series(year))
+                    day=series(day), year=series(year), decade=self._decade())
 
 
 FEEDS = [Quote("sp500", "S&P 500", "%5EGSPC"), Quote("yen", "Yen to the dollar", "JPY%3DX"), Quote("bitcoin", "Bitcoin", "BTC-USD")]
