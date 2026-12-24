@@ -88,6 +88,12 @@ def called(name):
     return macui.label(name) or getattr(SCENES[name], "title", None) or name.capitalize()
 
 
+def grouped(names):
+    """[(folder, the scenes in it)], as on the desktop, whose own come first."""
+    folders = {f: [n for n in names if (macui.folder_of(n) or "Desktop") == f] for f in ("Desktop", *macui.FOLDERS)}
+    return [(f, inside) for f, inside in folders.items() if inside]
+
+
 class Show:
     def __init__(self, names, sample=False, when=None, skip=False):
         """skip: leave out scenes with nothing real and recent to show. Otherwise they make something up."""
@@ -275,7 +281,7 @@ class Show:
             return
         if self.list or what in ("pageup", "pagedown", "up"):
             if not self.list:
-                names = sorted(((n, called(n)) for n in self.names), key=lambda n: n[1].lower())
+                names = [(n, called(n)) for _, inside in grouped(self.names) for n in inside]
                 self.list = dict(names=names, at=[n for n, _ in names].index(self.scene.name), can=self.lookout.submit(self.available))
             elif not way:
                 name = self.list["names"][self.list["at"]][0]

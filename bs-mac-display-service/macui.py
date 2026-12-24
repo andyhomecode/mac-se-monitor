@@ -86,31 +86,47 @@ def label(name):
 
 
 def chooser(f, names, at, dim=()):
-    """A copy of a frame with a window to pick an app from. names: [(scene, what it's called)]. dim: scenes with nothing to show."""
+    """A copy of a frame with a window to pick an app from. names: [(scene, what it's called)], a folder at a time.
+
+    dim: scenes with nothing to show."""
     f = f.copy()
     rows, step = 11, 18
     x, y, w, h = 86, 40, 340, 262
     window(f, x, y, w, h, "Applications")
-    top = min(max(at - rows // 2, 0), max(len(names) - rows, 0))
+    every, last = [], None                                  # the rows: each folder's name, then what's in it
+    for name, words in names:
+        folder = folder_of(name) or "Desktop"
+        if folder != last:
+            every.append((None, folder))
+            last = folder
+        every.append((name, words))
+    row_at = next(k for k, (name, _) in enumerate(every) if name == names[at][0])
+    top = min(max(row_at - rows // 2, 0), max(len(every) - rows, 0))
     lx, ly, lw, lh = x + 14, y + TITLE_H + 14, 200, rows * step + 2
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
     d.rectangle((lx, ly, lx + lw - 1, ly + lh - 1), 1, 0)
-    for k, (_, words) in enumerate(names[top:top + rows]):
-        d.text((lx + 8, ly + 3 + k * step), words, 0, font(12))
+    for k, (name, words) in enumerate(every[top:top + rows]):
+        yy = ly + 3 + k * step
+        if not name:                                        # a small open folder, or a small Mac for the desktop
+            if words == "Desktop":
+                d.rectangle((lx + 7, yy, lx + 16, yy + 11), 1, 0); d.rectangle((lx + 9, yy + 2, lx + 14, yy + 6), 1, 0); d.line((lx + 12, yy + 9, lx + 14, yy + 9), 0)
+            else:
+                d.polygon([(lx + 5, yy + 11), (lx + 5, yy + 2), (lx + 6, yy + 1), (lx + 10, yy + 1), (lx + 11, yy + 3), (lx + 18, yy + 3), (lx + 18, yy + 11)], 1, 0)
+        d.text((lx + (34 if name else 24), yy), words, 0, font(12))
     cx = lx + lw + SCROLL_H + (x + w - lx - lw - SCROLL_H) // 2
     button(d, cx - 34, ly + lh - 24, 68, "Open")
     name, words = names[at]
     for k, line in enumerate(words.split(" ") if d.textlength(words, font(12)) > 90 else [words]):
         d.text((cx - int(d.textlength(line, font(12))) // 2, ly + 80 + k * 15), line, 0, font(12))
     f[:] = np.asarray(im)
-    for k, (n, _) in enumerate(names[top:top + rows]):
+    for k, (n, _) in enumerate(every[top:top + rows]):
         yy = ly + 1 + k * step
         row = f[yy:yy + step, lx + 1:lx + lw - 1]
         if n in dim:                                        # gray, as in a menu
             row |= np.indices(row.shape).sum(0) % 2 == 0
-        if top + k == at:
+        if top + k == row_at:
             row ^= True
     scroll_bar_down(f, lx + lw - 1, ly, lh, at / max(len(names) - 1, 1))
     pic = next((pic for n, pic, _ in ICONS if n == name), art.original("floppy"))

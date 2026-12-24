@@ -164,9 +164,9 @@ class Scenes(WithFolder):
     def test_keys_pick_an_app_and_go_through_whats_in_it(self):
         s = show.Show(["alert", "atc", "calendar", "moon"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        s.key("pagedown")                                    # Alerts, ATC, Calendar, Moon
+        self.assertEqual(show.grouped(s.names), [("Desktop", ["atc", "moon"]), ("Weather", ["alert"]), ("Reading", ["calendar"])])
+        s.key("pagedown")                                    # from Alerts to Calendar, over the name of its folder
         self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # the list is over the picture
-        s.key("pagedown")
         self.assertEqual(s.list["names"][s.list["at"]][0], "calendar")
         s.key("up")
         self.assertIsNone(s.list)

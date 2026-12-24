@@ -164,7 +164,7 @@ here when it does.
 
 | Key | What it does |
 |---|---|
-| Page Up, Page Down | A list of all the apps, with a scroll bar. It goes away after 10 seconds |
+| Page Up, Page Down | A list of all the apps by folder, with a scroll bar. It goes away after 10 seconds |
 | Up | Opens the app that's picked |
 | Left, Right | The knob: moves the highlight. Goes on to the next one's details if they're open |
 | Down | The knob's press: opens the details, and closes them again |

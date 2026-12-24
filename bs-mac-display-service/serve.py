@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
 import macui
 from screen import pack
-from show import KEYS, SCENES, Show, called
+from show import KEYS, SCENES, Show, called, grouped
 
 IDLE = 30                                                   # seconds after the last look before it slows down
 STREAMS = 8                                                 # most watchers at once
@@ -141,11 +141,7 @@ def handler(screen):
 
     # The menu goes by folder, like the desktop
     option = lambda n: f'<option value="{n}" data-name="{title(n)}">{title(n)}</option>'
-    groups = {}
-    for n in show.names:
-        groups.setdefault(macui.folder_of(n) or "Desktop", []).append(n)
-    page = PAGE.replace("OPTIONS", "".join(f'<optgroup label="{g}">{"".join(map(option, groups[g]))}</optgroup>'
-                                           for g in ("Desktop", *macui.FOLDERS) if g in groups))
+    page = PAGE.replace("OPTIONS", "".join(f'<optgroup label="{g}">{"".join(map(option, inside))}</optgroup>' for g, inside in grouped(show.names)))
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
