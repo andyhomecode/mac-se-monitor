@@ -110,8 +110,8 @@ ENDS = {
 # what he makes of the place when he walks in, by the city's name for the cuisine. About the food, not the people, and true enough for an A
 TASTES = {
     "Diner": ("The eggs weren’t the only thing scrambled.", "The coffee was bottomless. So was the night.", "The pie had been going around in circles. So had I.", "She called me hon. She called everybody hon."),
-    "Bar": ("I had 5 slugs in me. 2 lead, 3 bourbon.", "The piano was out of tune. So was the crowd.", "The ice was the only thing in there going straight.", "I ordered a double. I was seeing one already.", "The bartender polished a glass. He’d been polishing it for years.",
-            "The jukebox knew one song. It was about me."),
+    "Bar": ("I had 5 slugs in me. 2 lead, 3 bourbon.", "The piano was out of tune. So was the crowd.", "The ice was the only thing in there going straight.", "I ordered a double. I was seeing one already.",
+            "The bartender polished a glass. He’d been polishing it for years.", "Shots were fired. And not from my .38.", "The jukebox knew one song. It was about me."),
     "American": ("Meat loaf. Like Mother used to burn.", "American as apple pie. I asked what was in the pie.", "I ordered the blue plate. So was I.", "The special was hash. Nobody asks about hash.", "Ketchup. It covers up a lot of things.",
                  "Home cooking. I left home for a reason."),
     "New American": ("New American. I hardly knew the old one.", "Three peas on a big white plate. Somebody was hiding something.", "The menu used the word foam. I reached for my hat.", "Small plates. Big secrets."),
