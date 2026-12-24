@@ -60,7 +60,7 @@ def bulletins(sample=False):
     out, now = [], time.time()
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
-        out.append((f"message{m['sent']}", m["title"] or "Urgent Message", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
+        out.append((f"message{m['sent']}", plain(m["title"]) or "Urgent", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
                     dict(level=5, critical=True, kind="message")))
     seen = set()
     for feed, enough, major in QUAKES:
@@ -352,31 +352,42 @@ class Alert:
         return f
 
 
-class Popup(Alert):
-    """One critical alert, over whatever's on."""
+class Popup:
+    """One critical alert, over whatever's on. Plain on purpose: the face, a title, and the message as big as it fits."""
 
     def __init__(self, bulletin):
-        self.found, self.now = [bulletin], time.time()
-        self.kinds = [bulletin[5].get("kind") or trouble(bulletin[1])]
-        self.boxes = [self._box(bulletin, 0, 1)]
-
-    def _place(self, k):
-        return (W - BOX_W) // 2, (H - BOX_H) // 2, BOX_W, BOX_H
+        _, title, text, *_ = bulletin
+        w, wide = 456, 456 - 48
+        rows = Alert._rows
+        head = next((t for t in (font(24), font(18, "New York", "bold")) if len(rows(title, t, w - 124)) <= 2), font(12))
+        for body, step in ((font(24), 30), (font(18, "New York", "bold"), 23), (font(14, "New York", "bold"), 18), (font(12), 16)):
+            deep = len(rows(text, body, wide)) * step
+            if deep <= 170 and max(map(body.getlength, plain(text).split()), default=0) <= wide:
+                break
+        many = min(len(rows(title, head, w - 124)), 2)
+        most = 170 // step
+        h = 100 + min(deep, most * step) + 54
+        x, y = (W - w) // 2, (H - h) // 2
+        self.box, self.looks = (x, y, w, h), []
+        for pressed in (False, True):
+            f = black()
+            with pen(f) as d:
+                macui.alert(d, w, h, x, y)
+                lines(d, x + 104, y + (38 if many == 1 else 22), w - 124, title, head, 0, 2, 27)
+                lines(d, x + 24, y + 98, wide, text, body, 0, most, step)
+                macui.button(d, x + w - 146, y + h - 40, 122, "Don\u2019t Panic", pressed=pressed)
+            art.stamp(f, art.bigger(art.original("note")), x + 22, y + 20)
+            self.looks.append(f)
 
     def over(self, was):
-        """Every frame, at transitions.FPS: the screen blinks, the box opens, and in the end the arrow clicks OK."""
-        rate = transitions.FPS
-        x, y, w, h = self._place(0)
+        """Every frame, at transitions.FPS: the screen blinks twice, slowly, to wake a dark room up. Then the box, till its button's pressed."""
+        x, y, w, h = self.box
         for n in range(24):
-            yield ~was if n // 6 % 2 == 0 else was          # twice, slowly: this wakes a dark room up
-        yield from transitions.zoom(was, (W // 2 - 20, H // 2 - 15, 40, 30), (x, y, w, h))
-        long, ok = rate * POPUP, self.boxes[0][2]
-        for n in range(long):
-            f, last = was.copy(), long - n
-            f[y + 4:y + h + 3, x + 4:x + w + 3] = False      # a shadow, and an edge for when it's over white
-            self._draw(f, 0, n / rate, last < 12)
-            if last < 60:
-                art.stamp(f, art.POINTER, *macui.glide((W // 2 - 60, H - 8), (ok[0] + 34, ok[1] + 8), (60 - last) / 36))
+            yield ~was if n // 6 % 2 == 0 else was
+        for n in range(transitions.FPS * POPUP):
+            f = was.copy()
+            f[y + 3:y + h + 2, x + 3:x + w + 2] = False      # a shadow, so it has an edge over white
+            f[y:y + h, x:x + w] = self.looks[n >= transitions.FPS * POPUP - 6][y:y + h, x:x + w]
             yield f
 
 

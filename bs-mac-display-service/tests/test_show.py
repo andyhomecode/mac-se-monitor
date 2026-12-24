@@ -291,7 +291,7 @@ class Choices(WithFolder):
         self.assertEqual(self._critical(), [("Building Collapse", "Notify NYC")])
         self.put("city_alerts", dict(alerts=[]))
         self.put("message", dict(latest=None, urgent=dict(title="", text="Call home", sent=now, until=now + 60)))
-        self.assertEqual(self._critical(), [("Urgent Message", "ntfy")])
+        self.assertEqual(self._critical(), [("Urgent", "ntfy")])
         self.put("message", dict(latest=dict(title="", text="Lunch", sent=now, until=now + 60), urgent=None))
         self.assertEqual(self._critical(), [])
 
@@ -312,6 +312,12 @@ class Choices(WithFolder):
             for _ in range(60):
                 s.tick(); time.sleep(.002)
             self.assertIsNone(s.change)                      # and it doesn't come back
+
+    def test_popup_holds_any_message(self):
+        from scenes.alert import Popup
+        for title, text in (("Urgent", "Hi"), ("A very long title that goes on and on and on for quite a while", "word " * 60), ("x" * 90, "y" * 160)):
+            x, y, w, h = Popup(("id", title, text)).box
+            self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H, text)
 
     def test_a_mild_warning_waits_its_turn(self):
         self.put("moon")
