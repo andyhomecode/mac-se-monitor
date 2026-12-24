@@ -22,7 +22,7 @@ FOLDERS = {
               ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea")],
     "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
                  ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt"),
-                 ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.GRADE, "Inspector")],
+                 ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.DETECTIVE, "Inspector")],
     "Reading": [("news", art.as_icon(art.kermit()), "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
                 ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"),
                 ("oldpaper", icons.PRESS, "Old News"), ("museum", icons.FRAME, "Museum")],
