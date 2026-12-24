@@ -7,12 +7,13 @@
   GET  /screen.png      the picture right now
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
   GET  /stream          every picture, one after another (multipart PNG)
-  GET  /status.json     which scene is on
+  GET  /status.json     which scene is on, and which could be
   POST /next /previous /pause /again /show/<scene>
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
 or address. When nobody's watching, it draws once a second instead of every frame."""
 import argparse
+import html
 import io
 import json
 import os
@@ -26,6 +27,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
+import macui
 from screen import pack
 from show import SCENES, Show
 
@@ -35,10 +37,28 @@ PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewp
 <title>Mac SE</title><style>
 body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center}
 img{width:min(96vw,1024px);aspect-ratio:512/342;image-rendering:pixelated;background:#000}
-button{font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}</style>
+button,select{font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}</style>
 <img src="/stream" alt="What the Mac SE is showing"><div>
-<button data-do="previous">Previous</button> <button data-do="pause">Pause</button> <button data-do="next">Next</button></div>
-<script>for (const b of document.querySelectorAll("button")) b.onclick = () => fetch("/" + b.dataset.do, {method: "POST"})</script></html>"""
+<button data-do="previous">Previous</button> <button data-do="pause">Pause</button> <button data-do="next">Next</button>
+<select aria-label="Scene">OPTIONS</select></div>
+<script>
+const press = what => fetch("/" + what, {method: "POST"}), pick = document.querySelector("select")
+let hold = 0                                                // until when to leave the menu alone, while it's open or a scene's coming up
+for (const b of document.querySelectorAll("button")) b.onclick = () => { hold = 0; press(b.dataset.do) }
+pick.onfocus = () => { hold = Date.now() + 10000 }
+pick.onchange = () => { hold = Date.now() + 5000; press("show/" + pick.value); pick.blur() }
+async function look() {
+  try {
+    const s = await (await fetch("/status.json")).json()
+    for (const o of pick.options) {
+      o.disabled = !s.available.includes(o.value)
+      o.text = o.dataset.name + (o.disabled ? " (nothing to show)" : "")
+    }
+    if (Date.now() > hold) pick.value = s.scene
+  } catch {}                                                // the server's restarting, say
+}
+look(); setInterval(look, 1000)
+</script></html>"""
 
 
 class Screen:
@@ -91,6 +111,11 @@ def png(frame):
     return out.getvalue()
 
 
+def title(name):
+    """What the desktop calls a scene, ready for HTML."""
+    return html.escape(next((label for n, _, label in macui.ICONS if n == name), name.capitalize()))
+
+
 def handler(screen):
     show = screen.show
 
@@ -98,6 +123,8 @@ def handler(screen):
         show.paused = not show.paused
     keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/again": show.again}
     keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
+
+    page = PAGE.replace("OPTIONS", "".join(f'<option value="{n}" data-name="{title(n)}">{title(n)}</option>' for n in show.names))
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -115,12 +142,13 @@ def handler(screen):
 
         def do_GET(self):
             if self.path == "/":
-                self.reply(200, PAGE, "text/html; charset=utf-8")
+                self.reply(200, page, "text/html; charset=utf-8")
             elif self.path == "/healthz":
                 ok = time.time() - screen.beat < 60
                 self.reply(200 if ok else 503, dict(ok=ok))
             elif self.path == "/status.json":
-                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, scenes=show.names))
+                self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused,
+                                     scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 screen.look()
                 self.reply(200, png(screen.frame), "image/png")

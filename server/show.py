@@ -46,12 +46,20 @@ class Show:
 
     # -- in the background ------------------------------------------------------
 
+    def _has_something(self, name, state):
+        return not self.skip or all(feeds.worth_showing(state.get(n)) for n in getattr(SCENES[name], "needs", ()))
+
+    def available(self):
+        """The scenes that could be shown right now."""
+        state = feeds.status()
+        return [name for name in self.names if self._has_something(name, state)]
+
     def _ready(self, name):
         """The scene, made from the latest data. None if it has nothing to show, or it won't work."""
         kind = SCENES[name]
-        uses, needs = getattr(kind, "uses", ()), getattr(kind, "needs", ())
+        uses = getattr(kind, "uses", ())
         state = feeds.status() if uses and not self.sample else {}
-        if self.skip and not all(feeds.worth_showing(state.get(n)) for n in needs):
+        if not self._has_something(name, state):
             return None
         stamps = [(state.get(n) or {}).get("fetched") for n in uses]
         if name not in self.made or self.made[name][1] != stamps:
@@ -74,6 +82,11 @@ class Show:
                     found, k = (at, scene), at
                     break
         return found
+
+    def _only(self, k):
+        """Like _find(), but this scene or none."""
+        scene = self._ready(self.names[k])
+        return (k, scene) if scene else None
 
     def _again(self, k):
         """Fetch a scene's data again, then make it again."""
@@ -99,8 +112,9 @@ class Show:
             self.job = None
 
     def go_to(self, name):
+        """Straight to one scene. If it has nothing to show, stay here."""
         self.steps = 1
-        self._ask(self._find, self.names.index(name) - 1, 1)
+        self._ask(self._only, self.names.index(name))
 
     def again(self):
         self.steps = 1

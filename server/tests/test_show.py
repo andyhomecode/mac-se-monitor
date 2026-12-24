@@ -142,6 +142,16 @@ class Choices(WithFolder):
         s.tick()
         self.assertEqual(s.i, i)
 
+    def test_picking_a_scene_with_nothing_to_say_stays_put(self):
+        self.put("moon")
+        s = show.Show(["moof", "atc", "moon"], skip=True)
+        self.assertEqual(s.available(), ["moof", "moon"])
+        s.go_to("atc")
+        self.assertTrue(wait(s, lambda: not s.job))
+        self.assertEqual(s.scene.name, "moof")
+        s.go_to("moon")
+        self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
+
     def test_a_broken_scene_doesnt_stop_the_show(self):
         s = show.Show(["moof", "toasters"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
