@@ -14,7 +14,6 @@ import feeds
 import macui
 import transitions
 from screen import W, H
-from scenes.adventure import Adventure
 from scenes.alert import Alert
 from scenes.arithmetic import Arithmetic
 from scenes.asteroids import Asteroids
@@ -35,7 +34,6 @@ from scenes.iss import ISS
 from scenes.japan import Japan
 from scenes.launch import Launch
 from scenes.magic8 import Magic8
-from scenes.moof import Moof
 from scenes.moon import Moon
 from scenes.news import News
 from scenes.notice import Notice
@@ -50,7 +48,6 @@ from scenes.stereo import Stereo
 from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
-from scenes.train import Train
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
 from scenes.weather import Weather
@@ -59,19 +56,19 @@ from scenes.wikipedia import Wikipedia
 from scenes.word import Word
 
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
-# The first dozen's lengths are here; the others say their own.
+# The first few's lengths are here; the others say their own.
 SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "toasters": Toasters,
-          "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "moof": Moof,
+          "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope,
           "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "sports": Sports, "power": Power, "debt": Debt, "adventure": Adventure,
-          "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy, "train": Train,
+          "stereo": Stereo, "magic8": Magic8, "sports": Sports, "power": Power, "debt": Debt,
+          "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
-SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "moof": 18, "plane": 11, "train": 20,
-           "notice": 10, "ransom": 14, "toasters": 21, "adventure": 26, "stocks": 18}
+SECONDS = {"moon": 8, "gazette": 15, "radar": 29, "plane": 11,
+           "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 LOCK = 3600                                                 # seconds a lock lasts

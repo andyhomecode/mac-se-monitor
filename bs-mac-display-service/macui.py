@@ -8,8 +8,8 @@ import icons
 # The icons, in columns from the right. The first word is the scene each one opens.
 COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
             ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Clip Art"), ("trash", art.original("trash"), "Trash")],
-           [("moof", art.as_icon(art.cairo("z")), "Clarus"), ("gazette", art.NEWS, "Gazette"),
-            ("ransom", art.original("document"), "Untitled"), ("adventure", art.original("mac"), "Adventure"),
+           [("gazette", art.NEWS, "Gazette"),
+            ("ransom", art.original("document"), "Untitled"),
             ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "S&P 500")]]
 # The rest are in folders, which make the third column. Each opens a window of icons.
 FOLDERS = {

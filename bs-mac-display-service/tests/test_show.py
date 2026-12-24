@@ -81,7 +81,7 @@ class Scenes(WithFolder):
 
     def test_everything_on_the_desktop_opens_a_scene(self):
         icons = {name for name, *_ in macui.ICONS} - {"disk", "trash"} - set(macui.FOLDERS)
-        self.assertEqual(icons, set(show.SCENES) - {"toasters", "train"})
+        self.assertEqual(icons, set(show.SCENES) - {"toasters"})
         for name, kind in show.SCENES.items():
             for feed in (*getattr(kind, "uses", ()), *getattr(kind, "needs", ()), *getattr(kind, "any_of", ())):
                 self.assertIn(feed, {*samples.ALL, "radar_newyork", "radar_japan", "radar_us"}, name)
@@ -167,8 +167,8 @@ class Choices(WithFolder):
 
     def test_an_emergency_comes_first_but_only_once(self):
         self.put("moon")
-        s = show.Show(["moon", "moof", "toasters", "alert"], skip=True)
-        self.assertEqual(s.names[s._next(0)[0]], "moof")
+        s = show.Show(["moon", "ransom", "toasters", "alert"], skip=True)
+        self.assertEqual(s.names[s._next(0)[0]], "ransom")
         self.put("aurora", dict(samples.ALL["aurora"](), kp=5))
         self.assertNotIn("alert", [s.names[s._next(k)[0]] for k in range(3)])       # it's up, but nothing to interrupt for
         self.assertNotIn("alert", s.available())
@@ -177,31 +177,31 @@ class Choices(WithFolder):
         at, scene = s._next(0)
         self.assertEqual(scene.name, "alert")
         s._switch(at, scene)
-        self.assertEqual(s.names[s._next(s.k)[0]], "moof")                          # picks up where it was
-        s._switch(1, s._ready("moof"))
+        self.assertEqual(s.names[s._next(s.k)[0]], "ransom")                          # picks up where it was
+        s._switch(1, s._ready("ransom"))
         self.assertEqual(s.names[s._next(1)[0]], "toasters")
 
     def test_a_mild_warning_waits_its_turn(self):
         self.put("moon")
         d = samples.ALL["weather_alerts"]()
         self.put("weather_alerts", dict(alerts=[dict(e, serious=False) for e in d["alerts"]]))
-        s = show.Show(["moon", "moof", "toasters", "alert"], skip=True)
-        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["moof", "toasters", "alert"])
+        s = show.Show(["moon", "ransom", "toasters", "alert"], skip=True)
+        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["ransom", "toasters", "alert"])
 
     def test_moves_on_by_itself(self):
-        with mock.patch.dict(show.SECONDS, moof=.05, toasters=.05):
-            s = show.Show(["moof", "toasters"], sample=True)
+        with mock.patch.dict(show.SECONDS, ransom=.05, toasters=.05):
+            s = show.Show(["ransom", "toasters"], sample=True)
             self.assertTrue(wait(s, lambda: s.scene.name == "toasters"))
-            self.assertTrue(wait(s, lambda: s.scene.name == "moof"))
+            self.assertTrue(wait(s, lambda: s.scene.name == "ransom"))
 
     def test_keys(self):
-        s = show.Show(["moof", "toasters", "train", "adventure"], sample=True)
+        s = show.Show(["ransom", "toasters", "power", "debt"], sample=True)
         s.go(1); s.go(1)
-        self.assertTrue(wait(s, lambda: s.scene.name == "train"))
+        self.assertTrue(wait(s, lambda: s.scene.name == "power"))
         s.go(-1)
         self.assertTrue(wait(s, lambda: s.scene.name == "toasters"))
-        s.go_to("adventure")
-        self.assertTrue(wait(s, lambda: s.scene.name == "adventure"))
+        s.go_to("debt")
+        self.assertTrue(wait(s, lambda: s.scene.name == "debt"))
         s.paused = True
         self.assertTrue(wait(s, lambda: not s.change))
         i = s.i
@@ -210,13 +210,13 @@ class Choices(WithFolder):
 
     def test_picking_a_scene_with_nothing_to_say_stays_put(self):
         self.put("moon")
-        s = show.Show(["moof", "atc", "moon"], skip=True)
-        self.assertEqual(s.available(), ["moof", "moon"])
+        s = show.Show(["ransom", "atc", "moon"], skip=True)
+        self.assertEqual(s.available(), ["ransom", "moon"])
         s.go_to("atc")
         self.assertTrue(wait(s, lambda: not s.job))
         self.assertIsNotNone(s.change)                      # the box that says why
         self.assertTrue(wait(s, lambda: not s.change))
-        self.assertEqual(s.scene.name, "moof")
+        self.assertEqual(s.scene.name, "ransom")
         s.go_to("moon")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
@@ -241,11 +241,11 @@ class Choices(WithFolder):
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
     def test_lock_runs_out(self):
-        with mock.patch.object(show, "LOCK", .5), mock.patch.dict(show.SECONDS, moof=.05, toasters=.05):
-            s = show.Show(["moof", "toasters"], sample=True)
+        with mock.patch.object(show, "LOCK", .5), mock.patch.dict(show.SECONDS, ransom=.05, toasters=.05):
+            s = show.Show(["ransom", "toasters"], sample=True)
             s.lock()
             self.assertTrue(wait(s, lambda: not s.locked))
-            self.assertEqual((s.scene.name, s.note[0]), ("moof", "Unlocked"))
+            self.assertEqual((s.scene.name, s.note[0]), ("ransom", "Unlocked"))
             self.assertTrue(wait(s, lambda: s.scene.name == "toasters"))
 
     def test_padlock_only_in_a_menu_bar(self):
@@ -259,7 +259,7 @@ class Choices(WithFolder):
         self.assertTrue(macui.menu_lock(~black).all())      # all white isn't a menu bar
 
     def test_excuses(self):
-        s = show.Show(["moof", "plane", "stocks"], skip=True)
+        s = show.Show(["ransom", "plane", "stocks"], skip=True)
         self.assertEqual(s._excuse("stocks"), "Sorry, no word from the data service yet.")
         self.put("plane", dict(plane=None), empty=True)
         self.put("sp500", age=3600)
@@ -269,7 +269,7 @@ class Choices(WithFolder):
         self.assertRegex(s._excuse("stocks"), r"^Sorry, no word from Yahoo Finance since \w+ \d+:\d\d [AP]M\.$")
 
     def test_a_broken_scene_doesnt_stop_the_show(self):
-        s = show.Show(["moof", "toasters"], sample=True)
+        s = show.Show(["ransom", "toasters"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         with mock.patch.object(s.scene, "frame", side_effect=ZeroDivisionError), mock.patch("traceback.print_exc"):
             self.assertTrue(wait(s, lambda: s.scene.name == "toasters"))

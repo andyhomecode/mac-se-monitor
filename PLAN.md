@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 45, for every source worth having, so no more until the CRT shows one.
+The scenes are ahead of the hardware: there are 42, for every source worth having, so no more until the CRT shows one.
 
 ## Where things stand
 
@@ -19,7 +19,7 @@ running on the thinkcentre.
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 50-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 45 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 42 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -290,6 +290,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
 - **adsb.fi, not OpenSky** (2026-12-24), for air traffic: it can be asked every 30 seconds, which is what the paths need.
 - **Pause is for the web page only** (2026-12-24). No key for it on the keypad.
+- **Clarus, the text adventure and the night train are gone** (2026-12-24). They were demos from before there was data.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.
 - **The keypad connects to the thinkcentre** (2026-12-23), because the ESP32 loses power with the Mac.
 - **Left and Right change scene, the knob works inside it** (2026-12-23), not the other way round. The knob suits long
