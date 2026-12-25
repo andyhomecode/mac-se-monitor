@@ -733,7 +733,52 @@ class Scenes(WithFolder):
             s.key("up")
             self.assertEqual((s.list, s.recent), (None, ["moon", "toasters"]))
             with open(show.KEEP) as f:
-                self.assertEqual(json.load(f), dict(muted=True, quiet=None, recent=["moon", "toasters"]))
+                kept = json.load(f)
+            self.assertEqual((kept["muted"], kept["recent"], [n for n, _ in kept["picks"]]), (True, ["moon", "toasters"], ["moon"]))
+            self.assertEqual([n for n, _ in show.Show(["toasters", "moon"]).mix.picks], ["moon"])
+
+    def test_the_mix_favors_habits_and_still_shows_everything(self):
+        import datetime as dt
+        import random
+        from collections import Counter
+        from mix import Mix, alike
+        at = lambda day, hour: dt.datetime(2027, 1, day, hour).timestamp()              # the 4th is a Monday
+        self.assertEqual(alike(at(4, 8), at(11, 8)), 1)
+        self.assertGreater(alike(at(4, 23), at(12, 1)), .4)      # near midnight is near midnight
+        self.assertGreater(alike(at(4, 8), at(5, 8)), alike(at(4, 8), at(9, 8)))       # another weekday, or a Saturday
+        self.assertLess(alike(at(4, 8), at(4, 20)), .1)
+        names = [f"n{k}" for k in range(40)]
+        habits = [("n1", at(d, 8)) for d in (4, 5, 6, 7, 8)] + [("n2", at(d, 20)) for d in (4, 5, 6, 7, 8)] + [("gone", at(8, 8))]
+
+        def run(hour):
+            m, seen, last, longest = Mix(names, habits, random.Random(4)), Counter(), {}, 0
+            for k in range(3000):
+                n = next(m.turns(at(11, hour)))
+                self.assertGreater(k - last.get(n, -99), 8)      # not again so soon
+                longest, last[n] = max(longest, k - last.get(n, 0)), k
+                seen[n] += 1
+                m.shown(n)
+            self.assertLess(longest, 130)                   # and nobody's forgotten
+            return seen
+        morning, evening = run(8), run(20)
+        self.assertGreater(morning["n1"], 2 * morning["n9"])
+        self.assertGreater(morning["n1"], morning["n2"] + 20)
+        self.assertGreater(evening["n2"], evening["n1"] + 20)
+        m = Mix(["a", "b"])
+        m.picked("a", 1000); m.picked("b", 1005); m.picked("a", 1100); m.picked("gone", 1200)
+        self.assertEqual(m.picks[:2], [("b", 1005), ("a", 1100)])                      # the first was only in passing
+
+    def test_a_mixed_show(self):
+        s = show.Show(["moon", "toasters", "pretend", "ransom", "alert"], sample=True, mixed=True)
+        s.quiet = time.time() + 99
+        seen = []
+        for _ in range(12):
+            k, scene = s._next(s.k)
+            self.assertNotEqual(k, s.k)
+            s._switch(k, scene)
+            seen.append(scene.name)
+        self.assertEqual(set(seen), {"moon", "toasters", "ransom"})                    # not the one that has to be asked for, nor alerts when it's quiet
+        self.assertEqual(show.Show(["moon"], sample=True, mixed=True)._next(0)[1].name, "moon")
 
     def test_the_app_picker_stays_in_its_window(self):
         groups = [(g, [(n, show.called(n)) for n in inside]) for g, inside in show.grouped(list(show.SCENES))]

@@ -174,6 +174,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
+- **What comes on by itself is a mix** (`mix.py`): a shuffled deck of everything, so each app gets its turn, and in between, up to half the time, what's been opened by hand.
+  Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.
 - **The app picker shows a folder at a time** (`macui.chooser`): the knob goes through the folders, with all that's in each one in sight. A press goes in, the knob picks, and another press opens.
   Black is always what the knob is on. Favorites come first: the last seven opened by hand. We tried a list (you can't see far) and a sliding row (you can't see what you're hunting for).
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,

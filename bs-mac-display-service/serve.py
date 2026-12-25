@@ -251,7 +251,7 @@ def main():
     ap.add_argument("--port", type=int, default=8343)
     a = ap.parse_args()
     feeds.WHERE = a.data or feeds.WHERE
-    screen = Screen(Show(list(SCENES), skip=True))
+    screen = Screen(Show(list(SCENES), skip=True, mixed=True))
     server = ThreadingHTTPServer((a.host, a.port), handler(screen))
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()

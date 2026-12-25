@@ -16,6 +16,7 @@ import numpy as np
 
 import feeds
 import macui
+from mix import Mix
 import transitions
 from paint import ago
 from screen import W, H
@@ -129,8 +130,9 @@ def grouped(names):
 
 
 class Show:
-    def __init__(self, names, sample=False, when=None, skip=False):
-        """skip: leave out scenes with nothing real and recent to show. Otherwise they make something up."""
+    def __init__(self, names, sample=False, when=None, skip=False, mixed=False):
+        """mixed: not in order, but shuffled, with more of what's been opened by hand at about this time (mix.py).
+        skip: leave out scenes with nothing real and recent to show. Otherwise they make something up."""
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
@@ -141,11 +143,13 @@ class Show:
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
+        self.mix, self.mixed = Mix(names), mixed
         self._remember()
         self.saver, self.about = None, None                 # the screen saver: dict(scene, i, since). The box about this app: dict(look, until)
-        self.k, self.scene = self._find(-1, 1) or (0, None)
+        self.k, self.scene = (self._next if mixed else self._find)(-1, 1) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
+        self.mix.shown(self.scene.name)
         self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away)
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
         self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
@@ -158,6 +162,7 @@ class Show:
                     kept = json.load(f)
                 self.muted = kept.get("muted") is True
                 self.recent = [n for n in kept.get("recent") or [] if n in SCENES][:FAVORITES]
+                self.mix.picks = Mix(self.names, [(str(n), float(t)) for n, t in kept.get("picks") or []]).picks
                 self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
             except FileNotFoundError:
                 pass
@@ -168,7 +173,7 @@ class Show:
         if KEEP and not self.sample:
             try:
                 with open(KEEP + ".new", "w") as f:
-                    json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent), f)
+                    json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent, picks=self.mix.picks), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
                 print(f"settings: {e}", flush=True)
@@ -221,8 +226,8 @@ class Show:
                     break
         return found
 
-    def _next(self, k):
-        """What comes on by itself: the next scene, unless there's an emergency nobody's been told about."""
+    def _next(self, k, steps=1):
+        """What comes on by itself: the next scene, or the mix's choice, unless there's an emergency nobody's been told about."""
         if "alert" in self.names and not self.quiet:
             at = self.names.index("alert")
             scene = self._ready("alert") if at != k else None
@@ -230,6 +235,14 @@ class Show:
                 return at, scene
             if at == k and self.resume is not None:
                 k = self.resume
+        for name in self.mix.turns(time.time()) if self.mixed else ():
+            at = self.names.index(name)
+            if at == k or getattr(SCENES[name], "asked", False) or self.quiet and name == "alert":
+                continue
+            scene = self._ready(name)
+            if scene:
+                return at, scene
+            self.mix.skip(name)                             # nothing to show: until the next deck
         return self._find(k, 1)
 
     def _only(self, k):
@@ -435,6 +448,7 @@ class Show:
                 self.list["at"] = None
             else:
                 name, self.list = apps[at][0], None
+                self.mix.picked(name, now)
                 self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
                 self._keep()
                 if name != here:
@@ -500,6 +514,7 @@ class Show:
             self.scene, self.change, self.start = scene, None, time.time()
         elif scene is not old:
             getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
+            self.mix.shown(scene.name)
             self.k, self.scene, self.change = k, scene, transitions.change(old, was, scene, scene.frame(0))
         else:
             self.start = time.time()
