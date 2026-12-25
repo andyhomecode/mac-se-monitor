@@ -37,6 +37,7 @@ from scenes.departures import Departures
 from scenes.dsn import DSN
 from scenes.gazette import Gazette
 from scenes.genki import Hiragana, Numbers, Phrases, SayIt, Vocabulary
+from scenes.home import Home
 from scenes.horoscope import Horoscope
 from scenes.harbor import Harbor
 from scenes.hurricanes import Hurricanes
@@ -78,7 +79,7 @@ from scenes.word import Word
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
-SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
+SCENES = {"moon": Moon, "weather": Weather, "home": Home, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
@@ -170,10 +171,10 @@ class Show:
     # -- in the background ------------------------------------------------------
 
     def _has_something(self, name, state, by_hand=False):
-        """by_hand: did someone ask for it? Then the feeds in a scene's by_hand will do too: there's something to pick, if nothing to watch."""
+        """by_hand: did someone ask for it? Then the feeds in a scene's by_hand will do too, even empty: there's something to pick, if nothing to watch."""
         kind = SCENES[name]
         good = lambda some: all(feeds.worth_showing(state.get(n)) for n in some)
-        return not self.skip or by_hand and hasattr(kind, "by_hand") and good(kind.by_hand) or (
+        return not self.skip or by_hand and hasattr(kind, "by_hand") and all((state.get(n) or {}).get("expires") and time.time() < state[n]["expires"] for n in kind.by_hand) or (
             good(getattr(kind, "needs", ())) and (not hasattr(kind, "any_of") or any(feeds.worth_showing(state.get(n)) for n in kind.any_of)))
 
     def available(self):
@@ -452,6 +453,8 @@ class Show:
         w, long = self.wheel, getattr(self.scene, "open_for", HANDS)
         if w and w["open"] and now - w["when"] > long:      # close it, and wait a little before going on
             w.update(open=False, turned=False, moved=now, when=now - HANDS + 6)
+        if w and w["open"] and getattr(self.scene, "finished", False):          # it did what it was asked
+            w.update(open=False, turned=False, moved=now, when=now)
         settle = None if getattr(self.scene, "flat", False) else getattr(self.scene, "settle", SETTLE)
         if w and w["turned"] and not w["open"] and not self.list and settle is not None and now - w["moved"] >= settle:
             w.update(open=True, turned=False, moved=now, when=now)

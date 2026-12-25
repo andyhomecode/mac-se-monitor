@@ -712,6 +712,48 @@ class Scenes(WithFolder):
             for i in range(0, s.frames, 11):
                 s.frame(i)
 
+    def test_the_house_waits_for_a_press(self):
+        s = show.Show(["home"], sample=True)
+        s.change = s.scene.sample = None
+        shut = [dict(id="lutron-shades-open", place="Shades", name="Open")]
+        self.put("home", dict(lights="off", shades="ok", rooms=[], blinds=[dict(name="Left", level=0)], actions=shut))
+        with mock.patch("feeds.at_home", return_value="ok") as do:
+            s.key("down"); s.key("right"); s.tick()
+            s.wheel["moved"] -= 60
+            s.tick()
+            self.assertFalse(do.called or s.wheel["open"])    # looking and resting do nothing
+            s.key("down")
+            for _ in range(200):
+                s.tick()
+                if s.scene.job["done"]:
+                    break
+                time.sleep(.01)
+            s.tick()
+            do.assert_called_once_with("hue-scene-2-1")
+            self.assertEqual(s.scene.actions, shut)          # as it is now
+            s.scene.job["done"] -= 5
+            s.tick()
+            self.assertFalse(s.wheel["open"])                # so the next press does the next thing
+            self.assertEqual(do.call_count, 1)
+
+    def test_the_house_whatever_there_is(self):
+        pair = [dict(id="pair-lights", place="Set up", name="Connect the lights")]
+        for d in (dict(lights="pair", shades="off", rooms=[], blinds=[], actions=pair), dict(lights="down", shades="down", rooms=[], blinds=[], actions=[]),
+                  dict(lights="ok", shades="off", rooms=[dict(name=f"The Extremely Long Room Number {k}", on=k % 2, bright=k * 9) for k in range(9)], blinds=[],
+                       actions=[dict(id="x", place="The Extremely Long Room Number 1", name="A scene with a name that goes on, \u00e9 and on")])):
+            self.put("home", d)
+            s = show.SCENES["home"]()
+            for i in range(0, s.frames, 17):
+                self.assertEqual(s.frame(i).shape, (H, W))
+            if s.stops():
+                s.pick(0, False, 1, 1)
+                for how in ("ok", "nobody", "no"):
+                    with mock.patch("feeds.at_home", return_value=how):
+                        s.job = None
+                        s.pick(0, True, 0, 0)
+                        time.sleep(.05)
+                        self.assertEqual(s.pick(0, True, 0, 1).shape, (H, W))
+
     def test_playlists(self):
         off = dict(playing=None)
         self.put("sonos", off)
@@ -761,6 +803,7 @@ class Scenes(WithFolder):
         self.assertFalse(s._has_something("stereo", state))
         self.assertTrue(s._has_something("stereo", state, True))
         self.assertFalse(s._has_something("stereo", dict(state, sonos_playlists=None), True))
+        self.assertTrue(s._has_something("home", dict(home=dict(good, empty=True)), True))           # to connect it
         self.assertTrue(s._has_something("stereo", dict(state, sonos=good, sonos_playlists=None)))
 
     def test_kermit_gets_the_news(self):

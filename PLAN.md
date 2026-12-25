@@ -91,7 +91,7 @@ folders on the desktop:
 | Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen, the sea |
 | New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock, the living subway, the harbor, restaurant inspections, the Empire State Building's lights, elevators out of order |
 | Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, the museum |
-| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
+| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, the house's lights and shades, countdowns, bitcoin |
 | Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
 
 Left out: the other project's retirement countdown and the one to a video game.
@@ -142,7 +142,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, turned | `pageup`, `pagedown` | Goes through a list of all the apps, by folder. It goes away after 10 seconds |
 | Apps knob, pressed | `up` | Opens the app that's picked |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In Comfort it goes back to now, and in Stocks on to the next market |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
@@ -304,9 +304,10 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not star
 
 Not started. What's marked "find out" hasn't been looked into.
 
-- [ ] **Home control.** Lighting scenes, opening and closing the living room shades, and so on, and the living room air conditioner if it can be controlled over
-  Wi-Fi. It should look like a very nerdy home control program from an '80s idea of the future. *Find out:* the makes of the lights, shades and air conditioner,
-  and whether each can be controlled from the thinkcentre. Like the Stereo's tapes, nothing happens in the house without a press (`careful`).
+- [ ] **Home control: two buttons to press, and the air conditioner.** The House app is built (`bs-data-service/house.py`, `scenes/home.py`), for the Hue bridge
+  (192.168.1.23) and the Lutron Caseta one (192.168.1.41). Each has to be connected once: open House, turn the inside knob to Connect, press it, then press the
+  button on that bridge within a minute. The addresses are in `settings.env` on the thinkcentre, so the router should always give the bridges the same ones.
+  *Find out:* the air conditioner's make. Nothing on the network looks like one. There are also an IKEA gateway and a YoLink hub, not used yet.
 
 ### Things the spare FPGA room could do
 

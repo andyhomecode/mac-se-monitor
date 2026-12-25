@@ -8,6 +8,7 @@
   GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
   POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, then say which room it's in
+  POST /v1/home/do/hue-off-0      do one of the actions in feeds/home.json. Setting up waits up to a minute for the button on the bridge
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
@@ -16,6 +17,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+import house
 import net
 from feeds import sonos
 from messages import PLANE, Messages
@@ -136,7 +138,29 @@ def handler(runner):
                 runner.run("sonos")                         # so the display hears about the new song right away
             self.reply(200, done)
 
+        def do_at_home(self, what):
+            home = runner.jobs["home"].feed
+            try:
+                home.at(runner.store).do(what)
+            except KeyError:
+                return self.reply(404, dict(error="that can't be done"))
+            except house.Busy:
+                return self.reply(409, dict(error="still doing the last thing"))
+            except TimeoutError as e:
+                return self.reply(504, dict(error=str(e) or "no answer"))
+            except Exception as e:                          # whatever the bridges come up with
+                print(f"home: {type(e).__name__}: {net.clean(e)}", flush=True)
+                return self.reply(502, dict(error="that didn't work"))
+            runner.run("home")
+            self.reply(200, dict(ok=True))
+
         def do_POST(self):
+            origin = self.headers.get("Origin")             # a browser says which site is asking. Other people's can't
+            if origin and urlsplit(origin).netloc != self.headers.get("Host"):
+                return self.reply(403, dict(error="not from there"))
+            job = re.fullmatch(rf"/{VERSION}/home/do/([A-Za-z0-9-]{{1,80}})", self.path)
+            if job and "home" in runner.jobs:
+                return self.do_at_home(job[1])
             tape = re.fullmatch(rf"/{VERSION}/sonos/play/((?:fv|sq)\d+)", self.path)
             if tape:
                 return self.play(tape[1])

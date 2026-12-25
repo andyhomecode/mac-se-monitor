@@ -22,6 +22,7 @@ import signal
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PIL import Image
@@ -229,6 +230,9 @@ def handler(screen):
                 screen.streams -= 1
 
         def do_POST(self):
+            origin = self.headers.get("Origin")             # a browser says which site is asking. Other people's can't press our keys
+            if origin and urllib.parse.urlsplit(origin).netloc != self.headers.get("Host"):
+                return self.reply(403, dict(error="not from there"))
             if self.path not in keys:
                 return self.reply(404, dict(error="nothing here"))
             screen.press(keys[self.path])

@@ -240,7 +240,7 @@ def TAPE(s, l):
 
 
 WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("?"))
-CHAIR, TOWER, HOUSE = as_icon(cairo("3")), as_icon(cairo("R")), as_icon(cairo("%"))
+CHAIR, TOWER, HOUSE = as_icon(cairo("3")), as_icon(cairo("R", 2)), as_icon(cairo("%"))
 
 
 @draw

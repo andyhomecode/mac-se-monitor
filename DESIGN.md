@@ -168,6 +168,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   eyes follow them. Kare's dogcow looks to the left, so he's turned round to go right: **whoever moves faces the way they're going**.
 - **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is black. The dew point can't be above the
   temperature, so the corner that leaves has the answer in it, large. Dots show the last day, and the knob goes back through it.
+- **The House is a computer from 1987's idea of now** (`scenes/home.py`): straight-line letters, a wire house that turns with its windows lit as the rooms are, and a menu for
+  one room at a time. Nothing in the house moves without a press.
 - **Inflation draws prices as sizes** (`scenes/inflation.py`): each thing stands next to itself in 1987, this Mac's year, as large as its price is next to everything else's.
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.

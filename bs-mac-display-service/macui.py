@@ -23,12 +23,12 @@ FOLDERS = {
     "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
                  ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt"),
                  ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.DETECTIVE, "Inspector"),
-                 ("tower", icons.TOWER, "Empire State"), ("lifts", icons.LIFT, "Elevators")],
+                 ("tower", icons.TOWER, "Empire"), ("lifts", icons.LIFT, "Elevators")],
     "Reading": [("news", art.as_icon(art.kermit()), "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
                 ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"),
                 ("oldpaper", icons.PRESS, "Old News"), ("museum", icons.FRAME, "Museum")],
     "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
-             ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
+             ("stereo", icons.TAPE, "Stereo"), ("home", icons.HOUSE, "House"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
 COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name != "Genki"])

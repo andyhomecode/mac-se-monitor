@@ -126,6 +126,15 @@ def play(tape):
         return None
 
 
+def at_home(what):
+    """Do something with the lights or shades. "ok", "nobody" if we waited for the button on a bridge, or "no"."""
+    try:
+        return "ok" if _ask(f"home/do/{urllib.parse.quote(what, safe='')}", 100, {}, data=b"").get("ok") else "no"
+    except (OSError, ValueError, AttributeError) as e:
+        print(f"home: {e}", flush=True)
+        return "nobody" if getattr(e, "code", 0) == 504 else "no"
+
+
 def messages(plane, flight, sample=False):
     """What a plane has told the ground, oldest first: [dict(time, kind, ...)]. Looked up when you ask, so it can take a few seconds.
 
