@@ -12,6 +12,7 @@ from screen import H, W, font
 FPS, EACH, MOST = 15, 6, 5                                   # MOST: broken ones to show when nobody's choosing
 SHAFT = 14, 176                                             # the shaft, left and right
 RIDERS = "n", "z", "m", "o", "~", "c", "e"                  # who's stuck today: people, the dogcow, a baby, a duck, a frog, a turtle
+LEFT = "nz~e"                                               # the ones Kare drew looking left
 SHORT = {"Staten Island": "S.I.", "Manhattan": "Manh.", "Brooklyn": "Bklyn"}
 SAYS = "Help?", "Hello?", "Again?", "Moof!", "Anyone?", "Hmm."
 
@@ -151,7 +152,7 @@ class Lifts:
         step = int(t * 1.4) % 8                             # someone climbs, a step at a time, puffing
         who = RIDERS[(n * 3) % len(RIDERS)]
         pic = art.cairo(who, 2, night=True)
-        if who in "z~":                                     # Kare's look to the left, and they're going right
+        if who in LEFT:                                     # they're going right
             pic = tuple(a[:, ::-1] for a in pic)
         x, y = 12 + step * 18, 310 - step * 20
         art.stamp(f, pic, x, y - pic[0].shape[0] - 3 * (t * 1.4 % 1 < .3))
@@ -173,8 +174,8 @@ class Lifts:
             k, part = int(at), at % 1
             y = H - 6 - k * 34 - part * 34
             a, b = (34, 166) if k % 2 == 0 else (166, 34)
-        pic = art.cairo("n", 2)
-        pic = pic if k % 2 == 0 else tuple(a_[:, ::-1] for a_ in pic)
+        pic = art.cairo("n", 2, night=True)
+        pic = tuple(a_[:, ::-1] for a_ in pic) if k % 2 == 0 else pic     # drawn looking left
         x = round(a + (b - a) * part)
         f[max(int(y) - 38, 9):max(int(y) - 3, 0), max(x - 18, 23):x + 18] = False
         art.stamp(f, pic, x - pic[0].shape[1] // 2, int(y) - pic[0].shape[0] - 2)
