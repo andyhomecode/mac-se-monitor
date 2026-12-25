@@ -123,8 +123,7 @@ Step 7, the smallest useful server, doesn't have to wait for this.
 
 ## The keyboard
 
-A small battery-powered Bluetooth keypad with 14 keys and a knob. Some keys switch the display to a particular scene, and
-others move around within the one showing. For this display only. Decided 2026-12-23, replacing the wired remote for two displays; nothing built.
+A small battery-powered Bluetooth keypad with two knobs, one to pick an app and one for what's in it, and a few buttons. For this display only. Decided 2026-12-23, replacing the wired remote for two displays; nothing built.
 
 - **It connects to the thinkcentre,** not the Mac's ESP32. The director lives there, keys can change meaning without
   reflashing anything, and the power key has to work while the Mac, and the ESP32 inside it, is off.
@@ -132,50 +131,39 @@ others move around within the one showing. For this display only. Decided 2026-1
   room, it keeps a few favorite clips in memory so they start at once.
 
 We're building our own, with a printed case and keycaps. That's a separate project, in `~/code/mac-se-keyboard`.
-It's a plain Bluetooth LE keyboard: each key sends one code, mostly F13 to F24, and this server decides what each means.
-It only sends to the host chosen on the keypad, which should be the thinkcentre. The same table
-is in that project's `PLAN.md`, so change both together.
+It's a plain Bluetooth LE keyboard: each key sends one code, and this server decides what each means.
+It only sends to the host chosen on the keypad, which should be the thinkcentre.
 
-| Key | Sends | On the Mac SE |
+**Two knobs and six buttons** (Andy, 2026-12-25), replacing the 14 keys and one knob. The keyboard project has been told, and will try some layouts. Its codes for
+them aren't chosen yet, so copy its table here when they are. The web page has them all now, as `POST /key/<name>`:
+
+| Control | Name | What it does |
 |---|---|---|
-| Moon | F13 | Moon |
-| Radar | F14 | Weather radar |
-| Airport | F15 | Plane on approach |
-| Notice Board | F16 | Latest message |
-| Toasters | F17 | Flying toasters |
-| Next | F18 | Next scene |
-| Sleep (power) | F19, on a short press | Turn the Mac on or off, at the smart outlet |
-| Left | F20 | Previous scene |
-| Magnifier | F21 | Zoom |
-| Right | F22 | Next scene |
-| Happy Mac | F23 | Lock on this scene, or unlock. Works on the web page; the key is a suggestion |
-| Bomb | F24 | Not assigned |
-| Trash | Execute (HID 0x74, `KEY_OPEN` on Linux) | Not assigned |
-| Watch | Select (HID 0x77, `KEY_FRONT` on Linux) | Not assigned |
-| Knob, turned left | Needs its own code | Previous item in the scene |
-| Knob, turned right | Needs its own code | Next item in the scene |
-| Knob, pressed | Needs its own code | Go deeper |
+| Apps knob, turned | `pageup`, `pagedown` | Goes through a list of all the apps, by folder. It goes away after 10 seconds |
+| Apps knob, pressed | `up` | Opens the app that's picked |
+| Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again |
+| Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
+| Lock | `lock` | Stays on this app for an hour |
+| Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
+| Quiet | `quiet` | No alerts at all, critical ones included, until it's pressed again |
+| Mute | `mute` | Sound on or off. There's no sound yet, so it only remembers |
+| Screen Saver | `saver` | The toasters, over whatever's on. `SAVERS` in `show.py` is the list, for more of them |
 
-The knob still sends the same codes as the top row. The keyboard project has been asked to give it its own; fill them in
-here when it does.
+With the screen off or the screen saver on, the first press of anything only wakes it up, and the show goes on from where it was. A restart forgets all of these.
 
 ### Moving around
 
-**Trying it out on the web page** (2026-12-24), until the keyboard's done. These keys, and buttons that do the same, stand in for it:
+On the web page, point at a knob and scroll: a notch of the mouse's wheel is a click of the knob. Or drag it round. On a PC's keyboard, Page Up, Page Down and Up are the
+Apps knob, and Left, Right and Down the other.
 
-| Key | What it does |
-|---|---|
-| Page Up, Page Down | A list of all the apps by folder, with a scroll bar. It goes away after 10 seconds |
-| Up | Opens the app that's picked |
-| Left, Right | The knob: moves the highlight. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Down | The knob's press: opens the details at once, and closes them again |
-
-It works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Genki
+The Inside knob works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Genki
 lessons, and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
 key the scene runs itself again. The inspections, the museum and the subway take a little longer to open, to show the street,
 the room or the line first, and do so again at each turn. Wikipedia and the Genki cards open only with a click, because the
-card is what was picked. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`. The plan for the
-real keys is below.
+card is what was picked. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`.
+
+**An older plan, from when there was one knob.** Still wanted: airports in ATC, going back, and fast turns. The rest has been overtaken by the table above.
 
 **Left and Right change scene; the knob works inside it.** Turn to choose, press to go deeper, Magnifier to zoom. Left and
 Right always leave the scene, so there's no way to get stuck. In ATC:
@@ -196,7 +184,6 @@ Right always leave the scene, so there's no way to get stuck. In ATC:
   a move for each. Move the highlight at once, but wait for 300 ms of rest before fetching anything.
 - **Lock** stops the rotation, not the scene: it keeps moving and gets new data. Left, Right and the scene keys still work, and lock on
   the new scene. It runs out after an hour, against burn-in. A padlock shows in the menu bar, when there is one.
-- **Pause is only on the web page.** It freezes the picture with no time limit. There's no key for it, so it can't burn in the tube.
 - **Simpler scenes:** the knob does the one obvious thing, such as older messages in Notice Board. If there's nothing deeper,
   pressing does nothing.
 
@@ -378,7 +365,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
 - **adsb.fi, not OpenSky** (2026-12-24), for air traffic: it can be asked every 30 seconds, which is what the paths need.
-- **Pause is for the web page only** (2026-12-24). No key for it on the keypad.
+- **Pause is for programs only** (2026-12-25), as `POST /pause`. It's gone from the web page, with the menu of scenes, Previous and Next.
+- **Two knobs and six buttons** (2026-12-25), on the web page and then on the keypad.
 - **Clarus, the text adventure and the night train are gone** (2026-12-24). They were demos from before there was data.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.
 - **The keypad connects to the thinkcentre** (2026-12-23), because the ESP32 loses power with the Mac.

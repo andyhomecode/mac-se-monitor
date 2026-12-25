@@ -8,13 +8,13 @@
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /status.json     which scene is on, and which could be
-  POST /next /previous /pause /lock /again /show/<scene>
-  POST /key/<key>       pageup, pagedown and up pick an app from a list. left and right are the wheel, down is its click
+  POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
+                        are the one for what's inside an app. The buttons are power, lock, info, quiet, mute and saver
+  POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
 or address. When nobody's watching, it draws once a second instead of every frame."""
 import argparse
-import html
 import io
 import json
 import os
@@ -28,47 +28,84 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
-import macui
 from screen import pack
-from show import KEYS, SCENES, Show, called, grouped
+from show import BUTTONS, KEYS, SCENES, Show
 
 IDLE = 30                                                   # seconds after the last look before it slows down
 STREAMS = 8                                                 # most watchers at once
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
-body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center}
-img{width:min(96vw,1024px,max(320px,(100vh - 9em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
-div{text-align:center}button,select{margin:.2em 0;font:15px Geneva,Verdana,sans-serif;background:#fff;color:#000;border:1px solid #000;border-radius:6px;padding:.4em 1.2em}
-[aria-pressed=true]{background:#000;color:#fff;border-color:#fff}</style>
-<img src="/stream" alt="What the Mac SE is showing"><div>
-<button data-do="previous">Previous</button> <button data-do="pause">Pause</button> <button data-do="next">Next</button>
-<button data-do="lock">Lock</button>
-<select aria-label="Scene">OPTIONS</select></div>
-<div><button data-do="key/pageup">Page Up</button> <button data-do="key/pagedown">Page Down</button> <button data-do="key/up">&uarr; Open</button>
-<button data-do="key/left">&larr; Wheel</button> <button data-do="key/right">Wheel &rarr;</button> <button data-do="key/down">&darr; Click</button></div>
+body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center;font:15px Geneva,Verdana,sans-serif}
+img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
+#pad{display:flex;flex-wrap:wrap;gap:1em 2em;align-items:center;justify-content:center;background:#e2ddc8;color:#222;border-radius:14px;padding:1em 1.6em;max-width:92vw;box-sizing:border-box}
+#pad label{display:grid;justify-items:center;gap:.4em}
+.dial{width:104px;height:104px;border-radius:50%;border:2px solid #222;background:#cfc9b2;padding:0;cursor:grab;touch-action:none;position:relative;transform:rotate(var(--turn,0deg))}
+.dial::after{content:"";position:absolute;left:47px;top:7px;width:7px;height:26px;border-radius:4px;background:#222}
+.dial:active{background:#b9b297}
+#keys{display:grid;grid-template-columns:repeat(3,minmax(0,8.6em));gap:.6em}
+@media(max-width:760px){#pad{gap:1em 3em;padding:1em}#keys{order:3;width:100%;justify-content:center}}
+#keys button{font:inherit;height:3.1em;padding:0 .3em;background:#f4f1e4;color:#222;border:2px solid #222;border-radius:8px;cursor:pointer}
+#keys [aria-pressed=true]{background:#222;color:#fff}
+button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
+<img src="/stream" alt="What the Mac SE is showing">
+<div id="pad">
+<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: press to pick or open an app"></button>Apps</label>
+<div id="keys">
+<button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="info" aria-pressed="false">Info</button>
+<button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
+<label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details"></button>Inside</label>
+</div>
 <script>
 let line = Promise.resolve()                                // one press after another, so they arrive in order
-const press = what => line = line.then(() => fetch("/" + what, {method: "POST"})).catch(() => {}), pick = document.querySelector("select")
-let hold = 0                                                // until when to leave the menu alone, while it's open or a scene's coming up
-for (const b of document.querySelectorAll("button")) b.onclick = () => { hold = 0; press(b.dataset.do).then(() => setTimeout(look, 150)) }
+const press = what => line = line.then(() => fetch("/key/" + what, {method: "POST"})).catch(() => {})
+for (const b of document.querySelectorAll("#keys button")) b.onclick = () => press(b.dataset.do).then(() => setTimeout(look, 150))
+
+const CLICK = 18                                            // degrees from one click of a knob to the next: 20 in a turn
+for (const dial of document.querySelectorAll(".dial")) {
+  let at = 0, rolled = 0, last = 0, held = null, dragged = false
+  const turn = n => {                                       // that many clicks, backward if it's negative
+    at += n * CLICK
+    dial.style.setProperty("--turn", at + "deg")
+    for (let k = 0; k < Math.abs(n); k++) press(n < 0 ? dial.dataset.back : dial.dataset.on)
+  }
+  dial.onclick = () => { if (!dragged) press(dial.dataset.press); dragged = false }
+  dial.parentElement.addEventListener("wheel", e => {
+    if (e.ctrlKey) return                                   // that's zooming the page
+    e.preventDefault()
+    const by = (e.deltaY || e.deltaX) * [1, 33, 400][e.deltaMode], now = Date.now()
+    if (now - last > 200 || by * rolled < 0) rolled = 0
+    last = now
+    if (Math.abs(by) >= 90) { rolled = 0; return turn(Math.sign(by) * Math.min(Math.round(Math.abs(by) / 110) || 1, 3)) }        // a mouse: a notch is a click
+    rolled += by                                            // a trackpad: every so far
+    const n = Math.trunc(rolled / 40)
+    if (n) { rolled -= n * 40; turn(Math.sign(n)) }
+  }, {passive: false})
+  const angle = e => { const r = dial.parentElement.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - 54, e.clientX - r.left - r.width / 2) * 180 / Math.PI }
+  dial.onpointerdown = e => { held = angle(e); dragged = false; dial.setPointerCapture(e.pointerId) }
+  dial.onpointermove = e => {
+    if (held === null) return
+    const far = ((angle(e) - held + 540) % 360) - 180, n = Math.trunc(far / CLICK)
+    if (n) { held += n * CLICK; dragged = true; turn(n) }
+  }
+  dial.onpointerup = dial.onpointercancel = () => { held = null }
+}
+
 const KEYS = {PageUp: "pageup", PageDown: "pagedown", ArrowUp: "up", ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down"}
 addEventListener("keydown", e => {
-  if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey || document.activeElement === pick) return
+  if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault()
-  press("key/" + KEYS[e.key])
+  press(KEYS[e.key])
 })
-pick.onfocus = () => { hold = Date.now() + 10000 }
-pick.onchange = () => { hold = Date.now() + 5000; press("show/" + pick.value); pick.blur() }
 async function look() {
   try {
     const s = await (await fetch("/status.json")).json()
-    for (const o of pick.options) {
-      o.text = o.dataset.name + (s.available.includes(o.value) ? "" : " (nothing to show)")      // picking it says why
-    }
-    for (const [what, on] of [["pause", s.paused], ["lock", s.locked]])
-      document.querySelector(`[data-do=${what}]`).setAttribute("aria-pressed", on)
-    document.querySelector("[data-do=lock]").textContent = s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min left` : "Lock"
-    if (Date.now() > hold) pick.value = s.scene
+    const say = (what, on, words) => { const b = document.querySelector(`[data-do=${what}]`); b.setAttribute("aria-pressed", on); if (words) b.textContent = words }
+    say("power", s.off, s.off ? "Power: off" : "Power")
+    say("lock", s.locked, s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min` : "Lock")
+    say("info", s.info)
+    say("quiet", s.quiet, s.quiet ? "Alerts off" : "Quiet")
+    say("mute", s.muted, s.muted ? "Sound off" : "Mute")
+    say("saver", s.saver)
   } catch {}                                                // the server's restarting, say
 }
 look(); setInterval(look, 1000)
@@ -125,23 +162,14 @@ def png(frame):
     return out.getvalue()
 
 
-def title(name):
-    """What the desktop calls a scene, ready for HTML."""
-    return html.escape(called(name))
-
-
 def handler(screen):
     show = screen.show
 
     def pause():
         show.paused = not show.paused
     keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/lock": show.lock, "/again": show.again}
-    keys.update({f"/key/{name}": lambda name=name: show.key(name) for name in KEYS})
+    keys.update({f"/key/{name}": lambda name=name: show.press(name) for name in KEYS + BUTTONS})
     keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
-
-    # The menu goes by folder, like the desktop
-    option = lambda n: f'<option value="{n}" data-name="{title(n)}">{title(n)}</option>'
-    page = PAGE.replace("OPTIONS", "".join(f'<optgroup label="{g}">{"".join(map(option, inside))}</optgroup>' for g, inside in grouped(show.names)))
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
@@ -159,13 +187,14 @@ def handler(screen):
 
         def do_GET(self):
             if self.path == "/":
-                self.reply(200, page, "text/html; charset=utf-8")
+                self.reply(200, PAGE, "text/html; charset=utf-8")
             elif self.path == "/healthz":
                 ok = time.time() - screen.beat < 60
                 self.reply(200 if ok else 503, dict(ok=ok))
             elif self.path == "/status.json":
                 self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=bool(show.locked),
                                      lock_left=round(max(show.locked - time.time(), 0)) if show.locked else None,
+                                     off=show.off, info=show.about is not None, quiet=show.quiet, muted=show.muted, saver=show.saver is not None,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 screen.look()

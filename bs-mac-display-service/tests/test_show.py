@@ -767,6 +767,65 @@ class Choices(WithFolder):
                 s.tick(); time.sleep(.002)
             self.assertIsNone(s.change)                      # and it doesn't come straight back
 
+    def test_the_buttons(self):
+        self.put("moon")
+        s = show.Show(["moon", "ransom"], skip=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        s.press("power")
+        self.assertFalse(s.tick()[0].any())
+        s.press("right")                                    # the first press only wakes it
+        self.assertEqual((s.off, s.wheel, s.list), (False, None, None))
+        self.assertTrue(s.tick()[0].any())
+        s.start -= 3
+        s.press("saver")
+        a, b = s.tick()[0].copy(), s.tick()[0]
+        self.assertTrue((a ^ b).any() and s.saver)
+        time.sleep(.3)
+        s.press("pagedown")
+        self.assertEqual((s.saver, s.list, s.scene.name), (None, None, "moon"))
+        self.assertLess(abs(time.time() - s.start - 3), .25)            # it goes on from where it was
+        s.press("saver"); s.press("power")
+        self.assertTrue(s.off and not s.saver)
+        s.press("power")
+        self.assertFalse(s.off)
+        s.press("info")
+        s.about["look"].result(5)
+        self.assertGreater((s.tick()[0] ^ s.scene.frame(0)).sum(), 3000)
+        s.press("info")
+        self.assertIsNone(s.about)
+        s.press("mute")
+        self.assertTrue(s.muted)
+        s.press("lock")
+        self.assertTrue(s.locked)
+
+    def test_the_box_about_an_app(self):
+        self.put("moon")
+        s = show.Show(["moon", "thoughts"], skip=True)
+        with mock.patch("feeds.status", return_value={"moon": dict(source="computed here", fetched=1), "flying": dict(source="adsb.fi, and more", fetched=time.time() - 200)}):
+            self.assertEqual(s._facts("moon")[1:], ("Moon", "Made right here", ""))
+            self.assertEqual(s._facts("apocalypse")[1:], ("Warning", "From adsb.fi", "3 minutes ago"))
+
+    def test_quiet(self):
+        self.put("moon")
+        with mock.patch.object(show, "LOOK", 0):
+            s = show.Show(["toasters", "moon", "alert"], skip=True)
+            s.press("quiet")
+            self.assertTrue(wait(s, lambda: not s.change))
+            now = int(time.time())
+            self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
+            for _ in range(60):
+                s.tick(); time.sleep(.002)
+            self.assertFalse(s.change or s.told)
+            self.assertEqual([s._next(k)[1].name for k in (0, 1)], ["moon", "toasters"])
+            s.press("quiet")                                # and now it comes
+            self.assertTrue(wait(s, lambda: s.change and s.told))
+
+    def test_the_web_page_has_every_control(self):
+        import serve
+        for name in show.KEYS + show.BUTTONS:
+            self.assertRegex(serve.PAGE, f'data-(do|back|on|press)="{name}"')
+        self.assertNotIn("<select", serve.PAGE)
+
     def test_a_critical_alert_comes_back_for_an_hour(self):
         now = int(time.time())
         s = show.Show(["toasters", "alert"], skip=True)

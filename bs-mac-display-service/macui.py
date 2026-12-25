@@ -277,6 +277,25 @@ def note(f, words):
     return np.array(im)
 
 
+def about(f, pic, name, *facts):
+    """A copy of a frame with a box about an app over it, as in the Apple menu: its icon, its name, and a line or two."""
+    from paint import large
+    f, (w, h) = f.copy(), (420, 176)
+    x, y = (W - w) // 2, (H - h) // 2
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    alert(d, w, h, x, y)
+    left = x + (106 if pic else 24)
+    large(d, left, y + 26, name, x + w - 20 - left, (48, 36, 24), 0, style="bold")
+    for n, line in enumerate(q for q in facts if q):
+        large(d, x + 24, y + 98 + n * 32, line, w - 44, (24, 18), 0)
+    f[:] = np.asarray(im)
+    if pic:
+        art.stamp(f, art.bigger(pic), x + 24, y + 20)
+    return f
+
+
 def caption(f, text, x, y, right=False):
     """Small white print on black, for full-screen pictures. x is its left end, or its right."""
     im = Image.fromarray(f)

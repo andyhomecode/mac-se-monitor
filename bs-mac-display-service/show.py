@@ -4,6 +4,8 @@ Scenes are made in the background, a little before they're needed, and made agai
 A scene says which feeds it uses, and which it needs to have anything to say: all of `needs`, and at least one of `any_of`.
 It can also look at the data and raise feeds.Nothing, to be left out."""
 import datetime as dt
+import random
+import re
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -13,6 +15,7 @@ import numpy as np
 import feeds
 import macui
 import transitions
+from paint import ago
 from screen import W, H
 from scenes.alert import Alert, Popup, critical
 from scenes.apocalypse import Apocalypse
@@ -88,7 +91,10 @@ LOOK = 4                                                    # seconds between lo
 NAG, NAG_FOR = 120, 3600                                    # a critical alert pops up this often, for this long, while it lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
-KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the last three are the wheel and its click
+KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
+BUTTONS = "power", "lock", "info", "quiet", "mute", "saver"
+SAVERS = "toasters",                                        # scenes that will do as a screen saver
+ABOUT = 12                                                  # seconds the box about an app stays up
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
@@ -115,6 +121,8 @@ class Show:
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
+        self.off, self.quiet, self.muted = False, False, False                  # quiet: no alerts. muted: no sound, once there is any
+        self.saver, self.about = None, None                 # the screen saver: dict(scene, i, since). The box about this app: dict(look, until)
         self.k, self.scene = self._find(-1, 1) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
@@ -160,7 +168,7 @@ class Show:
         for _ in range(abs(steps)):
             for n in range(1, len(self.names) + 1):
                 at = (k + n * way) % len(self.names)
-                if getattr(SCENES[self.names[at]], "asked", False):
+                if getattr(SCENES[self.names[at]], "asked", False) or self.quiet and self.names[at] == "alert":
                     continue
                 scene = self._ready(self.names[at])
                 if scene:
@@ -170,7 +178,7 @@ class Show:
 
     def _next(self, k):
         """What comes on by itself: the next scene, unless there's an emergency nobody's been told about."""
-        if "alert" in self.names:
+        if "alert" in self.names and not self.quiet:
             at = self.names.index("alert")
             scene = self._ready("alert") if at != k else None
             if scene and scene.urgent - self.told:
@@ -223,7 +231,8 @@ class Show:
 
     def _interrupt(self):
         """If something critical has come up, put a box about it over this scene, even a locked or paused one."""
-        if self.sample or "alert" not in self.names:
+        if self.sample or self.quiet or "alert" not in self.names:
+            self.looking = None
             return
         if self.looking and self.looking.done():
             try:
@@ -246,6 +255,62 @@ class Show:
 
     # -- keys -------------------------------------------------------------------
 
+    def press(self, what):
+        """One of the KEYS or BUTTONS. If the screen's off or the screen saver's on, the first one only wakes it up."""
+        now = time.time()
+        if self.off or self.saver and what != "power":
+            return self.wake()
+        if self.about:
+            self.about = None
+            if what == "info":
+                return
+        if what in KEYS:
+            return self.key(what)
+        if what == "lock":
+            return self.lock()
+        if what == "info":
+            self.about = dict(look=self.lookout.submit(self._facts, self.scene.name), until=now + ABOUT)
+            return
+        if what == "saver":
+            kind = random.choice([n for n in SAVERS if n != self.scene.name] or SAVERS)
+            self._rest()
+            self.saver = dict(scene=SCENES[kind](), i=0)
+        elif what == "power":
+            self._rest()
+            self.off, self.saver = True, None
+        elif what == "quiet":
+            self.quiet = not self.quiet
+            if self.job and not self.steps:                 # it may have been getting an alert ready
+                self.job.cancel()
+                self.job = None
+            self.note = "No alerts" if self.quiet else "Alerts are on", now + NOTE
+        elif what == "mute":
+            self.muted = not self.muted
+            self.note = "Sound off" if self.muted else "Sound on", now + NOTE
+
+    def _rest(self):
+        """The show stops where it is, until wake()."""
+        if not self.saver:
+            self.rested = time.time()
+        if self.change:                                     # no need to finish it
+            self.start = self.rested
+        self.change = self.back = self.wheel = self.list = self.note = None
+
+    def wake(self):
+        """Out of the screen saver, or on again. The show goes on from where it was."""
+        if self.off or self.saver:
+            self.off, self.saver = False, None
+            self.start += time.time() - self.rested
+
+    def _facts(self, name):
+        """What the box about an app says: (its icon, its name, where its data's from, how old that is)."""
+        kind, state = SCENES[name], feeds.status()
+        known = [state[n] for n in dict.fromkeys((*getattr(kind, "needs", ()), *getattr(kind, "uses", ()))) if (state.get(n) or {}).get("source")]
+        from_ = list(dict.fromkeys(re.split(r",| and ", s["source"])[0] for s in known if s["source"] not in ("computed here", "made here")))
+        newest = max((s["fetched"] for s in known if s.get("fetched")), default=None)
+        pic = next((pic for n, pic, _ in macui.ICONS if n == name), None)
+        return pic, called(name), "From " + " and ".join(from_[:2]) if from_ else "Made right here", ago(newest, time.time()) if newest and from_ else ""
+
     def _ask(self, what, *args):
         if self.job:
             self.job.cancel()                               # fine if it's too late: nobody looks at the answer
@@ -253,6 +318,7 @@ class Show:
 
     def go(self, steps):
         """Change scene as soon as the new one's ready. Pressing again before then goes further."""
+        self.wake()
         self.steps += steps
         if self.steps:
             self._ask(self._find, self.k, self.steps)
@@ -261,6 +327,7 @@ class Show:
 
     def go_to(self, name):
         """Straight to one scene. If it has nothing to show, a box says why, and we stay here."""
+        self.wake()
         self.steps = 1
         self._ask(self._only, self.names.index(name))
 
@@ -372,10 +439,17 @@ class Show:
             return self.shown, 1
 
     def _tick(self):
+        if self.off:
+            return np.zeros((H, W), bool), 1
         if self.locked and time.time() > self.locked:
             self.lock()
         if not self.change:
             self._interrupt()
+        if self.saver and not self.change:                  # an alert can still come up over it
+            s = self.saver
+            s["i"] += 1
+            self.shown = s["scene"].frame(s["i"] % s["scene"].frames)
+            return self.shown, 1 / s["scene"].fps
         hands = self._hands()
         left = getattr(self.scene, "seconds", SECONDS[self.scene.name]) - (time.time() - self.start)
         if not self.change and not self.paused and not hands and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
@@ -413,6 +487,10 @@ class Show:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names
             f = macui.chooser(f, self.list["names"], self.list["at"], set(self.names) - set(can))
+        if self.about and time.time() > self.about["until"]:
+            self.about = None
+        if self.about and self.about["look"].done() and not self.about["look"].exception():
+            f = macui.about(f, *self.about["look"].result())
         if self.note:
             words, until = self.note
             if time.time() < until:

@@ -169,7 +169,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **A game to come is TV before kickoff:** the crowd, the field, and each team sliding on from its own side with its city over its name. Visitors are on top and
   white, home's black. Football has helmets, basketball has basketballs, and for baseball the visitors have a bat and home has a glove, since visitors bat
   first. A helmet has the team's first letter: the real logos are the teams' own.
-- **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the web page's menu, plays one when there's none on. It never comes round by itself.
+- **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the list of apps, plays one when there's none on. It never comes round by itself.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
 - **The subway is Vignelli's map of 1972:** every line at 0, 45 or 90 degrees, and side by side where they share a street. `getsubway.py` works
   that out from the real places. All the trains crawl along it, a little ahead of the clock, from the MTA's times for their next few
