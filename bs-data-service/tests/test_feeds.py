@@ -508,6 +508,49 @@ class Playlists(unittest.TestCase):
     LAYOUT = ('<ZoneGroup Coordinator="R1" ID="x"><ZoneGroupMember UUID="R1" Location="http://10.0.0.1:1400/x" ZoneName="Living Room"/></ZoneGroup>'
               '<ZoneGroup Coordinator="R2" ID="y"><ZoneGroupMember UUID="R2" Location="http://10.0.0.2:1400/x" ZoneName="Dining Room"/></ZoneGroup>')
 
+    @staticmethod
+    def layout(*groups):
+        """Groups of rooms, such as "Desk Kitchen": the first one leads. Their addresses go by the order of the names here."""
+        order = "Living Dining Desk Kitchen Bedroom".split()
+        name = lambda r: r + " Room" if r in ("Living", "Dining") else r
+        return "".join(f'<ZoneGroup Coordinator="R{order.index(g.split()[0]) + 1}" ID="x">' + "".join(
+            f'<ZoneGroupMember UUID="R{order.index(r) + 1}" Location="http://10.0.0.{order.index(r) + 1}:1400/x" ZoneName="{name(r)}"/>' for r in g.split()) + "</ZoneGroup>" for g in groups)
+
+    def moves(self):
+        """What was done to the groups: (speaker, action, whom it joined)."""
+        import re
+        return [(ip[-1], a, "".join(re.findall(r"x-rincon:(\w+)", b))) for ip, a, b in self.told if a.startswith("Become") or "x-rincon:" in b]
+
+    def test_the_rooms_play_together(self):
+        """Whatever the groups were, it ends with the three rooms in one, nobody else, and each as loud as it should be."""
+        away, join = "BecomeCoordinatorOfStandaloneGroup", "SetAVTransportURI"
+        for groups, moves, leader in ((("Dining Desk Living", "Kitchen", "Bedroom"), [], "2"),                              # it's right already
+                                      (("Living", "Dining", "Desk"), [("2", join, "R1"), ("3", join, "R1")], "1"),
+                                      (("Dining Kitchen", "Living"), [("2", away, ""), ("2", join, "R1")], "1"),            # and no desk
+                                      (("Kitchen Living Desk", "Dining Bedroom"), [("5", away, ""), ("1", join, "R2"), ("3", join, "R2")], "2"),
+                                      (("Kitchen Living Dining Desk",), [("1", away, ""), ("2", join, "R1"), ("3", join, "R1")], "1")):
+            with self.subTest(groups):
+                self.LAYOUT, self.told, self.busy, self.first = self.layout(*groups), [], None, 1
+                done = sonos.play("fv1")
+                self.assertEqual(sorted(self.moves()), sorted(moves))
+                self.assertEqual([ip[-1] for ip, a, _ in self.told if a == "Play"], [leader])
+                self.assertIn(f"x-rincon-queue:R{leader}#0", str(self.told))
+                volume = {ip[-1]: sonos.tag(b, "DesiredVolume") for ip, a, b in self.told if a == "SetVolume"}
+                self.assertEqual(volume, {str(sonos.ROOMS.index(r) + 1): str(sonos.SETUP[r]) for r in done["rooms"]})
+                self.assertEqual(len(done["rooms"]), 2 if "Desk" not in str(groups) else 3)
+
+    def test_pause_and_go_on(self):
+        self.LAYOUT = self.layout("Dining Desk Living", "Kitchen")
+        self.busy = "10.0.0.2"
+        self.assertEqual(sonos.toggle(), dict(playing=False, room="Living Room"))
+        self.assertEqual([(ip[-1], a) for ip, a, _ in self.told], [("2", "Pause")])
+        self.busy, self.told = None, []
+        self.assertEqual(sonos.toggle(), dict(playing=True, room="Living Room"))
+        self.assertEqual([(ip[-1], a) for ip, a, _ in self.told], [("2", "Play")])
+        self.busy, self.told, self.broken = "10.0.0.2", [], "Pause"                    # radio
+        self.assertFalse(sonos.toggle()["playing"])
+        self.assertEqual([a for _, a, _ in self.told], ["Pause", "Stop"])
+
     def setUp(self):
         self.told, self.busy, self.first = [], None, 8
         for p in (mock.patch.object(net, "get", self.speaker), mock.patch.dict(os.environ, SONOS_IP="10.0.0.1"), mock.patch("time.sleep")):
@@ -544,7 +587,8 @@ class Playlists(unittest.TestCase):
         self.assertNotIn("SECRET", str(d))
 
     def test_play(self):
-        self.assertEqual(sonos.play("fv1"), dict(room="Living Room", name="Zither & Co"))
+        self.assertEqual(sonos.play("fv1"), dict(room="Living Room", rooms=["Living Room", "Dining Room"], name="Zither & Co"))
+        self.told = [t for t in self.told if t[1] not in ("SetVolume", "SetMute") and "x-rincon:" not in t[2]]
         self.assertEqual([a for _, a, _ in self.told], ["AddURIToQueue", "SetAVTransportURI", "Seek", "Play", "RemoveTrackRangeFromQueue"])
         self.assertIn("<EnqueuedURI>x-thing:1?sid=1&amp;sn=2</EnqueuedURI>", self.told[0][2])
         self.assertIn("SECRET", self.told[0][2])
@@ -552,22 +596,18 @@ class Playlists(unittest.TestCase):
         self.assertIn("<Target>8</Target>", self.told[2][2])
         self.assertIn("<NumberOfTracks>7</NumberOfTracks>", self.told[4][2])
 
-    def test_goes_where_the_music_is(self):
-        self.busy, self.first = "10.0.0.2", 1
-        self.assertEqual(sonos.play("sq7")["room"], "Dining Room")
-        self.assertEqual(({ip for ip, *_ in self.told}, len(self.told)), ({"10.0.0.2"}, 4))         # nothing old to take out
-
     def test_station_leaves_the_queue_alone(self):
         sonos.play("fv4")
-        self.assertEqual([a for _, a, _ in self.told], ["SetAVTransportURI", "Play"])
+        self.assertEqual([a for ip, a, b in self.told if "x-rincon:" not in b and a not in ("SetVolume", "SetMute")], ["SetAVTransportURI", "Play"])
 
     def test_trouble(self):
         with self.assertRaises(KeyError):
             sonos.play("fv2")                                # a song isn't on the shelf
+        self.assertEqual(self.told, [])                     # so nobody moved
         self.broken = "AddURIToQueue"
         with self.assertRaises(ValueError):
             sonos.play("fv1")
-        self.assertEqual(len(self.told), 1)                 # and the old queue's still there
+        self.assertEqual(self.told[-1][1], "AddURIToQueue") # and the old queue's still there
 
     def test_over_the_web(self):
         import threading, urllib.error, urllib.request, web
@@ -578,6 +618,8 @@ class Playlists(unittest.TestCase):
             self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
             post = lambda which: urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/sonos/play/{which}", b"", timeout=5)
             self.assertIn(b"Living Room", post("fv1").read())
+            stop = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/sonos/toggle", b"", timeout=5)
+            self.assertFalse(json.loads(stop.read())["playing"])
             for which in ("fv2", "x", "fv1/../2"):
                 with self.assertRaises(urllib.error.HTTPError) as e:
                     post(which)

@@ -184,7 +184,7 @@ class HappyMac(Saver):
     frames = 30 * 600
     loading = "Checking the corners\u2026", art.happy_mac("happy", 2)
     TIMES, SPEED = 3, (3, 2.7)                             # how large, and dots a frame each way
-    CLOSE, HIT = 75, 5                                      # it sees a corner coming this many dots off, and this near is a hit
+    CLOSE, HIT, NEARLY = 120, 5, 24                         # how far off it sees a corner coming, what counts as a hit, and as heading for one
     START = 20, 200                                         # it hits one after 9 seconds, and then every minute or less
 
     def __init__(self, sample=False, when=None):
@@ -199,6 +199,13 @@ class HappyMac(Saver):
         """How far from the nearest corner: (across, down)."""
         return tuple(min(p, far - p) for p, far in zip(self._at(i), self.far))
 
+    def _heading(self, i):
+        """Is it on its way into a corner? It has to be close, and going there both ways, not past it or away from it."""
+        now, then = self._at(i), self._at(i + 2)
+        left = [far - p if q > p else p for p, q, far in zip(now, then, self.far)]     # to the walls it's going to
+        a, b = (d / v for d, v in zip(left, self.SPEED))    # frames until it gets to each
+        return np.hypot(*left) < self.CLOSE and abs(a - b) * min(self.SPEED) <= self.NEARLY
+
     def _last_hit(self, i):
         """The last frame it hit a corner on. A hit is when it bounces off one side within HIT dots of the end of it."""
         for k in range(self.looked, i + 1):
@@ -210,8 +217,7 @@ class HappyMac(Saver):
     def frame(self, i):
         x, y = self._at(i)
         since = i - self._last_hit(i)
-        near, soon = np.hypot(*self._off(i)), np.hypot(*self._off(i + 1))
-        mood = "delighted" if since < 75 else "surprised" if near < self.CLOSE and soon <= near else "happy"
+        mood = "delighted" if since < 75 else "surprised" if self._heading(i) else "happy"
         f = black()
         art.stamp(f, art.happy_mac(mood, self.TIMES), x, y)
         return ~f if since < 30 and since // 5 % 3 == 0 else f                      # the whole screen blinks, twice

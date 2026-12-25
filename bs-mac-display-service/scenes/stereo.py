@@ -1,6 +1,7 @@
 """What's playing on the stereo: the album's cover, and a cassette deck with real reels. The tape moves over as the song goes on.
 
-The knob goes through a rack of tapes: the household's playlists. A press puts one on, on the real stereo."""
+The knob goes through a rack of tapes: the household's playlists. A press puts one on, on the real stereo.
+Held down, it pauses the music, or lets it go on."""
 import threading
 import time
 
@@ -115,7 +116,7 @@ class Stereo:
     def frame(self, i):
         f = self._run(i / FPS)
         if not self.playing:
-            self._sign(f, "Turn the knob", "to pick a tape")
+            self._sign(f, "Turn to pick a tape,", "or hold to go on")
         return f
 
     @staticmethod
@@ -166,6 +167,7 @@ class Stereo:
 
     careful = story = True                                  # music in the house only starts with a click
     settle, open_for = None, 15
+    holds = "music"
 
     def stops(self):
         return len(self.tapes)
@@ -187,7 +189,7 @@ class Stereo:
             since = time.monotonic() - self.job["done"]
             f = self._run(since)
             if since < 4 or not self.playing:
-                self._sign(f, self.tapes[n]["name"], f"in the {self.job['room']}")
+                self._sign(f, self.tapes[n]["name"], f"in {self.job['room']}")
         else:
             f = self._rack(n)
             self._sign(f, "The stereo", "isn\u2019t answering")
@@ -196,7 +198,7 @@ class Stereo:
     def _play(self, tape, job):
         """Ask for a tape, away from the show, which can't wait."""
         try:
-            room = "Living Room" if self.sample else feeds.play(tape["id"])
+            room = "3 rooms" if self.sample else feeds.play(tape["id"])
             if room and not self.sample:
                 found = feeds.load("sonos")
                 if found and self.job is job:

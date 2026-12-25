@@ -7,7 +7,7 @@ import datetime as dt
 import json
 import os
 import random
-import re
+import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -18,7 +18,6 @@ import feeds
 import macui
 from mix import Mix
 import transitions
-from paint import ago
 from screen import W, H
 from scenes.alert import Alert, Popup, critical
 from scenes.apocalypse import Apocalypse
@@ -109,10 +108,9 @@ AHEAD = 6                                                   # seconds before a c
 
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
 HOLDS = "up-hold", "down-hold"                              # and each of them held down: back out, one level
-BUTTONS = "power", "lock", "info", "quiet", "mute", "saver"
+BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
-ABOUT = 12                                                  # seconds the box about an app stays up
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
 FAVORITES = 7                                               # how many of the last ones opened are kept: two rows of icons, with Back
@@ -153,7 +151,7 @@ class Show:
         self.mix, self.mixed = Mix(names), mixed
         self._remember()
         self.savers = random.sample(SAVERS, len(SAVERS))    # a shuffled deck of screen savers. The one on top is the last one shown
-        self.saver, self.about = None, None                 # the screen saver: dict(scene, i, since). The box about this app: dict(look, until)
+        self.saver, self.tuning = None, None                # the screen saver: dict(scene, i, since). The thread that's talking to the stereo
         self.k, self.scene = (self._next if mixed else self._find)(-1, 1) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
@@ -325,27 +323,23 @@ class Show:
     def press(self, what):
         """One of the KEYS, HOLDS or BUTTONS. If the screen's off or the screen saver's on, the first one only wakes it up.
 
-        But the knob for what's inside an app goes through the screen savers. Held down, it wakes the screen too."""
+        But the knob for what's inside an app goes through the screen savers. Held down, it wakes the screen too.
+        And Play is about the stereo, not the screen, so it works either way, and leaves the screen as it is."""
         now = time.time()
+        if what == "play":
+            return self.music()
         if self.saver and what in ("left", "right", "down"):
             self._deal(-1 if what == "left" else 1)
             self.saver["note"] = now + NOTE
             return
         if self.off or self.saver and what != "power":
             return self.wake()
-        if self.about:
-            self.about = None
-            if what == "info":
-                return
         if what in KEYS:
             return self.key(what)
         if what in HOLDS:
             return self.back_out(what)
         if what == "lock":
             return self.lock()
-        if what == "info":
-            self.about = dict(look=self.lookout.submit(self._facts, self.scene.name), until=now + ABOUT)
-            return
         if what == "saver":
             self._deal(1)
         elif what == "power":
@@ -388,14 +382,17 @@ class Show:
             self.off, self.saver = False, None
             self.start += time.time() - self.rested
 
-    def _facts(self, name):
-        """What the box about an app says: (its icon, its name, where its data's from, how old that is)."""
-        kind, state = SCENES[name], feeds.status()
-        known = [state[n] for n in dict.fromkeys((*getattr(kind, "needs", ()), *getattr(kind, "uses", ()))) if (state.get(n) or {}).get("source")]
-        from_ = list(dict.fromkeys(re.split(r",| and ", s["source"])[0] for s in known if s["source"] not in ("computed here", "made here")))
-        newest = max((s["fetched"] for s in known if s.get("fetched")), default=None)
-        pic = next((pic for n, pic, _ in macui.ICONS if n == name), None)
-        return pic, called(name), "From " + " and ".join(from_[:2]) if from_ else "Made right here", ago(newest, time.time()) if newest and from_ else ""
+    def music(self):
+        """Pause the real stereo, or let it go on. The speakers can take seconds to answer, and the show can't wait."""
+        if self.tuning and self.tuning.is_alive():
+            return
+
+        def ask():
+            on = True if self.sample else feeds.toggle()
+            self.note = {True: "Music on", False: "Music paused", None: "The stereo isn\u2019t answering"}[on], time.time() + NOTE
+        self.note = "One moment\u2026", time.time() + 20
+        self.tuning = threading.Thread(target=ask, daemon=True)
+        self.tuning.start()
 
     def _ask(self, what, *args):
         if self.job:
@@ -508,7 +505,8 @@ class Show:
 
     def back_out(self, what):
         """A knob held down goes back one level: from a folder's apps to the folders, and from those to the show. Inside an app, from
-        what's open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything."""
+        what's open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything,
+        but in a scene that holds = "music" it's the stereo's pause button."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
@@ -518,6 +516,8 @@ class Show:
                 self.list = None
             else:
                 self.list.update(at=None, slid=0, when=now)
+        elif what == "down-hold" and getattr(self.scene, "holds", None) == "music":
+            self.music()
         elif what == "up-hold":
             self.key("up")                                  # nothing to go back from, so it's a press
         elif self.wheel and self.wheel["open"]:
@@ -641,10 +641,6 @@ class Show:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names
             f = macui.chooser(f, self.list["groups"], self.list["folder"], self.list["at"], set(self.names) - set(can), self._slid())
-        if self.about and time.time() > self.about["until"]:
-            self.about = None
-        if self.about and self.about["look"].done() and not self.about["look"].exception():
-            f = macui.about(f, *self.about["look"].result())
         if self.note:
             words, until = self.note
             if time.time() < until:

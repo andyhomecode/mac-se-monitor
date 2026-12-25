@@ -7,7 +7,8 @@
   GET  /v1/pictures/...           pictures a feed's answer points to
   GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
-  POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, then say which room it's in
+  POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as feeds/sonos.py says
+  POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/home/do/hue-off-0      do one of the actions in feeds/home.json. Setting up waits up to a minute for the button on the bridge
   GET  /healthz                   for Docker"""
 import datetime as dt
@@ -126,13 +127,13 @@ def handler(runner):
             except (OSError, ValueError, KeyError) as e:
                 self.reply(502, dict(error=net.clean(e)))
 
-        def play(self, which):
+        def stereo(self, do, *what):
             try:
-                done = sonos.play(which)
+                done = do(*what)
             except KeyError:
                 return self.reply(404, dict(error="that's not on the shelf"))
             except (OSError, ValueError, TypeError) as e:
-                print("sonos: can't play that,", net.clean(e), flush=True)
+                print("sonos: can't do that,", net.clean(e), flush=True)
                 return self.reply(502, dict(error=net.clean(e)))
             if "sonos" in runner.jobs:
                 runner.run("sonos")                         # so the display hears about the new song right away
@@ -163,7 +164,9 @@ def handler(runner):
                 return self.do_at_home(job[1])
             tape = re.fullmatch(rf"/{VERSION}/sonos/play/((?:fv|sq)\d+)", self.path)
             if tape:
-                return self.play(tape[1])
+                return self.stereo(sonos.play, tape[1])
+            if self.path == f"/{VERSION}/sonos/toggle":
+                return self.stereo(sonos.toggle)
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))

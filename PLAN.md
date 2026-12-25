@@ -143,11 +143,11 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, pressed | `up` | Goes into the folder, then opens the app that's picked. Back is the last one in each folder |
 | Apps knob, held | `up-hold` | Back one level: from the apps to the folders, and from the folders to the show |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
-| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app, and it never starts anything |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays: in the living room, the dining room and at the desk together, at their usual volumes. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
+| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Stereo, where it pauses the music or lets it go on |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
-| Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
+| Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |
 | Quiet | `quiet` | No alerts at all, critical ones included, until 4 AM or until it's pressed again |
 | Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. There's no sound yet, so it only remembers |
 | Screen Saver | `saver` | One of the Screen Savers folder, over whatever's on, from a shuffled deck. Another takes over every five minutes, or when the Inside knob is turned or pressed. Anything else wakes the screen. They never come round by themselves. Picking one in the folder starts it too |

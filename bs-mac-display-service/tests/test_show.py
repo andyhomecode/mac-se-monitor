@@ -824,6 +824,13 @@ class Scenes(WithFolder):
             self.assertLessEqual(max(s._off(hit)), 5)
         x, y = s._at(s.hits[0] - 8)                         # on its way in
         self.assertTrue((s.frame(s.hits[0] - 8)[y:y + 99, x:x + 75] == art.happy_mac("surprised", 3)[0])[art.happy_mac("surprised", 3)[1]].all())
+        near = lambda i: np.hypot(*s._off(i))
+        heading = [i for i in range(9000) if s._heading(i)]
+        self.assertTrue(all(near(i + 3) < near(i) or near(i) < 30 for i in heading))                          # never on its way out
+        passing = [i for i in range(9000) if near(i) < s.CLOSE and i not in set(heading)]
+        self.assertGreater(len(passing), len(heading) / 2)   # and it often goes by one without a second look
+        for hit in s.hits:
+            self.assertTrue(s._heading(hit - 15))
         self.assertFalse((art.happy_mac("surprised")[0] == art.happy_mac()[0]).all())
 
     def test_the_city_has_two_sides(self):
@@ -1325,22 +1332,38 @@ class Choices(WithFolder):
         self.assertTrue(s.off and not s.saver)
         s.press("power")
         self.assertFalse(s.off)
-        s.press("info")
-        s.about["look"].result(5)
-        self.assertGreater((s.tick()[0] ^ s.scene.frame(0)).sum(), 3000)
-        s.press("info")
-        self.assertIsNone(s.about)
         s.press("mute")
         self.assertTrue(s.muted)
         s.press("lock")
         self.assertTrue(s.locked)
 
-    def test_the_box_about_an_app(self):
-        self.put("moon")
-        s = show.Show(["moon", "thoughts"], skip=True)
-        with mock.patch("feeds.status", return_value={"moon": dict(source="computed here", fetched=1), "flying": dict(source="adsb.fi, and more", fetched=time.time() - 200)}):
-            self.assertEqual(s._facts("moon")[1:], ("Moon", "Made right here", ""))
-            self.assertEqual(s._facts("apocalypse")[1:], ("Warning", "From adsb.fi", "3 minutes ago"))
+    def test_play_and_pause(self):
+        """The button works whatever's on the screen, and leaves that alone. Holding the inside knob does the same in the Stereo app only."""
+        s = show.Show(["stereo", "moon"], sample=True)
+        s.sample, s.change = False, None
+        said = lambda: (s.tuning.join(5), s.note[0])[1]
+        with mock.patch("feeds.toggle", side_effect=[False, True, None, False, True]) as toggle:
+            s.press("play")
+            self.assertEqual(said(), "Music paused")
+            s.press("play")
+            self.assertEqual(said(), "Music on")
+            s.press("play")
+            self.assertIn("answering", said())
+            s.press("saver"); s.press("play"); s.tuning.join(5)
+            self.assertTrue(s.saver)
+            s.press("power"); s.press("play"); s.tuning.join(5)
+            self.assertTrue(s.off)
+            self.assertEqual(toggle.call_count, 5)
+        s.wake()
+        with mock.patch("feeds.toggle", return_value=False) as toggle:
+            s.press("right")
+            s.press("down-hold")
+            self.assertEqual((said(), toggle.call_count, bool(s.wheel)), ("Music paused", 1, True))
+            s.press("up"); s.press("down-hold")              # with the list of apps up, it's Back
+            self.assertEqual((s.list, toggle.call_count), (None, 1))
+            s.scene = show.SCENES["numbers"](sample=True)
+            s.press("down-hold")
+            self.assertEqual(toggle.call_count, 1)
 
     def test_quiet(self):
         self.put("moon")

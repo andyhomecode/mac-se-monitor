@@ -118,9 +118,19 @@ def _ask(name, timeout, otherwise, **options):
 
 
 def play(tape):
-    """Put a playlist on the real stereo. The name of the room it's in, or None if that didn't work. It can take a while."""
+    """Put a playlist on the real stereo. Where that is, such as "3 rooms", or None if it didn't work. It can take a while."""
     try:
-        return _ask(f"sonos/play/{urllib.parse.quote(tape, safe='')}", 90, dict(room=None), data=b"")["room"]
+        d = _ask(f"sonos/play/{urllib.parse.quote(tape, safe='')}", 90, dict(room=None), data=b"")
+        return f"{len(d['rooms'])} rooms" if len(d.get("rooms") or ()) > 1 else d["room"] and f"the {d['room']}"
+    except (OSError, ValueError, KeyError) as e:
+        print(f"sonos: {e}", flush=True)
+        return None
+
+
+def toggle():
+    """Pause the real stereo, or let it go on. True if there's music now, False if not, None if that didn't work."""
+    try:
+        return _ask("sonos/toggle", 60, dict(playing=None), data=b"")["playing"]
     except (OSError, ValueError, KeyError) as e:
         print(f"sonos: {e}", flush=True)
         return None

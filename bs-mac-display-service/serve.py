@@ -9,7 +9,7 @@
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
-                        are the one for what's inside an app. up-hold and down-hold are the knobs held down, to go back. The buttons are power, lock, info, quiet, mute and saver
+                        are the one for what's inside an app. up-hold and down-hold are the knobs held down, to go back (in the Stereo app the second one pauses the music). The buttons are power, lock, play (the stereo, or pause), quiet, mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
@@ -52,7 +52,7 @@ button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
 <div id="pad">
 <label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: press to pick or open an app, hold to go back"></button>Apps</label>
 <div id="keys">
-<button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="info" aria-pressed="false">Info</button>
+<button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="play">Play/Pause</button>
 <button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
 <label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details, hold to go back"></button>Inside</label>
 </div>
@@ -120,7 +120,6 @@ async function look() {
     const say = (what, on, words) => { const b = document.querySelector(`[data-do=${what}]`); b.setAttribute("aria-pressed", on); if (words) b.textContent = words }
     say("power", s.off, s.off ? "Power: off" : "Power")
     say("lock", s.locked, s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min` : "Lock")
-    say("info", s.info)
     say("quiet", s.quiet, s.quiet ? "No alerts till 4" : "Quiet")
     say("mute", s.muted, s.muted ? "Sound off" : "Mute")
     say("saver", s.saver)
@@ -212,7 +211,7 @@ def handler(screen):
             elif self.path == "/status.json":
                 self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=bool(show.locked),
                                      lock_left=round(max(show.locked - time.time(), 0)) if show.locked else None,
-                                     off=show.off, info=show.about is not None, quiet=bool(show.quiet), muted=show.muted, saver=show.saver is not None,
+                                     off=show.off, quiet=bool(show.quiet), muted=show.muted, saver=show.saver is not None,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 screen.look()
