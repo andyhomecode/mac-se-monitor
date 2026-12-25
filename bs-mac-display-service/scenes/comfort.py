@@ -1,6 +1,6 @@
 """Is it nice out? Temperature across and dew point up, with a name for every part of the graph, and a cross that marks right now.
 
-The dew point can't be above the temperature, so the corner that leaves is where the answer goes. The knob goes back through the last day."""
+The dew point can't be above the temperature, so the corner that leaves is where the answer goes. The knob goes back through the last day, and its click returns to now."""
 import datetime as dt
 
 import numpy as np
@@ -125,7 +125,7 @@ class Comfort:
 
     # -- by hand ----------------------------------------------------------------
 
-    paged = flat = True
+    paged = flat = resets = True                            # a click comes back to now
 
     def stops(self):
         return len(self.times)

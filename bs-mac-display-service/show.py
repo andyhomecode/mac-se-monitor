@@ -359,7 +359,8 @@ class Show:
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
         open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
-        careful: opening one does something in the real world, so the first click only shows what there is."""
+        careful: opening one does something in the real world, so the first click only shows what there is.
+        resets: a click goes back to the beginning."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -380,7 +381,9 @@ class Show:
         elif not self.change:
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
-            if flat and not way and many:
+            if not way and getattr(self.scene, "resets", False):
+                self.wheel, self.i, self.start = None, 0, now
+            elif flat and not way and many:
                 self.note = "That\u2019s all there is", now + NOTE
             elif not many:
                 self.note = "Nothing to pick here", now + NOTE

@@ -623,6 +623,17 @@ class Scenes(WithFolder):
         with self.assertRaises(feeds.Nothing):
             show.SCENES["comfort"]()
 
+    def test_a_click_returns_to_now(self):
+        s = show.Show(["comfort"], sample=True)
+        s.change = None
+        for _ in range(3):
+            s.key("right")
+        self.assertEqual(s.wheel["n"], 3)
+        s.key("down")
+        self.assertEqual((s.wheel, s.i, s.note), (None, 0, None))
+        s.key("right")
+        self.assertEqual(s.wheel["n"], 1)                    # and starts from now again
+
     def test_playlists(self):
         off = dict(playing=None)
         self.put("sonos", off)
