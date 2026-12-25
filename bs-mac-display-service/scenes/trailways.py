@@ -206,6 +206,14 @@ class Trailways:
     def _next(self, way):
         return [b for b in self.d[way] if b["leaves"] > self._now()]
 
+    def _times(self, way):
+        """The next ones, one for each time. When two leave together, it's the one that goes all the way to the village."""
+        best = {}
+        for b in self._next(way):
+            if b["leaves"] not in best or b["stops"][-1 if way == "north" else 0]["name"] == "New Paltz":
+                best[b["leaves"]] = b
+        return list(best.values())
+
     @staticmethod
     def _clock(t, half=True):
         return dt.datetime.fromtimestamp(t).strftime("%-I:%M %p" if half else "%-I:%M")
@@ -245,7 +253,7 @@ class Trailways:
         f = self._window(way)
         cartoon(f, way, t)
         self._line(f, way)
-        buses = self._next(way)
+        buses = self._times(way)
         with pen(f) as d:
             if not buses:
                 words(d, 256, 240, "No more buses for now", font(24, "New York"), 0, .5)

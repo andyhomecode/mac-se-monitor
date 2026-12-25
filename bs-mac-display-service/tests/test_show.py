@@ -902,6 +902,9 @@ class Scenes(WithFolder):
         """Buses that have left aren't offered, wherever we are in the timetable, and when it runs out so does the app."""
         s = show.SCENES["trailways"](sample=True)
         first = s._next("north")[0]
+        short = dict(first, stops=first["stops"][:-1])       # two at the same time, and one stops short of the village
+        with mock.patch.object(s, "_next", return_value=[short, first, short]):
+            self.assertEqual(s._times("north"), [first])
         s.when = dt.datetime.fromtimestamp(first["leaves"] + 1)
         self.assertGreater(s._next("north")[0]["leaves"], first["leaves"])
         s.frame(0), s.frame(s.frames - 1)
