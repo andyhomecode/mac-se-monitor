@@ -69,8 +69,8 @@ from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.subway import Subway
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
-from scenes.savers import MirrorLines, NightLights, SnowedUnder, WireMaze
-from scenes.savers2 import Fractals, FreshPowder, GrandFinale, Life, LightSpeed, TidyDisk
+from scenes.savers import MirrorLines, NightLights, WireMaze
+from scenes.savers2 import Fractals, GrandFinale, Life, LightSpeed
 from scenes.tower import Tower
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
@@ -86,8 +86,8 @@ from scenes.word import Word
 SCENES = {"moon": Moon, "weather": Weather, "home": Home, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
-          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "wiremaze": WireMaze, "snowedunder": SnowedUnder,
-          "tidydisk": TidyDisk, "freshpowder": FreshPowder, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale,
+          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "wiremaze": WireMaze,
+          "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,

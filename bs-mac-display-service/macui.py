@@ -32,8 +32,8 @@ FOLDERS = {
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
 FOLDERS["Screen Savers"] = [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
-                            ("wiremaze", icons.MAZE, "Wire Maze"), ("snowedunder", icons.SNOWMAN, "Snowed Under"), ("tidydisk", icons.PLATTER, "Tidy Disk"),
-                            ("freshpowder", icons.SKIS, "Fresh Powder"), ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
+                            ("wiremaze", icons.MAZE, "Wire Maze"),
+                            ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
                             ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]
 COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name not in ("Genki", "Screen Savers")])      # no room for that one: it's in the picker
 COLUMNS[1].append(("Genki", art.original("folder"), "Genki"))                    # the third is full

@@ -751,7 +751,7 @@ class Scenes(WithFolder):
 
     def test_screen_savers_only_come_when_asked(self):
         self.assertIn("toasters", show.SAVERS)
-        self.assertEqual(len(show.SAVERS), 11)
+        self.assertEqual(len(show.SAVERS), 8)
         for mixed in (False, True):
             s = show.Show(["moon", *show.SAVERS, "ransom"], sample=True, mixed=mixed)
             for _ in range(8):
@@ -765,7 +765,7 @@ class Scenes(WithFolder):
             s.tick()
             s.press("up")                                    # it only wakes it up
             self.assertEqual((s.saver, s.list, s.scene.name), (None, None, before))
-        self.assertEqual(sorted(seen[:11]), sorted(show.SAVERS))                       # each one once, in no special order
+        self.assertEqual(sorted(seen[:8]), sorted(show.SAVERS))                       # each one once, in no special order
         s.press("saver")
         on = lambda: s.saver["scene"].name
         first = on()

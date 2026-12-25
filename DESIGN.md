@@ -175,7 +175,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
 - **Screen savers** (`scenes/savers.py`, `scenes/toasters.py`) are only for the button, or picked from their folder. Besides the toasters they're our own: a city whose windows go on and off,
-  mirrored lines, a wire maze, and a snowman on a desert island. Everything moves or goes dark in time, since that's what they're for.
+  mirrored lines, a wire maze, Life, fractals, stars and fireworks. Everything moves or goes dark in time, since that's what they're for.
 - **The Inspector's restaurants are a shuffled deck** too: every one once, then a new shuffle.
 - **What comes on by itself is a mix** (`mix.py`): a shuffled deck of everything, so each app gets its turn, and in between, up to half the time, what's been opened by hand.
   Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.
