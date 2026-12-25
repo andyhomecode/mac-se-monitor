@@ -158,8 +158,9 @@ class Lifts:
         art.stamp(f, pic, x, y - pic[0].shape[0] - 3 * (t * 1.4 % 1 < .3))
         if t * 1.4 % 1 > .6:
             with pen(f) as d:
+                high = y - min(pic[0].shape[0], 32)         # out of breath, just behind whoever it is, and under the handrail
                 for k in range(3):
-                    d.ellipse((x - 10 - k * 6, y - 50 - k * 5, x - 6 - k * 5, y - 46 - k * 4), 1)
+                    d.ellipse((x - 6 - k * 6, high + 6 - k * 5, x - 2 - k * 5, high + 10 - k * 4), 1)
 
     def _worst(self, f, w, t):
         """The building with the most calls, and the only way up."""
