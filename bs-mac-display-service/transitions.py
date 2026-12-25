@@ -10,8 +10,9 @@ A scene says how it opens with a few attributes:
   dialog   True: ask first, in a dialog with a Full Screen check box
   loading  (what it says, a picture): show a loading box first
   splash   a logo, as a function of seconds, so it can move: show that first
+  intro    (a function of 0 to 1, seconds): a short film first, all over the screen
   enter    the effect for filling the screen
-Without windowed, dialog, loading or splash, a scene with a box stays in its window, and one without goes straight to full screen."""
+Without windowed, dialog, loading, splash or intro, a scene with a box stays in its window, and one without goes straight to full screen."""
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, font
@@ -220,12 +221,18 @@ def opening(new, now, inside=False):
         yield from _folder(folder, False)
     start, home = macui.icon_box(name), macui.desktop(open=name)
     picked, plain = macui.desktop(picked=name), macui.desktop(folder=folder)
-    small, ask, load, logo = (getattr(new, a, None) for a in ("windowed", "dialog", "loading", "splash"))
+    small, ask, load, logo, film = (getattr(new, a, None) for a in ("windowed", "dialog", "loading", "splash", "intro"))
     at = start[0] + 16, start[1] + 16
     for f in (picked, plain, picked):                      # double-click
         yield from [_with(f, art.POINTER, at) if small is not None or ask else f] * 3
     if ask:
         yield from dialog(home, new.title, start)
+    elif film:
+        shots, long = film
+        n = round(long * FPS)
+        for i in range(n):
+            home = shots(i / (n - 1))
+            yield home
     elif logo:
         yield from splash(home, logo, start, getattr(new, "splash_for", SPLASH))
     elif load:

@@ -7,8 +7,7 @@ import datetime as dt
 import numpy as np
 
 import feeds
-import icons
-import art
+import tank
 from paint import black, pattern, pen
 from screen import H, W
 from vector import Globe, on_sphere, width, wrapped, write
@@ -29,7 +28,7 @@ class WarRoom:
     name, fps = "warroom", FPS
     uses, needs = ("flying", "carriers", "defcon"), ("flying",)
     box, enter, title = None, "iris", "War Room"
-    loading = "Warming up the big board\u2026", art.bigger(icons.EAGLE)
+    intro = tank.drive, tank.LONG
 
     def __init__(self, sample=False, when=None):
         self.d, at, _ = feeds.facts("flying", sample)

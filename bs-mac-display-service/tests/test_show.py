@@ -296,6 +296,15 @@ class Scenes(WithFolder):
         self.assertTrue((alert.show_trouble("jets", 330, 86, 5, s.flying) ^ alert.show_trouble("plane", 330, 86, 5)).any())
         alert.show_trouble("jets", 330, 86, 5)               # and without our own counts
 
+    def test_the_war_room_opens_with_a_tank(self):
+        scene = show.SCENES["warroom"](sample=True)
+        now, (film, long) = scene.frame(0), scene.intro
+        shots = [film(k / 14) for k in range(15)]
+        self.assertEqual((len({f.tobytes() for f in shots}), long), (15, .5))
+        frames = list(transitions.opening(scene, now, inside=True))
+        self.assertEqual(len(frames), 9 + 15 + 15)          # the double-click, half a second of tank, and the iris
+        self.assertTrue((frames[9] == shots[0]).all() and (frames[-1] == now)[1:, 1:].all())          # the iris gets the very edge one picture later
+
     def test_the_war_room_with_little_to_go_on(self):
         d = samples.ALL["flying"]()
         self.put("flying", {k: v for k, v in d.items() if k not in ("few", "command", "tankers", "watchers")})
