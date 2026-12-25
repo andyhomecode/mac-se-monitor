@@ -284,6 +284,16 @@ only outlined, only the trains near home, or a closer view that moves along.
 
 The rule came on 2026-12-24, after most of them. Go through them, largest offenders first: 311, Departures, Deep Space, Weather, the calendar's details.
 
+### A comfort app
+
+Asked for on December 25, 2026. An x-y graph of temperature against dew point, with areas marked comfortable, muggy, dry, hot, cold and so on, and a mark
+for right now. The `weather` feed already has `temperature_f` and `dew_point_f`.
+
+### Pick a playlist on Sonos
+
+Asked for on December 25, 2026. In the Sonos app, find playlists and pick one with the inside knob. Still to work out: where the list comes from. The data
+service would also have to tell the speakers to play it.
+
 ### The speaker
 
 Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not started.

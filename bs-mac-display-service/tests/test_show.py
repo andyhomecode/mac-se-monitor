@@ -625,7 +625,28 @@ class Scenes(WithFolder):
                      dict(bikes=150, electric=70, docks=90, name="Here", nearby=[far] * 9)):
             self.put("citibike", data)
             bikes = show.SCENES["citibike"]()
-            self.assertGreater(bikes.frame(60).sum(), bikes.frame(0).sum())             # somebody's riding by
+            self.assertTrue((bikes.frame(60) ^ bikes.frame(0))[280:].any())             # somebody's riding by, outside the windows
+
+    def test_the_eyes_watch_the_bike_and_the_dogcow_faces_ahead(self):
+        from scenes import citibike
+        bikes = show.SCENES["citibike"](sample=True)
+        x, y, w, h = citibike.EYES
+        def pupil(t):                                        # the middle of the black in the left eye
+            eye = ~bikes.frame(int(t * bikes.fps))[y + 30:y + h - 12, x + 18:x + 57]
+            rows, across = np.mgrid[:eye.shape[0], :eye.shape[1]]
+            inside = ((across - 19) / 18) ** 2 + ((rows - 50) / 41) ** 2 < 1
+            return across[eye & inside].mean()
+        self.assertLess(pupil(1.5), pupil(0) - 3)            # over on the left
+        self.assertGreater(pupil(7), pupil(1.5) + 6)         # and off to the right
+        right, left = (citibike._outing(3, 0, False, way) for way in (1, -1))
+        for a, b in zip(right, left):
+            self.assertTrue((a == b[:, ::-1]).all())
+        dog = citibike.art.cairo("z", 2)[1][:, ::-1]         # Kare's looks to the left
+        self.assertTrue(right[1][-dog.shape[0]:, 6:6 + dog.shape[1]][dog].all())
+        for i in range(0, bikes.frames, 5):                  # out to the right, home to the left, never backwards
+            now, soon = citibike._where(i / bikes.fps), citibike._where((i + 1) / bikes.fps)
+            if now and soon:
+                self.assertGreater((soon[0] - now[0]) * now[1][2], 0)
 
     def test_radar_shows_paths(self):
         now = int(time.time())
