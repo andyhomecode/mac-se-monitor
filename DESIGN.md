@@ -176,7 +176,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
 - **The Planetarium is a HyperCard stack** (`scenes/planetarium.py`), but white on black and without the menu bar, since a planetarium is dark: cards with a Home button, arrows and HyperCard's own ways of turning them. Home is a card with five chapters:
   tonight's sky over New York, the solar system in straight lines, a star quiz, and an encyclopedia of planets and stars. The knob stays inside a chapter (`turn`), and holding it goes
-  back Home (`out`). In the daytime the sky is tonight's at nine. Everything in it is computed, so it needs no feed. Stars are drawn larger than life, and distances in the solar system are squeezed.
+  back Home (`out`). In the daytime the sky is tonight's at nine. Everything in it is computed, so it needs no feed. Shooting stars go by, and every five minutes on the screen or so a flying saucer
+  (`scenes/visitors.py`). One in ten comes for the dogcow. Stars are drawn larger than life, and distances in the solar system are squeezed.
 - **The bus to New Paltz** (`scenes/trailways.py`) is a cartoon over a timetable. The cartoon's for fun; the small buses on the line under it are where the timetable says they are. The knob goes
   through the buses, and a press prints a ticket.
 - **Screen savers** (`scenes/savers.py`, `scenes/toasters.py`) are only for the button, or picked from their folder. Besides the toasters they're our own: a city whose windows go on and off

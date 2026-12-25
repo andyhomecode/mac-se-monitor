@@ -17,9 +17,11 @@ import icons
 import sky
 import vector
 from paint import black, fill, halo, large, paragraph, pen, shape, words
+from scenes.visitors import Visitors
 from screen import DATA, H, W, atkinson, font
 
 FPS = 15
+LOW = {"home": 230, "sky": 250, "orbit": 290, "quiz": 200, "answer": 200}      # how far down there's sky on each kind of card
 SKY, ORBIT, QUIZ, PLANET, STAR = 17, 20, 14, 15, 11         # seconds each part of a visit lasts
 LAP = SKY + ORBIT + QUIZ + PLANET + STAR
 ASK, PAGE = 8, 7.5                                          # seconds to think, and until a planet's card says something else
@@ -170,6 +172,7 @@ class Planetarium:
     name, title, fps, seconds, frames = "planetarium", "Planetarium", FPS, LAP, FPS * LAP * 12
     box, enter, paged, flat = None, "iris", True, True
     loading = "Waiting for it to get dark\u2026", art.bigger(icons.PLANETARIUM)
+    visitors = Visitors()                                   # they go by the time on the screen, over all visits
     first = -1                                              # each visit has the next planet, star and question
 
     def __init__(self, sample=False, when=None):
@@ -623,11 +626,11 @@ class Planetarium:
             t, before = t - part[0], part
 
     def frame(self, i):
-        (long, draw, _), t, before = self._where(i)
+        (long, draw, (kind, _)), t, before = self._where(i)
         f = draw(t)
         if before and t < .7:
             f = effect(before[1](before[0] - .05), f, t / .7, ("dissolve", "iris", "venetian", "wipe")[long % 4])
-        return f
+        return self.visitors.over(f, kind, long - t, LOW.get(kind, 0))
 
     # -- by hand ---------------------------------------------------------------------
 
@@ -663,6 +666,10 @@ class Planetarium:
         return self.out(n)
 
     def pick(self, n, opened, t, age):
+        kind = self.cards[n][0]
+        return self.visitors.over(self._pick(n, t, age), kind, 60, LOW.get(kind, 0))
+
+    def _pick(self, n, t, age):
         kind, what = self.cards[n]
         inside = self._chapter(n)
         page = f"{inside.index(n - (kind == 'answer')) + 1} of {len(inside)}"

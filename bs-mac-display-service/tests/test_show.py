@@ -23,7 +23,7 @@ import sky
 import transitions
 import vector
 import cockpit
-from scenes import alert, genki, inspections, matchup, noir, planetarium, trailways
+from scenes import alert, genki, inspections, matchup, noir, planetarium, trailways, visitors
 from scenes.planetarium import Planetarium
 from scenes.rooms import ROOMS
 from scenes.savers import HappyMac, NightLights
@@ -897,6 +897,38 @@ class Scenes(WithFolder):
             self.assertEqual(kind(), "home")
         s.back_out("down-hold")
         self.assertIsNone(s.wheel)
+
+    def test_visitors_to_the_planetarium(self):
+        """About five minutes on the screen from one saucer to the next, one in ten for the dogcow, and shooting stars in between."""
+        v, clock, sky_ = visitors.Visitors(3), [0.], np.zeros((H, W), bool)
+        came, stars, was, now = [], 0, False, None
+        with mock.patch.object(visitors.time, "monotonic", lambda: clock[0]):
+            while len(came) < 20:
+                clock[0] += .5
+                f = v.over(sky_, "sky", 60, 250)
+                if v.now and v.now != now:
+                    came.append((v.now[0], v.now[1]))
+                now = v.now
+                lit = f.any() and not v.now
+                stars, was = stars + (lit and not was), lit
+            gaps = np.diff([t for t, _ in came])
+            self.assertTrue((gaps > 250).all() and (gaps < 350).all())
+            self.assertEqual([sum(taken for _, taken in part) for part in (came[:10], came[10:])], [1, 1])
+            self.assertGreater(stars, 60)
+            clock[0] += 900                                  # away for a while: that doesn't count, and nobody waited
+            seen = v.seen
+            v.over(sky_, "sky", 60, 250)
+            self.assertEqual((v.now, v.seen), (None, seen))
+            v.seen = v.saucer = v.saucer + 1
+            v.over(sky_, "planet", 60, 0); self.assertIsNone(v.now)         # only over a sky, and only if there's time
+            v.over(sky_, "sky", 5, 250); self.assertIsNone(v.now)
+            v.over(sky_, "sky", 60, 250); self.assertTrue(v.now)
+        self.assertFalse(sky_.any())                         # it draws on a copy
+        for t in np.arange(0, 11, .1):
+            f = sky_.copy()
+            visitors.abduct(f, t)
+            if t > 8.5:
+                self.assertFalse(f[230:].any() and t > 8.9)  # nobody left on the ground
 
     def test_the_bus(self):
         """Buses that have left aren't offered, wherever we are in the timetable, and when it runs out so does the app."""
