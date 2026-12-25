@@ -9,7 +9,7 @@
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
-                        are the one for what's inside an app. The buttons are power, lock, info, quiet, mute and saver
+                        are the one for what's inside an app. up-hold and down-hold are the knobs held down, to go back. The buttons are power, lock, info, quiet, mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
@@ -30,7 +30,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
 from screen import pack
-from show import BUTTONS, KEYS, SCENES, Show
+from show import BUTTONS, HOLDS, KEYS, SCENES, Show
 
 IDLE = 30                                                   # seconds after the last look before it slows down
 STREAMS = 8                                                 # most watchers at once
@@ -40,7 +40,7 @@ body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center
 img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
 #pad{display:flex;flex-wrap:wrap;gap:1em 2em;align-items:center;justify-content:center;background:#e2ddc8;color:#222;border-radius:14px;padding:1em 1.6em;max-width:92vw;box-sizing:border-box}
 #pad label{display:grid;justify-items:center;gap:.4em}
-.dial{width:104px;height:104px;border-radius:50%;border:2px solid #222;background:#cfc9b2;padding:0;cursor:grab;touch-action:none;position:relative;transform:rotate(var(--turn,0deg))}
+.dial{width:104px;height:104px;border-radius:50%;border:2px solid #222;background:#cfc9b2;padding:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative;transform:rotate(var(--turn,0deg))}
 .dial::after{content:"";position:absolute;left:47px;top:7px;width:7px;height:26px;border-radius:4px;background:#222}
 .dial:active{background:#b9b297}
 #keys{display:grid;grid-template-columns:repeat(3,minmax(0,8.6em));gap:.6em}
@@ -50,26 +50,28 @@ img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;
 button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
 <img src="/stream" alt="What the Mac SE is showing">
 <div id="pad">
-<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: press to pick or open an app"></button>Apps</label>
+<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: press to pick or open an app, hold to go back"></button>Apps</label>
 <div id="keys">
 <button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="info" aria-pressed="false">Info</button>
 <button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
-<label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details"></button>Inside</label>
+<label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details, hold to go back"></button>Inside</label>
 </div>
 <script>
 let line = Promise.resolve()                                // one press after another, so they arrive in order
 const press = what => line = line.then(() => fetch("/key/" + what, {method: "POST"})).catch(() => {})
 for (const b of document.querySelectorAll("#keys button")) b.onclick = () => press(b.dataset.do).then(() => setTimeout(look, 150))
 
+const HOLD = 500                                            // milliseconds until a press is a hold, which goes back
 const CLICK = 18                                            // degrees from one click of a knob to the next: 20 in a turn
 for (const dial of document.querySelectorAll(".dial")) {
-  let at = 0, rolled = 0, last = 0, held = null, dragged = false
+  let at = 0, rolled = 0, last = 0, held = null, dragged = false, timer = 0
   const turn = n => {                                       // that many clicks, backward if it's negative
     at += n * CLICK
     dial.style.setProperty("--turn", at + "deg")
     for (let k = 0; k < Math.abs(n); k++) press(n < 0 ? dial.dataset.back : dial.dataset.on)
   }
-  dial.onclick = () => { if (!dragged) press(dial.dataset.press); dragged = false }
+  dial.onclick = () => { if (!dragged) press(dial.dataset.press); dragged = false }              // dragged: or held, and that's been sent
+  dial.oncontextmenu = e => e.preventDefault()              // a long touch isn't a right click
   dial.parentElement.addEventListener("wheel", e => {
     if (e.ctrlKey) return                                   // that's zooming the page
     e.preventDefault()
@@ -82,21 +84,36 @@ for (const dial of document.querySelectorAll(".dial")) {
     if (n) { rolled -= n * 40; turn(Math.sign(n)) }
   }, {passive: false})
   const angle = e => { const r = dial.parentElement.getBoundingClientRect(); return Math.atan2(e.clientY - r.top - 54, e.clientX - r.left - r.width / 2) * 180 / Math.PI }
-  dial.onpointerdown = e => { held = angle(e); dragged = false; dial.setPointerCapture(e.pointerId) }
+  dial.onpointerdown = e => {
+    if (e.button) return
+    held = angle(e); dragged = false; dial.setPointerCapture(e.pointerId)
+    clearTimeout(timer)
+    timer = setTimeout(() => { if (held !== null && !dragged) { dragged = true; press(dial.dataset.press + "-hold") } }, HOLD)
+  }
   dial.onpointermove = e => {
     if (held === null) return
     const far = ((angle(e) - held + 540) % 360) - 180, n = Math.trunc(far / CLICK)
-    if (n) { held += n * CLICK; dragged = true; turn(n) }
+    if (n) { held += n * CLICK; dragged = true; clearTimeout(timer); turn(n) }
   }
-  dial.onpointerup = dial.onpointercancel = () => { held = null }
+  dial.onpointerup = dial.onpointercancel = () => { held = null; clearTimeout(timer) }
 }
 
-const KEYS = {PageUp: "pageup", PageDown: "pagedown", ArrowUp: "up", ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down"}
+const KEYS = {PageUp: "pageup", PageDown: "pagedown", ArrowUp: "up", ArrowLeft: "left", ArrowRight: "right", ArrowDown: "down"}, down = {}
 addEventListener("keydown", e => {
   if (!KEYS[e.key] || e.ctrlKey || e.metaKey || e.altKey) return
   e.preventDefault()
-  press(KEYS[e.key])
+  const what = KEYS[e.key]
+  if (what != "up" && what != "down") return press(what)
+  if (e.repeat || down[what]) return                        // a press goes out when it's let go, or as a hold
+  down[what] = setTimeout(() => { down[what] = "held"; press(what + "-hold") }, HOLD)
 })
+addEventListener("keyup", e => {
+  const what = KEYS[e.key]
+  if (!down[what]) return
+  if (down[what] != "held") { clearTimeout(down[what]); press(what) }
+  down[what] = 0
+})
+addEventListener("blur", () => { for (const what in down) { if (down[what] != "held") clearTimeout(down[what]); down[what] = 0 } })
 async function look() {
   try {
     const s = await (await fetch("/status.json")).json()
@@ -169,7 +186,7 @@ def handler(screen):
     def pause():
         show.paused = not show.paused
     keys = {"/next": lambda: show.go(1), "/previous": lambda: show.go(-1), "/pause": pause, "/lock": show.lock, "/again": show.again}
-    keys.update({f"/key/{name}": lambda name=name: show.press(name) for name in KEYS + BUTTONS})
+    keys.update({f"/key/{name}": lambda name=name: show.press(name) for name in KEYS + HOLDS + BUTTONS})
     keys.update({f"/show/{name}": lambda name=name: show.go_to(name) for name in show.names})
 
     class Handler(BaseHTTPRequestHandler):

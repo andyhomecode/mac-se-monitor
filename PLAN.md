@@ -141,8 +141,10 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 |---|---|---|
 | Apps knob, turned | `pageup`, `pagedown` | Goes through the folders of apps, Favorites first, then through what's in one. It goes away after 10 seconds |
 | Apps knob, pressed | `up` | Goes into the folder, then opens the app that's picked. Back is the last one in each folder |
+| Apps knob, held | `up-hold` | Back one level: from the apps to the folders, and from the folders to the show |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
 | Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
+| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app, and it never starts anything |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
@@ -155,7 +157,7 @@ With the screen off or the screen saver on, the first press of anything only wak
 ### Moving around
 
 On the web page, point at a knob and scroll: a notch of the mouse's wheel is a click of the knob. Or drag it round. On a PC's keyboard, Page Up, Page Down and Up are the
-Apps knob, and Left, Right and Down the other.
+Apps knob, and Left, Right and Down the other. Half a second makes a press a hold, on both. The page sends the hold while it's still down, and nothing when it's let go: the keypad should too.
 
 The Inside knob works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Genki
 lessons, and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
@@ -163,7 +165,7 @@ key the scene runs itself again. The inspections, the museum and the subway take
 the room or the line first, and do so again at each turn. Wikipedia and the Genki cards open only with a click, because the
 card is what was picked. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`.
 
-**An older plan, from when there was one knob.** Still wanted: airports in ATC, going back, and fast turns. The rest has been overtaken by the table above.
+**An older plan, from when there was one knob.** Still wanted: airports in ATC, and fast turns. The rest has been overtaken by the table above.
 
 **Left and Right change scene; the knob works inside it.** Turn to choose, press to go deeper, Magnifier to zoom. Left and
 Right always leave the scene, so there's no way to get stuck. In ATC:

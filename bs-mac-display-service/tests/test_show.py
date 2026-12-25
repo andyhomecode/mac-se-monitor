@@ -719,6 +719,30 @@ class Scenes(WithFolder):
             for i in range(0, s.frames, 11):
                 s.frame(i)
 
+    def test_holding_a_knob_goes_back(self):
+        s = show.Show(["alert", "stocks", "moon"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        s.press("up"); s.press("up")
+        self.assertIsNotNone(s.list["at"])
+        s.press("up-hold")
+        self.assertTrue(s.list and s.list["at"] is None)     # back to the folders, then away
+        s.press("up-hold")
+        self.assertIsNone(s.list)
+        s.press("down-hold")                                 # nothing to go back from
+        self.assertIsNone(s.wheel)
+        s.press("right"); s.press("down")
+        self.assertTrue(s.wheel["open"])
+        s.press("down-hold")
+        self.assertFalse(s.wheel["open"])
+        s.wheel["moved"] -= 60; s.tick()
+        self.assertFalse(s.wheel and s.wheel["open"])        # and it stays closed
+        s.press("down-hold")
+        self.assertEqual((s.wheel, s.i), (None, 0))
+        s.press("up-hold")                                   # nothing to go back from here either, so the same as a press
+        self.assertTrue(s.list)
+        s.press("power"); s.press("down-hold")
+        self.assertFalse(s.off)                              # it only wakes it up
+
     def test_favorites_are_the_last_ones_opened(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
             with open(show.KEEP, "w") as f:

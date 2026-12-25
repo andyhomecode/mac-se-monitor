@@ -103,6 +103,7 @@ NAG, NAG_FOR = 120, 3600                                    # a critical alert p
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
+HOLDS = "up-hold", "down-hold"                              # and each of them held down: back out, one level
 BUTTONS = "power", "lock", "info", "quiet", "mute", "saver"
 SAVERS = "toasters",                                        # scenes that will do as a screen saver
 ABOUT = 12                                                  # seconds the box about an app stays up
@@ -315,7 +316,7 @@ class Show:
     # -- keys -------------------------------------------------------------------
 
     def press(self, what):
-        """One of the KEYS or BUTTONS. If the screen's off or the screen saver's on, the first one only wakes it up."""
+        """One of the KEYS, HOLDS or BUTTONS. If the screen's off or the screen saver's on, the first one only wakes it up."""
         now = time.time()
         if self.off or self.saver and what != "power":
             return self.wake()
@@ -325,6 +326,8 @@ class Show:
                 return
         if what in KEYS:
             return self.key(what)
+        if what in HOLDS:
+            return self.back_out(what)
         if what == "lock":
             return self.lock()
         if what == "info":
@@ -477,6 +480,25 @@ class Show:
                     w["moved"] = now - 9 if w["open"] else now      # its window's open already
                 else:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
+
+    def back_out(self, what):
+        """A knob held down goes back one level: from a folder's apps to the folders, and from those to the show. Inside an app, from
+        what's open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything."""
+        now = time.time()
+        if self.change:
+            if self.back:                                   # a box is up
+                self.change = iter(())
+        elif self.list:
+            if self.list["at"] is None:
+                self.list = None
+            else:
+                self.list.update(at=None, slid=0, when=now)
+        elif what == "up-hold":
+            self.key("up")                                  # nothing to go back from, so it's a press
+        elif self.wheel and self.wheel["open"]:
+            self.wheel.update(open=False, turned=False, moved=now, when=now)
+        elif self.wheel:
+            self.wheel, self.i, self.start = None, 0, now
 
     def _slid(self):
         """How much of a page the folders still have to slide, -1 to 1. It stops gently."""
