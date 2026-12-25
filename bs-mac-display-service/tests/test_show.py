@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -1120,46 +1121,112 @@ class Scenes(WithFolder):
                         time.sleep(.05)
                         self.assertEqual(s.pick(0, True, 0, 1).shape, (H, W))
 
-    def test_playlists(self):
-        off = dict(playing=None)
-        self.put("sonos", off)
-        self.put("sonos_playlists", dict(playlists=[dict(id="fv1", name="Aloha", kind="playlist"), dict(id="fv2", name="WNYC", kind="station"), dict(id="sq3", name="Mod", kind="playlist")]))
-        s = show.SCENES["stereo"]()
-        self.assertEqual((s.stops(), s.frame(0).shape), (2, (H, W)))
-        def done(k):
-            for _ in range(200):
-                s.pick(k, True, 0, 0)
-                if s.job["done"] is not None:
-                    return s.pick(k, True, 0, 0)
-                time.sleep(.01)
-        with mock.patch("feeds.play", return_value="Den") as play:
-            rack = s.pick(1, False, 0, 0)
-            self.assertFalse(play.called)                    # looking isn't playing
-            self.put("sonos", dict(playing=dict(room="Den", artist="A", title="B", album="", at_s=1, of_s=99)))
-            done(1)
-            play.assert_called_once_with("sq3")              # once, however long it's open
-            self.assertEqual(s.playing["title"], "B")
-            s.pick(0, False, 0, 0)
-            play.return_value = None
-            self.assertTrue((done(0) ^ rack).any())
-            self.assertEqual(play.call_count, 2)
-        self.put("sonos", off); self.put("sonos_playlists", dict(playlists=[]))
-        with self.assertRaises(feeds.Nothing):
-            show.SCENES["stereo"]()
+    SONG = dict(room="Den", artist="A", title="B", album="", at_s=10, of_s=99)
 
-    def test_music_waits_for_a_second_press(self):
-        s = show.Show(["stereo"], sample=True)
-        s.change = None
-        s.key("down")
-        self.assertFalse(s.wheel["open"])                    # the first only shows the rack
-        s.key("right")
-        s.wheel["moved"] -= 20
-        s._hands()
-        self.assertFalse(s.wheel["open"])                    # and it never starts by itself
-        s.key("down")
-        self.assertTrue(s.wheel["open"])
-        s.key("right")
-        self.assertFalse(s.wheel["open"])                    # turning on doesn't play the next one
+    def deck(self, now, tapes=("Aloha", "Mod")):
+        """A Stereo with that on, and its next picture after everything it was asked is done."""
+        self.put("sonos", now)
+        self.put("sonos_playlists", dict(playlists=[dict(id=f"fv{k}", name=n, kind="playlist") for k, n in enumerate(tapes)] + [dict(id="fv9", name="WNYC", kind="station")]))
+        s = show.SCENES["stereo"]()
+
+        def settle():
+            s.clicked -= 9
+            s.frame(0)
+            s.job and s.job.join(5)
+            return s.frame(0)
+        return s, settle
+
+    def test_the_tape_stops_with_the_music(self):
+        s, _ = self.deck(dict(playing=None, paused=self.SONG))
+        a = s.frame(0)
+        time.sleep(.3)
+        self.assertTrue((a == s.frame(4)).all())             # not a reel, not a needle
+        self.assertEqual(s.tape["song"][2], "B")             # but it's still in there
+        s, _ = self.deck(dict(playing=self.SONG, paused=None))
+        a = s.frame(0)
+        time.sleep(.3)
+        b = s.frame(4)
+        self.assertTrue((a ^ b)[110:186].any() and (a ^ b)[262:290, 298:].any())
+        s, settle = self.deck(dict(playing=self.SONG, paused=None))
+        with mock.patch("feeds.toggle", side_effect=lambda: self.put("sonos", dict(playing=None, paused=self.SONG)) or False) as toggle:
+            s.pressed()
+            self.assertFalse(s.tape["on"])                   # right away
+            settle()
+            self.assertEqual((s.tape["on"], toggle.call_count), (False, 1))
+        s.looked = 0                                         # someone starts it with a phone
+        self.put("sonos", dict(playing=self.SONG, paused=None))
+        settle()
+        self.assertTrue(s.tape["on"])
+
+    def test_the_knob_skips_songs(self):
+        s, settle = self.deck(dict(playing=self.SONG, paused=None))
+        with mock.patch("feeds.skip", side_effect=lambda n: self.put("sonos", dict(playing=dict(self.SONG, title="C"), paused=None)) or True) as skip:
+            for way in (1, 1, -1, 1):
+                s.turned(way)
+                s.frame(0)
+            self.assertFalse(skip.called)                    # it waits for the knob to rest
+            settle()
+            skip.assert_called_once_with(2)
+            self.assertEqual((s.tape["song"][2], s.sign), ("C", None))
+            s.turned(1); s.turned(-1); settle()
+            self.assertEqual(skip.call_count, 1)             # never mind
+        with mock.patch("feeds.skip", return_value=False):
+            s.turned(-1); settle()
+            self.assertIn("skip", s.sign[0][0])
+
+    def test_the_catalog(self):
+        s, settle = self.deck(dict(playing=None))
+        with mock.patch("feeds.play", return_value="3 rooms") as play, mock.patch("feeds.skip") as skip, mock.patch("feeds.toggle") as toggle:
+            deck = s.frame(0)
+            s.held()
+            self.assertGreater((s.frame(0) ^ deck).sum(), 9000)
+            s.turned(1); s.turned(1); s.turned(1)            # round to the second, and no stations
+            self.assertEqual((s.rack, play.called), (1, False))
+            self.put("sonos", dict(playing=self.SONG, paused=None))
+            gate = threading.Event()
+            play.side_effect = lambda _: gate.wait(5) and "3 rooms"
+            s.pressed()
+            self.assertEqual((s.rack, s.sign, s.tape["song"][2], s.tape["on"]), (None, None, "Mod", False))    # the deck, at once
+            s.pressed()
+            gate.set()
+            settle()
+            play.side_effect = None
+            play.assert_called_once_with("fv1")
+            self.assertEqual((s.rack, s.tape["song"][2], s.tape["on"], s.sign), (None, "B", True, None))
+            s.held()
+            self.assertEqual(s.rack, 1)                      # it's where we left it
+            s.held()
+            self.assertIsNone(s.rack)
+            s.held(); s.touched -= 40; s.frame(0)
+            self.assertIsNone(s.rack)                        # it closes by itself
+            play.return_value = None
+            s.held(); s.pressed(); settle()
+            self.assertIn("answering", s.sign[0][1])
+            self.assertFalse(skip.called or toggle.called)
+        type(s).last = None
+        with self.assertRaises(feeds.Nothing):
+            self.deck(dict(playing=None), ())
+
+    def test_the_stereo_opens_straight_away(self):
+        s, moon = (show.SCENES[n](sample=True) for n in ("stereo", "moon"))
+        was, now = moon.frame(0), s.frame(0)
+        frames = list(transitions.change(moon, was, s, now))
+        self.assertLess(len(frames) / transitions.FPS, .6)
+        self.assertTrue((frames[-1] == now).all())
+        self.assertGreater((frames[0] == was).mean(), .9)     # over the old picture: no desktop
+
+    def test_the_stereos_own_knob(self):
+        """The show hands it over, and stays while it's in use."""
+        s = show.Show(["stereo", "moon"], sample=True)
+        s.change, s.start = None, time.time() - 23
+        with mock.patch.multiple(s.scene, create=True, turned=mock.DEFAULT, pressed=mock.DEFAULT, held=mock.DEFAULT) as did:
+            for what in ("left", "right", "down", "down-hold"):
+                s.press(what)
+            self.assertEqual([c.args for c in did["turned"].call_args_list], [(-1,), (1,)])
+            self.assertEqual((did["pressed"].call_count, did["held"].call_count, s.wheel), (1, 1, None))
+            self.assertGreater(s.start + s.scene.seconds - time.time(), 28)
+            s.press("up"); s.press("down-hold")              # with the list of apps up, it's Back
+            self.assertEqual((s.list, did["held"].call_count), (None, 1))
 
     def test_the_stereo_comes_on_by_hand_with_the_music_off(self):
         s = show.Show(["stereo", "moon"], sample=True)
@@ -1383,7 +1450,7 @@ class Choices(WithFolder):
         self.assertTrue(s.locked)
 
     def test_play_and_pause(self):
-        """The button works whatever's on the screen, and leaves that alone. Holding the inside knob does the same in the Stereo app only."""
+        """The button works whatever's on the screen, and leaves that alone."""
         s = show.Show(["stereo", "moon"], sample=True)
         s.sample, s.change = False, None
         said = lambda: (s.tuning.join(5), s.note[0])[1]
@@ -1399,16 +1466,6 @@ class Choices(WithFolder):
             s.press("power"); s.press("play"); s.tuning.join(5)
             self.assertTrue(s.off)
             self.assertEqual(toggle.call_count, 5)
-        s.wake()
-        with mock.patch("feeds.toggle", return_value=False) as toggle:
-            s.press("right")
-            s.press("down-hold")
-            self.assertEqual((said(), toggle.call_count, bool(s.wheel)), ("Music paused", 1, True))
-            s.press("up"); s.press("down-hold")              # with the list of apps up, it's Back
-            self.assertEqual((s.list, toggle.call_count), (None, 1))
-            s.scene = show.SCENES["numbers"](sample=True)
-            s.press("down-hold")
-            self.assertEqual(toggle.call_count, 1)
 
     def test_quiet(self):
         self.put("moon")

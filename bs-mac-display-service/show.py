@@ -111,7 +111,6 @@ HOLDS = "up-hold", "down-hold"                              # and each of them h
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
-STAY = 16                                                   # seconds a scene stays at least, after something was asked of it
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
 FAVORITES = 7                                               # how many of the last ones opened are kept: two rows of icons, with Back
@@ -442,7 +441,7 @@ class Show:
         careful: opening one does something in the real world, so the first click only shows what there is.
         resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
-        instead of going back."""
+        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -480,6 +479,9 @@ class Show:
                 self._keep()
                 if name != here:
                     self.go_to(name)
+        elif not self.change and hasattr(self.scene, "turned"):
+            self.scene.turned(way) if way else self.scene.pressed()
+            self._linger(now)
         elif not self.change:
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
@@ -505,10 +507,16 @@ class Show:
                 else:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
 
+    def _linger(self, now):
+        """Someone's using this scene in its own way, so don't leave in the middle of it."""
+        if self.wheel:
+            self.wheel["when"] = now
+        self.start = max(self.start, now - getattr(self.scene, "seconds", SECONDS[self.scene.name]) + HANDS)
+
     def back_out(self, what):
         """A knob held down goes back one level: from a folder's apps to the folders, and from those to the show. Inside an app, from
         what's open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything,
-        but in a scene that holds = "music" it's the stereo's pause button, and one with a held() has its own idea."""
+        but a scene with a held() has its own idea."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
@@ -518,14 +526,9 @@ class Show:
                 self.list = None
             else:
                 self.list.update(at=None, slid=0, when=now)
-        elif what == "down-hold" and getattr(self.scene, "holds", None) == "music":
-            self.music()
         elif what == "down-hold" and hasattr(self.scene, "held"):
             self.scene.held()
-            if self.wheel:
-                self.wheel["when"] = now
-            long = getattr(self.scene, "seconds", SECONDS[self.scene.name])
-            self.start = max(self.start, now - long + STAY)  # don't leave in the middle of it
+            self._linger(now)
         elif what == "up-hold":
             self.key("up")                                  # nothing to go back from, so it's a press
         elif self.wheel and self.wheel["open"]:

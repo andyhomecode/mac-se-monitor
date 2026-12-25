@@ -3,7 +3,7 @@
 Set SONOS_IP to the address of any speaker; the search for one can't get out of a Docker network.
 Only the speaker that leads a group knows what's playing, so this asks who leads each room.
 
-The speakers also know the household's favorites and its own playlists, and can be told to play one, see play(), or to stop and go on, see toggle()."""
+The speakers also know the household's favorites and its own playlists, and can be told to play one, see play(), to stop and go on, see toggle(), or to skip songs, see skip()."""
 import hashlib
 import html
 import os
@@ -19,6 +19,7 @@ from feeds import Feed
 
 SETUP = {"Living Room": 17, "Dining Room": 8, "Desk": 8}    # the rooms a playlist goes on in, all together, and how loud: as they were on December 25, 2026
 ROOMS = tuple(SETUP)
+ON = "PLAYING", "TRANSITIONING"                            # what a speaker says when there's music, or is about to be
 SEARCH = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\n"
           "ST: urn:schemas-upnp-org:device:ZonePlayer:1\r\n\r\n")
 
@@ -198,24 +199,61 @@ def play(which):
         return dict(room=room, rooms=together, name=it["name"])
 
 
+def _places():
+    """{address of the speaker that leads a group: (one of its ROOMS, what it's doing)}"""
+    out = {}
+    for room, ip in leaders(rooms(os.environ.get("SONOS_IP") or find())):
+        if ip not in out:
+            out[ip] = room, going(ip)
+    if not out:
+        raise OSError("no speaker answers")
+    return out
+
+
+def _main(places):
+    """The one that's playing, or else was, or else the first."""
+    return next((ip for state in (ON, ("PAUSED_PLAYBACK",)) for ip, (_, now) in places.items() if now in state), next(iter(places)))
+
+
 def toggle():
     """Pause the music in ROOMS, or let it go on from where it was. dict(playing, room). The groups and how loud they are stay as they are."""
     with _playing:
-        places = {ip: room for room, ip in reversed(leaders(rooms(os.environ.get("SONOS_IP") or find())))}
-        if not places:
-            raise OSError("no speaker answers")
-        states = {ip: going(ip) for ip in reversed(places)}
-        on = [ip for ip, state in states.items() if state in ("PLAYING", "TRANSITIONING")]
+        places = _places()
+        on = [ip for ip, (_, now) in places.items() if now in ON]
         for ip in on:
             try:
                 deck(ip, "Pause", 10)
             except net.Refused:                             # some radio can only stop
                 deck(ip, "Stop", 10)
         if on:
-            return dict(playing=False, room=places[on[0]])
-        ip = next((ip for ip, state in states.items() if state == "PAUSED_PLAYBACK"), next(iter(states)))
+            return dict(playing=False, room=places[on[0]][0])
+        ip = _main(places)
         deck(ip, "Play", 10, Speed=1)
-        return dict(playing=begun(ip), room=places[ip])
+        return dict(playing=begun(ip), room=places[ip][0])
+
+
+def skip(songs):
+    """That many songs on, or back if it's negative. dict(room). Back from the first one is its beginning."""
+    with _playing:
+        places = _places()
+        ip = _main(places)
+        which = lambda: [tag(position, t) for position in [deck(ip, "GetPositionInfo")] for t in ("Track", "TrackURI")]
+        before, moved = which(), 0
+        for _ in range(abs(songs)):
+            try:
+                deck(ip, "Next" if songs > 0 else "Previous", 10)
+                moved += 1
+            except net.Refused:
+                if songs < 0:
+                    deck(ip, "Seek", 10, Unit="REL_TIME", Target="0:00:00")
+                elif not moved:                             # the last one, or the radio
+                    raise
+                break
+        for _ in range(8):                                  # until it knows what's on now
+            if not moved or which() != before:
+                break
+            time.sleep(.3)
+        return dict(room=places[ip][0])
 
 
 def clean(title):
@@ -268,21 +306,29 @@ class Sonos(Feed):
         except (OSError, ValueError):
             self.ip = None                                  # it moved; look again next time
             raise
-        asked = set()
+        asked, paused = set(), None
         for room, ip in leaders(layout):
             if ip in asked:
                 continue
             asked.add(ip)
-            if tag(deck(ip, "GetTransportInfo"), "CurrentTransportState") != "PLAYING":
-                continue
-            position = deck(ip, "GetPositionInfo")
-            artist, title = track(position)
-            if artist or title:
-                seconds = lambda s: sum(int(n) * m for n, m in zip(s.split(":"), (3600, 60, 1))) if re.fullmatch(r"\d+:\d\d:\d\d", s) else None
-                return dict(playing=dict(room=room, artist=artist, title=title, album=html.unescape(tag(tag(position, "TrackMetaData"), "upnp:album")),
-                                         at_s=seconds(tag(position, "RelTime")), of_s=seconds(tag(position, "TrackDuration")),
-                                         cover=cover(store, ip, position)))
-        return dict(playing=None)
+            state = going(ip)
+            if state in ON:
+                song = self._song(store, room, ip)
+                if song:
+                    return dict(playing=song, paused=None)
+            elif state == "PAUSED_PLAYBACK" and not paused:
+                paused = self._song(store, room, ip)
+        return dict(playing=None, paused=paused)
+
+    @staticmethod
+    def _song(store, room, ip):
+        position = deck(ip, "GetPositionInfo")
+        artist, title = track(position)
+        if not (artist or title):
+            return None
+        seconds = lambda s: sum(int(n) * m for n, m in zip(s.split(":"), (3600, 60, 1))) if re.fullmatch(r"\d+:\d\d:\d\d", s) else None
+        return dict(room=room, artist=artist, title=title, album=html.unescape(tag(tag(position, "TrackMetaData"), "upnp:album")),
+                    at_s=seconds(tag(position, "RelTime")), of_s=seconds(tag(position, "TrackDuration")), cover=cover(store, ip, position))
 
     def empty(self, data):
         return not data["playing"]

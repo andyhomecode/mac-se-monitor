@@ -12,6 +12,7 @@ A scene says how it opens with a few attributes:
   splash   a logo, as a function of seconds, so it can move: show that first
   intro    (a function of 0 to 1, seconds): a short film first, all over the screen
   enter    the effect for filling the screen
+  straight True: none of all that, just the effect, over whatever was there
 Without windowed, dialog, loading, splash or intro, a scene with a box stays in its window, and one without goes straight to full screen."""
 import numpy as np
 from PIL import Image, ImageDraw
@@ -215,6 +216,9 @@ def _folder(name, shut):
 
 def opening(new, now, inside=False):
     """From the desktop to a scene, whose first picture is now. inside: its folder is open already."""
+    if getattr(new, "straight", False):
+        yield from _effect(new.enter, macui.desktop(), now)
+        return
     name = _icon(new)
     folder = macui.folder_of(name)
     if folder and not inside:
@@ -281,6 +285,9 @@ def _closing(old, was, home):
 
 def change(old, was, new, now):
     """Every frame between two scenes. was and now are pictures of old and new."""
+    if getattr(new, "straight", False):
+        yield from _effect(new.enter, was, now)
+        return
     folder = macui.folder_of(_icon(old))
     inside = folder is not None and folder == macui.folder_of(_icon(new))
     yield from closing(old, was, inside)

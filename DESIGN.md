@@ -189,9 +189,10 @@ Long, unshielded wires ruined the HDMI signals, so:
   Black is always what the knob is on. Favorites come first: the last seven opened by hand. We tried a list (you can't see far) and a sliding row (you can't see what you're hunting for).
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
-- **The Stereo's knob goes through a rack of tapes,** the household's Sonos playlists. A tape goes on in the living room, the dining room and at the desk together, each at its usual volume
-  (`SETUP` in `feeds/sonos.py`). Holding the knob there pauses the music, as the Play/Pause button does anywhere. Turning never plays anything, not even after a rest: **what happens in the real world
-  waits for a press** (`careful` and `settle = None` in a scene).
+- **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop
+  or loading box (`straight`). Holding the knob opens the catalog, the household's Sonos
+  playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SETUP` in `feeds/sonos.py`). Skips and pauses happen right away,
+  but **starting something new in the house, or changing its lights, waits for a press** (`careful` and `settle = None` in a scene): only going past it never does.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.

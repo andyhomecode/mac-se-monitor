@@ -539,6 +539,31 @@ class Playlists(unittest.TestCase):
                 self.assertEqual(volume, {str(sonos.ROOMS.index(r) + 1): str(sonos.SETUP[r]) for r in done["rooms"]})
                 self.assertEqual(len(done["rooms"]), 2 if "Desk" not in str(groups) else 3)
 
+    def test_a_song_thats_stopped_halfway(self):
+        self.busy = "10.0.0.2"
+        d = sonos.Sonos().fetch(None)
+        self.assertEqual((d["playing"]["title"], d["playing"]["at_s"], d["paused"]), ("Song 1", 65, None))
+        self.busy, self.halfway = None, "10.0.0.2"
+        d = sonos.Sonos().fetch(None)
+        self.assertEqual((d["playing"], d["paused"]["title"], d["paused"]["room"], d["paused"]["of_s"]), (None, "Song 1", "Dining Room", 200))
+        self.assertTrue(sonos.Sonos().empty(d))              # nothing's on, so the display needn't bring it up
+        self.assertEqual(sonos.toggle(), dict(playing=True, room="Dining Room"))       # and that's what goes on again
+
+    def test_skipping(self):
+        self.busy = "10.0.0.2"
+        did = lambda: [(ip[-1], a) for ip, a, _ in self.told]
+        self.assertEqual(sonos.skip(2), dict(room="Dining Room"))
+        self.assertEqual(did(), [("2", "Next")] * 2)
+        self.told = []
+        sonos.skip(-1)
+        self.assertEqual(did(), [("2", "Previous")])
+        self.told, self.broken = [], "Previous"              # it's the first song
+        sonos.skip(-3)
+        self.assertEqual((did(), sonos.tag(self.told[-1][2], "Target")), ([("2", "Previous"), ("2", "Seek")], "0:00:00"))
+        self.broken = "Next"                                 # the radio
+        with self.assertRaises(ValueError):
+            sonos.skip(1)
+
     def test_pause_and_go_on(self):
         self.LAYOUT = self.layout("Dining Desk Living", "Kitchen")
         self.busy = "10.0.0.2"
@@ -572,10 +597,16 @@ class Playlists(unittest.TestCase):
         if action == "GetZoneGroupState":
             return f"<ZoneGroupState>{e(self.LAYOUT)}</ZoneGroupState>".encode()
         if action == "GetTransportInfo":
-            return f"<CurrentTransportState>{'PLAYING' if ip == self.busy else 'STOPPED'}</CurrentTransportState>".encode()
+            state = "PLAYING" if ip == self.busy else "PAUSED_PLAYBACK" if ip == self.__dict__.get("halfway") else "STOPPED"
+            return f"<CurrentTransportState>{state}</CurrentTransportState>".encode()
+        if action == "GetPositionInfo":
+            song = e(e("<item><dc:title>Song %d</dc:title><dc:creator>Us</dc:creator></item>" % self.__dict__.get("song", 1), quote=False))
+            return f"<Track>{self.__dict__.get('song', 1)}</Track><TrackURI>x</TrackURI><TrackDuration>0:03:20</TrackDuration><RelTime>0:01:05</RelTime><TrackMetaData>{e(html.unescape(html.unescape(song)))}</TrackMetaData>".encode()
         self.told.append((ip, action, body))
         if action == self.__dict__.get("broken"):
             raise net.Refused(500, {})
+        if action in ("Next", "Previous"):
+            self.song = self.__dict__.get("song", 1) + (1 if action == "Next" else -1)
         if action == "Play":
             self.busy = ip
         return f"<FirstTrackNumberEnqueued>{self.first}</FirstTrackNumberEnqueued>".encode()
@@ -620,6 +651,12 @@ class Playlists(unittest.TestCase):
             self.assertIn(b"Living Room", post("fv1").read())
             stop = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/sonos/toggle", b"", timeout=5)
             self.assertFalse(json.loads(stop.read())["playing"])
+            for songs, code in (("1", 200), ("-2", 200), ("20", 200), ("0", 404), ("21", 404), ("99", 404), ("--1", 404)):
+                try:
+                    got = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/sonos/skip/{songs}", b"", timeout=5).status
+                except urllib.error.HTTPError as e:
+                    got = e.code
+                self.assertEqual(got, code, songs)
             for which in ("fv2", "x", "fv1/../2"):
                 with self.assertRaises(urllib.error.HTTPError) as e:
                     post(which)

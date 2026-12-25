@@ -9,6 +9,7 @@
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
   POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as feeds/sonos.py says
   POST /v1/sonos/toggle           pause the music, or let it go on
+  POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
   POST /v1/home/do/hue-off-0      do one of the actions in feeds/home.json. Setting up waits up to a minute for the button on the bridge
   GET  /healthz                   for Docker"""
 import datetime as dt
@@ -167,6 +168,9 @@ def handler(runner):
                 return self.stereo(sonos.play, tape[1])
             if self.path == f"/{VERSION}/sonos/toggle":
                 return self.stereo(sonos.toggle)
+            skip = re.fullmatch(rf"/{VERSION}/sonos/skip/(-?(?:1?[1-9]|10|20))", self.path)
+            if skip:
+                return self.stereo(sonos.skip, int(skip[1]))
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))

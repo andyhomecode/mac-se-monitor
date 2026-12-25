@@ -143,8 +143,9 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, pressed | `up` | Goes into the folder, then opens the app that's picked. Back is the last one in each folder |
 | Apps knob, held | `up-hold` | Back one level: from the apps to the folders, and from the folders to the show |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays: in the living room, the dining room and at the desk together, at their usual volumes. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
-| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Stereo, where it pauses the music or lets it go on, and the Planetarium, where it calls the flying saucer |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In House the first press only shows the lights and shades, and a second one changes them. In Comfort it goes back to now, and in Stocks on to the next market |
+| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Planetarium, where it calls the flying saucer, and the Stereo |
+| Inside knob, in the Stereo | the same | Turned: the next song, or the one before. Pressed: pauses the music, or lets it go on. Held: the catalog of playlists, and out of it again. In the catalog, turning goes through them and a press plays one: in the living room, the dining room and at the desk together, at their usual volumes |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |

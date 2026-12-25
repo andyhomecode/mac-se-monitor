@@ -136,6 +136,15 @@ def toggle():
         return None
 
 
+def skip(songs):
+    """Skip songs on the real stereo, or go back if it's negative. Did it work?"""
+    try:
+        return bool(_ask(f"sonos/skip/{min(max(songs, -20), 20)}", 60, {}, data=b""))
+    except (OSError, ValueError) as e:
+        print(f"sonos: {e}", flush=True)
+        return False
+
+
 def at_home(what):
     """Do something with the lights or shades. "ok", "nobody" if we waited for the button on a bridge, or "no"."""
     try:
