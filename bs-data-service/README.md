@@ -6,9 +6,32 @@ They're the same names and the same bytes, so a display can use either.
     /v1/status.json              how every feed is doing
     /v1/feeds/<name>.json        what a feed last found
     /v1/pictures/...             pictures a feed's answer points to
+    /v1/messages/<plane>.json    what one plane has been saying. Only over HTTP, see below
 
 There's a page for people at `/`. Everything is plain HTTP with no password, so keep it on the home network: anyone there
 can read the latest message.
+
+## What a plane has been saying
+
+`/v1/messages/a44212.json?flight=UAL1875` takes a plane's `id` and `name` from `traffic`. It isn't a feed: it asks Airframes.io on the spot,
+two questions a plane, and remembers the answer for five minutes. The free key allows 10 questions a minute, 100 an hour and 500 a day, so only ask
+when a person picks a plane. Needs `AIRFRAMES_API_KEY`.
+
+`state` is `ok`, `busy` (we've asked all we may for now) or `off` (no key). `messages` has this flight's, oldest first, each with `time` and `kind`:
+
+| `kind` | |
+|---|---|
+| `wind` | `altitude_ft`, `wind_kt`, `temp_c` (can be null) |
+| `clearance` | `text`, what the controller sent |
+| `arrival` | `at`, when it expects to land; `runway`, can be empty |
+| `gate` | `gate`. Empty: it's asking for one |
+| `faults` | `count`, `systems` |
+| `light` | `text`, `level` (`warning`, `caution`, `advisory`, `status`): a light in the cockpit |
+| `chat` | `text`, typed by a pilot. Left out if it could be about a person |
+| `weight` | `lb` |
+| `takeoff`, `divert` | |
+
+There can be new kinds. Many planes have none: private ones don't send these, and someone with a radio has to have heard it.
 
 ## Status: what's worth showing?
 

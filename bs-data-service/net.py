@@ -11,7 +11,7 @@ import urllib.request
 import zlib
 
 AGENT = {"User-Agent": "Mozilla/5.0 (compatible)"}
-SECRETS = "NTFY_TOPIC", "BUSTIME_API_KEY"                              # settings that must never be printed or served
+SECRETS = "NTFY_TOPIC", "BUSTIME_API_KEY", "AIRFRAMES_API_KEY"                              # settings that must never be printed or served
 
 
 class Refused(ValueError):

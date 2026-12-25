@@ -37,6 +37,7 @@ services:
     environment:
       TZ: America/New_York
       MAC_DATA: /data                                       # or http://bs-data-service:8342, for the same thing over the web
+      MAC_ASK: http://bs-data-service:8342                  # for what's only looked up when someone asks
     volumes: ["shared:/data:ro"]
     depends_on: [bs-data-service]
 

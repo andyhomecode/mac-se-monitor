@@ -43,10 +43,18 @@ def traffic():
         name, *n = row.split()
         lon, lat, alt, knots, track, climb = map(float, n)
         private = name[1].isdigit()
-        out.append(dict(name=name, lon=lon, lat=lat, altitude_ft=alt, speed_kt=knots, track_deg=track, climb_fpm=climb,
+        out.append(dict(id=f"{len(out):06x}", name=name, lon=lon, lat=lat, altitude_ft=alt, speed_kt=knots, track_deg=track, climb_fpm=climb,
                         squawk="1200" if private else "", age_s=0, airline="" if private else "An airline", type_code="",
                         route=[dict(code="LGA", city="New York", lat=40.777, lon=-73.873), dict(code="ATL", city="Atlanta", lat=33.637, lon=-84.428)] if name == "DAL2140" else None))
     return dict(planes=out)
+
+
+def messages():
+    """What a plane might say. Not a feed: it's only asked for when somebody picks one."""
+    now = int(time.time())
+    return [dict(time=now - 5400, kind="takeoff"), dict(time=now - 4800, kind="clearance", text="CLIMB TO AND MAINTAIN FL310"),
+            dict(time=now - 2400, kind="chat", text="HOW IS THE RIDE AT FL310"), dict(time=now - 1500, kind="wind", altitude_ft=31000, wind_kt=161, temp_c=-46),
+            dict(time=now - 900, kind="gate", gate=""), dict(time=now - 300, kind="arrival", at=now + 600, runway="22")]
 
 
 def flying():

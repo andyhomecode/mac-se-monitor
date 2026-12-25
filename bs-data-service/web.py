@@ -5,6 +5,7 @@
   GET  /v1/feeds/moon.json        what a feed last found
   GET  /v1/feeds/moon.json?when=2026-11-27T12:00Z     at another time, for the feeds that can
   GET  /v1/pictures/...           pictures a feed's answer points to
+  GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
   GET  /healthz                   for Docker"""
 import datetime as dt
@@ -15,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import net
+from messages import PLANE, Messages
 from store import VERSION, encode
 
 TYPES = {"json": "application/json; charset=utf-8", "png": "image/png", "jpg": "image/jpeg", "gif": "image/gif"}
@@ -55,6 +57,8 @@ def unix(words):
 
 
 def handler(runner):
+    radio = Messages()
+
     class Handler(BaseHTTPRequestHandler):
         timeout = 15                                        # seconds, for a caller that goes quiet
         server_version, sys_version = "MacSE", ""
@@ -79,6 +83,8 @@ def handler(runner):
             name = url.path.removeprefix(f"/{VERSION}/") if url.path.startswith(f"/{VERSION}/") else ""
             if name == "status.json":
                 return self.reply(200, runner.status())
+            if name.startswith("messages/"):
+                return self.messages(name[9:].removesuffix(".json"), parse_qs(url.query).get("flight", [""])[0])
             when = parse_qs(url.query).get("when")
             if when:
                 return self.replay(name, when[0])
@@ -91,6 +97,14 @@ def handler(runner):
             self.reply(200, body, name.rsplit(".", 1)[1])
 
         do_HEAD = do_GET
+
+        def messages(self, plane, flight):
+            if not PLANE.fullmatch(plane):
+                return self.reply(404, dict(error="that's not a plane"))
+            try:
+                self.reply(200, radio.about(plane, flight[:10]))
+            except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+                self.reply(502, dict(error=net.clean(e)))
 
         def replay(self, name, when):
             m = re.fullmatch(r"feeds/(\w+)\.json", name)

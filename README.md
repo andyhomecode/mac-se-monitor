@@ -70,6 +70,7 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
 - Radar: NWS NEXRAD, through the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
+- What planes say: data provided by [Airframes.io](https://airframes.io/) and its community of feeders
 - S&P 500, yen and bitcoin: Yahoo Finance's chart endpoint, free but undocumented
 - Everything else the scenes show, from the space station to the horoscope: listed source by source in the
   [data service's README](bs-data-service/README.md)

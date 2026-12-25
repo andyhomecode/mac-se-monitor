@@ -339,7 +339,7 @@ class Show:
         settle = None if getattr(self.scene, "flat", False) else getattr(self.scene, "settle", SETTLE)
         if w and w["turned"] and not w["open"] and not self.list and settle is not None and now - w["moved"] >= settle:
             w.update(open=True, turned=False, moved=now, when=now)
-        if self.wheel and now - self.wheel["when"] > HANDS:
+        if self.wheel and not self.wheel["open"] and now - self.wheel["when"] > HANDS:
             self.wheel, self.i, self.start = None, 0, now
         return bool(self.list or self.wheel)
 

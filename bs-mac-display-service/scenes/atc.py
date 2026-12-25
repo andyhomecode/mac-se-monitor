@@ -24,6 +24,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, DATA, bayer, canvas, bits, font
 import art
+import cockpit
 import feeds
 import macui
 import transitions
@@ -89,7 +90,7 @@ class ATC:
     loading = "Counting the airplanes\u2026", art.bigger(art.SCOPE)
 
     def __init__(self, sample=False, when=None):
-        sky = feeds.traffic(sample)
+        self.sample, sky = sample, feeds.traffic(sample)
         self.small, self.sky = font(9, "Monaco"), sky["planes"]
         clock = sky["time"].astimezone().strftime("%-I:%M %p")
         self.source = f"adsb.fi, {clock}" if sky["live"] else "all made up"
@@ -231,7 +232,7 @@ class ATC:
         if not (3 < mx < W - 3 and 3 < my < H - 3):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
-        return dict(x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, spots=p["spots"], knots=p["knots"], track=p["track"], squawk=p["squawk"], vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
+        return dict(id=p["id"], x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, spots=p["spots"], knots=p["knots"], track=p["track"], squawk=p["squawk"], vfr=p["squawk"] == "1200", name=p["name"], place="", airline=p["airline"], stops=p["stops"],
                     lines=(p["name"] or "?", f"{round(p['alt'] / 100):03d}", f"{round(p['knots'] / 10):02d}"),
                     last=v.xy(*p["path"][-1][1:3]) if p["path"] else (x, y), alarm=EMERGENCY.get(p["squawk"]), tag=None,
                     far=np.hypot(mx - W / 2, my - H / 2))
@@ -389,7 +390,7 @@ class ATC:
         """The planes on the scope, clockwise from north, as the beam finds them. After a minute with no news of them they stop where they are."""
         if not hasattr(self, "hand"):
             v = self.hand = View(LON, LAT, MILE, RING, 0, 60)
-            self.papers = {}
+            self.papers, self.printers, self.looked = {}, {}, None
             v.pop, v.planes = None, []
             v.planes = sorted((p for p in map(lambda p: self._plane(p, v), self.sky) if p),
                               key=lambda p: np.arctan2(p["x"] - W / 2, H / 2 - p["y"]) % (2 * np.pi))
@@ -402,7 +403,8 @@ class ATC:
             self._tags(v)
         return len(self.hand.planes)
 
-    open_for = 15                                           # seconds the details stay up
+    OPEN = 15                                               # seconds the details stay up, or longer if there's something to read
+    open_for, ASK = OPEN, 1                                 # and seconds before we ask what it's been saying, so turning past one doesn't
 
     def pick(self, n, opened, t, age):
         """The scope with a box around one plane and its trail blinking, and its details if it's open."""
@@ -426,9 +428,16 @@ class ATC:
         f = np.array(im)
         trip = " to ".join(dict.fromkeys(city for _, city in p["stops"]))
         if not opened:
+            self.looked = None
             macui.caption(f, ", ".join(filter(None, (p["name"] or "No name", p["airline"] or ("private plane" if p["vfr"] else ""), trip))), W - 10, H - 18, True)
             return f
-        box = (W - 250 if x < W / 2 else 8), 12, 242, 312
+        if self.looked is None or self.looked[0] != n:
+            self.looked = n, t, W - 250 if x < W / 2 else 8      # it stays on that side, wherever the plane gets to
+            self.open_for = self.OPEN
+            self.papers.pop(n, None)
+            if n in self.printers:                          # it's been open before: print it again
+                self.printers[n].began = None
+        box = self.looked[2], 12, 242, 312
         if age < .3:
             macui.opening(f, (x - 9, y - 9, 18, 18), box, age / .3)
             return f
@@ -438,7 +447,20 @@ class ATC:
         bx, by, bw, bh = box
         f[by:by + bh + 1, bx:bx + bw + 1] = look[by:by + bh + 1, bx:bx + bw + 1]
         self._route_line(f, p, ways, m, age)
+        self._messages(f, n, p, 14 if bx > W / 2 - 10 else W - 240, t)
         return f
+
+    def _messages(self, f, n, p, x, t):
+        """What this plane has been telling the ground comes out of the cockpit's printer, beside its details. Private planes don't have one."""
+        since = self.looked[1]
+        if t - since < self.ASK or not p["id"] or not re.fullmatch(r"[A-Z]{3}\d\w*", p["name"]):
+            return
+        if n not in self.printers:
+            self.printers[n] = cockpit.Printer(p["id"], p["name"], self.sample)
+        printer = self.printers[n]
+        printer.draw(f, x, t)
+        if printer.began is not None:
+            self.open_for = max(self.OPEN, printer.began - since + printer.long)
 
     def _paper(self, p, box, trip):
         """A plane's details, with a map of where it's going: (the window, the ways to draw on the map, the map)."""

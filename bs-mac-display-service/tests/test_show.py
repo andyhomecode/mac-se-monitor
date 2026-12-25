@@ -18,6 +18,7 @@ import samples
 import show
 import transitions
 import vector
+import cockpit
 from scenes import alert, genki, inspections, matchup, noir
 from scenes.rooms import ROOMS
 from screen import H, W, font
@@ -329,6 +330,35 @@ class Scenes(WithFolder):
         for n in range(5):
             for age in (0, 1, 5):
                 self.assertEqual(s.pick(n, False, 9, age).shape, (H, W))
+
+    def test_the_cockpit_printer(self):
+        said = [cockpit.said(m) for m in samples.messages()]
+        self.assertEqual(said[1:3], ["Controller: climb to and maintain 31,000 feet.", "Pilot types: \u201cHOW IS THE RIDE AT FL310\u201d"])
+        self.assertEqual(said[3], "Wind 185 mph at 31,000 feet. 51\u00b0 below zero.")
+        self.assertEqual(cockpit.said(dict(kind="light", level="status", text="R OIL LEVEL LO")), "Status light: right oil level low.")
+        self.assertIsNone(cockpit.said(dict(kind="something new")))
+        many = cockpit.pick([dict(time=n, kind=k) for n, k in enumerate(["wind"] * 9 + ["chat"] * 4 + ["something new"])])
+        self.assertEqual([m["time"] for m in many], [8, 11, 12])
+        atc = show.SCENES["atc"](sample=True)
+        atc.stops()
+        n = next(k for k, p in enumerate(atc.hand.planes) if p["name"] == "DAL2140")
+        private = next(k for k, p in enumerate(atc.hand.planes) if p["name"][1].isdigit())
+        before = atc.pick(n, True, 2, 2)
+        self.assertFalse(atc.printers)                      # turning past one doesn't ask
+        atc.pick(n, True, 3.1, 3)
+        atc.printers[n].job.join(5)
+        atc.pick(n, True, 3.2, 3)
+        out = atc.pick(n, True, 12, 12)
+        self.assertGreater(out[200:, 14:240].mean(), .7)    # paper
+        self.assertTrue((out[20:300, 270:495] ^ before[20:300, 270:495]).mean() < .05)          # and the details are still there
+        self.assertGreater(atc.open_for, 15)
+        atc.pick(private, True, 13, 1)
+        atc.pick(private, True, 20, 8)
+        self.assertEqual((list(atc.printers), atc.open_for), ([n], 15))
+        with mock.patch("feeds.samples.messages", return_value=[dict(kind="wind", time=5)]):
+            broken = cockpit.Printer("a44212", "UAL1", True)
+            broken.job.join(5)
+        self.assertIsNone(broken.paper)
 
     def test_a_picked_airplanes_trail_blinks(self):
         atc = show.SCENES["atc"](sample=True)

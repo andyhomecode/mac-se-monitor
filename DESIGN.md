@@ -155,6 +155,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   The lines are paths really flown, solid for the last five minutes and dotted before. Up close, faint dots show where
   everyone else has been, which draws the approaches. It ends with the last hour and a half in 14 seconds, with a clock:
   only the coast, the airports, and ten miles of trail behind each plane, because every path at once was a tangle.
+- **Pick an airliner and the cockpit's printer starts** (`cockpit.py`): a second after its details open, a strip of paper comes up beside them
+  with what the plane and its pilots have told the ground, in plain words. Five messages at most, with time to read each one.
 - **Balloon Help points things out** (`macui.explain`): the arrow goes over, and a System 7 speech balloon says what it is. It's
   1991, not 1984, but too good to leave out. So far: a couple of planes at each airport, the iceberg's last sighting,
   New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.

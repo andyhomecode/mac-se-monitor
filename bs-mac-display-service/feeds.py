@@ -20,6 +20,7 @@ import samples
 from screen import DATA
 
 WHERE = os.environ.get("MAC_DATA", "http://localhost:8342")
+ASK = os.environ.get("MAC_ASK", "")                         # its web address, if $MAC_DATA is a folder
 VERSION, FORMAT = "v1", 1
 
 
@@ -105,6 +106,23 @@ def refresh(feed):
             _get(f"feeds/{feed}/refresh", 60, data=b"")
         except OSError as e:
             print(f"{feed}: {e}", flush=True)
+
+
+def messages(plane, flight, sample=False):
+    """What a plane has told the ground, oldest first: [dict(time, kind, ...)]. Looked up when you ask, so it can take a few seconds.
+
+    Empty if nobody's heard it, there's no key, or we've asked too much lately."""
+    if sample:
+        return samples.messages()
+    base = WHERE if on_the_web() else ASK
+    if not base:
+        return []
+    try:
+        with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/messages/{urllib.parse.quote(plane, safe='')}.json?flight={urllib.parse.quote(flight)}", timeout=30) as r:
+            return json.loads(r.read())["messages"]
+    except (OSError, ValueError, KeyError) as e:
+        print(f"messages: {e}", flush=True)
+        return []
 
 
 # ---- one for each feed ----------------------------------------------------------
@@ -205,7 +223,7 @@ def traffic(sample=False):
     def path(p):
         return [(t, lon, lat, feet or 0) for t, lat, lon, feet in p.get("path") or []]
     found, live = data("traffic", sample=sample)
-    planes = [dict(name=p["name"], lon=p["lon"], lat=p["lat"], alt=p["altitude_ft"], knots=p["speed_kt"], track=p["track_deg"],
+    planes = [dict(id=p.get("id") or "", name=p["name"], lon=p["lon"], lat=p["lat"], alt=p["altitude_ft"], knots=p["speed_kt"], track=p["track_deg"],
                    climb=p["climb_fpm"], path=path(p), squawk=p["squawk"], age=p["age_s"], airline=p["airline"], type=p.get("type_code") or "",
                    stops=[(s["code"], s["city"]) for s in p["route"] or []],
                    spots=[(s["code"], s["lon"], s["lat"]) for s in p["route"] or [] if s.get("lat") is not None]) for p in found["data"]["planes"]]
