@@ -1,4 +1,4 @@
-"""What planes say: turning it into facts, leaving people out, and not asking more than the key allows."""
+"""What planes say: turning it into facts, leaving phone numbers out, and not asking more than the key allows."""
 import datetime as dt
 import os
 import sys
@@ -54,8 +54,11 @@ class Messages(unittest.TestCase):
         self.assertEqual((d["messages"][4]["at"], d["messages"][1]["lb"]), (1798208160, 220))
         self.assertIn("flights/7/events", asked.call_args[0][0])
 
-    def test_nothing_about_people(self):
-        for words in ("PAX IN 12A ILL", "NEED MEDICAL ON ARRIVAL", "CALL 2125550100", "CA JONES TIMED OUT", "A@B.COM", ""):
+    def test_notes_without_phone_numbers(self):
+        for words, left in (("PAX IN 12A ILL", "PAX IN 12A ILL"), ("CALL 212-555-0100 PLS", "CALL ... PLS"), ("CALL (212) 555 0100", "CALL ..."), ("ASK A@B.COM", "ASK ..."),
+                            ("ETA 1420 1430", "ETA 1420 1430")):
+            self.assertEqual(messages.chat(words)["text"], left)
+        for words in ("", "2125550100"):
             self.assertIsNone(messages.chat(words), words)
         self.assertNotIn("620046", str(self.ask([heard(9, "4Z", "620046_CA,628644_FO")], [])[0]))
 

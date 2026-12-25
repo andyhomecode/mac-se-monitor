@@ -27,7 +27,7 @@ when a person picks a plane. Needs `AIRFRAMES_API_KEY`.
 | `gate` | `gate`. Empty: it's asking for one |
 | `faults` | `count`, `systems` |
 | `light` | `text`, `level` (`warning`, `caution`, `advisory`, `status`): a light in the cockpit |
-| `chat` | `text`, typed by a pilot. Left out if it could be about a person |
+| `chat` | `text`, typed by a pilot. Phone numbers, long ID numbers and email addresses become `...` |
 | `weight` | `lb` |
 | `takeoff`, `divert` | |
 

@@ -2,7 +2,7 @@
 
 People with radios around the world hear them, and Airframes.io collects and decodes them. A free key allows 10 questions a minute,
 100 an hour and 500 a day, so this isn't a feed: it only asks about a plane when somebody picks it, two questions each time,
-and keeps the answer for a few minutes. Crew numbers, names and who heard it are left out."""
+and keeps the answer for a few minutes. Crew numbers, phone numbers and who heard it are left out."""
 import collections
 import os
 import re
@@ -18,7 +18,7 @@ KEEP = 300                                                  # seconds an answer 
 FRESH = 3 * 3600                                            # a flight nobody's heard for this long isn't the one up there
 LIMITS = (60, 9), (3600, 95), (86400, 480)                  # (seconds, questions): a little under what the key allows
 SKIP = "_d,Q0,SA,SQ"                                        # labels that only say "still here", most of what's sent
-PRIVATE = re.compile(r"\b(PAX|PASSENGER|MED\w*|DOCTOR|DR|PHYSICIAN|SEAT|NAME|CAPT|CA|FO|FA|CREW|MR|MRS|MS|PHONE|CALL)\b|\d{7}|@")
+PRIVATE = re.compile(r"\S+@\S+|\(?\b\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}\b|\d{7,}")           # email addresses, phone numbers and long ID numbers
 LIGHT = re.compile(r"\d{6}/([A-Z][A-Z0-9 /-]+?) \(([WCAS])\)")
 LEVELS = dict(W="warning", C="caution", A="advisory", S="status")
 
@@ -65,9 +65,9 @@ def fact(e):
 
 
 def chat(words):
-    """Something a pilot typed. Not if it could be about a person."""
-    words = re.sub(r"\s+", " ", words or "").strip()
-    return dict(kind="chat", text=words[:120]) if len(words) > 2 and not PRIVATE.search(words.upper()) else None
+    """Something a pilot typed, without any phone numbers and such."""
+    words = PRIVATE.sub("...", re.sub(r"\s+", " ", words or "").strip())
+    return dict(kind="chat", text=words[:120]) if len(words.strip(". ")) > 2 else None
 
 
 def raw(m):
