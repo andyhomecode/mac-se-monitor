@@ -167,12 +167,14 @@ here when it does.
 |---|---|
 | Page Up, Page Down | A list of all the apps by folder, with a scroll bar. It goes away after 10 seconds |
 | Up | Opens the app that's picked |
-| Left, Right | The knob: moves the highlight. Goes on to the next one's details if they're open |
-| Down | The knob's press: opens the details, and closes them again |
+| Left, Right | The knob: moves the highlight. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
+| Down | The knob's press: opens the details at once, and closes them again |
 
 It works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Genki
 lessons, and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
-key the scene runs itself again. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`. The plan for the
+key the scene runs itself again. The inspections, the museum and the subway take a little longer to open, to show the street,
+the room or the line first, and do so again at each turn. Wikipedia and the Genki cards open only with a click, because the
+card is what was picked. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`. The plan for the
 real keys is below.
 
 **Left and Right change scene; the knob works inside it.** Turn to choose, press to go deeper, Magnifier to zoom. Left and
@@ -247,20 +249,26 @@ Each step uses only things already proven by the one before.
 
 ### The Apocalypse Early Warning System
 
-Asked for on 2026-12-24, and not started. Kyle McDonald's <https://ews.kylemcdonald.net/> counts the business jets in the air, in case the people who
-own them know something. It compares that with what's usual for the hour and the season.
+Built on 2026-12-25, after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Warning app in the Weather folder
+(`scenes/apocalypse.py`), and an alert. We count for ourselves, from the same adsb.fi files he uses, and keep only the counts.
 
-- **The scale: 5 is the worst, and 1 is calm.** It isn't like DEFCON. Level 5 is set so that only the most unusual day of the past year reached it. On
-  December 24 it was at 1: 578 jets, 82 fewer than expected.
-- **The scene:** the level, huge, and the trend line under it: jets in the air against jets expected. One line in words, such as "82 fewer than usual".
-  WarGames or Mission Control, large enough for 8 feet.
-- **A map,** if it isn't too crowded: how many jets are over each place, as a density in MacPaint patterns, not 400 dots.
-- **When it interrupts:** Andy said "2 or 1", thinking 1 was the worst. The same thing on the real scale is **5, and only 5** (confirmed December 24, 2026). A 4 shows in the app without interrupting. The site itself
-  only alerts at 5. It was wrong on December 18, at 335 extra jets: that was holiday travel. So the box should say what the jets are doing, and not that it's the end.
-- **Where from:** `rss.xml` only has an entry when it gets to 5, so it can't say what the level is now. The page reads a `dashboard.json`
-  (its address is in the page's code) with `current` (`emergencyLevel`, `concurrentCount`, `baselineMean`, `divergence`), the trend, and each jet's
-  place. It's 670 KB and new every half hour, so ask no more often than that. It's undocumented and one person's work: ask him if it's all right, and credit him.
-  A reading older than an hour is stale, and mustn't set off anything.
+- **5 is the worst, and 1 is calm.** Our 5 is as far over the usual as the most unusual hour of the past year.
+- **Only his level 5 interrupts,** from his RSS feed, if it's less than 2 hours old. The box says what the jets are doing, and that it may be a holiday, as it was on December 18, 2026.
+- [ ] **Compare our level with his** for a few weeks, then decide if ours may interrupt too. On his year of numbers our simple idea of "usual" missed by about 60 jets, and his by 42.
+- [ ] **Ask adsb.fi** if using the `globe_history` files is all right. They're public, but not in the documented API. **Tell Kyle McDonald,** too.
+- "Unlisted" is the FAA's LADD list. His "untracked" is something else, planes without a real address, and there are only a handful.
+
+**The War Room** (`scenes/warroom.py`, 2026-12-25) goes with it, on a wire globe: the carriers at sea, command planes, tankers, spy planes, military planes
+gone quiet, and a guess at DEFCON. It never interrupts. `vector.py` has the globe and the letters, for other scenes.
+
+**Other sources, looked at and not built:**
+
+- **Ships going dark, by AIS:** free data only reaches about 50 miles from shore, and warships may switch it off whenever they like, so silence mostly means nothing.
+  With the radio stick (see Ships in the harbor) we could tell for New York's harbor: a Navy ship that stops while it's well within range.
+
+- **GPS jamming,** from <https://gpsjam.org/>: a file a day of where airplanes' GPS goes wrong. A map of trouble spots. Ask him first.
+- **Closed airspace,** from the FAA (`tfr.faa.gov/tfrapi/exportTfrList`): free, no key. "VIP" ones say where the president is about to be.
+- **ACARS,** the text messages between airliners and the ground, from <https://app.airframes.io/>: needs a key. Or our own: the USB radio stick for the ships would do.
 
 ### Alerts that say how long they last
 

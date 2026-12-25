@@ -1,5 +1,6 @@
 """How each feed reads its source's replies. No network."""
 import datetime as dt
+import gzip
 import json
 import os
 import struct
@@ -15,7 +16,7 @@ import flights
 import gtfs
 import net
 import places
-from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan,
+from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
                    reading, sea, sonos, space, sports, squawks, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
@@ -39,6 +40,103 @@ def pack(fields):
             v = pack(v) if isinstance(v, dict) else v.encode() if isinstance(v, str) else v
             out += number(k << 3) + number(v) if isinstance(v, int) else number(k << 3 | 5) + struct.pack("<f", v) if isinstance(v, float) else number(k << 3 | 2) + number(len(v)) + v
     return out
+
+
+class Flying(unittest.TestCase):
+    def file(self):
+        """A file with one jet in the first snapshot, and it, a soldier, one parked and one without an address in the rest."""
+        rows = lambda *r: np.array(list(r), flying.RECORD)
+        mark = (243235997, 0, 0, 0, 0)
+        first = rows(mark, (0xA00001, 40_700_000, -74_000_000, 300, 4000))
+        rest = [rows(mark, (0xA00001 | 8 << 24, 41_100_000, -73_000_000, 300, 4000), (0xAE0001, 10_000_000, 10_000_000, 300, 4000),
+                     (0xA00002, 40_000_000, -74_000_000, -123, 0), (0x1A00002, 40_000_000, -74_000_000, 300, 0), (0xA00001, 1 << 30, 0, 0, 0))] * 59
+        starts = 60 + np.cumsum([0, len(first)] + [len(r) for r in rest[:-1]])
+        return gzip.compress(np.concatenate([rows(*[(s, 0, 0, 0, 0) for s in starts]), first, *rest]).tobytes())
+
+    def test_counts(self):
+        kinds = {k: np.array(v, np.uint32) for k, v in flying.kinds_of_aircraft(gzip.compress(
+            b"A00001;N1;GLF6;0001;;;\nA00002;N2;GLF6;00;;;\nAE0001;;C17;10;;;\nnonsense\n")).items() if k != "names"}
+        r, starts = flying.snapshots(self.file())
+        self.assertEqual(flying.count(r[starts[0]:starts[1]], kinds), [1, 1, 0, 1, 0, 0, 0])
+        self.assertEqual(flying.count(r[starts[0]:], kinds), [2, 1, 1, 1, 0, 0, 0])
+        self.assertEqual(flying.whereabouts(r[starts[0]:], kinds["business"]), [[42.5, -72.5, 1]])
+        self.assertRaises(ValueError, flying.snapshots, b"x" * 5000)
+
+    def test_a_surge_stands_out_and_a_holiday_doesnt(self):
+        end = places.unix("2026-12-18T18:00") // 3600
+        hours = list(range(end - 60 * 168, end + 1))
+        rng = np.random.default_rng(1)
+        local = [dt.datetime.fromtimestamp(h * 3600, places.ZONE) for h in hours]
+        v = np.array([800 + 500 * np.sin((t.hour - 8) / 24 * 6.283) - 150 * (t.weekday() > 4) for t in local]) * rng.normal(1, .03, len(hours))
+        v *= [1.4 if flying.holiday(t.date()) else 1 for t in local]
+        want, unsure = flying.usual(hours, v)
+        over = flying.smooth(v - want)
+        self.assertLess(abs(over[-1]), 200)                  # the week before Christmas, as busy as last year's
+        self.assertLess(flying.level(over, unsure)[0], 5)
+        v[-3:] += 900
+        want, unsure = flying.usual(hours, v)
+        self.assertEqual(flying.level(flying.smooth(v - want), unsure)[0], 5)
+        self.assertEqual(flying.level(over[-500:], unsure[-500:]), (None, None))
+
+    def test_the_few(self):
+        k = flying.kinds_of_aircraft(gzip.compress(b"AE040D;1;E6;10;Boeing E-6B Mercury;;\nADFDF8;2;B742;10;Boeing VC-25A;;\nADFEB3;3;B742;10;Boeing E-4B;;\nAE0001;4;K35R;10;;;\nA00003;5;DC10;00;FedEx;;\n"))
+        self.assertEqual((k["command"], k["tankers"], k["watchers"]), ([0xAE040D, 0xADFEB3], [0xAE0001], []))
+        v = np.tile([0., 0, 3, 3, 3, 0], 400)
+        want = flying.usual_few(v)
+        self.assertEqual((want[-3], np.isnan(want[100])), (3, True))
+
+    def test_dates(self):
+        self.assertEqual([flying.easter(y) for y in (2024, 2026, 2027)], [dt.date(2024, 3, 31), dt.date(2026, 4, 5), dt.date(2027, 3, 28)])
+        self.assertEqual((flying.thanksgiving(2026), flying.third(2026, 2)), (dt.date(2026, 11, 26), dt.date(2026, 2, 16)))
+        self.assertEqual((flying.holiday(dt.date(2027, 1, 2)), flying.holiday(dt.date(2026, 10, 20))), (("christmas", 8), None))
+
+    def test_history_a_few_at_a_time_and_then_hourly(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store, feed, body = Store(folder), flying.Flying(), self.file()
+            store.cache("aircraft_kinds", dict(asked=2e9, business=[0xA00001], military=[0xAE0001], unlisted=[], command=[0xAE0001], tankers=[], watchers=[], names={str(0xAE0001): "E-6B"}))
+            with mock.patch("net.get", return_value=body) as get, mock.patch("time.sleep"), mock.patch.object(flying, "WEEKS", 1):
+                d = feed.fetch(store)
+                self.assertEqual((get.call_count, d["business"]["now"], d["everyone"]), (168, 1, 2))
+                self.assertEqual((d["command"]["now"], d["few"]), (1, [dict(kind="command", type="E-6B", lat=10., lon=10.)]))
+                self.assertIn("Range", get.call_args[0][2])
+                self.assertFalse(feed.more)
+                feed.fetch(store)
+                self.assertEqual(get.call_count, 168)        # nothing new yet
+            self.assertEqual(feed.next(1798201800) % 3600, flying.READY)
+            json.dumps(d, allow_nan=False)
+
+    def test_his_warning(self):
+        item = "<item><title>emergency level 5!</title><link>https://e.x/</link><description>emergency level 5!\n1,924 airborne (+335 above expected)\nhttps://e.x/</description><pubDate>Fri, 18 Dec 2026 18:29:30 GMT</pubDate></item>"
+        self.assertEqual(flying.warning(f"<rss><channel>{item}</channel></rss>".encode()),
+                         dict(time=1797618570, title="emergency level 5!", words="1,924 airborne (+335 above expected)", link="https://e.x/"))
+        self.assertIsNone(flying.warning(b"<rss><channel/></rss>"))
+
+
+class Readiness(unittest.TestCase):
+    def test_where_the_carriers_are(self):
+        body = """<h2>In Japan</h2><figcaption>USS George Washington (CVN-73) in the Indian Ocean, Nov. 27. US Navy photo</figcaption>
+            <p>USS Tripoli (LHA-7) is in port in Sasebo, Japan. Aircraft carrier USS George Washington (CVN-73) is in port in Yokosuka, Japan.</p>
+            <h2>In the Arabian Sea</h2><p>The George H.W. Bush Carrier Strike Group is operating in support of U.S. operations in the Middle East.</p>
+            <h3>Carrier Strike Group 10</h3><p>Carrier USS George H.W. Bush (CVN-77), homeported at Naval Station Norfolk, Va.</p>
+            <h2>In the Eastern Pacific</h2><p>Aircraft carrier USS Abraham Lincoln (CVN-72) departed Tuesday from San Diego, Calif., and arrived Saturday in her new homeport of Bremerton, Wash.</p>
+            <p>Aircraft carrier USS Carl Vinson (CVN-70) departed Monday from San Diego, Calif.</p>"""
+        self.assertEqual(readiness.sightings(body), {73: "Yokosuka", 77: "Arabian Sea", 72: "Bremerton", 70: "Eastern Pacific"})
+
+    def test_carriers_move(self):
+        def rss(*weeks):
+            return ('<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>' + "".join(
+                f"<item><title>USNI News Fleet and Marine Tracker: {d}</title><pubDate>{d} 2026 17:00:00 +0000</pubDate><content:encoded><![CDATA[<h2>In the {sea}</h2><p>USS Theodore Roosevelt (CVN-71) is underway.</p>]]></content:encoded></item>"
+                for d, sea in weeks) + "</channel></rss>").encode()
+        with tempfile.TemporaryDirectory() as folder, mock.patch("net.get", side_effect=[rss(("Mon, 02 Nov", "Philippine Sea")), rss(("Mon, 09 Nov", "Red Sea")), rss(("Mon, 16 Nov", "Red Sea"))]):
+            store = Store(folder)
+            for _ in range(2):
+                ship, = readiness.Carriers().fetch(store)["carriers"]
+        self.assertEqual((ship["where"], ship["was"], ship["seen"] - ship["moved"], ship["in_port"]), ("Red Sea", "Philippine Sea", 7 * 86400, False))
+
+    def test_a_guess_at_defcon(self):
+        page = '<span class="home-hero-eyebrow-level">DEFCON 3</span><time datetime="2026-12-25T13:29:00+00:00" itemprop="dateModified">x</time><a class="home-hero-rotator__text">HORMUZ &mdash; Mines.</a>'
+        self.assertEqual(readiness.guess(page), (3, 1798205340, "HORMUZ \u2014 Mines."))
+        self.assertRaises(ValueError, readiness.guess, "DEFCON 3")
 
 
 class Transit(unittest.TestCase):

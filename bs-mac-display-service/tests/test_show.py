@@ -17,7 +17,8 @@ import macui
 import samples
 import show
 import transitions
-from scenes import genki, inspections, matchup, noir
+import vector
+from scenes import alert, genki, inspections, matchup, noir
 from scenes.rooms import ROOMS
 from screen import H, W, font
 
@@ -193,10 +194,10 @@ class Scenes(WithFolder):
                 many = s.scene.stops()
                 self.assertGreater(many, 1)
                 s.key("right"); first = s.wheel["n"]
-                s.wheel["moved"] -= 5; one = s.tick()[0]
+                s.wheel["moved"] -= 1; one = s.tick()[0]         # not long enough to open
                 s.key("right")
                 self.assertEqual(s.wheel["n"], (first + 1) % many)
-                s.wheel["moved"] -= 5
+                s.wheel["moved"] -= 1
                 self.assertTrue((s.tick()[0] ^ one).any())
                 s.key("left"); s.key("left")
                 self.assertEqual(s.wheel["n"], (first - 1) % many)
@@ -257,6 +258,77 @@ class Scenes(WithFolder):
         s.wheel["when"] -= 7
         s.tick()
         self.assertIsNone(s.wheel)
+
+    def test_the_wheel_opens_what_it_rests_on(self):
+        s = show.Show(["atc", "inspections", "wikipedia", "museum", "subway", "calendar", "alert"], sample=True)
+        for name in s.names:
+            with self.subTest(name):
+                if s.scene.name != name:
+                    s.go_to(name)
+                self.assertTrue(wait(s, lambda: s.scene.name == name and not s.change))
+                settle = getattr(s.scene, "settle", show.SETTLE)
+                s.key("right"); s.tick()
+                self.assertFalse(s.wheel["open"])
+                s.wheel["moved"] -= settle or 20; s.tick()
+                self.assertEqual(s.wheel["open"], settle is not None)
+                if settle is None:
+                    continue
+                s.key("right")                              # a story starts over, and a window stays open
+                self.assertEqual(s.wheel["open"], not getattr(s.scene, "story", False))
+                if not s.wheel["open"]:
+                    s.key("down")                           # no need to wait
+                    self.assertTrue(s.wheel["open"])
+                s.key("down"); s.wheel["moved"] -= 20; s.tick()
+                self.assertFalse(s.wheel["open"])           # closed by hand, it stays closed
+
+    def test_a_warning_about_the_jets(self):
+        now = int(time.time())
+        warn = lambda age: dict(latest=dict(time=now - age, title="emergency level 5!", words="1,924 airborne (+335 above expected)", link=""))
+        self.put("flying"); self.put("early_warning", warn(9000))
+        self.assertFalse([b for b in alert.critical() if b[5].get("kind") == "jets"])                # old news
+        self.assertRaises(feeds.Nothing, alert.Alert)
+        self.put("early_warning", warn(600))
+        found, = alert.critical()
+        self.assertIn("1,924", found[2])
+        s = alert.Alert()
+        self.assertEqual(s.pick(0, False, 9, 5).shape, (H, W))
+        self.assertTrue((alert.show_trouble("jets", 330, 86, 5, s.flying) ^ alert.show_trouble("plane", 330, 86, 5)).any())
+        alert.show_trouble("jets", 330, 86, 5)               # and without our own counts
+
+    def test_the_war_room_with_little_to_go_on(self):
+        d = samples.ALL["flying"]()
+        self.put("flying", {k: v for k, v in d.items() if k not in ("few", "command", "tankers", "watchers")})
+        s = show.SCENES["warroom"]()                        # no carriers, no guess
+        self.assertEqual(s.stops(), 5)
+        d["military"].update(quiet=5)
+        self.put("flying", d); self.put("carriers")
+        self.put("defcon", dict(level=1, updated=None, why="STRAIT \u2014 " + "Something went on for a very long time. " * 12, headlines=[]))
+        s = show.SCENES["warroom"]()
+        self.assertEqual(s.stops(), 9)
+        for n in range(s.stops()):
+            for age in (0, .3, 2, 7.9):
+                self.assertEqual(s.pick(n, False, 9, age).shape, (H, W))
+        self.assertEqual(s.first_stop(s.frames - 1), 8)
+
+    def test_the_globe_hides_its_far_side(self):
+        g = vector.Globe(-74, 40, 100, 256, 171)
+        x, y, seen = g.at(-74, 40)
+        self.assertTrue(seen and abs(x - 256) < 1 and abs(y - 171) < 1)
+        self.assertFalse(g.at(106, -40)[2])
+        self.assertLess(g.at(-74, 60)[1], y)                 # north is up, and east is right
+        self.assertGreater(g.at(-50, 40)[0], x)
+
+    def test_jets_before_theres_a_level(self):
+        d = samples.ALL["flying"]()
+        for kind in ("business", "military", "unlisted"):
+            d[kind].update(usual=None, over=None, level=None, record=None)
+            d["hours"][kind] = [None] * 300 + d["hours"][kind][300:]
+            d["hours"][kind + "_usual"] = [None] * 336
+        self.put("flying", dict(d, places=[]))
+        s = show.SCENES["apocalypse"]()
+        for n in range(5):
+            for age in (0, 1, 5):
+                self.assertEqual(s.pick(n, False, 9, age).shape, (H, W))
 
     def test_a_picked_airplanes_trail_blinks(self):
         atc = show.SCENES["atc"](sample=True)

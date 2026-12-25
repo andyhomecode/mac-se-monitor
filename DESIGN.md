@@ -178,6 +178,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   hasn't given one the card says Grade Pending. These are real places, so the report's short words never say more than the city's code does.
 - **The museum has four rooms:** the Louvre with the Winged Victory, the Accademia with David, a white one with a mobile that turns, and one
   with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.
+- **The War Room is a vector screen** from a movie of 1983: only lines, capitals drawn stroke by stroke, a wire globe that swings round and locks on. It says what's known and how old it is, and calls the DEFCON level a guess.
 - **The Genki folder teaches beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, Japanese first in one app and English first in another, and two of
   Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.

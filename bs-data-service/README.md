@@ -52,6 +52,10 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | `museum` | 6 h | `pictures`, new each day: `title`, `artist`, `about`, `date`, `medium`, `culture`, `picture`, `width`, `height` |
 | `old_paper` | daily | `date`, `paper`, `city`, `picture`; `headlines`, largest first: `text` (as a machine read it), `x`, `y`, `w`, `h` (0 to 1 on the page), `picture` |
 | `traffic` | 30 s | `box`; `planes`: `id`, `name`, `airline`, `type_code`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`, `lat`, `lon`), `path`; and `past`: `name` and `path` of those that have landed or left |
+| `flying` | 1 h | Worldwide, everyone seen in the first half of the hour before `as_of`. `everyone`; `business`, `military` and `unlisted` (the FAA's LADD list: owners who asked not to be shown), and among the military `command` (E-6B, E-4B), `tankers` and `watchers` (spy planes). They overlap. Each has `now`, `usual`, `over`, `level` (1 to 5, the most unusual hour of the past year), `quiet` (the same for too few: have they gone dark?) and `record` (how far over that was), null until there's enough history; `places` of the business jets: `[lat, lon, how many]` in 5-degree squares; `few`, where each of the last three kinds is: `kind`, `type`, `lat`, `lon`; `hours` (two weeks) and `days` (a year, the average hour): `start`, `step`, a list for each kind, and in `hours` its `_usual`; `history_days` of `history_wanted` |
+| `carriers` | 6 h | The U.S. Navy's, from a weekly report, at sea first: `number`, `name`, `where` (a sea or port, and `lat`, `lon` are only its middle), `in_port`, `seen` (the report's time), `was` and `moved` (where before, and when that changed, or null) |
+| `defcon` | 6 h | defconlevel.com's guess; the real one is secret. `level` (1 is the worst), `updated`, `why` (or null), `headlines`: `time`, `title` |
+| `early_warning` | 1 h | Kyle McDonald's level 5 alerts. `latest`: null or `time`, `title`, `words`, `link` |
 | `squawks` | 2 min | `planes` in trouble within 150 miles: `squawk`, `kind` (`hijack`, `emergency`, `radio_failure`), `flight`, `type`, `miles`, `bearing_deg`, `altitude_ft` |
 | `history` | midnight | `date`, and `stories`: `year`, `title`, `text`, `picture` (null, except maybe the first) |
 | `radar_newyork`, `radar_us`, `radar_japan` | 5 min | `bbox`, `width`, `height`, `dbz`, and `frames`, oldest first: `time`, `picture` |
@@ -123,6 +127,9 @@ Extras, over HTTP only:
 
 - `POST /v1/feeds/<name>/refresh` looks again now, waits, and answers with that feed's status. Asked too often, it doesn't look.
 - `GET /v1/feeds/<name>.json?when=2026-11-27T12:00Z` is another time, for `moon`, `sun`, `countdowns`, `history`, `radar_newyork` and `radar_us`.
+
+`flying` builds its own history the first time: the start of one of adsb.fi's files for each hour of 60 weeks, about 3 GB in all, one every
+3 seconds or so. It takes about 10 hours, picks up where it left off, and keeps only the counts, in `cache/flying.json`. After that it's one file an hour.
 
 ## Changing the format
 

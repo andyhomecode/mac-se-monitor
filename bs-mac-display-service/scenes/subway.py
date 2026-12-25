@@ -93,7 +93,7 @@ class Subway:
     nothing = "there are no trains running."
     seconds = MAP + RIDES * RIDE
     frames = FPS * seconds
-    paged = True
+    paged, settle, story = True, 5, True                    # time to see the whole line before the ride
 
     def __init__(self, sample=False, when=None):
         d, self.at, _ = feeds.facts("subway_map", sample, when)

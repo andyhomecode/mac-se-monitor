@@ -26,6 +26,7 @@ POP, BYE = 8, 2                                             # frames between box
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 
+JETS_FOR = 2 * 3600                                         # seconds that a warning about the jets is news
 POPUP = 4                                                   # seconds a critical alert stays up
 CENTER = 4, 24, 118, 312
 BOX_W, BOX_H, STEP = 358, 288, 7                            # an alert box, and how far each one is from the last
@@ -36,7 +37,7 @@ QUAKES = (("tokyo_quakes", 4.5, 5.5), ("quakes", 6.5, 6.5))
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
-BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North")
+BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", jets="Pack a Bag")
 LEVELS = dict(Minor=1, Moderate=2, Severe=4, Extreme=5)
 SOURCES = (("ntfy", "Messages", art.as_icon(art.cairo("S"))), ("National Weather Service", "Weather", icons.WEATHER), ("Notify NYC", "City Hall", art.as_icon(art.cairo("E"))),
            ("USGS", "Japan", icons.QUAKE), ("Air Traffic", "Airplanes", art.JET), ("Space Weather", "The Sun", icons.AURORA))
@@ -82,6 +83,11 @@ def bulletins(sample=False):
             miles_ = f", {q['miles']} miles from Tokyo" if q.get("miles") else ""
             out.append((name, "Tsunami, Japan" if q["tsunami"] else "Earthquake in Japan", f"Magnitude {q['magnitude']:.1f}, {q['place']}{miles_}. {ago(q['time'], now).capitalize()}, {q['depth_mi']} miles down."
                         + (" There may be a tsunami." if q["tsunami"] else ""), "USGS", big, dict(level=min(max(round(q["magnitude"]) - 3, 2), 5), critical=big and now - q["time"] < 6 * 3600)))
+    w = (feeds.maybe("early_warning", sample) or {}).get("latest")
+    if w and now - w["time"] < JETS_FOR:                    # what the jets are doing, and not that it's the end: it's been wrong before
+        jets = f"Business jets worldwide: {w['words']}." if w["words"] else "Far more business jets than usual are in the air."
+        out.append((f"jets{w['time']}", "The Jets Are Up", f"{jets} Kyle McDonald\u2019s early warning says 5 out of 5. It may only be a holiday.", "Air Traffic", True,
+                    dict(level=5, critical=True, kind="jets", sent=w["time"])))
     for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
         what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
         out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),
@@ -114,10 +120,20 @@ def largest(text, wide, deep):
     return f, step, many
 
 
-def show_trouble(kind, w, h, t):
-    """A moving picture of it, white on black."""
+def show_trouble(kind, w, h, t, flying=None):
+    """A moving picture of it, white on black. flying: the counts of planes, for a graph of the jets."""
     f = black()
-    if kind == "quake":                                   # Tokyo sways, and the needle goes mad
+    if kind == "jets" and not flying:
+        kind = "plane"
+    if kind == "jets":                                      # the last three days of them, against the usual
+        from scenes.apocalypse import curve, top_of
+        now, want = (flying["hours"][k][-72:] for k in ("business", "business_usual"))
+        most = top_of(max([v for v in now + want if v is not None], default=1) or 1)[0]
+        tip = curve(f, (6, 8, w - 60, h - 6), now, want, most, min(t / 3, 1))
+        if tip:
+            ink, mask = art.JET
+            art.stamp(f, (mask & ~ink, mask), int(tip[0]) + 6, int(np.clip(tip[1] - 16 + 2 * np.sin(t * 4), 0, h - 32)))
+    elif kind == "quake":                                 # Tokyo sways, and the needle goes mad
         x = 10
         for n, c in enumerate("RTQWRTQ"):
             ink, mask = art.cairo(c, 2)
@@ -229,8 +245,8 @@ def show_trouble(kind, w, h, t):
 
 class Alert:
     name, fps, seconds = "alert", FPS, 26
-    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes"
-    any_of = uses                                           # it can do with just one of them
+    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "flying"
+    any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
     box, title = CENTER, "Alarm Center"
 
@@ -240,6 +256,7 @@ class Alert:
             raise feeds.Nothing
         self.urgent = {b[0] for b in found if b[4]}         # the show brings these on right away, once
         self.now = time.time()
+        self.flying = feeds.maybe("flying", sample)
         self.kinds = [b[5].get("kind") or trouble(b[1]) for b in found]
         self.desks = [self._center(k) for k in range(len(found) + 1)]
         self.boxes = [self._box(b, k, len(found)) for k, b in enumerate(found)]
@@ -332,7 +349,7 @@ class Alert:
             return
         jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 else 0 # it really wants to tell you
         art.stamp(f, art.bigger(art.original("note")), x + 14, y + 12 + jump)
-        f[y + 83:y + 83 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t)
+        f[y + 83:y + 83 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.flying)
         if k in getattr(self, "bar", {}):                    # the barber's pole
             bx, by, done = self.bar[k]
             gy, gx = np.mgrid[0:9, 0:max(round(79 * done), 4)]

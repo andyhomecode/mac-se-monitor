@@ -49,6 +49,45 @@ def traffic():
     return dict(planes=out)
 
 
+def flying():
+    """Two weeks of ordinary days, and then the jets start to leave."""
+    now = int(time.time()) // 3600
+    t = np.arange(now - 335, now + 1)
+    wave, noise = 1 + .62 * np.sin(((t - 5) % 24 - 9) / 24 * 2 * np.pi), np.random.default_rng(5).normal(1, .04, len(t))
+    surge = 1 + .32 * np.clip((t - t[-1] + 30) / 24, 0, 1)
+    out, hours = dict(everyone=11800, history_days=420, history_wanted=420), dict(start=int(t[0]) * 3600, step=3600)
+    for kind, size, up in (("business", 900, surge), ("military", 290, 1), ("unlisted", 600, surge ** .7), ("command", 2, 1), ("tankers", 9, 1), ("watchers", 14, 1)):
+        want = size * wave
+        got = want * noise * up
+        hours[kind], hours[kind + "_usual"] = [round(v) for v in got.tolist()], [round(v) for v in want.tolist()]
+        over = hours[kind][-1] - hours[kind + "_usual"][-1]
+        out[kind] = dict(now=hours[kind][-1], usual=hours[kind + "_usual"][-1], over=over, level=1 + min(max(int(over / 80), 0), 3), quiet=1, record=340)
+    few = [dict(kind=k, type=n, lat=a, lon=b) for k, n, a, b in (
+        ("command", "E-6B", 36.1, -99.2), ("command", "E-6B", 31.4, -70.8), ("command", "E-4B", 41.3, -96.1), ("tankers", "KC-135", 38.2, -95.4), ("tankers", "KC-135", 35.9, -84.1), ("tankers", "KC-46", 43.1, -58.2),
+        ("tankers", "KC-135", 51.8, -1.2), ("tankers", "KC-135", 26.2, 52.4), ("watchers", "RC-135", 54.6, 19.2), ("watchers", "P-8", 38.1, 14.2), ("watchers", "P-8", 21.4, 121.3), ("watchers", "RQ-4", 43.4, 31.0))]
+    for kind in ("command", "tankers", "watchers"):
+        many = sum(p["kind"] == kind for p in few)
+        out[kind].update(now=many, usual=1.4 if kind == "command" else many + 2, over=round(many - 1.4, 1) if kind == "command" else -2)
+    places = [[42.5, -72.5, 38], [37.5, -77.5, 24], [32.5, -82.5, 21], [27.5, -82.5, 33], [32.5, -97.5, 22], [37.5, -87.5, 14], [42.5, -87.5, 16], [37.5, -107.5, 12], [37.5, -122.5, 15],
+              [32.5, -117.5, 19], [47.5, -122.5, 4], [47.5, 2.5, 13], [52.5, -2.5, 11], [47.5, 7.5, 14], [42.5, 12.5, 5], [27.5, 52.5, 6], [-22.5, -47.5, 7], [22.5, 112.5, 3], [32.5, 137.5, 2], [-32.5, 147.5, 3], [52.5, -32.5, 2], [47.5, -47.5, 1]]
+    return dict(out, as_of=now * 3600 + 1800, places=places, few=few, hours=hours, days=dict(start=int(t[0]) * 3600, step=86400))
+
+
+def carriers():
+    now = int(time.time())
+    rows = ((71, "Roosevelt", 16, 63, "Arabian Sea", "Andaman Sea"), (77, "Bush", 35, 18, "Mediterranean Sea", "Western Atlantic"), (73, "Washington", 35.29, 139.67, "Yokosuka", "South China Sea"), (68, "Nimitz", 36.95, -76.33, "Norfolk", None))
+    return dict(as_of=now - 3 * 86400, carriers=[dict(number=n, name=name, lat=a, lon=b, where=at, in_port=n in (73, 68), seen=now - 3 * 86400, was=was, moved=was and now - 10 * 86400) for n, name, a, b, at, was in rows])
+
+
+def defcon():
+    now = int(time.time())
+    return dict(level=4, updated=now - 3600, why=None, headlines=[dict(time=now - 7200, title="Ministry of Defense: seven aircraft and eight ships seen near the strait")])
+
+
+def early_warning():
+    return dict(latest=None)
+
+
 def airport_delays():
     return dict(airports=[dict(code="LGA", kind="ground_stop", until="5:15 pm EST", reason="Thunderstorms"),
                           dict(code="EWR", kind="late", direction="departure", least_min=16, most_min=30, reason="Low ceilings")])
@@ -100,5 +139,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, airport_delays, sp500, _money("yen", 161.9, .001), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, sp500, _money("yen", 161.9, .001), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

@@ -280,7 +280,7 @@ class Inspections:
 
     # -- by hand: a place at a time, and a click for what they found ------------------------
 
-    open_for = 40
+    open_for, settle, story = 40, STREET, True              # he's outside for as long as ever, and then goes in
 
     def stops(self):
         return len(self.cases)

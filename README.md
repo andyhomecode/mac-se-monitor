@@ -73,6 +73,9 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - S&P 500, yen and bitcoin: Yahoo Finance's chart endpoint, free but undocumented
 - Everything else the scenes show, from the space station to the horoscope: listed source by source in the
   [data service's README](bs-data-service/README.md)
+- Jets in the air worldwide: counted from [adsb.fi](https://adsb.fi/)'s files, with [tar1090-db](https://github.com/wiedehopf/tar1090-db)'s list of aircraft.
+  The idea, and the level 5 alerts, are Kyle McDonald's [Apocalypse Early Warning System](https://ews.kylemcdonald.net/)
+- Aircraft carriers: [USNI News' Fleet Tracker](https://news.usni.org/category/fleet-tracker). DEFCON: a guess by [defconlevel.com](https://www.defconlevel.com/)
 - Air traffic: [adsb.fi](https://adsb.fi/), fed by volunteers. At most one question a second
 - Airport delays: the [FAA](https://nasstatus.faa.gov/)
 - Radar for Japan: the [Japan Meteorological Agency](https://www.jma.go.jp/bosai/nowc/); its map: [Natural Earth](https://www.naturalearthdata.com/)

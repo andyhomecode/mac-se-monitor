@@ -66,6 +66,7 @@ class Lesson:
     fps, uses, needs, visit, each = FPS, (), (), 4, 9
     box, enter, first = None, "iris", 0
     paged, opens = True, (56, 40, 400, 262)
+    settle = None                                           # the card's the thing: time to guess, and only a click has more
 
     def __init__(self, sample=False, when=None):
         self.many = len(self.cards)

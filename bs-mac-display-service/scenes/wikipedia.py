@@ -130,7 +130,7 @@ class Wikipedia:
 
     # -- by hand ----------------------------------------------------------------
 
-    paged = True
+    paged, settle = True, None                              # the card's the thing: only a click covers it with the picture
 
     def stops(self):
         return len(self.cards)

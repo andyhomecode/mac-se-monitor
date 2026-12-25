@@ -22,6 +22,7 @@ class Museum:
     box, enter, title = None, "barn door", "Museum"
     loading = "Hanging the pictures\u2026", art.bigger(icons.FRAME)
     first, paged = -VISIT, True
+    settle, story = ROOM + WALL, True                       # by the wheel, as long in the room and at the card as ever
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("museum", sample, when)

@@ -15,6 +15,7 @@ import macui
 import transitions
 from screen import W, H
 from scenes.alert import Alert, Popup, critical
+from scenes.apocalypse import Apocalypse
 from scenes.arithmetic import Arithmetic
 from scenes.asteroids import Asteroids
 from scenes.atc import ATC
@@ -59,6 +60,7 @@ from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
+from scenes.warroom import WarRoom
 from scenes.weather import Weather
 from scenes.well import Well
 from scenes.wikipedia import Wikipedia
@@ -72,7 +74,7 @@ SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
-          "aurora": Aurora, "hurricanes": Hurricanes, "iceberg": Iceberg, "notice": Notice,
+          "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
@@ -88,6 +90,7 @@ AHEAD = 6                                                   # seconds before a c
 
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the last three are the wheel and its click
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
+SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
 def called(name):
@@ -277,12 +280,14 @@ class Show:
 
     def key(self, what):
         """Page Up and Page Down go through a list of the apps, and Up opens one. Left and Right are the wheel, for going
-        through what's in an app, and Down is its click: it opens the one that's picked, and closes it again.
+        through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
+        it opens by itself once the wheel has rested on it.
 
         A scene that can do that has stops(), how many things there are, and pick(which, is it open?, seconds since the
         wheel was first used, seconds since the last press), the picture. It can say where to begin, with first_stop(frame).
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
-        open_for: how many seconds an open one stays open."""
+        open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
+        wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -308,15 +313,17 @@ class Show:
             elif not many:
                 self.note = "Nothing to pick here", now + NOTE
             elif not self.wheel:
-                self.wheel = dict(n=(self._first_stop() + (way if paged and way else 0)) % many, open=not way, began=now, moved=now, when=now)
+                self.wheel = dict(n=(self._first_stop() + (way if paged and way else 0)) % many, open=not way, turned=bool(way), began=now, moved=now, when=now)
             else:
                 w = self.wheel
                 w["when"] = now
                 if way:
-                    w["n"] = (w["n"] + way) % many
+                    w["n"], w["turned"] = (w["n"] + way) % many, True
+                    if getattr(self.scene, "story", False):
+                        w["open"] = False
                     w["moved"] = now - 9 if w["open"] else now      # its window's open already
                 else:
-                    w["open"], w["moved"] = not w["open"], now
+                    w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
 
     def _first_stop(self):
         return self.scene.first_stop(self.i % self.scene.frames) if hasattr(self.scene, "first_stop") else 0
@@ -328,7 +335,10 @@ class Show:
             self.list = None
         w, long = self.wheel, getattr(self.scene, "open_for", HANDS)
         if w and w["open"] and now - w["when"] > long:      # close it, and wait a little before going on
-            w.update(open=False, moved=now, when=now - HANDS + 6)
+            w.update(open=False, turned=False, moved=now, when=now - HANDS + 6)
+        settle = None if getattr(self.scene, "flat", False) else getattr(self.scene, "settle", SETTLE)
+        if w and w["turned"] and not w["open"] and not self.list and settle is not None and now - w["moved"] >= settle:
+            w.update(open=True, turned=False, moved=now, when=now)
         if self.wheel and now - self.wheel["when"] > HANDS:
             self.wheel, self.i, self.start = None, 0, now
         return bool(self.list or self.wheel)

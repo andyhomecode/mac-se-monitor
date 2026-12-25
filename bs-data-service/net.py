@@ -26,14 +26,14 @@ class Refused(ValueError):
 
 
 def get(url, timeout=20, headers=None, body=None):
-    """What's at url. With a body, posts that. Asks for it squeezed, unless it's for part of a file."""
+    """What's at url. With a body, posts that. Asks for it squeezed, unless it's for part of a file. A part of one that's kept squeezed comes as it is."""
     headers = dict(AGENT, **headers or {})
     if "Range" not in headers:
         headers["Accept-Encoding"] = "gzip"
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers, data=body), timeout=timeout) as r:
             found = r.read()
-            return gzip.decompress(found) if r.headers.get("Content-Encoding") == "gzip" else found
+            return gzip.decompress(found) if r.headers.get("Content-Encoding") == "gzip" and r.status != 206 else found
     except urllib.error.HTTPError as e:
         raise Refused(e.code, e.headers) from None
     except (http.client.HTTPException, EOFError, zlib.error) as e:             # hung up halfway, for one
