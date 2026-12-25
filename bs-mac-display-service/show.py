@@ -41,10 +41,12 @@ from scenes.horoscope import Horoscope
 from scenes.harbor import Harbor
 from scenes.hurricanes import Hurricanes
 from scenes.iceberg import Iceberg
+from scenes.inflation import Inflation
 from scenes.inspections import Inspections
 from scenes.iss import ISS
 from scenes.japan import Japan
 from scenes.launch import Launch
+from scenes.lifts import Lifts
 from scenes.magic8 import Magic8
 from scenes.moon import Moon
 from scenes.museum import Museum
@@ -64,6 +66,7 @@ from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.subway import Subway
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
+from scenes.tower import Tower
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
 from scenes.warroom import WarRoom
@@ -81,7 +84,7 @@ SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, 
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt,
+          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}

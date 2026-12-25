@@ -135,6 +135,9 @@ The city, reading, and the rest:
 | `countdowns` | 10 min | `countdowns`: `name`, `year`, `time`. Only when one's near |
 | `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s`, `cover` (a picture, or null) |
 | `sonos_playlists` | 1 h | `playlists`: `id`, `name`, `kind` (`playlist`, `album` or `station`), from A to Z: the favorites, and the playlists made in the Sonos app. `POST /v1/sonos/play/<id>` puts one on, where there's music already or else in the living room |
+| `tower` | 3 h | `nights`: `date`, `title`, `why`, `colors` (words, from the top down or left to right), for tonight and up to two weeks. The Empire State Building's lights |
+| `lifts` | 15 min | `subway`: what's out of order now: `station`, `lines`, `kind` (`elevator` or `escalator`), `where`, `since`, `until` (can be null), `why`; `have`: how many there are; and from 311, `worst`: the five buildings with the most `calls` in a year, `boroughs` and `near` (our community board): calls in the last `days` |
+| `inflation` | 1 day | `rate_pct` for the year to `month` of `year`, `year_ago_pct`, `rates`: [year, percent] since 1918, `times`: what prices are now against `then` (1987), `things`: `id`, `was`, `now`, `year`, `price` (false: what $100's worth costs now), `times`, `against` (the same, next to all prices) |
 | `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
 
 A plane's `path` is a list of `[time, lat, lon, feet]` for the last hour and a half, with the middle of straight stretches left out.

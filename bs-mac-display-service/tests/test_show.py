@@ -676,6 +676,42 @@ class Scenes(WithFolder):
         s.key("right")
         self.assertEqual(s.wheel["n"], 1)                    # and starts from now again
 
+    def test_things_grow_and_shrink(self):
+        from scenes import inflation
+        s = show.SCENES["inflation"](sample=True)
+        self.assertEqual(s.stops(), 3 + len(s.things))
+        for n in range(s.stops()):
+            for age in (0, 1.5, 5, 6.9):
+                self.assertEqual(s.pick(n, False, age, age).shape, (H, W))
+        pic = s.pics["house"]
+        big, small, speck = (inflation.sized(pic, k)[0].shape[0] for k in (1.5, .5, .001))
+        self.assertTrue(big > pic[0].shape[0] > small > speck > 0)
+        self.assertEqual([inflation.verdict(v)[:9] for v in (1.75, .6, 1.02, .004)], ["75% deare", "40% cheap", "Kept up w", "Practical"])
+        self.assertEqual([inflation.money(v) for v in (.645, 6.761, 427400)], ["64\u00a2", "$6.76", "$427,400"])
+        d = samples.ALL["inflation"]()
+        self.put("inflation", dict(d, things=[], rate_pct=-1.2, year_ago_pct=None))
+        s = show.SCENES["inflation"]()
+        for i in range(0, s.frames, 9):
+            s.frame(i)
+
+    def test_lights_and_lifts_whatever_there_is(self):
+        night = dict(date="2020-01-01", title="Signature White", why="", colors=["white"])
+        for nights in ([night], [dict(night, title="A Very Long Name For Quite A Lot Of Colors At Once, Sparkling", why="In honor of " + "somebody or other " * 9, colors=["red", "orange", "teal", "plaid", "pink"])]):
+            self.put("tower", dict(nights=nights))
+            s = show.SCENES["tower"]()
+            for i in range(0, s.frames, 20):
+                s.frame(i)
+        self.put("tower", dict(nights=[]))
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["tower"]()
+        out = dict(station="A Station With A Very Long Name Indeed-Somewhere Av", lines=list("ABCDEFGJLMNQ") + ["LIRR"], kind="elevator", where="", since=None, until=None, why="")
+        now = int(time.time())
+        for data in (dict(subway=[]), dict(subway=[out, dict(out, kind="escalator", since=now - 9e6, until=now + 9e6, why="Capital Replacement")] * 30, worst=[], boroughs={}, near=0, have={}, days=30)):
+            self.put("lifts", data)
+            s = show.SCENES["lifts"]()
+            for i in range(0, s.frames, 11):
+                s.frame(i)
+
     def test_playlists(self):
         off = dict(playing=None)
         self.put("sonos", off)

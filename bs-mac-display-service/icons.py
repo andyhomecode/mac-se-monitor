@@ -240,7 +240,20 @@ def TAPE(s, l):
 
 
 WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("?"))
-CHAIR = as_icon(cairo("3"))
+CHAIR, TOWER, HOUSE = as_icon(cairo("3")), as_icon(cairo("R")), as_icon(cairo("%"))
+
+
+@draw
+def LIFT(s, l):
+    s([(3, 6), (28, 6), (28, 31), (3, 31)]); l([(15, 6), (15, 31)]); l([(16, 6), (16, 31)])
+    s([(7, 4), (10, 0), (13, 4)], 0); s([(18, 0), (24, 0), (21, 4)], 0)
+    l([(12, 18), (12, 21)]); l([(19, 18), (19, 21)])
+
+
+@draw
+def BURGER(s, l):
+    s((2, 4, 29, 24), 1, "ellipse"); s([(1, 14), (30, 14), (30, 18), (1, 18)]); s([(2, 18), (29, 18), (29, 22), (2, 22)], 0)
+    s([(2, 23), (29, 23), (27, 29), (4, 29)]); l([(11, 8), (12, 8)]); l([(18, 7), (19, 7)]); l([(22, 10), (23, 10)])
 AURORA, STARS, TREE = as_icon(cairo("8")), as_icon(cairo("7")), as_icon(cairo("L"))
 
 

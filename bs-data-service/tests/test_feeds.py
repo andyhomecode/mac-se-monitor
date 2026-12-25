@@ -588,6 +588,48 @@ class Playlists(unittest.TestCase):
             self.assertEqual(e.exception.code, 502)
 
 
+class TowerLights(unittest.TestCase):
+    def test_nights(self):
+        from feeds import tower
+        page = json.dumps(json.dumps(dict(x=[
+            {"date": "2026-12-24", "title": "Red and \"Green\"", "description": "In Celebration of  Christmas", "colorBar": "linear-gradient(90deg, #ff0000 0%, #00aa33 100%)"},
+            {"date": "2026-12-23", "title": "Signature White", "description": "The usual lights", "colorBar": "var(--grayscale-700, #404040)"},
+            {"date": "2026-12-31", "title": "Multi-Colored Sparkle", "description": "New Year", "colorBar": "var(--grayscale-700, #404040)"}]), separators=(",", ":")))
+        got = tower.nights("<script>" + page + "</script>")
+        self.assertEqual([(n["date"][-2:], n["title"], n["why"], n["colors"]) for n in got],
+                         [("23", "Signature White", "", ["white"]), ("24", 'Red and "Green"', "In Celebration of Christmas", ["red", "green"]), ("31", "Multi-Colored Sparkle", "New Year", ["red", "yellow", "green", "blue"])])
+        self.assertEqual([tower.color(*c) for c in ((255, 0, 0), (0, 40, 255), (255, 255, 0), (240, 240, 240), (128, 0, 200), (0, 0, 0))], ["red", "blue", "yellow", "white", "purple", "black"])
+
+
+class Lifts(unittest.TestCase):
+    def test_only_whats_broken_now(self):
+        from feeds import lifts
+        o = dict(station="Court Sq", trainno="E/G/LIRR", equipmenttype="ES", serving="up", outagedate="12/25/2026 10:19:00 AM", estimatedreturntoservice="", reason="Repair", isupcomingoutage="N")
+        got = lifts.broken([o, dict(o, isupcomingoutage="Y"), dict(o, equipmenttype="EL", outagedate="12/25/2026 11:00:00 AM")])
+        self.assertEqual([(g["kind"], g["lines"], g["until"]) for g in got], [("elevator", ["E", "G", "LIRR"], None), ("escalator", ["E", "G", "LIRR"], None)])
+        self.assertEqual(dt.datetime.fromtimestamp(got[1]["since"], UTC).hour, 15)
+        self.assertEqual(lifts.street("60 EAST   93 STREET"), "60 East 93 Street")
+
+
+class Inflation(unittest.TestCase):
+    def test_sums(self):
+        from feeds import inflation
+        with open(os.path.join(os.path.dirname(inflation.__file__), "..", "data", "prices.json")) as f:
+            old = json.load(f)
+        reply = dict(status="REQUEST_SUCCEEDED", Results=dict(series=[
+            dict(seriesID=inflation.EVERYTHING, data=[dict(year="2026", period="M12", value="340.0"), dict(year="2026", period="M13", value="1"), dict(year="2025", period="M10", value="-")]),
+            dict(seriesID="APU0000708111", data=[dict(year="2026", period="M12", value="2.3478")])]))
+        d = inflation.work_out(old, inflation.read(reply))
+        eggs, tv, house = (next(t for t in d["things"] if t["id"] == n) for n in ("eggs", "tv", "house"))
+        self.assertEqual((d["year"], d["month"], d["rates"][-1][0], round(d["times"], 2)), (2026, 12, 2026, 2.99))
+        self.assertAlmostEqual(eggs["times"], 3, 1)
+        self.assertLess(tv["against"], .01)
+        self.assertEqual(house["year"], 2023)                # against the prices of that year
+        self.assertAlmostEqual(house["against"], 1.5, 1)
+        with self.assertRaises(ValueError):
+            inflation.read(dict(status="REQUEST_NOT_PROCESSED", message=["daily threshold"]))
+
+
 class Comfort(unittest.TestCase):
     def test_the_last_day(self):
         at = lambda h, t=10, dew=5: dict(properties=dict(timestamp=(dt.datetime(2026, 12, 24, 12, tzinfo=UTC) - dt.timedelta(hours=h)).isoformat(), temperature=dict(value=t), dewpoint=dict(value=dew)))

@@ -89,7 +89,7 @@ folders on the desktop:
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg, comfort |
 | Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen, the sea |
-| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock, the living subway, the harbor, restaurant inspections |
+| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock, the living subway, the harbor, restaurant inspections, the Empire State Building's lights, elevators out of order |
 | Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, the museum |
 | Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
 | Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
@@ -307,12 +307,6 @@ Not started. What's marked "find out" hasn't been looked into.
 - [ ] **Home control.** Lighting scenes, opening and closing the living room shades, and so on, and the living room air conditioner if it can be controlled over
   Wi-Fi. It should look like a very nerdy home control program from an '80s idea of the future. *Find out:* the makes of the lights, shades and air conditioner,
   and whether each can be controlled from the thinkcentre. Like the Stereo's tapes, nothing happens in the house without a press (`careful`).
-- [ ] **Inflation tracker.** Inflation now and through history, with fun pictures: houses, hamburgers and cars that shrink or grow, and other comparisons. Ideas: what
-  $20 of groceries was in each decade, a subway token next to today's fare, the 1987 price of this Macintosh in today's money, a dollar bill that shrinks.
-  *Find out:* where to get the prices of single things, besides the overall index.
-- [ ] **Empire State Building lights:** tonight's colors and what they're for. *Find out:* whether there's a source that a program can read. In one bit, colors have to be words or patterns.
-- [ ] **Elevator trouble in New York,** from the city's open data, with lots of amusing retro graphics. *Find out:* which data has it: complaints and inspections of
-  elevators in buildings, and maybe the subway's own elevators and escalators.
 
 ### Things the spare FPGA room could do
 

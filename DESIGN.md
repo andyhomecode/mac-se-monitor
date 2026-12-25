@@ -168,6 +168,10 @@ Long, unshielded wires ruined the HDMI signals, so:
   eyes follow them. Kare's dogcow looks to the left, so he's turned round to go right: **whoever moves faces the way they're going**.
 - **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is black. The dew point can't be above the
   temperature, so the corner that leaves has the answer in it, large. Dots show the last day, and the knob goes back through it.
+- **Inflation draws prices as sizes** (`scenes/inflation.py`): each thing stands next to itself in 1987, this Mac's year, as large as its price is next to everything else's.
+  So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
+- **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
+- **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
 - **The Stereo's knob goes through a rack of tapes,** the household's Sonos playlists. Turning never plays anything, not even after a rest: **what happens in the real world
   waits for a press** (`careful` and `settle = None` in a scene).
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
