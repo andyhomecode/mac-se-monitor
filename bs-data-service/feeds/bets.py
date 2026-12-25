@@ -8,7 +8,6 @@ from feeds import Feed
 KALSHI = "https://api.elections.kalshi.com/v1/search/series?order_by=trending&status=open&page_size=40"          # what their own front page asks for
 POLYMARKET = "https://gamma-api.polymarket.com/events?limit=40&active=true&closed=false&order=volume24hr&ascending=false&exclude_tag_id=1"      # 1: sports. Kalshi has plenty
 STEPS = re.compile(r"\b(above|below|over|under|or more|or less|at least|before|by)\b|[\u2191\u2193+<>]", re.I)     # "$50,000 or above": more than one of those can come true
-MOST, ALIKE = 12, 5                                         # bets from each house, and of one kind
 
 
 def odds(name, pct, change=None):
@@ -64,35 +63,21 @@ def polymarket(found):
     return [b for b in out if b]
 
 
-def varied(bets):
-    """No more than a few of a kind, and only the busiest of those that start the same, such as Bitcoin's price by five dates."""
-    seen, kinds, out = set(), {}, []
-    for b in bets:
-        start = " ".join(re.sub(r"[^\w ]", "", b["title"].lower()).split()[:4])
-        if start in seen or kinds.get(b["kind"], 0) >= ALIKE:
-            continue
-        seen.add(start)
-        kinds[b["kind"]] = kinds.get(b["kind"], 0) + 1
-        out.append(b)
-    return out[:MOST]
-
-
 class Bets(Feed):
     name, title, source = "bets", "What people are betting on", "Kalshi and Polymarket"
     every, keep = 900, 6 * 3600
 
     def fetch(self, store, when=None):
-        houses, wrong = [], None
+        found, wrong = [], None
         for read, url in (kalshi, KALSHI), (polymarket, POLYMARKET):
             try:
-                houses.append(varied(read(net.get_json(url, 40))))
+                found += read(net.get_json(url, 40))
             except (OSError, ValueError, KeyError, TypeError) as e:            # the other one will do
                 wrong = e
                 print(f"bets: {read.__name__}: {net.clean(e)}", flush=True)
-        if not any(houses):
+        if not found:
             raise wrong or ValueError("nobody's betting")
-        mixed = [h[k] for k in range(MOST) for h in houses if k < len(h)]       # one from each in turn
-        return dict(bets=mixed)
+        return dict(bets=found)
 
 
 FEEDS = [Bets()]

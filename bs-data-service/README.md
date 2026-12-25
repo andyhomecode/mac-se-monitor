@@ -9,7 +9,7 @@ They're the same names and the same bytes, so a display can use either.
     /v1/messages/<plane>.json    what one plane has been saying. Only over HTTP, see below
 
 There's a page for people at `/`. Everything is plain HTTP with no password, so keep it on the home network: anyone there
-can read the latest message.
+can read the latest message, and use the music's buttons.
 
 ## What a plane has been saying
 
@@ -64,14 +64,16 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | Feed | Looks every | `data` |
 |---|---|---|
 | `moon` | 10 min | `phase`, `lit` (0 to 1), `elongation_deg` (180 is full), `next_full`, `next_new` |
+| `here` | 1 day | `lat`, `lon`: where home is, for whoever draws the sky or says how far something is |
 | `message` | 20 s | `urgent` and `latest`, each null or `title`, `text`, `priority`, `sent`, `until` (when to stop showing it) |
 | `plane` | 20 s | `plane`: null or `flight`, `airline`, `type`, `type_code`, `altitude_ft`, `lat`, `lon`, `origin` (null or `code`, `city`) |
 | `airport_delays` | 5 min | `airports`: `code`, `reason`, and `kind`: `ground_stop` (`until`), `ground_delay` (`average_min`), `late` (`direction`, `least_min`, `most_min`) or `closed` |
 | `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day`, `year` and `decade` (weekly, or null), each with side-by-side lists `time`, `close`, `low`, `high` |
 | `subway_map` | 30 s | `trains`: `id`, `line`, `way`, `to`, `last` and `left` (the station it was at last, and when), `stops`: [station, time] for the next few. Stations are the MTA's numbers |
+| `subway_lines` | 1 week | What to draw a map from: `stations`: number, then `name`, `lat`, `lon`; `links`: [station, next station, the lines between them]; `passages`: pairs of stations you can walk between. From the MTA's timetable |
 | `sea` | 15 min | `buoys`, nearest first: `number`, `name`, `where`, `wave_m`, `period_s`, and maybe `average_period_s`, `from_deg`, `water_c`, `wind_mps`, `wind_from_deg` |
 | `harbor` | 30 s | `boats`: `name`, `kind` (ferry or staten), `lat`, `lon`, `heading_deg`, `speed_kt`, `to`, `live` (false: by the timetable), and maybe `next`, `docked`, `route`, `arrives` |
-| `inspections` | 6 h | 10002 and the zip codes around it, the last year, the worst first, neighborhoods taking turns, and every fourth one an A. `cases`: `name`, `address`, `zip`, `cuisine`, `date`, `score`, `grade` (null: not graded yet), `closed`, `miles`, `violations`: `code`, `critical`, `words` |
+| `inspections` | 6 h | 10002 and the zip codes around it, the last year: from each zip code the 30 worst and the 10 newest A's, the worst first. A display picks from those. `cases`: `name`, `address`, `zip`, `cuisine`, `date`, `score`, `grade` (null: not graded yet), `closed`, `miles`, `violations`: `code`, `critical`, `words` |
 | `museum` | 6 h | `pictures`, new each day: `title`, `artist`, `about`, `date`, `medium`, `culture`, `picture`, `width`, `height` |
 | `old_paper` | daily | `date`, `paper`, `city`, `picture`; `headlines`, largest first: `text` (as a machine read it), `x`, `y`, `w`, `h` (0 to 1 on the page), `picture` |
 | `traffic` | 30 s | `box`; `planes`: `id`, `name`, `airline`, `type_code`, `lat`, `lon`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`, `age_s` (how long before `as_of`), `route` (null or a list of `code`, `city`, `lat`, `lon`), `path`; and `past`: `name` and `path` of those that have landed or left |
@@ -88,8 +90,8 @@ Weather and the sky:
 | Feed | Looks every | `data` |
 |---|---|---|
 | `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from`; `recent`: `time`, `temperature_f`, `dew_point_f` about every hour for the last day, oldest first |
-| `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`, `serious` (worth interrupting for) |
-| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`, `serious` |
+| `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`. `severity` and `urgency` are the official ones: what's worth interrupting for is up to each display |
+| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme" |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |
 | `tides` | 1 h | `tides`: `time`, `feet`, `kind` (`high`, `low`), from yesterday on; `water_f` or null |
 | `sun` | 10 min | `rises`, `sets`, `next_rises`, `daylight_s`, `change_s` (since yesterday), `season` (the next one), `micro_season` and `tokyo_micro_season`: `number`, `of`, `name` |
@@ -134,13 +136,12 @@ The city, reading, and the rest:
 | `holidays` | 12 h | `holidays`: `date`, `name`, `country` |
 | `countdowns` | 10 min | `countdowns`: `name`, `year`, `time`. Only when one's near |
 | `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s`, `cover` (a picture, or null); `paused`: the same, for a song that's stopped halfway |
-| `sonos_playlists` | 1 h | `playlists`: `id`, `name`, `kind` (`playlist`, `album` or `station`), from A to Z: the favorites, and the playlists made in the Sonos app. `POST /v1/sonos/play/<id>` puts one on, with the living room, the dining room and the desk in one group, each at its usual volume (`SETUP` in `feeds/sonos.py`). `POST /v1/sonos/toggle` pauses the music, or lets it go on, and `/v1/sonos/skip/1` or `-1` goes to the next song or the one before |
+| `sonos_playlists` | 1 h | `playlists`: `id`, `name`, `kind` (`playlist`, `album` or `station`), from A to Z: the favorites, and the playlists made in the Sonos app. `POST /v1/sonos/play/<id>` puts one on, with the rooms in `SONOS_ROOMS` in one group, each at the volume it says there. `POST /v1/sonos/toggle` pauses the music, or lets it go on, and `/v1/sonos/skip/1` or `-1` goes to the next song or the one before |
 | `tower` | 3 h | `nights`: `date`, `title`, `why`, `colors` (words, from the top down or left to right), for tonight and up to two weeks. The Empire State Building's lights |
 | `lifts` | 15 min | `subway`: what's out of order now: `station`, `lines`, `kind` (`elevator` or `escalator`), `where`, `since`, `until` (can be null), `why`; `have`: how many there are; and from 311, `worst`: the five buildings with the most `calls` in a year, `boroughs` and `near` (our community board): calls in the last `days` |
 | `trailways` | 8 h | `north` (New York to New Paltz) and `south`: every bus from yesterday to four days from now: `leaves`, `arrives`, `bus` (its number), `stops`: `name`, `at`. [Trailways'](https://trailways.com/) own timetable (GTFS). The file is over 200 MB, so only the parts we need are fetched, about 250 KB |
-| `bets` | 15 min | `bets`, the busiest at Kalshi and Polymarket in turn: `house`, `title`, `kind`, `one` (true: only one outcome can come true), `outcomes`: `name`, `pct` (the odds), `change` (points since yesterday, can be null), likeliest first, or closest to even if several can come true; `volume` so far (contracts at Kalshi, dollars at Polymarket) |
+| `bets` | 15 min | `bets`, the busiest at Kalshi and at Polymarket, and there can be several about the same thing: `house`, `title`, `kind`, `one` (true: only one outcome can come true), `outcomes`: `name`, `pct` (the odds), `change` (points since yesterday, can be null), likeliest first, or closest to even if several can come true; `volume` so far (contracts at Kalshi, dollars at Polymarket) |
 | `inflation` | 1 day | `rate_pct` for the year to `month` of `year`, `year_ago_pct`, `rates`: [year, percent] since 1918, `times`: what prices are now against `then` (1987), `things`: `id`, `was`, `now`, `year`, `price` (false: what $100's worth costs now), `times`, `against` (the same, next to all prices) |
-| `home` | 30 s | `lights` and `shades`: `ok`, `pair` (not connected yet), `down` or `off`; `rooms`: `name`, `on`, `bright` (percent); `blinds`: `name`, `level` (100 is open); `actions`: `id`, `place`, `name`: what can be done, with `POST /v1/home/do/<id>`. Only over the home network, and never from another website's page |
 | `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
 
 A plane's `path` is a list of `[time, lat, lon, feet]` for the last hour and a half, with the middle of straight stretches left out.
@@ -150,13 +151,14 @@ the last few `plays`, and the `big` ones that scored: `words`, `kind`, `team`, `
 `half`, `balls`, `strikes`, `outs`, `bases`, `batter`, `pitcher` and `hit`; football's `down`, `to_go`, `to_end_zone`, `ball` and `yards`; and
 basketball has `shots`: `[feet from the left sideline, feet out from the basket, points or 0, was it ours]`.
 
-A `picture` is a name under `/v1/`. Radar pictures are gray PNGs, where a pixel is `dbz.nothing` for no echo, and otherwise
+A `picture` is a name under `/v1/`. The museum's are grayscale, to save room, and `history` keeps only the top story's; a color display would want both changed. Radar pictures are gray PNGs, where a pixel is `dbz.nothing` for no echo, and otherwise
 `pixel * dbz.scale + dbz.offset` in dBZ.
 
 Extras, over HTTP only:
 
 - `POST /v1/feeds/<name>/refresh` looks again now, waits, and answers with that feed's status. Asked too often, it doesn't look.
 - `GET /v1/feeds/<name>.json?when=2026-11-27T12:00Z` is another time, for `moon`, `sun`, `countdowns`, `history`, `radar_newyork` and `radar_us`.
+  Those that ask a website go back a year at most, and one every 10 seconds; sooner than that, the answer is 429.
 
 `flying` builds its own history the first time: the start of one of adsb.fi's files for each hour of 60 weeks, about 3 GB in all, one every
 3 seconds or so. It takes about 10 hours, picks up where it left off, and keeps only the counts, in `cache/flying.json`. After that it's one file an hour.
@@ -167,6 +169,8 @@ Extras, over HTTP only:
 anyone, as long as displays ignore what they don't know. If something really has to change, give it a new name and keep the old
 one going. `format` and `/v1/` are for the day that isn't enough.
 
+Broken once, on 2026-12-25, before any other display used it: `serious` is gone from the alerts, and so is the `home` feed.
+
 ## Adding a source
 
 Put a file in `feeds/` with a class and `FEEDS = [...]`; that's all. `feeds/airport_delays.py` is a simple one.
@@ -174,6 +178,9 @@ Put a file in `feeds/` with a class and `FEEDS = [...]`; that's all. `feeds/airp
 waits 1 minute, then 2, 4 and so on, up to 5 to 30 minutes, or as long as the website asks. It picks up where it left off after a restart,
 so restarting doesn't ask everyone again. Only a feed whose own code has changed is asked at once. Some sites count questions per home, not per computer (The Space Devs: 15 an hour; USGS water: 50),
 so **don't leave a second copy running**.
+
+**What comes from the internet isn't trusted.** Get it with `net.get()`, which only takes web addresses, never one at home (unless `home=True`, for a speaker),
+doesn't send keys along to another website, and stops at 64 MB or 2 minutes. Open pictures with `pictures.look()`, and zip files with `gtfs.py`.
 
 Keys go in `settings.env` (see `settings.env.example`). List any new one in `SECRETS` in `net.py`, which keeps it out of errors and logs.
 

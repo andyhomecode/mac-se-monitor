@@ -14,6 +14,7 @@ import time
 
 VERSION = "v1"
 SHARED = re.compile(r"status\.json|feeds/[a-z0-9_]+\.json|pictures/[a-z0-9_]+/[A-Za-z0-9_-]+\.(png|jpg|gif)")
+PICTURE = re.compile(r"pictures/[a-z0-9_]+/[A-Za-z0-9_-]+\.(?:png|jpg|gif)")
 KEEP_PICTURES = 6 * 3600                                    # seconds, for pictures no longer in use
 
 
@@ -73,6 +74,17 @@ class Store:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         self._write(path, body)
         return name
+
+    def has_all(self, answer):
+        return all(map(self.has_picture, PICTURE.findall(json.dumps(answer))))
+
+    def forget(self, old, *others):
+        """Delete the pictures of an old answer, except those another one uses."""
+        for name in set(PICTURE.findall(json.dumps(old))) - set(PICTURE.findall(json.dumps(others))):
+            try:
+                os.unlink(os.path.join(self.shared, name))
+            except FileNotFoundError:
+                pass
 
     def tidy(self, feed, answer):
         """Delete a feed's old pictures, except the ones its answer uses."""

@@ -3,15 +3,14 @@
 Web map tiles. At zoom 4 a pixel is about 8 km and four tiles cover the country. Its colors are steps of rain,
 in mm an hour; here each is turned into the dBZ of a typical rain that heavy, to match the American pictures."""
 import calendar
-import io
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from PIL import Image
 
 import net
+import pictures
 from feeds import Feed
 from feeds.radar import OFFSET, SCALE, SIZE, STEP, answer, gray_png
 
@@ -34,7 +33,7 @@ def under(bbox):
 
 def values(tiles, bbox):
     """tiles: rows of PNGs."""
-    im = np.vstack([np.hstack([np.asarray(Image.open(io.BytesIO(p)).convert("RGBA")) for p in row]) for row in tiles])
+    im = np.vstack([np.hstack([np.asarray(pictures.look(p).convert("RGBA")) for p in row]) for row in tiles])
     im = im[np.ix_(*under(bbox))]
     out = np.zeros(im.shape[:2], np.uint8)
     for color, dbz in RAIN.items():

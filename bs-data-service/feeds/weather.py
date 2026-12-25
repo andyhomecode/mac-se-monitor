@@ -64,22 +64,16 @@ class Weather(Feed):
         return dict(as_of=found.pop("as_of"), place="Central Park", now=found, forecast=ahead(net.get_json(AHEAD)), recent=recent(reports))
 
 
-def serious(severity, urgency):
-    """Leaves out only what's known to be minor, so one with a blank still gets through."""
-    low = severity == "Minor" or (severity == "Moderate" and urgency != "Immediate")
-    return not low and urgency not in ("Future", "Past")
-
-
 def alerts(reply):
     out = []
     for f in reply["features"]:
         p = f["properties"]
         if p.get("status", "Actual") != "Actual":
             continue
-        out.append(dict(event=p["event"], severity=p["severity"], urgency=p["urgency"], serious=serious(p["severity"], p["urgency"]),
+        out.append(dict(event=p["event"], severity=p["severity"], urgency=p["urgency"],
                         headline=p.get("headline") or p["event"], words=re.sub(r"\s+", " ", p.get("description") or "").strip(),
                         sent=unix(p["sent"]), until=unix(p.get("ends") or p["expires"])))
-    return sorted(out, key=lambda a: not a["serious"])
+    return out
 
 
 class Alerts(Feed):

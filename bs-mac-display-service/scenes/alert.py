@@ -4,7 +4,7 @@ If there's nothing of the kind, it stays away. The boxes all pop up at once, and
 
 There are three sorts. A critical one pops up over whatever's on, right away, even if that's locked: see Popup, and show.py.
 A serious one, such as a flood advisory, makes this scene the next one. The rest, such as a flood watch, wait for its turn.
-The rules come from andysbullshitdisplay, where these same things interrupt."""
+Which is which, and what counts at all, is in alarms.py."""
 import datetime as dt
 import re
 import time
@@ -17,93 +17,23 @@ import icons
 import macui
 import transitions
 import wx
-from paint import ago, black, fill, lines, pattern, pen, plain, shape, words
-from places import compass
+from paint import black, fill, lines, pattern, pen, plain, shape, words
+from alarms import bulletins
 from screen import H, W, font
 
-FPS, EACH, MOST, MENU = 15, 13, 4, macui.MENU_H
+FPS, EACH, MENU = 15, 13, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
-NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel", re.I)       # sent as emergencies all the same
-SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 
-JETS_FOR = 2 * 3600                                         # seconds that a warning about the jets is news
 POPUP = 4                                                   # seconds a critical alert stays up
 CENTER = 4, 24, 118, 312
 BOX_W, BOX_H, STEP = 358, 288, 7                            # an alert box, and how far each one is from the last
 SHOW_H = 86                                                 # how tall the moving picture is
-JAPAN = 24, 46, 122, 149                                    # south, north, west, east
-# Magnitudes: worth a mention, and critical, within 300 km of Tokyo and then anywhere in Japan
-QUAKES = (("tokyo_quakes", 4.5, 5.5), ("quakes", 6.5, 6.5))
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
 BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", jets="Pack a Bag")
-LEVELS = dict(Minor=1, Moderate=2, Severe=4, Extreme=5)
 SOURCES = (("ntfy", "Messages", art.as_icon(art.cairo("S"))), ("National Weather Service", "Weather", icons.WEATHER), ("Notify NYC", "City Hall", art.as_icon(art.cairo("E"))),
            ("USGS", "Japan", icons.QUAKE), ("Air Traffic", "Airplanes", art.JET), ("Space Weather", "The Sun", icons.AURORA))
-
-
-def whole(text):
-    """All of a message, for its details: only without the links, and with its headings as words."""
-    text = re.sub(r"\*\s*([A-Z ]+)\.\.\.", lambda m: m[1].capitalize() + ": ", plain(text).split(" To view this message")[0])
-    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", text)).strip()
-    return text if text[-1:] in ".!?)" or " " not in text else text.rsplit(" ", 1)[0].rstrip(",;:") + "..."      # it came cut short
-
-
-def tidy(text):
-    """A message without the parts for machines, translators and lawyers."""
-    text = plain(text)
-    text = re.sub(r"Notification issued [\d/-]+ at [\d:]+ [AP]M\.\s*", "", text).split(" To view this message")[0]
-    text = re.sub(r"\*\s*(?:WHERE|WHEN)\.\.\..*?(?=\* [A-Z]+\.\.\.|$)", "", text)
-    text = re.sub(r"\*\s*[A-Z ]+\.\.\.", "", text)
-    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+| - ", " ", text)).strip()
-    short = text[:300]                                       # whole sentences, few enough for big type
-    return short[:short.rfind(". ") + 1] or text if len(text) > 300 else text
-
-
-def bulletins(sample=False):
-    """[(id, headline, words, from whom, is it serious?, more)], the worst first.
-
-    more: level, 1 to 5; critical, if it can't wait; and perhaps sent, until and kind, which picks the picture."""
-    out, now = [], time.time()
-    m = (feeds.maybe("message", sample) or {}).get("urgent")
-    if m and now < m["until"]:
-        out.append((f"message{m['sent']}", plain(m["title"]) or "Urgent", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
-                    dict(level=5, critical=True, kind="message", sent=m.get("sent"), whole=plain(m["text"]))))
-    seen = set()
-    for feed, enough, major in QUAKES:
-        for q in (feeds.maybe(feed, sample) or {}).get("quakes", ()):
-            south, north, west, east = JAPAN
-            name = f"quake{round(q['time'] / 900)}{q['lat']:.0f}"                         # its magnitude gets revised, and so does its time, a little
-            here = south < q["lat"] < north and west < q["lon"] < east
-            if now - q["time"] > 86400 or name in seen or not here or q["magnitude"] < enough and not q["tsunami"]:
-                continue
-            seen.add(name)
-            big = bool(q["magnitude"] >= major or q["tsunami"])
-            miles_ = f", {q['miles']} miles from Tokyo" if q.get("miles") else ""
-            out.append((name, "Tsunami, Japan" if q["tsunami"] else "Earthquake in Japan", f"Magnitude {q['magnitude']:.1f}, {q['place']}{miles_}. {ago(q['time'], now).capitalize()}, {q['depth_mi']} miles down."
-                        + (" There may be a tsunami." if q["tsunami"] else ""), "USGS", big, dict(level=min(max(round(q["magnitude"]) - 3, 2), 5), critical=big and now - q["time"] < 6 * 3600)))
-    w = (feeds.maybe("early_warning", sample) or {}).get("latest")
-    if w and now - w["time"] < JETS_FOR:                    # what the jets are doing, and not that it's the end: it's been wrong before
-        jets = f"Business jets worldwide: {w['words']}." if w["words"] else "Far more business jets than usual are in the air."
-        out.append((f"jets{w['time']}", "The Jets Are Up", f"{jets} Kyle McDonald\u2019s early warning says 5 out of 5. It may only be a holiday.", "Air Traffic", True,
-                    dict(level=5, critical=True, kind="jets", sent=w["time"])))
-    for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
-        what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
-        out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),
-                    f"{what or 'An airplane'} is squawking {p['squawk']}, {p['miles']:.0f} miles {compass(p['bearing_deg'])} of here"
-                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, dict(level=5 if p["squawk"] == "7500" else 4, critical=True)))
-    for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
-        out.append((f"{a['event']}{a['until']}", a["event"], tidy(a["words"]), "National Weather Service", a["serious"],
-                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), critical=a["serious"] and a.get("severity") != "Moderate")))
-    for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
-        if a["serious"] and not NOT_NEWS.search(a["headline"]):
-            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]),
-                                                                                                critical=a.get("severity") != "Moderate" and a.get("category") != "Transport")))
-    sun = feeds.maybe("aurora", sample)
-    if sun and sun["kp"] >= 7:
-        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5), critical=True)))
-    return sorted(out, key=lambda b: (not b[5].get("critical"), not b[4]))[:MOST]
 
 
 def trouble(headline):
@@ -453,8 +383,3 @@ class Popup:
             f[y:y + h, x:x + w] = self.looks[long - 10 <= n < long - 3][y:y + h, x:x + w]
             art.stamp(f, art.POINTER, *macui.glide((W - 40, 40), self.button, (n - long + 44) / 28))       # a second on its way, then a click
             yield f
-
-
-def critical():
-    """The critical ones, the worst first."""
-    return [b for b in bulletins() if b[5].get("critical")]

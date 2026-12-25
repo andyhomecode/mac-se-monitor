@@ -1,6 +1,6 @@
 """Notify NYC, the city's emergency messages. Same rules as andysbullshitdisplay, src/feeds/oem_alert.cpp and cap.cpp.
 
-Each message comes about 14 times, once for each language, and each points to a second file with how serious it is."""
+Each message comes about 14 times, once for each language, and each points to a second file with its severity. What's worth interrupting for is up to the display."""
 import email.utils
 import re
 import time
@@ -8,7 +8,6 @@ import xml.etree.ElementTree as ET
 
 import net
 from feeds import Feed
-from feeds.weather import serious
 from places import unix
 
 LIST = "https://feeds.everbridge.net/feeds/453003085617722/rss/rss.xml"
@@ -37,10 +36,9 @@ def read(cap):
     if got.get("senderName") != "NYCEM [English]":
         return None
     head = re.sub(r"^Notify NYC - | \(NYC\)$", "", got.get("headline", "")).strip()
-    fine = got.get("category") != "Health" and "vulnerable" not in head.lower()
     return dict(headline=head or got.get("event", ""), event=got.get("event", ""), category=got.get("category", ""),
                 severity=got.get("severity", ""), urgency=got.get("urgency", ""), words=re.sub(r"\s+", " ", got.get("description", "")),
-                serious=fine and serious(got.get("severity"), got.get("urgency")), sent=unix(got["sent"]) if got.get("sent") else None)
+                sent=unix(got["sent"]) if got.get("sent") else None)
 
 
 class CityAlerts(Feed):

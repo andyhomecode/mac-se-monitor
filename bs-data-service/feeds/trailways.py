@@ -2,11 +2,11 @@
 
 The timetable is a zip file (GTFS) of over 200 MB, nearly all of it the shapes of the roads. We only ask for the parts of it we need,
 which is about 250 KB."""
-import csv
 import datetime as dt
 import io
 import zipfile
 
+import gtfs
 import net
 from feeds import Feed
 from places import ZONE, today
@@ -121,7 +121,7 @@ class Trailways(Feed):
         z = zipfile.ZipFile(io.BufferedReader(Far(URL), 1 << 14))
         have, tables = z.namelist(), {}
         for t in ("stops", "trips", "stop_times", "calendar", "calendar_dates"):
-            tables[t] = list(csv.DictReader(io.StringIO(z.read(t + ".txt").decode("utf-8-sig")))) if t + ".txt" in have else []
+            tables[t] = list(gtfs.table(z, t + ".txt")) if t + ".txt" in have else []
         found = timetable(tables, today() - dt.timedelta(days=1), DAYS + 1)             # yesterday's last one gets in after midnight
         if not found["north"] or not found["south"]:
             raise ValueError("no buses between New York and New Paltz")

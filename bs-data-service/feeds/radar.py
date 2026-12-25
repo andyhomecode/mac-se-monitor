@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 
 import net
+import pictures
 from feeds import Feed
 
 WMS = ("https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q-t.cgi?"
@@ -38,7 +39,7 @@ def _palette():
 
 def values(png):
     """Their colored picture as an array of our values."""
-    im = np.asarray(Image.open(io.BytesIO(png)).convert("RGBA")).astype(int)
+    im = np.asarray(pictures.look(png).convert("RGBA")).astype(int)
     keys, vals = _palette()
     code = im[..., 0] * 65536 + im[..., 1] * 256 + im[..., 2]
     i = np.clip(np.searchsorted(keys, code), 0, len(keys) - 1)

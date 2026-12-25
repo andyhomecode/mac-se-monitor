@@ -19,6 +19,9 @@ x-common: &common
 services:
   bs-data-service:
     <<: *common
+    mem_limit: 1g                                           # it's used 170 MB at most
+    memswap_limit: 1g
+    pids_limit: 300                                         # a thread for each feed, and for each caller
     container_name: bs-data-service
     build: bs-data-service
     ports: ["8342:8342"]
@@ -31,6 +34,9 @@ services:
 
   bs-mac-display-service:
     <<: *common
+    mem_limit: 1g                                           # and this one 200 MB
+    memswap_limit: 1g
+    pids_limit: 200
     container_name: bs-mac-display-service
     build: bs-mac-display-service
     ports: ["8343:8343"]

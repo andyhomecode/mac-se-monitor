@@ -28,7 +28,7 @@ FOLDERS = {
                 ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"),
                 ("oldpaper", icons.PRESS, "Old News"), ("museum", icons.FRAME, "Museum")],
     "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
-             ("stereo", icons.TAPE, "Stereo"), ("home", icons.HOUSE, "House"), ("casino", icons.DICE, "Casino"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
+             ("stereo", icons.TAPE, "Stereo"), ("casino", icons.DICE, "Casino"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
 FOLDERS["Screen Savers"] = [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),

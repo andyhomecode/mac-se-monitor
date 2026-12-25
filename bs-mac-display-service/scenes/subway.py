@@ -4,7 +4,6 @@ The trains run ahead of the clock here. The MTA says when each will be at its ne
 import collections
 import functools
 import json
-import os
 import random
 
 import numpy as np
@@ -13,7 +12,8 @@ import art
 import feeds
 import icons
 from paint import black, large, pen, words
-from screen import DATA, H, W, font
+from screen import H, W, font
+from subwaymap import layout
 
 FPS = 15
 MAP, RIDE, MOVE = 11, 13, 1.6                               # seconds for the whole map, for each ride, and for the camera to get there
@@ -24,10 +24,10 @@ WHOLE, CLOSE = 8.7, 118                                     # pixels per km
 SHUTTLES = {"GS": "S", "FS": "S", "H": "S"}
 
 
-@functools.lru_cache(None)
-def _city():
-    with open(os.path.join(DATA, "subway.json")) as f:
-        d = json.load(f)
+@functools.lru_cache(2)
+def _city(found):
+    """The map, from the subway_lines feed as JSON. It only changes when the subway does, so it's worked out once."""
+    d = layout(json.loads(found))
     links, lines = collections.defaultdict(set), collections.defaultdict(set)
     for a, b, some in d["edges"]:
         i, j = d["stations"][a][0], d["stations"][b][0]
@@ -87,7 +87,7 @@ class Train:
 
 class Subway:
     name, fps = "subway", FPS
-    uses = needs = "subway_map",
+    uses = needs = "subway_map", "subway_lines"
     box, enter, title = None, "iris", "Subway"
     loading = "Stand clear of the closing doors\u2026", art.bigger(icons.TOKEN)
     nothing = "there are no trains running."
@@ -97,7 +97,7 @@ class Subway:
 
     def __init__(self, sample=False, when=None):
         d, self.at, _ = feeds.facts("subway_map", sample, when)
-        self.city = _city()
+        self.city = _city(json.dumps(feeds.facts("subway_lines", sample)[0], sort_keys=True))
         self.trains = [t for t in (Train(t, self.city) for t in d["trains"] if t["line"] != "SI") if t.legs]
         if not self.trains:
             raise feeds.Nothing

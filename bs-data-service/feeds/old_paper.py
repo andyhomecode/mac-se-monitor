@@ -1,13 +1,12 @@
 """The front page from this day a hundred years ago, and its headlines, each cut out. The library has where every word is, so we know which are large."""
 import datetime as dt
-import io
 import re
 import urllib.parse
 import xml.etree.ElementTree as ET
 
-from PIL import Image
 
 import net
+import pictures
 from feeds import Feed
 from places import ZONE, today
 
@@ -90,7 +89,7 @@ class OldPaper(Feed):
         (image, words, wide), name, city = self._find(day)
         found = headlines(net.get(words, 60))[:MOST]
         whole = net.get(f"{image}/full/{PAGE},/0/default.jpg", 60)
-        size = Image.open(io.BytesIO(whole)).size
+        size = pictures.look(whole).size
         out = dict(date=str(day), paper=name, city=city, picture=store.picture(f"pictures/old_paper/{day}.jpg", whole), width=size[0], height=size[1], headlines=[])
         for n, g in enumerate(found):
             edge = .004

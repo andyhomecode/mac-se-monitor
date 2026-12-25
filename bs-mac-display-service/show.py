@@ -14,12 +14,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from alarms import critical
 import feeds
 import macui
 from mix import Mix
 import transitions
 from screen import W, H
-from scenes.alert import Alert, Popup, critical
+from scenes.alert import Alert, Popup
 from scenes.apocalypse import Apocalypse
 from scenes.arithmetic import Arithmetic
 from scenes.asteroids import Asteroids
@@ -37,7 +38,6 @@ from scenes.departures import Departures
 from scenes.dsn import DSN
 from scenes.gazette import Gazette
 from scenes.genki import Hiragana, Numbers, Phrases, SayIt, Vocabulary
-from scenes.home import Home
 from scenes.horoscope import Horoscope
 from scenes.harbor import Harbor
 from scenes.hurricanes import Hurricanes
@@ -84,7 +84,7 @@ from scenes.word import Word
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
-SCENES = {"moon": Moon, "weather": Weather, "home": Home, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
+SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze,
@@ -199,6 +199,14 @@ class Show:
         return [name for name in self.names
                 if self._has_something(name, state, True) and self.made.get(name, (True,))[0] is not None]
 
+    def _make(self, name):
+        try:
+            return SCENES[name](sample=self.sample, when=self.when)
+        except feeds.Nothing:
+            if self.skip:                                   # the real display never makes anything up
+                raise
+            return SCENES[name](sample=True, when=self.when)
+
     def _ready(self, name, by_hand=False):
         """The scene, made from the latest data. None if it has nothing to show, or it won't work."""
         kind = SCENES[name]
@@ -209,7 +217,7 @@ class Show:
         stamps = [(state.get(n) or {}).get("fetched") for n in uses]
         if name not in self.made or self.made[name][1] != stamps:
             try:
-                self.made[name] = SCENES[name](sample=self.sample, when=self.when), stamps
+                self.made[name] = self._make(name), stamps
             except feeds.Nothing:
                 self.made[name] = None, stamps
             except Exception:                               # one bad scene mustn't stop the show
@@ -438,7 +446,6 @@ class Show:
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
         open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
-        careful: opening one does something in the real world, so the first click only shows what there is.
         resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went."""
@@ -495,7 +502,7 @@ class Show:
             elif not many:
                 self.note = "Nothing to pick here", now + NOTE
             elif not self.wheel:
-                self.wheel = dict(n=self._turned(self._first_stop(), way if paged and way else 0, many), open=not way and not getattr(self.scene, "careful", False), turned=bool(way), began=now, moved=now, when=now)
+                self.wheel = dict(n=self._turned(self._first_stop(), way if paged and way else 0, many), open=not way, turned=bool(way), began=now, moved=now, when=now)
             else:
                 w = self.wheel
                 w["when"] = now

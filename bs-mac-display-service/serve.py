@@ -19,6 +19,7 @@ import io
 import json
 import os
 import signal
+import socket
 import sys
 import threading
 import time
@@ -33,6 +34,7 @@ from screen import pack
 from show import BUTTONS, HOLDS, KEYS, SCENES, Show
 
 IDLE = 30                                                   # seconds after the last look before it slows down
+WAITING = 50                                                # most key presses the show hasn't got to yet
 STREAMS = 8                                                 # most watchers at once
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
@@ -161,7 +163,8 @@ class Screen:
             self.wake.set()
 
     def press(self, what):
-        self.keys.append(what)
+        if len(self.keys) < WAITING:                        # nobody's fingers are that fast
+            self.keys.append(what)
         self.look()
         self.wake.set()
 
@@ -191,6 +194,11 @@ def handler(screen):
     class Handler(BaseHTTPRequestHandler):
         timeout = 15
         server_version, sys_version = "MacSE", ""
+
+        def parse_request(self):
+            good = super().parse_request()
+            self.server.heard(self.connection)
+            return good
 
         def reply(self, code, body, kind="application/json"):
             body = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
@@ -260,6 +268,46 @@ def handler(screen):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    """Doesn't take on more callers than it can handle, or wait long for one to say what it wants."""
+    daemon_threads = True
+    MOST, PATIENCE = 64, 15                                 # callers at once, and seconds for a whole question
+
+    def __init__(self, *a):
+        self.free, self.asking = threading.BoundedSemaphore(self.MOST), {}
+        super().__init__(*a)
+
+    def process_request(self, line, who):
+        if not self.free.acquire(blocking=False):
+            return self.shutdown_request(line)
+        self.asking[line] = time.monotonic() + self.PATIENCE
+        try:
+            super().process_request(line, who)
+        except BaseException:                               # no thread to be had
+            self.heard(line)
+            self.free.release()
+            raise
+
+    def process_request_thread(self, line, who):
+        try:
+            super().process_request_thread(line, who)
+        finally:
+            self.heard(line)
+            self.free.release()
+
+    def heard(self, line):
+        self.asking.pop(line, None)
+
+    def service_actions(self):                              # twice a second
+        for line, ends in list(self.asking.items()):
+            if time.monotonic() > ends:
+                self.heard(line)
+                try:
+                    line.shutdown(socket.SHUT_RDWR)
+                except OSError:                             # they left already
+                    pass
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", help="the data service's address, or its folder")
@@ -268,8 +316,7 @@ def main():
     a = ap.parse_args()
     feeds.WHERE = a.data or feeds.WHERE
     screen = Screen(Show(list(SCENES), skip=True, mixed=True))
-    server = ThreadingHTTPServer((a.host, a.port), handler(screen))
-    server.daemon_threads = True
+    server = Server((a.host, a.port), handler(screen))
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
     def stop(*_):

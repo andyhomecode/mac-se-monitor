@@ -5,9 +5,8 @@ import random
 import time
 import urllib.parse
 
-from PIL import Image
-
 import net
+import pictures
 from feeds import Feed
 from places import today
 
@@ -59,7 +58,7 @@ class Museum(Feed):
     @staticmethod
     def _picture(store, o):
         address = urllib.parse.quote(o.pop("image"), safe=":/")
-        im = Image.open(io.BytesIO(net.get(address, 40)))
+        im = pictures.look(net.get(address, 40))
         im.thumbnail((SIZE, SIZE))
         if min(im.size) < 200:
             raise ValueError("too small")

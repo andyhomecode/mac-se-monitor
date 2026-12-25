@@ -17,6 +17,7 @@ from screen import H, W, font
 FPS, STREET, TASTE, CLUE, END, VERDICT = 15, 4.4, 4, 4, 3.4, 7    # seconds outside, for the food, for each thing found, for his last word, and for the report
 CLUES, VISIT = 2, 3                                         # things found in each place, and places
 EACH = STREET + TASTE + CLUE * CLUES + END + VERDICT
+PLACES = 40                                                 # in a deck
 MOST = 3                                                    # things wrong that fit next to the card
 
 PESTS = "04K", "04L", "04M", "04N"                          # what everybody wants to know first
@@ -41,6 +42,14 @@ def findings(case):
     return list(dict.fromkeys(PLAIN[v["code"]] for v in ordered(case) if v["code"] in PLAIN))
 
 
+def choose(cases):
+    """The ones worth a visit: closed, or points enough that it's no A, with neighborhoods taking turns so one of them can't have them all. And every fourth one's an A."""
+    clean = sorted((c for c in cases if not c["closed"] and c["grade"] == "A"), key=lambda c: c["date"], reverse=True)[:PLACES // 4]
+    bad = [c for c in cases if c["closed"] or c["grade"] != "A" and (c["score"] or 0) >= 14]          # the worst first, from the feed
+    turn = {id(c): k for where in {c["zip"] for c in bad} for k, c in enumerate(x for x in bad if x["zip"] == where)}
+    return sorted(bad, key=lambda c: (turn[id(c)], c["zip"]))[:PLACES - len(clean)] + clean
+
+
 class Inspections:
     name, fps = "inspections", FPS
     uses = needs = "inspections",
@@ -51,7 +60,7 @@ class Inspections:
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("inspections", sample, when)
-        self.cases = d["cases"]
+        self.cases = choose(d["cases"])
         if not self.cases:
             raise feeds.Nothing
         self.frames, self.seconds = round(FPS * EACH) * len(self.cases), EACH * min(VISIT, len(self.cases))

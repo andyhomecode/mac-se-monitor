@@ -1,7 +1,19 @@
-"""Directions and distances, in words."""
+"""Where home is, and directions and distances."""
 import math
 
-HOME = 40.7168, -73.9861
+import feeds
+
+_home = []
+
+
+def home():
+    """(lat, lon) of where we are, which the data service knows. Asked once. With nobody to ask, the made-up one, which is New York."""
+    if not _home:
+        found = feeds.maybe("here")
+        if not found:
+            return tuple(feeds.data("here", sample=True)[0]["data"][k] for k in ("lat", "lon"))
+        _home.append((found["lat"], found["lon"]))
+    return _home[0]
 
 
 def compass(degrees):

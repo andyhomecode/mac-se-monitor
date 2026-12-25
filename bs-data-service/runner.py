@@ -9,6 +9,7 @@ import net
 
 FORMAT = 1                                                  # only goes up if something old changes meaning, never for additions
 BEAT = 30                                                   # seconds between status files when nothing's happening
+REST = 10                                                   # seconds between looks back, for a feed that asks a website
 STUCK = 900                                                 # seconds overdue before we call a thread stuck
 
 
@@ -16,6 +17,10 @@ def code(feed):
     """A fingerprint of the file a feed is written in, so we can tell when an old answer came from an older version."""
     with open(inspect.getfile(type(feed)), "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()[:12]
+
+
+class Busy(Exception):
+    """It's looking back already, or only just did."""
 
 
 class Job:
@@ -28,6 +33,8 @@ class Job:
         self.code = code(feed)
         same = last and last.get("code") == self.code       # so a restart doesn't ask everyone again, but an update does
         self.due = feed.next(last["fetched"]) if same else 0
+        self.back = threading.Lock()                        # for looking back, so that never holds up what's new
+        self.replayed, self.replayed_at = None, 0
         self.lock, self.kick, self.thread = threading.Lock(), threading.Event(), None
 
     def again(self):
@@ -119,10 +126,24 @@ class Runner:
             self.run(name)
 
     def replay(self, name, when):
-        """An envelope for another time. Not saved: it's only for whoever asked."""
-        job = self.jobs[name]
-        with job.lock:
-            return dict(self.envelope(job.feed, job.feed.fetch(self.store, when), time.time()), when=int(when))
+        """An envelope for another time. Only the last one is remembered, and only its pictures are kept. Busy if it's too soon for another."""
+        job, when = self.jobs[name], int(when)
+        if not job.back.acquire(blocking=False):
+            raise Busy
+        try:
+            old = job.replayed
+            if old and old["when"] == when and self.store.has_all(old):
+                return old
+            if time.time() - job.replayed_at < min(job.feed.gap, REST):
+                raise Busy
+            job.replayed_at = time.time()
+            new = dict(self.envelope(job.feed, job.feed.fetch(self.store, when), time.time()), when=when)
+            if old:
+                self.store.forget(old, new, job.last)
+            job.replayed, job.replayed_at = new, time.time()
+            return new
+        finally:
+            job.back.release()
 
     # -- how it's going -------------------------------------------------------
 

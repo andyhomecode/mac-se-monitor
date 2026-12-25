@@ -2,14 +2,14 @@
 
 Star positions are J2000 and ignore precession (under half a degree by now).
 Planets: the approximate elements JPL publishes for 1800 to 2050 (ssd.jpl.nasa.gov/planets/approx_pos.html). The data service's zodiac
-feed has the same ones, but the two services share no code."""
+feed has the same ones, but the two services share no code. A test makes sure they agree."""
 import math
 import os
 import numpy as np
+from places import home
 from screen import W, H, DATA
 
 STARS = np.loadtxt(os.path.join(DATA, "stars.csv"), delimiter=",", skiprows=1)  # ra, dec, mag
-NYC = (40.7168, -73.9861)
 
 
 def centuries(t):
@@ -57,8 +57,9 @@ def around(ra0, dec0, cx, cy, px_per_deg, faintest):
     return x[near], y[near], mag[near]
 
 
-def where_is(ra, dec, t, where=NYC):
-    """(altitude, azimuth) in degrees, seen from New York."""
+def where_is(ra, dec, t, where=None):
+    """(altitude, azimuth) in degrees, seen from home."""
+    where = where or home()
     sidereal = 280.46062 + 360.98564737 * (t.timestamp() / 86400 + 2440587.5 - 2451545.0) + where[1]
     h, d, lat = np.radians(sidereal - ra), np.radians(dec), np.radians(where[0])
     alt = np.arcsin(np.sin(lat) * np.sin(d) + np.cos(lat) * np.cos(d) * np.cos(h))

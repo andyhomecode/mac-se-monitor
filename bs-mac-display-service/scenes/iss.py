@@ -7,7 +7,7 @@ import feeds
 import logos
 import macui
 from paint import black, pattern, pen, words
-from places import HOME, miles
+from places import home, miles
 from screen import H, W, font
 from world import Map, daylight
 
@@ -63,7 +63,7 @@ class ISS:
                 gy_ = m.at(0, lat)[1]
                 d.point([(xx, gy_) for xx in range(x, x + w, 8)], 1)
             d.rectangle((x - 1, y - 1, x + w, y + h), None, 1)
-            hx, hy = m.at(HOME[1], HOME[0])
+            hx, hy = m.at(*home()[::-1])
             d.rectangle((hx - 3, hy - 3, hx + 3, hy + 3), 0, 1)
             words(d, x, 5, "INTERNATIONAL SPACE STATION", font(12)); words(d, x + w, 5, "MISSION CONTROL", font(12), 1, 1)
             d.rectangle((x - 1, 268, x + w, 334), None, 1)
@@ -91,7 +91,7 @@ class ISS:
     def frame(self, i):
         t = self.now + i / FPS
         lat, lon, high, sunlit = between(self.path, t)
-        away = miles((lat, lon), HOME)
+        away = miles((lat, lon), home())
         f = self.still.copy()
         x, y = self.map.at(lon, lat)
         with pen(f) as d:
@@ -107,6 +107,6 @@ class ISS:
                 cx = 14 + k * 125
                 words(d, cx, 271, label, font(12)); words(d, cx, 289, value, big); words(d, cx, 317, more, small, not up or k != 2 or i // 4 % 2)
         if 8 * FPS < i < 17 * FPS:
-            macui.explain(f, self.map.at(HOME[1], HOME[0]), "You are here", "It's up there now. Go outside and wave!" if up
+            macui.explain(f, self.map.at(*home()[::-1]), "You are here", "It's up there now. Go outside and wave!" if up
                           else f"The station is {away:,.0f} miles away. Within {SEEN:,}, it's in your sky.", i - 8 * FPS, (420, 230))
         return f

@@ -17,6 +17,7 @@ FPS, SIGN, EACH, MOST = 15, 5, 8, 6                         # seconds for the si
 FRUIT = "B", "C", ":", "$", "w", "{"                        # Kare's strawberry, grapes, pineapple, pear, clover and bell
 RACERS = "z", "]", "~", "e", "c"                            # the dogcow, a dinosaur, a duck, a turtle, a frog. The favorite goes first
 SLICES = 1, "stripes", .25, "grass", .6                     # patterns for the wheel, and for everyone else, black
+TABLES, ALIKE = 12, 5                                       # bets from each house, and of one kind
 NOT_YET = re.compile(r"\b(A\.?I|LLMs?|GPT\S*|ChatGPT|OpenAI|Anthropic|Claude|Gemini|Grok|H100|FDV)\b|token by")          # it's 1987
 BLANK = re.compile(r"\s*(\.\.\.|\u2026|_{2,})\s*")
 PRICE = re.compile(r"What price will (.+?) hit (.+)\?")
@@ -73,6 +74,21 @@ def slow(t, long):
     return 1 - (1 - min(max(t / long, 0), 1)) ** 3
 
 
+def mixed(bets):
+    """Which to play, busiest first and one from each house in turn. No more than a few of a kind, and only the busiest of those that start the same,
+    such as Bitcoin's price by five dates."""
+    houses = {}
+    for b in bets:
+        seen, kinds, out = houses.setdefault(b["house"], (set(), {}, []))
+        start = " ".join(re.sub(r"[^\w ]", "", b["title"].lower()).split()[:4])
+        if start in seen or kinds.get(b["kind"], 0) >= ALIKE or len(out) >= TABLES:
+            continue
+        seen.add(start)
+        kinds[b["kind"]] = kinds.get(b["kind"], 0) + 1
+        out.append(b)
+    return [out[k] for k in range(TABLES) for _, _, out in houses.values() if k < len(out)]
+
+
 class Casino:
     name, fps = "casino", FPS
     uses = needs = "bets",
@@ -83,8 +99,8 @@ class Casino:
     settle, open_for = None, 14                             # only a click plays
 
     def __init__(self, sample=False, when=None):
-        self.games = [self._game(b) for b in feeds.facts("bets", sample)[0]["bets"]
-                      if b["outcomes"] and not NOT_YET.search(" ".join([b["title"], *(o["name"] for o in b["outcomes"])]))]
+        self.games = [self._game(b) for b in mixed([b for b in feeds.facts("bets", sample)[0]["bets"]
+                      if b["outcomes"] and not NOT_YET.search(" ".join([b["title"], *(o["name"] for o in b["outcomes"])]))])]
         if not self.games:
             raise feeds.Nothing
         kinds = {}                                          # by itself, some of each game

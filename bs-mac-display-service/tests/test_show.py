@@ -14,6 +14,7 @@ import numpy as np
 import paint
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import alarms
 import art
 import feeds
 import lessons
@@ -80,15 +81,15 @@ class Scenes(WithFolder):
     def test_all_draw_with_no_data_at_all(self):
         for name, kind in show.SCENES.items():
             with self.subTest(name):
-                if hasattr(kind, "any_of"):                 # no news of an emergency isn't one
-                    self.assertRaises(feeds.Nothing, kind)
-                else:
+                try:
                     kind().frame(0)
+                except feeds.Nothing:                       # which is fine, for one that said so
+                    self.assertTrue(getattr(kind, "needs", ()) or getattr(kind, "any_of", ()) or getattr(kind, "uses", ()))
 
     def test_all_draw_from_the_folder(self):
         for name in samples.ALL:
             self.put(name)
-        for name in show.SCENES:
+        for name in show.SCENES.keys() - {"radar"}:         # there are no made-up radar pictures
             with self.subTest(name):
                 show.SCENES[name]().frame(0)
         self.assertTrue(feeds.traffic()["live"])
@@ -303,10 +304,10 @@ class Scenes(WithFolder):
         now = int(time.time())
         warn = lambda age: dict(latest=dict(time=now - age, title="emergency level 5!", words="1,924 airborne (+335 above expected)", link=""))
         self.put("flying"); self.put("early_warning", warn(9000))
-        self.assertFalse([b for b in alert.critical() if b[5].get("kind") == "jets"])                # old news
+        self.assertFalse([b for b in alarms.critical() if b[5].get("kind") == "jets"])                # old news
         self.assertRaises(feeds.Nothing, alert.Alert)
         self.put("early_warning", warn(600))
-        found, = alert.critical()
+        found, = alarms.critical()
         self.assertIn("1,924", found[2])
         s = alert.Alert()
         self.assertEqual(s.pick(0, False, 9, 5).shape, (H, W))
@@ -469,7 +470,7 @@ class Scenes(WithFolder):
 
     def test_the_subway_map_is_vignellis(self):
         import scenes.subway as subway
-        city = subway._city()
+        city = subway._city(json.dumps(samples.ALL["subway_lines"](), sort_keys=True))
         for name in ("Coney Island-Stillwell Av", "Van Cortlandt Park-242 St", "Times Sq-42 St", "East Broadway"):
             self.assertIn(name, [s[1] for s in city["stations"].values()])
         d = np.array([city["places"][j] - city["places"][i] for i, j in city["links"]])
@@ -1059,7 +1060,7 @@ class Scenes(WithFolder):
         self.assertEqual(casino.question("Rate in 2027", "Above 4%"), "Rate in 2027: above 4%")
         o = lambda name, pct: dict(name=name, pct=pct, change=-12.0)
         b = dict(house="Kalshi", title="Who?", kind="sports", one=True, volume=0, outcomes=[o("Somebody With A Very Long Name Indeed", 97), o("B", 1)])
-        self.put("bets", dict(bets=[b, dict(b, kind="weather", outcomes=[o(c, 12) for c in "ABCDEFG"]), dict(b, one=False, title="Will a very long question " * 9), dict(b, title="The best AI")]))
+        self.put("bets", dict(bets=[b, dict(b, title="Who else?", kind="weather", outcomes=[o(c, 12) for c in "ABCDEFG"]), dict(b, one=False, title="Will a very long question " * 9), dict(b, title="The best AI")]))
         s = show.SCENES["casino"]()
         self.assertEqual(s.stops(), 4)                      # not the last one: it's 1987
         for i in range(0, s.frames, 7):
@@ -1078,48 +1079,6 @@ class Scenes(WithFolder):
         self.put("bets", dict(bets=[dict(b, title="The best AI")]))
         with self.assertRaises(feeds.Nothing):
             show.SCENES["casino"]()
-
-    def test_the_house_waits_for_a_press(self):
-        s = show.Show(["home"], sample=True)
-        s.change = s.scene.sample = None
-        shut = [dict(id="lutron-shades-open", place="Shades", name="Open")]
-        self.put("home", dict(lights="off", shades="ok", rooms=[], blinds=[dict(name="Left", level=0)], actions=shut))
-        with mock.patch("feeds.at_home", return_value="ok") as do:
-            s.key("down"); s.key("right"); s.tick()
-            s.wheel["moved"] -= 60
-            s.tick()
-            self.assertFalse(do.called or s.wheel["open"])    # looking and resting do nothing
-            s.key("down")
-            for _ in range(200):
-                s.tick()
-                if s.scene.job["done"]:
-                    break
-                time.sleep(.01)
-            s.tick()
-            do.assert_called_once_with("hue-scene-2-1")
-            self.assertEqual(s.scene.actions, shut)          # as it is now
-            s.scene.job["done"] -= 5
-            s.tick()
-            self.assertFalse(s.wheel["open"])                # so the next press does the next thing
-            self.assertEqual(do.call_count, 1)
-
-    def test_the_house_whatever_there_is(self):
-        pair = [dict(id="pair-lights", place="Set up", name="Connect the lights")]
-        for d in (dict(lights="pair", shades="off", rooms=[], blinds=[], actions=pair), dict(lights="down", shades="down", rooms=[], blinds=[], actions=[]),
-                  dict(lights="ok", shades="off", rooms=[dict(name=f"The Extremely Long Room Number {k}", on=k % 2, bright=k * 9) for k in range(9)], blinds=[],
-                       actions=[dict(id="x", place="The Extremely Long Room Number 1", name="A scene with a name that goes on, \u00e9 and on")])):
-            self.put("home", d)
-            s = show.SCENES["home"]()
-            for i in range(0, s.frames, 17):
-                self.assertEqual(s.frame(i).shape, (H, W))
-            if s.stops():
-                s.pick(0, False, 1, 1)
-                for how in ("ok", "nobody", "no"):
-                    with mock.patch("feeds.at_home", return_value=how):
-                        s.job = None
-                        s.pick(0, True, 0, 0)
-                        time.sleep(.05)
-                        self.assertEqual(s.pick(0, True, 0, 1).shape, (H, W))
 
     SONG = dict(room="Den", artist="A", title="B", album="", at_s=10, of_s=99)
 
@@ -1215,6 +1174,76 @@ class Scenes(WithFolder):
         self.assertTrue((frames[-1] == now).all())
         self.assertGreater((frames[0] == was).mean(), .9)     # over the old picture: no desktop
 
+    def test_whats_serious(self):
+        for severity, urgency, yes in (("Severe", "Expected", True), ("Moderate", "Immediate", True), ("Moderate", "Expected", False), ("Unknown", "Unknown", True),
+                                       ("Extreme", "Past", False), ("Minor", "Immediate", False), (None, None, True)):
+            self.assertEqual(alarms.serious(dict(severity=severity, urgency=urgency)), yes, (severity, urgency))
+        now = time.time()
+        for head, kind, yes in (("Flooding", "Geo", True), ("Flu Season", "Health", False), ("Missing Vulnerable Adult Alert", "Safety", False)):
+            self.put("city_alerts", dict(alerts=[dict(headline=head, words="Look out.", severity="Severe", urgency="Immediate", category=kind, sent=now)]))
+            self.assertEqual([b[1] for b in alarms.bulletins()], [head] * yes)
+
+    def test_nothings_made_up_unless_asked(self):
+        """With no data at all, a scene that needs some stays away. Only the preview shows an example."""
+        for name, kind in show.SCENES.items():
+            if getattr(kind, "needs", ()) or getattr(kind, "any_of", ()):
+                with self.assertRaises(feeds.Nothing, msg=name):
+                    kind()
+        self.assertIsNone(show.Show(["ransom", "quakes"], skip=True)._ready("quakes"))
+        self.assertIsNotNone(show.Show(["ransom", "quakes"])._ready("quakes"))
+        self.put("plane", dict(plane=None))
+        with self.assertRaises(feeds.Nothing):
+            feeds.plane()
+
+    def test_where_home_is(self):
+        import places
+        with mock.patch.object(places, "_home", []):
+            self.assertAlmostEqual(places.home()[0], 40.7, 1)    # nobody to ask
+            self.put("here", dict(lat=35.7, lon=139.7))
+            self.assertEqual(places.home(), (35.7, 139.7))
+            t = dt.datetime(2026, 12, 25, 3, tzinfo=dt.timezone.utc)                       # noon in Tokyo
+            self.assertGreater(sky.where_is(*sky.planets(t)["sun"], t)[0], 25)
+
+    def test_the_two_services_agree_about_the_planets(self):
+        import ast
+        with open(os.path.join(os.path.dirname(show.__file__), "..", "bs-data-service", "feeds", "zodiac.py")) as f:
+            theirs = next(n.value for n in ast.parse(f.read()).body if isinstance(n, ast.Assign) and n.targets[0].id == "ELEMENTS")
+        rows = {k.value: tuple(map(float, v.value.split())) for k, v in zip(theirs.generators[0].iter.func.value.keys, theirs.generators[0].iter.func.value.values)}
+        self.assertEqual(rows, sky.ELEMENTS)
+
+    def test_what_the_inspector_and_the_casino_choose(self):
+        from scenes import casino
+        case = lambda n, z, grade, score=20, closed=False: dict(name=f"{z}-{n}", zip=z, grade=grade, score=score, closed=closed, date=f"2026-11-{n % 28 + 1:02d}")
+        some = inspections.choose([case(n, "10002", "C") for n in range(90)] + [case(n, "10003", "B") for n in range(12)] + [case(n, "10003", "A") for n in range(30)] + [case(99, "10009", None, 5)])
+        count = lambda z, a: sum(c["zip"] == z and (c["grade"] == "A") == a for c in some)
+        self.assertEqual((len(some), count("10003", True), count("10003", False), count("10002", False)), (40, 10, 12, 18))
+        bet = lambda house, title, kind="x": dict(house=house, title=title, kind=kind)
+        got = casino.mixed([bet("K", "Price of Bitcoin on June 1"), bet("K", "Price of Bitcoin on May 2"), bet("K", "Rain?"), bet("P", "Snow?")] + [bet("P", f"{n} geese", "geese") for n in range(9)])
+        self.assertEqual([b["title"] for b in got], ["Price of Bitcoin on June 1", "Snow?", "Rain?", *[f"{n} geese" for n in range(5)]])
+
+    def test_the_subway_map_from_the_feed(self):
+        from subwaymap import layout
+        d = layout(samples.ALL["subway_lines"]())
+        self.assertGreater(len(d["places"]), 400)
+        self.assertTrue(all(len(w) > 2 for w in d["ways"].values()) and all(a in d["stations"] and b in d["stations"] for a, b, _ in d["edges"]))
+        self.put("subway_map")
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["subway"]()                          # trains, but no map
+        self.put("subway_lines")
+        self.assertEqual(show.SCENES["subway"]().frame(0).shape, (H, W))
+
+    def test_only_ordinary_pictures(self):
+        folder = os.path.join(self.folder, "pictures", "x")
+        os.makedirs(folder)
+        from PIL import Image
+        for end, kind in (("jpg", "JPEG"), ("png", "TIFF")):
+            Image.new("L", (9, 9)).save(os.path.join(folder, f"a.{end}"), kind)
+        self.assertEqual(feeds.picture("pictures/x/a.jpg").size, (9, 9))
+        with self.assertRaises(OSError):
+            feeds.picture("pictures/x/a.png")                # not what it says it is
+        with mock.patch.object(feeds, "PIXELS", 80), self.assertRaises(OSError):
+            feeds.picture("pictures/x/a.jpg")
+
     def test_the_stereos_own_knob(self):
         """The show hands it over, and stays while it's in use."""
         s = show.Show(["stereo", "moon"], sample=True)
@@ -1236,7 +1265,6 @@ class Scenes(WithFolder):
         self.assertFalse(s._has_something("stereo", state))
         self.assertTrue(s._has_something("stereo", state, True))
         self.assertFalse(s._has_something("stereo", dict(state, sonos_playlists=None), True))
-        self.assertTrue(s._has_something("home", dict(home=dict(good, empty=True)), True))           # to connect it
         self.assertTrue(s._has_something("stereo", dict(state, sonos=good, sonos_playlists=None)))
 
     def test_kermit_gets_the_news(self):
@@ -1377,8 +1405,8 @@ class Choices(WithFolder):
         self.assertEqual(s.names[s._next(1)[0]], "numbers")
 
     def _critical(self):
-        from scenes import alert
-        return [(b[1], b[3]) for b in alert.critical()]
+        import alarms
+        return [(b[1], b[3]) for b in alarms.critical()]
 
     def test_what_is_critical(self):
         now = int(time.time())
@@ -1393,7 +1421,7 @@ class Choices(WithFolder):
         self.put("quakes", dict(quakes=[dict(quake(7), time=now - 600)]))
         self.assertEqual(self._critical(), [("Earthquake in Japan", "USGS")])       # the same one, in both
         self.put("tokyo_quakes", dict(quakes=[])); self.put("quakes", dict(quakes=[]))
-        city = lambda head, **more: dict(dict(headline=head, words="Stay away.", severity="Extreme", urgency="Immediate", category="Safety", serious=True, sent=now), **more)
+        city = lambda head, **more: dict(dict(headline=head, words="Stay away.", severity="Extreme", urgency="Immediate", category="Safety", sent=now), **more)
         self.put("city_alerts", dict(alerts=[city("Mass Transit Disruption", category="Transport"), city("Flood Advisory", severity="Moderate"), city("Subway Service Restored"),
                                              city("Building Collapse")]))
         self.assertEqual(self._critical(), [("Building Collapse", "Notify NYC")])
@@ -1527,7 +1555,7 @@ class Choices(WithFolder):
     def test_a_mild_warning_waits_its_turn(self):
         self.put("moon")
         d = samples.ALL["weather_alerts"]()
-        self.put("weather_alerts", dict(alerts=[dict(e, serious=False) for e in d["alerts"]]))
+        self.put("weather_alerts", dict(alerts=[dict(e, severity="Minor") for e in d["alerts"]]))
         s = show.Show(["moon", "ransom", "numbers", "alert"], skip=True)
         self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["ransom", "numbers", "alert"])
 

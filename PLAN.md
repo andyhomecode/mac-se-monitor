@@ -91,7 +91,7 @@ folders on the desktop:
 | Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen, the sea, inflation, the debt clock |
 | New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the living subway, the harbor, restaurant inspections, the Empire State Building's lights, elevators out of order, the bus to New Paltz |
 | Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, the museum |
-| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, the house's lights and shades, countdowns, bitcoin |
+| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
 | Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
 
 Left out: the other project's retirement countdown and the one to a video game.
@@ -101,7 +101,7 @@ and again every 2 minutes for an hour or until it's over: an urgent
 ntfy message, an earthquake of 5.5 near Tokyo or 6.5 anywhere in Japan, a tsunami, a severe weather warning, a real emergency from the city,
 an airplane squawking one nearby, or a big magnetic storm. A serious one, such as a flood advisory, comes on after the current scene.
 Milder weather warnings only show in turn. The city marks nearly everything "extreme", traffic jams
-and restored trains included, so `scenes/alert.py` leaves those out.
+and restored trains included, so `alarms.py` leaves those out.
 
 In this order:
 
@@ -143,7 +143,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, pressed | `up` | Goes into the folder, then opens the app that's picked. Back is the last one in each folder |
 | Apps knob, held | `up-hold` | Back one level: from the apps to the folders, and from the folders to the show |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In House the first press only shows the lights and shades, and a second one changes them. In Comfort it goes back to now, and in Stocks on to the next market |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In Comfort it goes back to now, and in Stocks on to the next market |
 | Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Planetarium, where it calls the flying saucer, and the Stereo |
 | Inside knob, in the Stereo | the same | Turned: the next song, or the one before. Pressed: pauses the music, or lets it go on. Held: the catalog of playlists, and out of it again. In the catalog, turning goes through them and a press plays one: in the living room, the dining room and at the desk together, at their usual volumes |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
@@ -307,12 +307,19 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not star
 
 ### Asked for on December 25, 2026
 
-The rest of that day's list is built. What's left:
+That day's list is built. Home control was too, then taken out again: see Decisions.
 
-- [ ] **Home control: two buttons to press, and the air conditioner.** The House app is built (`bs-data-service/house.py`, `scenes/home.py`), for the Hue bridge
-  (192.168.1.23) and the Lutron Caseta one (192.168.1.41). Each has to be connected once: open House, turn the inside knob to Connect, press it, then press the
-  button on that bridge within a minute. The addresses are in `settings.env` on the thinkcentre, so the router should always give the bridges the same ones.
-  *Find out:* the air conditioner's make. Nothing on the network looks like one. There are also an IKEA gateway and a YoLink hub, not used yet.
+### Security: what's left
+
+Both services were gone through on 2026-12-25. Anyone at home, or on Tailscale, can see everything and press the music's buttons, which is fine. What's left to do:
+
+- [ ] **Only answer to our own name.** A browser lets a website talk only to itself. But a bad website can change what its own name points to, from its server to
+  the thinkcentre. Then someone at home who has that page open is, as far as the browser knows, still on that website, and the page can read our feeds and use our buttons
+  (it's called DNS rebinding). The browser still says which name it was asked for, in the `Host` header. So the fix is to answer only to names we know, `thinkcentre.local`,
+  `thinkcentre`, `bs-data-service`, `localhost` and plain IP addresses, and refuse the rest: about ten lines in each `Server`. Not urgent: all it could do is pause the music, change the scene and read
+  the latest message.
+- [ ] **No internet for the display service.** It never needs any. That's a firewall rule on the thinkcentre, so it's in that computer's own list.
+- [ ] **Run `python3 check-packages.py` once a month.**
 
 ### Things the spare FPGA room could do
 
@@ -378,6 +385,9 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Names: `bs-data-service` and `bs-mac-display-service`** (2026-12-24), for folders and containers alike, in the Compose project `bs-displays`. They were `data-service` and `server`.
 - **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
+- **No passwords or tokens** (2026-12-25). Nothing here is secret, and anyone at home can already use the lights, the speakers and the ntfy topic.
+- **No lights or shades** (2026-12-25). The House app worked, but it was the one thing besides music that did something in the real world. It's in git, up to commit `a9e9ef8`.
+- **What's worth interrupting for is the display's to decide** (2026-12-25), all of it in `bs-mac-display-service/alarms.py`. The feeds pass on the official severity and urgency.
 - **adsb.fi, not OpenSky** (2026-12-24), for air traffic: it can be asked every 30 seconds, which is what the paths need.
 - **Pause is for programs only** (2026-12-25), as `POST /pause`. It's gone from the web page, with the menu of scenes, Previous and Next.
 - **Two knobs and six buttons** (2026-12-25), on the web page and then on the keypad.

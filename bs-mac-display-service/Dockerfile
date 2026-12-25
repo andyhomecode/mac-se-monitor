@@ -1,8 +1,8 @@
 # The display service. Built by compose.yaml, one folder up.
-FROM python:3.14-slim
+FROM python:3.14-slim@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir --root-user-action=ignore -r requirements.txt
+RUN pip install --no-cache-dir --root-user-action=ignore --require-hashes --only-binary :all: -r requirements.txt
 COPY . .
 # Apple's 1984 fonts and icons aren't in the repo. Get them, unless they came along with the files.
 RUN test -f data/fonts.npz -a -f data/icons.npz || python3 getfonts.py

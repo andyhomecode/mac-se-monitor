@@ -1,6 +1,11 @@
 """The scheduling, the shared folder and the web service, with a pretend feed."""
+import gzip
+import http.client
+import http.server
+import io
 import json
 import os
+import socket
 import sys
 import tempfile
 import threading
@@ -10,8 +15,12 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
+from PIL import Image
+
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import net
+import pictures
+import runner
 import web
 from feeds import Feed
 from runner import Runner
@@ -129,6 +138,152 @@ class Service(unittest.TestCase):
         for bad in ("/v1/../cache/routes.json", "/cache/routes.json", "/v1/feeds/../../cache/routes.json", "/v1/", "/v1/feeds/",
                     "/v1//etc/passwd", "/v1/feeds/%2e%2e/x.json"):
             self.assertEqual(ask(bad)[0], 404, bad)
+
+
+class LookingBack(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store = Store(folder.name)
+
+        class Pictures(Pretend):
+            gap = 60
+
+            def fetch(self, store, when=None):
+                self.looks += 1
+                return dict(pictures=[store.picture(f"pictures/pretend/{n}.png", b"x") for n in ("now", str(when))])
+        self.feed = Pictures()
+        self.runner = Runner({"pretend": self.feed}, self.store)
+
+    def test_one_at_a_time_and_only_the_last_is_kept(self):
+        self.runner.run("pretend")
+        first = self.runner.replay("pretend", 1000)
+        self.assertIs(self.runner.replay("pretend", 1000), first)                      # asking the same again is free
+        with self.assertRaises(runner.Busy):
+            self.runner.replay("pretend", 2000)
+        self.assertEqual(self.feed.looks, 2)
+        self.runner.jobs["pretend"].replayed_at -= 11
+        self.runner.replay("pretend", 2000)
+        self.assertEqual([self.store.has_picture(f"pictures/pretend/{n}.png") for n in ("now", "1000", "2000")], [True, False, True])
+
+    def test_a_slow_look_back_doesnt_hold_up_the_news(self):
+        self.runner.jobs["pretend"].back.acquire()
+        self.assertTrue(self.runner.run("pretend"))
+
+    def test_only_a_year(self):
+        server = web.serve(self.runner, "127.0.0.1", 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        for when, code in (("2001-01-01T00:00Z", 400), (time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(time.time() - 86400)), 200), (time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(time.time() - 172800)), 429)):
+            try:
+                got = urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/feeds/pretend.json?when={when}", timeout=5).status
+            except urllib.error.HTTPError as e:
+                got = e.code
+            self.assertEqual(got, code, when)
+
+
+class Callers(unittest.TestCase):
+    def test_too_many_and_too_slow(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(web.Server, "MOST", 5), mock.patch.object(web.Server, "PATIENCE", 1):
+            server = web.serve(Runner({}, Store(folder)), "127.0.0.1", 0)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            before = threading.active_count()
+            idle = [socket.create_connection(("127.0.0.1", server.server_port)) for _ in range(20)]
+            time.sleep(.3)
+            self.assertLessEqual(threading.active_count() - before, 5)
+            for _ in range(9):                              # a letter at a time doesn't help
+                time.sleep(.25)
+                try:
+                    idle[0].sendall(b"G")
+                except OSError:
+                    break
+            time.sleep(.3)
+            self.assertEqual(urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/status.json", timeout=5).status, 200)
+            self.assertFalse(server.asking)
+            for s in idle:
+                s.close()
+
+
+class Internet(unittest.TestCase):
+    """What net.get() will and won't do, with a website of our own."""
+
+    def setUp(self):
+        seen = self.seen = []
+
+        class Site(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                seen.append((self.path, {k.lower(): v for k, v in self.headers.items()}))
+                port = self.server.server_port
+                if self.path in ("/away", "/same"):
+                    self.send_response(302)
+                    self.send_header("Location", f"http://{'localhost' if self.path == '/away' else '127.0.0.1'}:{port}/there")
+                    self.send_header("Content-Length", "0")
+                    return self.end_headers()
+                body = gzip.compress(b"\0" * 3_000_000) if self.path == "/bomb" else b"x" * 3_000_000 if self.path == "/big" else b"fine"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body) + 9 * (self.path == "/short")))
+                if self.path == "/bomb":
+                    self.send_header("Content-Encoding", "gzip")
+                if self.path == "/short":
+                    self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(body)
+                self.close_connection = self.path == "/short"
+
+            def log_message(self, *a):
+                pass
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Site)
+        server.daemon_threads = True
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+        self.at = f"http://127.0.0.1:{server.server_port}"
+
+    def test_nothing_at_home_unless_we_say_so(self):
+        with self.assertRaises(net.Elsewhere):
+            net.get(self.at + "/")
+        self.assertEqual(self.seen, [])                     # it wasn't even asked
+        self.assertEqual(net.get(self.at + "/", home=True), b"fine")
+        with self.assertRaises(ValueError):
+            net.get(self.at + "/same", home=True)           # and a speaker can't send us anywhere
+        for bad in ("file:///etc/hostname", "ftp://x/y", "data:,x", "/etc/hostname"):
+            with self.assertRaises(net.Elsewhere, msg=bad):
+                net.get(bad)
+
+    def test_keys_stay_where_they_belong(self):
+        with mock.patch.object(net, "_outside", socket.create_connection):
+            for path, key in (("/same", "sesame"), ("/away", None)):
+                self.assertEqual(net.get(self.at + path, headers={"X-API-Key": "sesame"}), b"fine")
+                self.assertEqual((self.seen[-1][0], self.seen[-1][1].get("x-api-key")), ("/there", key))
+
+    def test_nothing_enormous(self):
+        for path in ("/big", "/bomb"):
+            self.assertEqual(len(net.get(self.at + path, home=True)), 3_000_000)
+            with mock.patch.object(net, "MOST", 1_000_000), self.assertRaises(ValueError):
+                net.get(self.at + path, home=True)
+        with self.assertRaises(OSError):
+            net.get(self.at + "/short", home=True)
+
+    def test_a_line_is_used_again(self):
+        with mock.patch.object(net, "_Secure", http.client.HTTPConnection), mock.patch.object(net, "_open", threading.local()):
+            self.assertEqual([net.get_many(self.at + "/") for _ in range(3)], [b"fine"] * 3)
+            line, = net._open.lines.values()
+            self.assertIsNotNone(line.sock)
+
+    def test_pictures(self):
+        def saved(kind, size=(9, 9)):
+            out = io.BytesIO()
+            Image.new("L", size).save(out, kind)
+            return out.getvalue()
+        for kind in ("JPEG", "PNG", "GIF"):
+            self.assertEqual(pictures.look(saved(kind)).size, (9, 9))
+        for body in (saved("TIFF"), saved("BMP"), b"<html>"):
+            with self.assertRaises(OSError):
+                pictures.look(body)
+        with mock.patch.object(pictures, "MOST", 80), self.assertRaises(ValueError):
+            pictures.look(saved("PNG"))
 
 
 if __name__ == "__main__":

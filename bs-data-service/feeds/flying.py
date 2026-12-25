@@ -10,7 +10,6 @@ The counts are our own, from adsb.fi's half-hourly files of everything in the ai
 
 Nothing's kept but the counts."""
 import datetime as dt
-import gzip
 import threading
 import time
 import xml.etree.ElementTree as ET
@@ -49,7 +48,7 @@ def kinds_of_aircraft(body):
     """{kind: [aircraft addresses]} from the public list of aircraft: address;registration;type;flags;name;... And "names" of the few."""
     out = {k: [] for k in KINDS}
     out["names"] = {}
-    for line in gzip.decompress(body).decode(errors="replace").splitlines():
+    for line in net.unzip(body).decode(errors="replace").splitlines():
         p = line.split(";")
         try:
             at = int(p[0], 16)
@@ -68,7 +67,7 @@ def kinds_of_aircraft(body):
 
 def snapshots(body):
     """A file, or the start of one, as (every record, where each snapshot starts). A file starts with that list."""
-    part = zlib.decompressobj(31).decompress(body) if body[:2] == b"\x1f\x8b" else body
+    part = net.unzip(body, whole=False) if body[:2] == b"\x1f\x8b" else body
     r = np.frombuffer(part[:len(part) // RECORD.itemsize * RECORD.itemsize], RECORD)
     starts = r["id"][:SNAPSHOTS].astype(int)
     if len(r) <= SNAPSHOTS or starts[0] != SNAPSHOTS or (np.diff(starts) < 1).any():

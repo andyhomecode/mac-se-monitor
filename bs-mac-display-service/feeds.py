@@ -22,6 +22,7 @@ from screen import DATA
 WHERE = os.environ.get("MAC_DATA", "http://localhost:8342")
 ASK = os.environ.get("MAC_ASK", "")                         # its web address, if $MAC_DATA is a folder
 VERSION, FORMAT = "v1", 1
+PIXELS = 40_000_000                                         # in the biggest picture we'll open
 
 
 def on_the_web():
@@ -56,10 +57,16 @@ def load(feed, when=None):
         return None
 
 
+class Nothing(Exception):
+    """What a scene raises when the data's fine, but there's nothing in it for that scene. It's left out, quietly."""
+
+
 def data(feed, when=None, sample=False):
-    """(envelope, is it real?). Made up if asked for, or if there's nothing else."""
-    found = None if sample else load(feed, when)
-    if found:
+    """(envelope, is it real?). Made up only if asked for: with nothing real, it's Nothing."""
+    if not sample:
+        found = load(feed, when)
+        if not found:
+            raise Nothing(feed)
         return found, True
     made_up = samples.ALL[feed]()
     return dict(as_of=made_up.pop("as_of", time.time()), expires=time.time() + 3600, data=made_up), False
@@ -79,7 +86,12 @@ def maybe(feed, sample=False, when=None):
 
 def picture(name):
     """One the data service saved, or one of the few that come with the made-up data."""
-    return Image.open(os.path.join(DATA, name)) if name.startswith("sample/") else Image.open(io.BytesIO(_get(name)))
+    if name.startswith("sample/"):
+        return Image.open(os.path.join(DATA, name))
+    im = Image.open(io.BytesIO(_get(name)), formats=("JPEG", "PNG", "GIF"))                # they're other people's, so nothing exotic or enormous
+    if im.width * im.height > PIXELS:
+        raise OSError(f"{name} is {im.width} x {im.height}")
+    return im
 
 
 def status():
@@ -88,10 +100,6 @@ def status():
         return json.loads(_get("status.json"))["feeds"]
     except (OSError, ValueError, KeyError):
         return {}
-
-
-class Nothing(Exception):
-    """What a scene raises when the data's fine, but there's nothing in it for that scene. It's left out, quietly."""
 
 
 def worth_showing(state):
@@ -143,15 +151,6 @@ def skip(songs):
     except (OSError, ValueError) as e:
         print(f"sonos: {e}", flush=True)
         return False
-
-
-def at_home(what):
-    """Do something with the lights or shades. "ok", "nobody" if we waited for the button on a bridge, or "no"."""
-    try:
-        return "ok" if _ask(f"home/do/{urllib.parse.quote(what, safe='')}", 100, {}, data=b"").get("ok") else "no"
-    except (OSError, ValueError, AttributeError) as e:
-        print(f"home: {e}", flush=True)
-        return "nobody" if getattr(e, "code", 0) == 504 else "no"
 
 
 def messages(plane, flight, sample=False):
@@ -218,12 +217,11 @@ def japan_land():
 
 
 def plane(sample=False):
-    """The airliner on approach to LaGuardia. With nobody there, a made-up one."""
+    """The airliner on approach to LaGuardia."""
     found, _ = data("plane", sample=sample)
     p = found["data"]["plane"]
     if not p:
-        print("plane: nobody on approach right now, so using a sample one", flush=True)
-        p = samples.plane()["plane"]
+        raise Nothing("nobody on approach")
     return dict(flight=p["flight"], airline=p["airline"], type=p["type"], alt=p["altitude_ft"],
                 origin=(p["origin"] or {}).get("code", ""), city=(p["origin"] or {}).get("city", ""))
 

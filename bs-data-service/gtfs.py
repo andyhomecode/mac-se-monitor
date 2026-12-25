@@ -4,6 +4,8 @@ import io
 import struct
 import zipfile
 
+LONGEST = 200 << 20                                         # bytes in a table, unpacked
+
 
 def fields(b):
     """{field number: [values]} of one packed message. A value that's a message itself is left as bytes, to unpack in turn."""
@@ -55,8 +57,16 @@ def words(message, number):
     return one(message, number, b"").decode("utf-8", "replace")
 
 
+def table(z, name):
+    """A table from an open zip file, a dict at a time, so a long one needn't fit in memory."""
+    if z.getinfo(name).file_size > LONGEST:                 # it's never unpacked beyond what it says here
+        raise ValueError(f"{name} is enormous")
+    with z.open(name) as f:
+        yield from csv.DictReader(io.TextIOWrapper(f, "utf-8-sig", newline=""))
+
+
 def tables(body, *names):
     """Tables from a timetable, each a list of dicts."""
     with zipfile.ZipFile(io.BytesIO(body)) as z:
         where = {n.rsplit("/", 1)[-1]: n for n in z.namelist()}
-        return [list(csv.DictReader(io.StringIO(z.read(where[n + ".txt"]).decode("utf-8-sig")))) for n in names]
+        return [list(table(z, where[n + ".txt"])) for n in names]

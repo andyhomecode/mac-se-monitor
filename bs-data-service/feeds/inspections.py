@@ -9,7 +9,7 @@ from places import HOME, miles, today
 
 URL = "https://data.cityofnewyork.us/resource/43nn-pn8j.json?"
 ZIPS = "10002", "10003", "10009", "10012", "10013"          # the Lower East Side, the East Village (two), SoHo and NoHo, Chinatown and Tribeca
-DAYS, MOST = 365, 40                                        # how far back, and how many
+DAYS, WORST, CLEANEST = 365, 30, 10                         # how far back, and from each zip code: this many without an A, and with one
 
 
 def nice(words):
@@ -18,7 +18,7 @@ def nice(words):
 
 
 def cases(rows):
-    """A visit to a restaurant is a row for everything that was wrong. This puts them back together, the most interesting first."""
+    """A visit to a restaurant is a row for everything that was wrong. This puts them back together: the last one to each place, the worst first. There are thousands, so it's only some from each zip code."""
     visits = {}
     for r in rows:
         if not r.get("dba") or "inspection_date" not in r or "Cycle" not in r.get("inspection_type", "Cycle") and "Pre-permit" not in r["inspection_type"]:
@@ -37,19 +37,16 @@ def cases(rows):
         if v["score"] is not None or v["closed"]:
             latest[camis] = v
     # the worst first: closed, then a C, then a B, then the ones without a grade yet that have the most points
-    every = sorted(latest.values(), key=lambda v: (not v["closed"], {"C": 0, "B": 1, None: 2, "A": 3}[v["grade"]], -(v["score"] or 0)))
+    badness = lambda v: (not v["closed"], {"C": 0, "B": 1, None: 2, "A": 3}[v["grade"]], -(v["score"] or 0))
+    every = sorted(latest.values(), key=badness)
     for v in every:
         v["violations"].sort(key=lambda x: not x["critical"])
-    clean = sorted((v for v in every if not v["closed"] and v["grade"] == "A"), key=lambda v: v["date"], reverse=True)[:MOST // 4]
-    bad = [v for v in every if v["closed"] or v["grade"] != "A" and (v["score"] or 0) >= 14]
-    # a place from each neighborhood in turn, so one of them can't have them all
-    turn = {id(v): k for where in {v["zip"] for v in bad} for k, v in enumerate(x for x in bad if x["zip"] == where)}
-    bad = sorted(bad, key=lambda v: (turn[id(v)], v["zip"]))[:MOST - len(clean)]
-    out = []                                                # and every fourth one's an A
-    while bad or clean:
-        out += bad[:3] + clean[:1]
-        bad, clean = bad[3:], clean[1:]
-    return out
+    out = []
+    for where in sorted({v["zip"] for v in every}):
+        here = [v for v in every if v["zip"] == where]
+        out += [v for v in here if v["closed"] or v["grade"] != "A"][:WORST]
+        out += sorted((v for v in here if not v["closed"] and v["grade"] == "A"), key=lambda v: v["date"], reverse=True)[:CLEANEST]
+    return sorted(out, key=badness)
 
 
 class Inspections(Feed):

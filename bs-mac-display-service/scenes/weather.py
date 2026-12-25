@@ -9,6 +9,7 @@ import feeds
 import macui
 import wx
 from paint import black, bayer, fill, lines, pen, words
+from alarms import serious
 from places import compass
 from scenes.gazette import plain, wrap
 from screen import H, W, font
@@ -50,7 +51,7 @@ class Weather:
         self.day = not self.sun or self.sun["rises"] < self.time < self.sun["sets"]
         self.moving = [[] for _ in range(5)]                # (x, y, picture, size, is it day?) on each page
         self.pages = [self._now(w["now"]), self._forecast(w["forecast"]), self._extended(w["forecast"]), self._almanac(), self._travel(get("tokyo"), get("south_pole"))]
-        alerts = (get("weather_alerts") or dict(alerts=[]))["alerts"]
+        alerts = sorted((get("weather_alerts") or dict(alerts=[]))["alerts"], key=lambda a: not serious(a))
         text = "     \u2022     ".join(a["headline"] for a in alerts) or \
             f"Conditions at {w['place']} as of {clock(self.time)}     \u2022     " + "     \u2022     ".join(f"{p['name']}: {p['sky']}, {p['temperature_f']}\u00b0" for p in w["forecast"][:6])
         self.crawl = self._strip(text)

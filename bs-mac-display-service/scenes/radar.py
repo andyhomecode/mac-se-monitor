@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 from PIL import ImageFilter
 
+from places import home
 from screen import W, H, canvas, bits, atkinson
 import feeds
 import macui
@@ -14,7 +15,7 @@ import transitions
 
 ZOOM = 7 + transitions.TRAIL                                # frames to zoom out
 WIPE = 12                                                   # and to wipe
-CLEAR = dict(bbox=(-78.542, 38.4, -69.458, 43.0),           # what to show around New York when there's nothing at all
+CLEAR = dict(bbox=(-78.542, 38.4, -69.458, 43.0),           # for the preview, with nobody to ask
              shots=[(dt.datetime.now(dt.timezone.utc), np.full((H, W), -99.0))])
 
 
@@ -65,10 +66,12 @@ class Radar:
     TIMES = 2     # how often each region plays
 
     def __init__(self, sample=False, when=None):
-        here = -73.99, 40.72
+        here = home()[::-1]
         names = ("newyork", "us") if when else ("newyork", "us", "japan")       # Japan's only goes back three hours
         with ThreadPoolExecutor(3) as pool:
             found = dict(zip(names, pool.map(lambda name: feeds.radar(name, when), names)))
+        if not (found["newyork"] or sample):
+            raise feeds.Nothing("radar_newyork")
         near = Region("New York", found["newyork"] or CLEAR, feeds.state_rings(), here)
         country = found["us"] and Region("United States", found["us"], feeds.state_rings(), here)
         japan = found.get("japan") and Region("Japan", found["japan"], feeds.japan_rings(), (139.69, 35.69), ZoneInfo("Asia/Tokyo"))

@@ -168,8 +168,6 @@ Long, unshielded wires ruined the HDMI signals, so:
   eyes follow them. Kare's dogcow looks to the left, so he's turned round to go right: **whoever moves faces the way they're going**.
 - **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is black. The dew point can't be above the
   temperature, so the corner that leaves has the answer in it, large. Dots show the last day, and the knob goes back through it.
-- **The House is a computer from 1987's idea of now** (`scenes/home.py`): straight-line letters, a wire house that turns with its windows lit as the rooms are, and a menu for
-  one room at a time. Nothing in the house moves without a press.
 - **Inflation draws prices as sizes** (`scenes/inflation.py`): each thing stands next to itself in 1987, this Mac's year, as large as its price is next to everything else's.
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
@@ -191,8 +189,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
 - **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop
   or loading box (`straight`). Holding the knob opens the catalog, the household's Sonos
-  playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SETUP` in `feeds/sonos.py`). Skips and pauses happen right away,
-  but **starting something new in the house, or changing its lights, waits for a press** (`careful` and `settle = None` in a scene): only going past it never does.
+  playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SONOS_ROOMS` in `settings.env`). Skips and pauses happen right away,
+  but **starting something new in the house waits for a press** (`settle = None` in a scene): only going past it never does.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.
@@ -201,7 +199,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   first. A helmet has the team's first letter: the real logos are the teams' own.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the list of apps, plays one when there's none on. It never comes round by itself.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
-- **The subway is Vignelli's map of 1972:** every line at 0, 45 or 90 degrees, and side by side where they share a street. `getsubway.py` works
+- **The subway is Vignelli's map of 1972:** every line at 0, 45 or 90 degrees, and side by side where they share a street. `subwaymap.py` works
   that out from the real places. All the trains crawl along it, a little ahead of the clock, from the MTA's times for their next few
   stations. Then we ride a couple of them.
 - **The sea is as high as the buoy says,** made of plain waves on top of each other, and seen from a small boat through a long lens. Only the duck isn't to scale.

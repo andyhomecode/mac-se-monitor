@@ -1,6 +1,7 @@
 """How each feed reads its source's replies. No network."""
 import datetime as dt
 import gzip
+import io
 import json
 import os
 import struct
@@ -15,9 +16,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import flights
 import gtfs
 import net
+import stereo
 import places
 from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
-                   reading, sea, sonos, space, sports, squawks, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
+                   reading, sea, sonos, space, sports, squawks, subway_lines, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
 UTC = dt.timezone.utc
@@ -188,6 +190,10 @@ class Inspected(unittest.TestCase):
         joe = found[1]
         self.assertEqual((joe["score"], joe["grade"], [v["code"] for v in joe["violations"]]), (31, None, ["04L", "10F"]))       # the city hasn't graded it, so neither do we
         self.assertEqual([c["closed"] for c in found], [True, False, False, False])
+        many = [row(camis=str(n), dba=f"P{n}", zipcode=z, score=str(n % 60 + 14), grade=g, violation_code="04L", inspection_date=f"2026-11-{n % 28 + 1:02d}T00:00:00.000") for n, (z, g) in enumerate((z, g) for z in ("10002", "10003") for g in ("A", "C") for _ in range(80))]
+        some = inspections.cases(many)
+        for z in ("10002", "10003"):                        # the worst and the newest from each, whatever the others have
+            self.assertEqual([sum(c["zip"] == z and (c["grade"] == "A") == a for c in some) for a in (False, True)], [30, 10])
 
 
 class Museum(unittest.TestCase):
@@ -329,19 +335,12 @@ class Outdoors(unittest.TestCase):
                                          r("2026-12-24T09:51:00+00:00", temperature=v(0), relativeHumidity=v(50))]))
         self.assertEqual((got["temperature_f"], got["wind_mph"], got["pressure_in"], got["humidity_pct"], got["feels_like_f"]), (50, 10, 29.92, None, 50))
 
-    def test_serious(self):
-        for severity, urgency, yes in (("Severe", "Expected", True), ("Moderate", "Immediate", True), ("Moderate", "Expected", False),
-                                       ("Unknown", "Unknown", True), ("Extreme", "Past", False), ("Minor", "Immediate", False)):
-            self.assertEqual(weather.serious(severity, urgency), yes, (severity, urgency))
-
     def test_city_alerts(self):
         cap = lambda who="English", head="Flooding", kind="Geo": (f'<alert xmlns="urn:x"><senderName>NYCEM [{who}]</senderName><sent>2026-12-24T12:00:00-05:00</sent>'
             f"<info><category>{kind}</category><urgency>Immediate</urgency><severity>Severe</severity><headline>Notify NYC - {head} (NYC)</headline></info></alert>")
         got = city_alerts.read(cap())
-        self.assertEqual((got["headline"], got["serious"], got["sent"]), ("Flooding", True, 1798131600))
+        self.assertEqual((got["headline"], got["severity"], got["urgency"], got["category"], got["sent"]), ("Flooding", "Severe", "Immediate", "Geo", 1798131600))
         self.assertIsNone(city_alerts.read(cap("Spanish")))
-        self.assertFalse(city_alerts.read(cap(kind="Health"))["serious"])
-        self.assertFalse(city_alerts.read(cap(head="Missing Vulnerable Adult Alert"))["serious"])
         item = lambda who, url: f'<item><title>x</title><author>NYCEM [{who}]</author><enclosure url="{url}"/></item>'
         ours = "https://feeds.everbridge.net/a"
         rss = f"<rss><channel>{item('Urdu', ours)}{item('English', ours)}{item('English', 'http://elsewhere/')}</channel></rss>"
@@ -490,8 +489,9 @@ class Reading(unittest.TestCase):
 
 
 class Sonos(unittest.TestCase):
+    @mock.patch.dict(os.environ, SONOS_ROOMS="Living Room=17, Dining Room=8")
     def test_who_leads_each_room(self):
-        got = sonos.leaders('<ZoneGroups><ZoneGroup Coordinator="R2" ID="x"><ZoneGroupMember UUID="R1" Location="http://10.0.0.1:1400/x" ZoneName="Dining Room"/>'
+        got = stereo.leaders('<ZoneGroups><ZoneGroup Coordinator="R2" ID="x"><ZoneGroupMember UUID="R1" Location="http://10.0.0.1:1400/x" ZoneName="Dining Room"/>'
                             '<ZoneGroupMember UUID="R2" Location="http://10.0.0.2:1400/x" ZoneName="Living Room"/></ZoneGroup></ZoneGroups>')
         self.assertEqual(got, [("Living Room", "10.0.0.2"), ("Dining Room", "10.0.0.2")])
 
@@ -501,6 +501,9 @@ class Sonos(unittest.TestCase):
         self.assertEqual(sonos.track(say(dc_title="Help! (Remastered 2009)", dc_creator="Earth & Fire")), ("Earth & Fire", "Help!"))
         self.assertEqual(sonos.track(say(dc_title="x-stream", r_streamContent="ABBA - Waterloo")), ("ABBA", "Waterloo"))
         self.assertEqual([sonos.clean(t) for t in ("So Danco Samba - 1996 Remastered", "Layla")], ["So Danco Samba", "Layla"])
+
+
+ROOMS = "Living Room=17, Dining Room=8,Desk=8"
 
 
 class Playlists(unittest.TestCase):
@@ -531,12 +534,12 @@ class Playlists(unittest.TestCase):
                                       (("Kitchen Living Dining Desk",), [("1", away, ""), ("2", join, "R1"), ("3", join, "R1")], "1")):
             with self.subTest(groups):
                 self.LAYOUT, self.told, self.busy, self.first = self.layout(*groups), [], None, 1
-                done = sonos.play("fv1")
+                done = stereo.play("fv1")
                 self.assertEqual(sorted(self.moves()), sorted(moves))
                 self.assertEqual([ip[-1] for ip, a, _ in self.told if a == "Play"], [leader])
                 self.assertIn(f"x-rincon-queue:R{leader}#0", str(self.told))
-                volume = {ip[-1]: sonos.tag(b, "DesiredVolume") for ip, a, b in self.told if a == "SetVolume"}
-                self.assertEqual(volume, {str(sonos.ROOMS.index(r) + 1): str(sonos.SETUP[r]) for r in done["rooms"]})
+                volume = {ip[-1]: stereo.tag(b, "DesiredVolume") for ip, a, b in self.told if a == "SetVolume"}
+                self.assertEqual(volume, {str(list(stereo.setup()).index(r) + 1): str(stereo.setup()[r]) for r in done["rooms"]})
                 self.assertEqual(len(done["rooms"]), 2 if "Desk" not in str(groups) else 3)
 
     def test_a_song_thats_stopped_halfway(self):
@@ -547,43 +550,44 @@ class Playlists(unittest.TestCase):
         d = sonos.Sonos().fetch(None)
         self.assertEqual((d["playing"], d["paused"]["title"], d["paused"]["room"], d["paused"]["of_s"]), (None, "Song 1", "Dining Room", 200))
         self.assertTrue(sonos.Sonos().empty(d))              # nothing's on, so the display needn't bring it up
-        self.assertEqual(sonos.toggle(), dict(playing=True, room="Dining Room"))       # and that's what goes on again
+        self.assertEqual(stereo.toggle(), dict(playing=True, room="Dining Room"))       # and that's what goes on again
 
     def test_skipping(self):
         self.busy = "10.0.0.2"
         did = lambda: [(ip[-1], a) for ip, a, _ in self.told]
-        self.assertEqual(sonos.skip(2), dict(room="Dining Room"))
+        self.assertEqual(stereo.skip(2), dict(room="Dining Room"))
         self.assertEqual(did(), [("2", "Next")] * 2)
         self.told = []
-        sonos.skip(-1)
+        stereo.skip(-1)
         self.assertEqual(did(), [("2", "Previous")])
         self.told, self.broken = [], "Previous"              # it's the first song
-        sonos.skip(-3)
-        self.assertEqual((did(), sonos.tag(self.told[-1][2], "Target")), ([("2", "Previous"), ("2", "Seek")], "0:00:00"))
+        stereo.skip(-3)
+        self.assertEqual((did(), stereo.tag(self.told[-1][2], "Target")), ([("2", "Previous"), ("2", "Seek")], "0:00:00"))
         self.broken = "Next"                                 # the radio
         with self.assertRaises(ValueError):
-            sonos.skip(1)
+            stereo.skip(1)
 
     def test_pause_and_go_on(self):
         self.LAYOUT = self.layout("Dining Desk Living", "Kitchen")
         self.busy = "10.0.0.2"
-        self.assertEqual(sonos.toggle(), dict(playing=False, room="Living Room"))
+        self.assertEqual(stereo.toggle(), dict(playing=False, room="Living Room"))
         self.assertEqual([(ip[-1], a) for ip, a, _ in self.told], [("2", "Pause")])
         self.busy, self.told = None, []
-        self.assertEqual(sonos.toggle(), dict(playing=True, room="Living Room"))
+        self.assertEqual(stereo.toggle(), dict(playing=True, room="Living Room"))
         self.assertEqual([(ip[-1], a) for ip, a, _ in self.told], [("2", "Play")])
         self.busy, self.told, self.broken = "10.0.0.2", [], "Pause"                    # radio
-        self.assertFalse(sonos.toggle()["playing"])
+        self.assertFalse(stereo.toggle()["playing"])
         self.assertEqual([a for _, a, _ in self.told], ["Pause", "Stop"])
 
     def setUp(self):
         self.told, self.busy, self.first = [], None, 8
-        for p in (mock.patch.object(net, "get", self.speaker), mock.patch.dict(os.environ, SONOS_IP="10.0.0.1"), mock.patch("time.sleep")):
+        for p in (mock.patch.object(net, "get", self.speaker), mock.patch.dict(os.environ, SONOS_IP="10.0.0.1", SONOS_ROOMS=ROOMS), mock.patch("time.sleep")):
             p.start()
             self.addCleanup(p.stop)
 
-    def speaker(self, url, timeout, headers, body):
+    def speaker(self, url, timeout, headers, body, home):
         import html
+        self.assertTrue(home)
         e, ip, body = html.escape, url.split("/")[2].split(":")[0], body.decode()
         action = headers["SOAPACTION"].split("#")[1].strip('"')
         fav = lambda n, title, kind: (f'<item id="FV:2/{n}" parentID="FV:2"><dc:title>{e(title)}</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class>'
@@ -592,7 +596,7 @@ class Playlists(unittest.TestCase):
             some = [fav(1, "Zither & Co", "container.playlistContainer"), fav(2, "One Song", "item.audioItem.musicTrack"), fav(3, "* Aloha", "container.playlistContainer"),
                     fav(4, "WNYC", "item.audioItem.audioBroadcast")] if "FV:2" in body else [
                     '<container id="SQ:7" parentID="SQ:"><dc:title>Mod</dc:title><res protocolInfo="f">file:///q#7</res><upnp:class>object.container.playlistContainer</upnp:class></container>']
-            at = int(sonos.tag(body, "StartingIndex"))
+            at = int(stereo.tag(body, "StartingIndex"))
             return f"<Result>{e(''.join(some[at:at + 3]))}</Result><NumberReturned>{len(some[at:at + 3])}</NumberReturned><TotalMatches>{len(some)}</TotalMatches>".encode()
         if action == "GetZoneGroupState":
             return f"<ZoneGroupState>{e(self.LAYOUT)}</ZoneGroupState>".encode()
@@ -618,7 +622,7 @@ class Playlists(unittest.TestCase):
         self.assertNotIn("SECRET", str(d))
 
     def test_play(self):
-        self.assertEqual(sonos.play("fv1"), dict(room="Living Room", rooms=["Living Room", "Dining Room"], name="Zither & Co"))
+        self.assertEqual(stereo.play("fv1"), dict(room="Living Room", rooms=["Living Room", "Dining Room"], name="Zither & Co"))
         self.told = [t for t in self.told if t[1] not in ("SetVolume", "SetMute") and "x-rincon:" not in t[2]]
         self.assertEqual([a for _, a, _ in self.told], ["AddURIToQueue", "SetAVTransportURI", "Seek", "Play", "RemoveTrackRangeFromQueue"])
         self.assertIn("<EnqueuedURI>x-thing:1?sid=1&amp;sn=2</EnqueuedURI>", self.told[0][2])
@@ -628,16 +632,16 @@ class Playlists(unittest.TestCase):
         self.assertIn("<NumberOfTracks>7</NumberOfTracks>", self.told[4][2])
 
     def test_station_leaves_the_queue_alone(self):
-        sonos.play("fv4")
+        stereo.play("fv4")
         self.assertEqual([a for ip, a, b in self.told if "x-rincon:" not in b and a not in ("SetVolume", "SetMute")], ["SetAVTransportURI", "Play"])
 
     def test_trouble(self):
         with self.assertRaises(KeyError):
-            sonos.play("fv2")                                # a song isn't on the shelf
+            stereo.play("fv2")                                # a song isn't on the shelf
         self.assertEqual(self.told, [])                     # so nobody moved
         self.broken = "AddURIToQueue"
         with self.assertRaises(ValueError):
-            sonos.play("fv1")
+            stereo.play("fv1")
         self.assertEqual(self.told[-1][1], "AddURIToQueue") # and the old queue's still there
 
     def test_over_the_web(self):
@@ -737,6 +741,27 @@ class Lifts(unittest.TestCase):
         self.assertEqual(lifts.street("60 EAST   93 STREET"), "60 East 93 Street")
 
 
+class SubwayLines(unittest.TestCase):
+    def test_from_the_timetable(self):
+        import zipfile
+        n = 320
+        text = {"stops": "stop_id,stop_name,stop_lat,stop_lon,parent_station\n" + "".join(f"{k},Stop {k},40.{k:04},-73.9,\n{k}N,Stop {k},40.{k:04},-73.9,{k}\n" for k in range(n)),
+                "trips": "route_id,trip_id,service_id\n1,a,x\n6X,b,x\nSI,c,x\n",
+                "stop_times": "trip_id,stop_id,arrival_time,departure_time,stop_sequence\n" + "".join(f"a,{k}N,1,1,{k}\n" for k in reversed(range(n))) + "b,0N,1,1,1\nb,2N,1,1,2\nb,3N,1,1,3\nc,0N,1,1,1\nc,9N,1,1,2\n",
+                "transfers": "from_stop_id,to_stop_id\n1,1\n5,1\n1,5\n1,ZZ\n"}
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, words in text.items():
+                z.writestr(name + ".txt", words)
+        with mock.patch("net.get", return_value=out.getvalue()):
+            d = subway_lines.SubwayLines().fetch(None)
+        links = {(a, b): some for a, b, some in d["links"]}
+        self.assertEqual((len(d["stations"]), links["0", "1"], links["0", "2"], links["2", "3"], ("0", "9") in links, d["passages"]), (n, "1", "6", "16", False, [["1", "5"]]))
+        import gtfs
+        with mock.patch.object(gtfs, "LONGEST", 1000), mock.patch("net.get", return_value=out.getvalue()), self.assertRaises(ValueError):
+            subway_lines.SubwayLines().fetch(None)
+
+
 class Bets(unittest.TestCase):
     def test_kalshis_prices_are_odds(self):
         from feeds import bets
@@ -764,7 +789,7 @@ class Bets(unittest.TestCase):
         from feeds import bets
         page = dict(current_page=[dict(event_title=f"{w} vs C", category=w, markets=[dict(yes_subtitle="x", last_price=40)]) for w in "AAB"])
         with mock.patch("net.get_json", side_effect=lambda url, *_: page if "kalshi" in url else (_ for _ in ()).throw(OSError("no"))):
-            self.assertEqual([b["title"] for b in bets.Bets().fetch(None)["bets"]], ["A vs C", "B vs C"])
+            self.assertEqual([b["title"] for b in bets.Bets().fetch(None)["bets"]], ["A vs C", "A vs C", "B vs C"])
         with mock.patch("net.get_json", side_effect=OSError("no")), self.assertRaises(OSError):
             bets.Bets().fetch(None)
 

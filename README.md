@@ -31,6 +31,9 @@ One fetches the data, the other draws the show. They run in Docker on the thinkc
 | Data service | `bs-data-service/` | <http://thinkcentre.local:8342> | Fetches everything, and says how each source is doing. [Its format](bs-data-service/README.md) |
 | Display service | `bs-mac-display-service/` | <http://thinkcentre.local:8343> | Draws the show from that, skipping scenes with nothing to say. Never uses the internet |
 
+Everything they're built from is pinned to an exact version, so it's the same every time, but security fixes don't come by themselves.
+**Once a month, run `python3 check-packages.py`:** it says what has known problems, and how to update.
+
 They share a folder (a Docker volume). The data service also hands out the same files over HTTP, for other displays.
 
 ## Seeing the scenes on a PC
@@ -46,7 +49,7 @@ Without `MAC_DATA` it looks for a data service on the same computer: `python3 bs
 
 Keys: space pauses, left/right change scene, s saves a picture, z changes size,
 l locks on the scene, r fetches again, q quits. `--sample` makes everything up, and `--when
-2026-11-27T12:00` (UTC) replays old radar. Unlike the display, the preview shows every scene, with made-up data if it has to.
+2026-11-27T12:00` (UTC) replays old radar. Unlike the display, the preview shows every scene, with made-up data if it has to. The display never makes anything up.
 
 Needs Python 3 with numpy, Pillow and tkinter, plus ffmpeg for `--out`.
 
@@ -108,7 +111,7 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document and the bomb are from
   posters of her icons. Kermit's frog is from [Mac Kermit](https://www.kermitproject.org/mac.html), Columbia University, off a
   screenshot. The rest were drawn for this project in their spirit.
-- Subway: the MTA's [live feeds and timetable](https://www.mta.info/developers). The map is drawn by `bs-mac-display-service/getsubway.py`, after
+- Subway: the MTA's [live feeds and timetable](https://www.mta.info/developers). The map is drawn by `bs-mac-display-service/subwaymap.py`, after
   Massimo Vignelli's of 1972, and isn't the MTA's
 - The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
 - The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
@@ -127,6 +130,7 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 - `bs-data-service/`: gets the data and shares it
 - `bs-mac-display-service/`: the display service. Draws the scenes, with a preview for the PC. It will send them to the ESP32
 - `compose.yaml`: runs both
+- `check-packages.py`: looks for known security problems in what they use
 - `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
   with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) in `~/tools/`
 - `docs/`: how the Mac's video works, and the build log

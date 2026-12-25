@@ -7,22 +7,23 @@
   GET  /v1/pictures/...           pictures a feed's answer points to
   GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
-  POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as feeds/sonos.py says
+  POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
   POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
-  POST /v1/home/do/hue-off-0      do one of the actions in feeds/home.json. Setting up waits up to a minute for the button on the bridge
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
 import re
+import socket
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-import house
 import net
-from feeds import sonos
+import stereo
 from messages import PLANE, Messages
+from runner import Busy
 from store import VERSION, encode
 
 TYPES = {"json": "application/json; charset=utf-8", "png": "image/png", "jpg": "image/jpeg", "gif": "image/gif"}
@@ -68,6 +69,11 @@ def handler(runner):
     class Handler(BaseHTTPRequestHandler):
         timeout = 15                                        # seconds, for a caller that goes quiet
         server_version, sys_version = "MacSE", ""
+
+        def parse_request(self):
+            good = super().parse_request()
+            self.server.heard(self.connection)
+            return good
 
         def reply(self, code, body, kind="json"):
             body = body if isinstance(body, bytes) else encode(body)
@@ -119,16 +125,19 @@ def handler(runner):
                 return self.reply(404, dict(error="this feed only knows about now"))
             try:
                 when = unix(when)
-                if not 0 < when < time.time() + 366 * 86400:
+                back = 366 * 86400 if job.feed.gap else time.time()        # as far back as we'll ask a website, or work out ourselves
+                if not max(time.time() - back, 1) <= when < time.time() + 366 * 86400:
                     raise ValueError
             except (ValueError, OverflowError):
-                return self.reply(400, dict(error="when should look like 2026-11-27T12:00Z"))
+                return self.reply(400, dict(error="when should look like 2026-11-27T12:00Z, and be within a year"))
             try:
                 self.reply(200, runner.replay(m[1], when))
+            except Busy:
+                self.reply(429, dict(error="still looking back at something else; try again in a few seconds"))
             except (OSError, ValueError, KeyError) as e:
                 self.reply(502, dict(error=net.clean(e)))
 
-        def stereo(self, do, *what):
+        def music(self, do, *what):
             try:
                 done = do(*what)
             except KeyError:
@@ -140,37 +149,18 @@ def handler(runner):
                 runner.run("sonos")                         # so the display hears about the new song right away
             self.reply(200, done)
 
-        def do_at_home(self, what):
-            home = runner.jobs["home"].feed
-            try:
-                home.at(runner.store).do(what)
-            except KeyError:
-                return self.reply(404, dict(error="that can't be done"))
-            except house.Busy:
-                return self.reply(409, dict(error="still doing the last thing"))
-            except TimeoutError as e:
-                return self.reply(504, dict(error=str(e) or "no answer"))
-            except Exception as e:                          # whatever the bridges come up with
-                print(f"home: {type(e).__name__}: {net.clean(e)}", flush=True)
-                return self.reply(502, dict(error="that didn't work"))
-            runner.run("home")
-            self.reply(200, dict(ok=True))
-
         def do_POST(self):
             origin = self.headers.get("Origin")             # a browser says which site is asking. Other people's can't
             if origin and urlsplit(origin).netloc != self.headers.get("Host"):
                 return self.reply(403, dict(error="not from there"))
-            job = re.fullmatch(rf"/{VERSION}/home/do/([A-Za-z0-9-]{{1,80}})", self.path)
-            if job and "home" in runner.jobs:
-                return self.do_at_home(job[1])
             tape = re.fullmatch(rf"/{VERSION}/sonos/play/((?:fv|sq)\d+)", self.path)
             if tape:
-                return self.stereo(sonos.play, tape[1])
+                return self.music(stereo.play, tape[1])
             if self.path == f"/{VERSION}/sonos/toggle":
-                return self.stereo(sonos.toggle)
+                return self.music(stereo.toggle)
             skip = re.fullmatch(rf"/{VERSION}/sonos/skip/(-?(?:1?[1-9]|10|20))", self.path)
             if skip:
-                return self.stereo(sonos.skip, int(skip[1]))
+                return self.music(stereo.skip, int(skip[1]))
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))
@@ -183,7 +173,45 @@ def handler(runner):
     return Handler
 
 
+class Server(ThreadingHTTPServer):
+    """Doesn't take on more callers than it can handle, or wait long for one to say what it wants."""
+    daemon_threads = True
+    MOST, PATIENCE = 64, 15                                 # callers at once, and seconds for a whole question
+
+    def __init__(self, *a):
+        self.free, self.asking = threading.BoundedSemaphore(self.MOST), {}
+        super().__init__(*a)
+
+    def process_request(self, line, who):
+        if not self.free.acquire(blocking=False):
+            return self.shutdown_request(line)
+        self.asking[line] = time.monotonic() + self.PATIENCE
+        try:
+            super().process_request(line, who)
+        except BaseException:                               # no thread to be had
+            self.heard(line)
+            self.free.release()
+            raise
+
+    def process_request_thread(self, line, who):
+        try:
+            super().process_request_thread(line, who)
+        finally:
+            self.heard(line)
+            self.free.release()
+
+    def heard(self, line):
+        self.asking.pop(line, None)
+
+    def service_actions(self):                              # twice a second
+        for line, ends in list(self.asking.items()):
+            if time.monotonic() > ends:
+                self.heard(line)
+                try:
+                    line.shutdown(socket.SHUT_RDWR)
+                except OSError:                             # they left already
+                    pass
+
+
 def serve(runner, host, port):
-    server = ThreadingHTTPServer((host, port), handler(runner))
-    server.daemon_threads = True
-    return server
+    return Server((host, port), handler(runner))
