@@ -340,6 +340,17 @@ class Scenes(WithFolder):
             for age in (0, 1, 5):
                 self.assertEqual(s.pick(n, False, 9, age).shape, (H, W))
 
+    def test_warning_is_an_application(self):
+        s = show.SCENES["apocalypse"](sample=True)
+        pages = [s.pick(n, False, 9, 7) for n in range(5)]
+        for f in pages:                                     # the menus and the palette's title, wherever you are
+            self.assertTrue((f[:42, :120] == pages[0][:42, :120]).all())
+        self.assertEqual(len({f[43:330, 10:114].tobytes() for f in pages}), 5)           # with a different tool picked
+        for n in (1, 2, 3, 4):                              # and they really scroll
+            bars = [s.pick(n, False, 9, t)[322:334] for t in (0, 2.5, 7.9)]
+            self.assertEqual(len({b.tobytes() for b in bars}), 3)
+        self.assertTrue((s.pick(1, False, 9, 4.2) == s.pick(1, False, 9, 6.2)).all())    # up to now, and there it stays
+
     def test_the_cockpit_printer(self):
         said = [cockpit.said(m) for m in samples.messages()]
         self.assertEqual(said[1:3], ["Controller: climb to and maintain 31,000 feet.", "Pilot types: \u201cHOW IS THE RIDE AT FL310\u201d"])

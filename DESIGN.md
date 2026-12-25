@@ -161,6 +161,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Balloon Help points things out** (`macui.explain`): the arrow goes over, and a System 7 speech balloon says what it is. It's
   1991, not 1984, but too good to leave out. So far: a couple of planes at each airport, the iceberg's last sighting,
   New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.
+- **Warning is an application** (`scenes/apocalypse.py`), so any page says where you are: a palette of tools on the left with the current one picked, a window on the right,
+  the level in bombs, and scroll bars that mean it. The graphs scroll from two weeks ago up to now, and the map from America to Asia.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.
