@@ -300,6 +300,25 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not star
   Volume, a mute key, and quiet at night. Critical alerts beep first, since the menu bar only blinks because there's no sound.
 - *Done when:* an urgent message beeps on the real speaker as its box opens.
 
+### Asked for on December 25, 2026
+
+Not started. What's marked "find out" hasn't been looked into.
+
+- [ ] **Home control.** Lighting scenes, opening and closing the living room shades, and so on, and the living room air conditioner if it can be controlled over
+  Wi-Fi. It should look like a very nerdy home control program from an '80s idea of the future. *Find out:* the makes of the lights, shades and air conditioner,
+  and whether each can be controlled from the thinkcentre. Like the Stereo's tapes, nothing happens in the house without a press (`careful`).
+- [ ] **Gold and the Nasdaq in Stocks.** The quotes come from Yahoo, so each needs a line in `bs-data-service/feeds/quotes.py`. The yen and bitcoin have apps of
+  their own; these two go inside the Stocks app, so the knob, which changes the scale now, needs a way to change what's shown too.
+- [ ] **Inflation tracker.** Inflation now and through history, with fun pictures: houses, hamburgers and cars that shrink or grow, and other comparisons. Ideas: what
+  $20 of groceries was in each decade, a subway token next to today's fare, the 1987 price of this Macintosh in today's money, a dollar bill that shrinks.
+  *Find out:* where to get the prices of single things, besides the overall index.
+- [ ] **Quiet runs out every day,** so alerts can't stay off by accident. Pick the hour, such as 4 AM. **Mute stays until it's changed.** Both are forgotten now when
+  the display service restarts, as in every update. Mute has to be kept somewhere: the service can't write to its folder today.
+- [ ] **A mute icon in the menu bar,** like the padlock for Lock (`macui.menu_lock`). They need to fit side by side. Use Kare's own if there is one.
+- [ ] **Empire State Building lights:** tonight's colors and what they're for. *Find out:* whether there's a source that a program can read. In one bit, colors have to be words or patterns.
+- [ ] **Elevator trouble in New York,** from the city's open data, with lots of amusing retro graphics. *Find out:* which data has it: complaints and inspections of
+  elevators in buildings, and maybe the subway's own elevators and escalators.
+
 ### Things the spare FPGA room could do
 
 The core needs about 22 of 46 block RAMs and very little logic. None of these need new hardware.
