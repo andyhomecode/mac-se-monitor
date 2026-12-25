@@ -870,14 +870,13 @@ class Scenes(WithFolder):
             self.assertIn(group, planetarium.figures())
 
     def test_the_planetariums_chapters(self):
-        """A press opens a chapter, the knob stays in it, and holding it goes back to the contents."""
+        """A press opens a chapter, the knob stays in it, and a press there goes back to the contents."""
         s = show.Show(["planetarium", "moon"], sample=True)
         s.change = None
         kind = lambda: s.scene.cards[s.wheel["n"]][0]
         s.key("right")
         self.assertNotEqual(kind(), "home")
-        s.back_out("down-hold")
-        self.assertEqual(kind(), "home")
+        s.wheel["n"] = 1
         s.key("right")
         where = s.wheel["n"]
         s.wheel["n"] = 2
@@ -890,20 +889,26 @@ class Scenes(WithFolder):
         for _ in range(9):
             s.key("right")
             self.assertEqual(kind(), "quiz")
-        s.back_out("down-hold")
+        s.wheel["n"] = s.scene.cards.index(("answer", 7))    # the last one goes back to the contents
+        s.key("down")
         self.assertEqual(s.wheel["n"], 2)
         for _ in range(7):
             s.key("left")
             self.assertEqual(kind(), "home")
-        s.back_out("down-hold")
-        self.assertIsNone(s.wheel)
+        s.scene.visitors = visitors.Visitors()
+        s.start = time.time() - s.scene.seconds + 1          # about to leave
+        s.press("down-hold")                                 # and holding calls the saucer, without going anywhere
+        s.tick()
+        self.assertTrue(s.scene.visitors.now and s.wheel)
+        s.wheel = None
+        self.assertGreater(s.start + s.scene.seconds - time.time(), 10)
 
     def test_visitors_to_the_planetarium(self):
-        """About five minutes on the screen from one saucer to the next, one in ten for the dogcow, and shooting stars in between."""
+        """About five minutes on the screen from one saucer to the next, two in twenty for the dogcow and one to build, and shooting stars in between."""
         v, clock, sky_ = visitors.Visitors(3), [0.], np.zeros((H, W), bool)
         came, stars, was, now = [], 0, False, None
         with mock.patch.object(visitors.time, "monotonic", lambda: clock[0]):
-            while len(came) < 20:
+            while len(came) < 40:
                 clock[0] += .5
                 f = v.over(sky_, "sky", 60, 250)
                 if v.now and v.now != now:
@@ -913,8 +918,8 @@ class Scenes(WithFolder):
                 stars, was = stars + (lit and not was), lit
             gaps = np.diff([t for t, _ in came])
             self.assertTrue((gaps > 250).all() and (gaps < 350).all())
-            self.assertEqual([sum(taken for _, taken in part) for part in (came[:10], came[10:])], [1, 1])
-            self.assertGreater(stars, 60)
+            self.assertEqual([[sum(what == w for _, what in part) for w in ("look", "take", "build")] for part in (came[:20], came[20:])], [[17, 2, 1]] * 2)
+            self.assertGreater(stars, 120)
             clock[0] += 900                                  # away for a while: that doesn't count, and nobody waited
             seen = v.seen
             v.over(sky_, "sky", 60, 250)
@@ -923,12 +928,17 @@ class Scenes(WithFolder):
             v.over(sky_, "planet", 60, 0); self.assertIsNone(v.now)         # only over a sky, and only if there's time
             v.over(sky_, "sky", 5, 250); self.assertIsNone(v.now)
             v.over(sky_, "sky", 60, 250); self.assertTrue(v.now)
+            v.call()
+            self.assertFalse(v.called)                       # there's one here
+            v.now = None
+            v.call()
+            self.assertTrue(v.over(sky_, "planet", 1, 0) is not sky_ and v.now)       # called, it comes to any card
         self.assertFalse(sky_.any())                         # it draws on a copy
-        for t in np.arange(0, 11, .1):
-            f = sky_.copy()
-            visitors.abduct(f, t)
-            if t > 8.5:
-                self.assertFalse(f[230:].any() and t > 8.9)  # nobody left on the ground
+        stones = lambda t: (visitors.build(f := sky_.copy(), t), f[170:297, 270:480].sum())[1]
+        self.assertTrue(stones(2) < stones(5) < stones(8) < stones(13) and stones(15.45) < stones(13) / 5)
+        self.assertGreater(planetarium.SKY, max(visitors.LASTS.values()) + 1)          # or it could never come by itself
+        ground = lambda t: (visitors.abduct(f := sky_.copy(), t), f[240:].any())[1]
+        self.assertEqual([bool(ground(t)) for t in (1, 2, 3.5, 5, 6.6, 8.5)], [False, True, True, True, False, False])            # it hops in, and it's gone
 
     def test_the_bus(self):
         """Buses that have left aren't offered, wherever we are in the timetable, and when it runs out so does the app."""

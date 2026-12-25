@@ -144,7 +144,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, held | `up-hold` | Back one level: from the apps to the folders, and from the folders to the show |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
 | Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays: in the living room, the dining room and at the desk together, at their usual volumes. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
-| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Stereo, where it pauses the music or lets it go on |
+| Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Stereo, where it pauses the music or lets it go on, and the Planetarium, where it calls the flying saucer |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |
@@ -232,6 +232,8 @@ Each step uses only things already proven by the one before.
 
 ## Later
 
+- **Micromorts,** an app Andy wants (2026-12-25): how likely different activities are to kill you, in micromorts, one-in-a-million chances of dying.
+  A HyperCard stack, like the Planetarium.
 - Smart outlet, night schedule, maybe an occupancy sensor
 - Moving images around against burn-in
 - More scenes and data sources (see Server structure), and a live test of the plane feed

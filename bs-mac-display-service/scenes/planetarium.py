@@ -2,7 +2,8 @@
 about the planets and the stars.
 
 Everything's computed (sky.py), so it needs no feed. By hand, the first card is the contents: the knob picks a chapter and a press opens
-it. In a chapter the knob goes from card to card, and a press (or holding it) goes Home, except in the quiz, where it gives the answer."""
+it. In a chapter the knob goes from card to card, and a press goes Home, except in the quiz, where it gives the answer, then the next question.
+Holding it calls the flying saucer."""
 import datetime as dt
 import functools
 import json
@@ -260,7 +261,7 @@ class Planetarium:
         g = black()
         ra, dec, mag = sky.STARS[sky.STARS[:, 2] <= faintest].T
         x, y, ok = at(ra, dec)
-        sky.draw(g, x[ok], y[ok], mag[ok] - (1.1 if faintest < 4.7 else 1.4))     # larger than life: they're seen from across a room
+        sky.draw(g, x[ok], y[ok], mag[ok] - 1.1)     # larger than life: they're seen from across a room
         labels = []
         with pen(g) as d:
             for key, c in figures().items():
@@ -485,7 +486,7 @@ class Planetarium:
         key = "quiz", k % 8, told
         if key not in self.stills:
             f = black()
-            at = self._heavens(f, az, max(min(alt - 4, 60), 14), 112, 5.2, foot, 4.8, group if told else "", False)
+            at = self._heavens(f, az, max(min(alt - 4, 60), 14), 112, 5.2, foot, 3.4, group if told else "", False)
             x, y, _ = at(np.array([ra]), np.array([dec]))
             self.stills[key] = f, (float(x[0]), float(y[0]))
         f, (x, y) = self.stills[key]
@@ -650,8 +651,12 @@ class Planetarium:
         inside = self._chapter(n)
         return inside[(inside.index(n - (self.cards[n][0] == "answer")) + way) % len(inside)]
 
-    def out(self, n):
-        """Where holding the knob goes: back to the contents. From there, None."""
+    def held(self):
+        """Holding the knob calls the flying saucer."""
+        self.visitors.call()
+
+    def _back(self, n):
+        """This chapter's place on the contents card. From there, None."""
         kind = {"answer": "quiz"}.get(self.cards[n][0], self.cards[n][0])
         return None if kind == "home" else ("sky", "orbit", "quiz", "planet", "star").index(kind)
 
@@ -662,8 +667,8 @@ class Planetarium:
         if kind == "quiz" and self.answered != n:
             return n + 1
         if kind in ("quiz", "answer"):
-            return self.turn(n, 1)
-        return self.out(n)
+            return self._back(n) if what == 7 else self.turn(n, 1)      # after the last answer, and that's the quiz
+        return self._back(n)
 
     def pick(self, n, opened, t, age):
         kind = self.cards[n][0]
