@@ -142,12 +142,12 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, turned | `pageup`, `pagedown` | Goes through a list of all the apps, by folder. It goes away after 10 seconds |
 | Apps knob, pressed | `up` | Opens the app that's picked |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In Comfort it goes back to now |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In Comfort it goes back to now, and in Stocks on to the next market |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
-| Quiet | `quiet` | No alerts at all, critical ones included, until it's pressed again |
-| Mute | `mute` | Sound on or off. There's no sound yet, so it only remembers |
+| Quiet | `quiet` | No alerts at all, critical ones included, until 4 AM or until it's pressed again |
+| Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. There's no sound yet, so it only remembers |
 | Screen Saver | `saver` | The toasters, over whatever's on. `SAVERS` in `show.py` is the list, for more of them |
 
 With the screen off or the screen saver on, the first press of anything only wakes it up, and the show goes on from where it was. A restart forgets all of these.
@@ -307,14 +307,9 @@ Not started. What's marked "find out" hasn't been looked into.
 - [ ] **Home control.** Lighting scenes, opening and closing the living room shades, and so on, and the living room air conditioner if it can be controlled over
   Wi-Fi. It should look like a very nerdy home control program from an '80s idea of the future. *Find out:* the makes of the lights, shades and air conditioner,
   and whether each can be controlled from the thinkcentre. Like the Stereo's tapes, nothing happens in the house without a press (`careful`).
-- [ ] **Gold and the Nasdaq in Stocks.** The quotes come from Yahoo, so each needs a line in `bs-data-service/feeds/quotes.py`. The yen and bitcoin have apps of
-  their own; these two go inside the Stocks app, so the knob, which changes the scale now, needs a way to change what's shown too.
 - [ ] **Inflation tracker.** Inflation now and through history, with fun pictures: houses, hamburgers and cars that shrink or grow, and other comparisons. Ideas: what
   $20 of groceries was in each decade, a subway token next to today's fare, the 1987 price of this Macintosh in today's money, a dollar bill that shrinks.
   *Find out:* where to get the prices of single things, besides the overall index.
-- [ ] **Quiet runs out every day,** so alerts can't stay off by accident. Pick the hour, such as 4 AM. **Mute stays until it's changed.** Both are forgotten now when
-  the display service restarts, as in every update. Mute has to be kept somewhere: the service can't write to its folder today.
-- [ ] **A mute icon in the menu bar,** like the padlock for Lock (`macui.menu_lock`). They need to fit side by side. Use Kare's own if there is one.
 - [ ] **Empire State Building lights:** tonight's colors and what they're for. *Find out:* whether there's a source that a program can read. In one bit, colors have to be words or patterns.
 - [ ] **Elevator trouble in New York,** from the city's open data, with lots of amusing retro graphics. *Find out:* which data has it: complaints and inspections of
   elevators in buildings, and maybe the subway's own elevators and escalators.

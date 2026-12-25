@@ -38,8 +38,10 @@ services:
       TZ: America/New_York
       MAC_DATA: /data                                       # or http://bs-data-service:8342, for the same thing over the web
       MAC_ASK: http://bs-data-service:8342                  # for what's only looked up when someone asks
-    volumes: ["shared:/data:ro"]
+      MAC_KEEP: /keep/settings.json                         # Quiet and Mute, so an update doesn't forget them
+    volumes: ["shared:/data:ro", "keep:/keep"]
     depends_on: [bs-data-service]
 
 volumes:
+  keep:
   shared:

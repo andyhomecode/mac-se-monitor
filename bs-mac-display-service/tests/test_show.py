@@ -403,11 +403,53 @@ class Scenes(WithFolder):
         self.assertGreater((on ^ atc.pick(n, False, 5, 5)).sum(), 5000)
 
     def test_ten_years_only_when_theres_data(self):
-        self.assertEqual(show.SCENES["stocks"](sample=True).stops(), 4)
+        self.assertEqual(show.SCENES["yen"](sample=True).stops(), 4)
         d = samples.ALL["sp500"]()
         d.pop("decade")                                     # as from an older data service
         self.put("sp500", d)
-        self.assertEqual(show.SCENES["stocks"]().stops(), 3)
+        self.assertEqual(show.SCENES["stocks"]().stops(), 3)    # and no other markets, without data
+
+    def test_three_markets(self):
+        s = show.Show(["stocks"], sample=True)
+        s.change = None
+        self.assertEqual((s.scene.stops(), s.scene.seconds), (12, 48))
+        s.key("down")
+        self.assertEqual(s.scene.all[s.wheel["n"]], (1, 0))
+        s.key("right"); s.key("down")
+        self.assertEqual(s.scene.all[s.wheel["n"]], (2, 1))      # the next market, over the same stretch
+        s.key("down")
+        self.assertEqual((s.scene.all[s.wheel["n"]], s.wheel["open"]), ((0, 1), False))
+        self.assertEqual(s.scene.frame(s.scene.frames - 1).shape, (H, W))
+
+    def test_quiet_runs_out_and_mute_is_kept(self):
+        import datetime as dt
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
+            self.put("moon")
+            s = show.Show(["moon", "toasters"], skip=True)
+            s.press("quiet"); s.press("mute")
+            ends = dt.datetime.fromtimestamp(s.quiet)
+            self.assertEqual((ends.hour, ends.minute), (show.MORNING, 0))
+            self.assertTrue(0 < s.quiet - time.time() <= 90000)
+            s = show.Show(["moon", "toasters"], skip=True)       # as after an update
+            self.assertTrue(s.quiet and s.muted)
+            s.quiet = time.time() - 1
+            s.tick()
+            self.assertEqual((s.quiet, s.muted), (None, True))
+            self.assertIsNone(show.Show(["moon"], skip=True).quiet)
+            for bad in ("", "[]", '{"quiet": "x"}'):
+                with open(show.KEEP, "w") as f:
+                    f.write(bad)
+                self.assertFalse(show.Show(["moon"], skip=True).quiet)
+        self.assertEqual(show.morning(dt.datetime(2026, 12, 31, 4).timestamp()), dt.datetime(2027, 1, 1, 4).timestamp())
+        self.assertEqual(show.morning(dt.datetime(2026, 12, 31, 3).timestamp()), dt.datetime(2026, 12, 31, 4).timestamp())
+
+    def test_mute_shows_in_the_menu_bar(self):
+        f = macui.desktop()
+        a, b = macui.menu_mute(f), macui.menu_mute(macui.menu_lock(f), True)
+        self.assertTrue((a ^ f).any() and not (a ^ f)[macui.MENU_H:].any())
+        self.assertTrue((b ^ macui.menu_lock(f)).any())
+        full = np.zeros((H, W), bool)
+        self.assertIs(macui.menu_mute(full), full)
 
     def test_the_subway_map_is_vignellis(self):
         import scenes.subway as subway

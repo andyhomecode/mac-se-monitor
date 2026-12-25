@@ -1,6 +1,7 @@
-"""The S&P 500 the way a 1984 Mac would chart it: a big quote, radio buttons, MacPaint patterns.
+"""The S&P 500, the Nasdaq and gold, the way a 1984 Mac would chart them: a big quote, radio buttons, MacPaint patterns.
 
-The mouse picks today, then three months, a year and ten years, and the wheel does the same. The fill runs between the line and
+The mouse picks today, then three months, a year and ten years, and the wheel does the same, through all of them. Its click goes to
+the next market, over the same stretch. The fill runs between the line and
 where that stretch began: diagonal stripes above it, dots below. Drawn in black on white, then
 swapped, because a white full screen would wear the tube."""
 import datetime as dt
@@ -30,13 +31,30 @@ class Stocks:
     seconds = EACH * len(BUTTONS)
     frames = fps * seconds
     paged = flat = True
-    uses = needs = "sp500",
+    uses, needs = ("sp500", "nasdaq", "gold"), ("sp500",)
     box, enter = None, "wipe"
     title, splash = "Stocks", staticmethod(art.stocks_logo)
     label, money = "S&P 500", "{:,.2f}"
+    others = ("nasdaq", "Nasdaq", "{:,.2f}"), ("gold", "Gold", "${:,.2f}")               # in the same app, if we have them
 
     def __init__(self, sample=False, when=None):
-        self.s = s = feeds.stocks(sample, self.uses[0])
+        self.markets = [self._market(sample, self.uses[0], self.label, self.money)]
+        for name, label, money in self.others:
+            if feeds.maybe(name, sample):
+                try:
+                    self.markets.append(self._market(sample, name, label, money))
+                except (KeyError, ValueError, TypeError, IndexError) as e:         # the first will do
+                    print(f"{name}: {type(e).__name__}: {e}", flush=True)
+        self.all = [(m, k) for m, views in enumerate(self.markets) for k in range(len(views))]
+        # By itself, all of the first one, then only today and the year of the others
+        self.tour = [n for n, (m, k) in enumerate(self.all) if not m or k in (0, 2)]
+        self.seconds = EACH * len(self.tour)
+        self.frames = self.fps * self.seconds
+
+    def _market(self, sample, name, label, money):
+        """One market's views."""
+        s = feeds.stocks(sample, name)
+        self.s, self.label, self.money = s, label, money
         now = (s["time"], s["price"])
         self.extremes = lambda points: (min(min(p[2:], default=p[1]) for p in points), max(max(p[2:], default=p[1]) for p in points))
         low, high = self.extremes(s["day"] + [now])
@@ -48,16 +66,15 @@ class Stocks:
         hours = [(s["opens"].replace(minute=0) + dt.timedelta(hours=k)) for k in (range(1, 8) if open_for < 12 else range(3, 24, 3))]
         decade = [p for p in s["decade"] if p[0] < s["time"]] + [now]
         self.buttons = BUTTONS[:4 if len(decade) > 100 else 3]
-        self.seconds = EACH * len(self.buttons)
-        self.frames = self.fps * self.seconds
-        self.views = [
+        views = [
             self._view(0, day, s["before"], (s["opens"], s["closes"]), "last close",
                        [(t, f"{t:%-I}" if t.hour != 12 else "noon") for t in hours if t <= s["closes"]]),
             self._view(1, quarter, quarter[0][1], (quarter[0][0], now[0]), "3 months ago", self._months(quarter)),
             self._view(2, year, year[0][1], (year[0][0], now[0]), "a year ago", self._months(year))]
         if len(self.buttons) > 3:
             firsts = [b[0] for a, b in zip(decade, decade[1:]) if a[0].year != b[0].year]
-            self.views.append(self._view(3, decade, decade[0][1], (decade[0][0], now[0]), "10 years ago", [(t, f"{t:%Y}") for t in firsts]))
+            views.append(self._view(3, decade, decade[0][1], (decade[0][0], now[0]), "10 years ago", [(t, f"{t:%Y}") for t in firsts]))
+        return views
 
     def _months(self, points):
         """The first trading day of each month, with its name."""
@@ -74,23 +91,24 @@ class Stocks:
         # the quote
         big = font(36, "New York", "bold")
         price = self.money.format(s["price"])
-        d.text((LEFT, 16), price, 0, big)
+        d.text((LEFT, 4), self.label, 0, font(24, "New York", "bold"))
+        d.text((LEFT, 30), price, 0, big)
         x = LEFT + int(d.textlength(price, big)) + 16
         change = s["price"] - start
         percent = change / start * 100
         f = np.array(im)
         if round(percent, 2):
-            art.stamp(f, art.cairo("+" if change > 0 else "[", 2), x, 24)
+            art.stamp(f, art.cairo("+" if change > 0 else "[", 2), x, 38)
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
-        d.text((x + 34, 16), f"{percent:+,.2f}%" if abs(percent) < 1000 else f"{percent:+,.0f}%", 0, font(24))
-        d.text((x + 34, 44), f"{change:+,.2f} " + ("today" if s["time"].date() == dt.datetime.now(s["time"].tzinfo).date()
+        d.text((x + 34, 28), f"{percent:+,.2f}%" if abs(percent) < 1000 else f"{percent:+,.0f}%", 0, font(24))
+        d.text((x + 34, 56), f"{change:+,.2f} " + ("today" if s["time"].date() == dt.datetime.now(s["time"].tzinfo).date()
                else f"{s['time']:%A}" if k == 0 else "") if k == 0 else f"{change:+,.2f} in " + ("3 months", "a year", "10 years")[k - 1],
                0, chicago)
         values = [p[1] for p in points]
         low, high = self.extremes(points)
-        for n, (label, value) in enumerate(((self.label, "" if s["live"] else "made up"), ("High", f"{high:,.0f}" if high > 1000 else f"{high:,.2f}"), ("Low", f"{low:,.0f}" if low > 1000 else f"{low:,.2f}"),
+        for n, (label, value) in enumerate((("", "" if s["live"] else "made up"), ("High", f"{high:,.0f}" if high > 1000 else f"{high:,.2f}"), ("Low", f"{low:,.0f}" if low > 1000 else f"{low:,.2f}"),
                                             ("As of", f"{s['time']:%-I:%M %p}"))):
             d.text((410, 14 + n * 13), label, 0, small)
             d.text((496 - int(d.textlength(value, small)), 14 + n * 13), value, 0, small)
@@ -146,29 +164,37 @@ class Stocks:
         _, x, y = best
         d.rectangle((x - 2, y, x + w + 1, y + 11), 1)
         d.text((x, y), since, 0, small)
-        return ~blank, ~np.array(im), len(xs)
+        return ~blank, ~np.array(im), len(xs), self.buttons
 
     def frame(self, i):
         k, i = divmod(i, self.fps * EACH)
-        return self._look(k, i / self.fps)
+        return self._look(self.tour[k], i / self.fps, self.tour[(k + 1) % len(self.tour)])
 
     def stops(self):
-        return len(self.views)
+        return len(self.all)
 
     def first_stop(self, i):
-        return i // (self.fps * EACH)
+        return self.tour[i // (self.fps * EACH)]
+
+    def jump(self, n):
+        """The next market, over the same stretch of time."""
+        m, k = self.all[n]
+        m = (m + 1) % len(self.markets)
+        return self.all.index((m, min(k, len(self.markets[m]) - 1)))
 
     def pick(self, n, opened, t, age):
         return self._look(n, min(age, EACH - 1.2))
 
-    def _look(self, k, t):
-        blank, full, wide = self.views[k]
+    def _look(self, n, t, after=None):
+        m, k = self.all[n]
+        blank, full, wide, buttons = self.markets[m][k]
+        to = self.all[after][1] if after is not None else k + 1
         f = full.copy()
         if t < DRAW:                                        # draw it from the left
             edge = LEFT + int(wide * t / DRAW)
             f[TOP - 4:FOOT, edge:RIGHT + 5] = blank[TOP - 4:FOOT, edge:RIGHT + 5]
-        spot = lambda n: (self.buttons[n % len(self.buttons)][0] + 5, BUTTON_Y + 5)
-        at = macui.glide(spot(k), spot(k + 1), (t - (EACH - 1.2)) / .8)         # on its way to the next button
+        spot = lambda n: (buttons[n % len(buttons)][0] + 5, BUTTON_Y + 5)
+        at = macui.glide(spot(k), spot(to), (t - (EACH - 1.2)) / .8)         # on its way to the next button
         art.stamp(f, art.POINTER, *at)
         return f
 
@@ -176,6 +202,7 @@ class Stocks:
 class Yen(Stocks):
     name = "yen"
     uses = needs = "yen",
+    others = ()
     title, splash, label, money = "Yen", None, "Yen to $1", "{:,.2f}"
     loading = "Counting out the yen\u2026", art.bigger(icons.YEN)
 
@@ -183,5 +210,6 @@ class Yen(Stocks):
 class Bitcoin(Stocks):
     name = "bitcoin"
     uses = needs = "bitcoin",
+    others = ()
     title, splash, label, money = "Bitcoin", None, "Bitcoin", "${:,.0f}"
     loading = "Doing pointless arithmetic\u2026", art.bigger(icons.COIN)

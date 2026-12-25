@@ -10,7 +10,7 @@ COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON,
             ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"), ("trash", art.original("trash"), "Trash")],
            [("gazette", art.NEWS, "Gazette"),
             ("ransom", art.original("document"), "Untitled"),
-            ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "S&P 500"),
+            ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "Stocks"),
             ("chart", icons.WHEEL, "Star Chart")]]
 # The rest are in folders, which make the third column. Each opens a window of icons.
 FOLDERS = {
@@ -253,15 +253,25 @@ def alert(d, w, h, x=0, y=0):
     d.rectangle((x + 3, y + 3, x + w - 4, y + h - 4), 1, 0, 2)
 
 
-def menu_lock(f):
-    """A copy of a frame with a padlock at the right of the menu bar. The frame itself if the menu bar isn't showing."""
+def _menu(f, pic, x):
+    """A copy of a frame with a small picture in the menu bar. The frame itself if the menu bar isn't showing."""
     ink, mask = art.TINY_MAC
     h, w = ink.shape
-    if not f[1:MENU_H - 1, 470:500].all() or (f[2:2 + h, 17:17 + w] != ink)[mask].any():
+    if not f[1:MENU_H - 1, x - 4:x + pic[0].shape[1] + 2].all() or (f[2:2 + h, 17:17 + w] != ink)[mask].any():
         return f
     f = f.copy()
-    art.stamp(f, art.PADLOCK, 480, 3)
+    art.stamp(f, pic, x, 3)
     return f
+
+
+def menu_lock(f):
+    """A padlock, at the right."""
+    return _menu(f, art.PADLOCK, 480)
+
+
+def menu_mute(f, locked=False):
+    """A crossed-out loudspeaker, at the right, or beside the padlock."""
+    return _menu(f, art.MUTED, 456 if locked else 477)
 
 
 def note(f, words):

@@ -4,6 +4,8 @@ Scenes are made in the background, a little before they're needed, and made agai
 A scene says which feeds it uses, and which it needs to have anything to say: all of `needs`, and at least one of `any_of`.
 It can also look at the data and raise feeds.Nothing, to be left out."""
 import datetime as dt
+import json
+import os
 import random
 import re
 import time
@@ -87,6 +89,8 @@ SECONDS = {"moon": 8, "radar": 29, "plane": 11,
            "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
+MORNING = 4                                                 # the hour that alerts come back on, if they were off
+KEEP = os.environ.get("MAC_KEEP", "")                       # a file for what must outlive a restart. Empty: nothing does
 LOCK = 3600                                                 # seconds a lock lasts
 LOOK = 4                                                    # seconds between looks for something critical
 NAG, NAG_FOR = 120, 3600                                    # a critical alert pops up this often, for this long, while it lasts
@@ -98,6 +102,12 @@ SAVERS = "toasters",                                        # scenes that will d
 ABOUT = 12                                                  # seconds the box about an app stays up
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
+
+
+def morning(now):
+    """The next time it's MORNING, after now."""
+    at = dt.datetime.fromtimestamp(now).replace(hour=MORNING, minute=0, second=0, microsecond=0)
+    return (at if at.timestamp() > now else at + dt.timedelta(days=1)).timestamp()
 
 
 def called(name):
@@ -122,7 +132,8 @@ class Show:
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
-        self.off, self.quiet, self.muted = False, False, False                  # quiet: no alerts. muted: no sound, once there is any
+        self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
+        self._remember()
         self.saver, self.about = None, None                 # the screen saver: dict(scene, i, since). The box about this app: dict(look, until)
         self.k, self.scene = self._find(-1, 1) or (0, None)
         if not self.scene:
@@ -130,6 +141,28 @@ class Show:
         self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away)
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
         self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
+
+    def _remember(self):
+        """Quiet and Mute, as they were before the last restart."""
+        if KEEP and not self.sample:
+            try:
+                with open(KEEP) as f:
+                    kept = json.load(f)
+                self.muted = kept.get("muted") is True
+                self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, TypeError, AttributeError) as e:
+                print(f"settings: {e}", flush=True)
+
+    def _keep(self):
+        if KEEP and not self.sample:
+            try:
+                with open(KEEP + ".new", "w") as f:
+                    json.dump(dict(muted=self.muted, quiet=self.quiet), f)
+                os.replace(KEEP + ".new", KEEP)
+            except OSError as e:
+                print(f"settings: {e}", flush=True)
 
     # -- in the background ------------------------------------------------------
 
@@ -283,13 +316,15 @@ class Show:
             self._rest()
             self.off, self.saver = True, None
         elif what == "quiet":
-            self.quiet = not self.quiet
+            self.quiet = None if self.quiet else morning(now)
+            self._keep()
             if self.job and not self.steps:                 # it may have been getting an alert ready
                 self.job.cancel()
                 self.job = None
             self.note = "No alerts" if self.quiet else "Alerts are on", now + NOTE
         elif what == "mute":
             self.muted = not self.muted
+            self._keep()
             self.note = "Sound off" if self.muted else "Sound on", now + NOTE
 
     def _rest(self):
@@ -360,7 +395,7 @@ class Show:
         open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
         careful: opening one does something in the real world, so the first click only shows what there is.
-        resets: a click goes back to the beginning."""
+        resets: a click goes back to the beginning. jump(which): a click goes to the one this says."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -383,6 +418,9 @@ class Show:
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
             if not way and getattr(self.scene, "resets", False):
                 self.wheel, self.i, self.start = None, 0, now
+            elif not way and hasattr(self.scene, "jump") and many:
+                n = self.scene.jump(self.wheel["n"] if self.wheel else self._first_stop())
+                self.wheel = dict(n=n, open=False, turned=False, began=now, moved=now, when=now)
             elif flat and not way and many:
                 self.note = "That\u2019s all there is", now + NOTE
             elif not many:
@@ -451,6 +489,9 @@ class Show:
             return np.zeros((H, W), bool), 1
         if self.locked and time.time() > self.locked:
             self.lock()
+        if self.quiet and time.time() > self.quiet:         # a new day
+            self.quiet = None
+            self._keep()
         if not self.change:
             self._interrupt()
         if self.saver and not self.change:                  # an alert can still come up over it
@@ -491,6 +532,8 @@ class Show:
         self.shown = f
         if self.locked:
             f = macui.menu_lock(f)
+        if self.muted:
+            f = macui.menu_mute(f, bool(self.locked))
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names

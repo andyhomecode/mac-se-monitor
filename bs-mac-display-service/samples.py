@@ -147,5 +147,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, sp500, _money("yen", 161.9, .001), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

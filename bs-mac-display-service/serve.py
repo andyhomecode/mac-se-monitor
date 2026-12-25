@@ -103,7 +103,7 @@ async function look() {
     say("power", s.off, s.off ? "Power: off" : "Power")
     say("lock", s.locked, s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min` : "Lock")
     say("info", s.info)
-    say("quiet", s.quiet, s.quiet ? "Alerts off" : "Quiet")
+    say("quiet", s.quiet, s.quiet ? "No alerts till 4" : "Quiet")
     say("mute", s.muted, s.muted ? "Sound off" : "Mute")
     say("saver", s.saver)
   } catch {}                                                // the server's restarting, say
@@ -194,7 +194,7 @@ def handler(screen):
             elif self.path == "/status.json":
                 self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=bool(show.locked),
                                      lock_left=round(max(show.locked - time.time(), 0)) if show.locked else None,
-                                     off=show.off, info=show.about is not None, quiet=show.quiet, muted=show.muted, saver=show.saver is not None,
+                                     off=show.off, info=show.about is not None, quiet=bool(show.quiet), muted=show.muted, saver=show.saver is not None,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 screen.look()

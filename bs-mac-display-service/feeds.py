@@ -272,7 +272,7 @@ def stocks(sample=False, name="sp500"):
     before is the previous day's close. opens and closes are that trading day's hours."""
     found, live = data(name, sample=sample)
     d = found["data"]
-    zone = ZoneInfo(d["timezone"]) if d["timezone"] and name == "sp500" else None              # the others trade around the clock
+    zone = ZoneInfo(d["timezone"]) if d["timezone"] and name in ("sp500", "nasdaq") else None              # the others trade around the clock
     when = lambda t: dt.datetime.fromtimestamp(t, zone) if zone else _local(t)
     series = lambda s: [(when(t), *p) for t, *p in zip(s["time"], s["close"], s["low"], s["high"])]
     return dict(price=d["price"], before=d["previous_close"], time=when(found["as_of"]), opens=when(d["opens"]),
