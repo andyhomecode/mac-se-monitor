@@ -712,6 +712,25 @@ class Scenes(WithFolder):
             for i in range(0, s.frames, 11):
                 s.frame(i)
 
+    def test_the_row_of_apps_slides(self):
+        s = show.Show(["moon", "weather", "tower", "lifts"], sample=True)
+        s.change = None
+        s.key("pagedown")
+        self.assertEqual(s.list["names"][s.list["at"]][0], "weather")
+        s.list["when"] = time.time() + 1                    # just turned: a whole icon to go, at most two behind
+        self.assertGreaterEqual(s._slid(), 1)
+        for _ in range(9):
+            s.key("pagedown")
+        self.assertLessEqual(s.list["slid"], 2)
+        s.list["when"] -= show.SLIDE
+        self.assertEqual(s._slid(), 0)                      # there
+        names = s.list["names"]
+        for some in (names, names[:2], names[:1]):
+            for at in range(len(some)):
+                for slid in (-2, -.4, 0, .5, 2):
+                    f = macui.chooser(np.zeros((342, 512), bool), some, at, {"tower"}, slid)
+                    self.assertFalse(f[:60].any() or f[280:].any())             # it stays in its window
+
     def test_the_casino_plays_at_the_odds(self):
         from scenes import casino
         self.assertEqual([casino.brief(n) for n in ("45,000 to 49,999.99", "25 bps increase", "50+ bps decrease", "No change")], ["45-50,000", "Up .25%", "Down .50%+", "No change"])

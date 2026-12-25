@@ -106,6 +106,7 @@ BUTTONS = "power", "lock", "info", "quiet", "mute", "saver"
 SAVERS = "toasters",                                        # scenes that will do as a screen saver
 ABOUT = 12                                                  # seconds the box about an app stays up
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
+SLIDE = .35                                                 # seconds the row of apps takes to catch up with the knob
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
@@ -390,7 +391,7 @@ class Show:
         self._ask(self._again, self.k)
 
     def key(self, what):
-        """Page Up and Page Down go through a list of the apps, and Up opens one. Left and Right are the wheel, for going
+        """Page Up and Page Down go through a row of the apps, and Up opens one. Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
 
@@ -409,13 +410,14 @@ class Show:
         if self.list or what in ("pageup", "pagedown", "up"):
             if not self.list:
                 names = [(n, called(n)) for _, inside in grouped(self.names) for n in inside]
-                self.list = dict(names=names, at=[n for n, _ in names].index(self.scene.name), can=self.lookout.submit(self.available))
+                self.list = dict(names=names, at=[n for n, _ in names].index(self.scene.name), can=self.lookout.submit(self.available), slid=0)
             elif not way:
                 name = self.list["names"][self.list["at"]][0]
                 self.list = None
                 if name != self.scene.name:
                     self.go_to(name)
                 return
+            self.list["slid"] = min(max(self._slid() + (way or 0), -2), 2)
             self.list["at"] = (self.list["at"] + (way or 0)) % len(self.list["names"])
             self.list["when"] = now
         elif not self.change:
@@ -442,6 +444,11 @@ class Show:
                     w["moved"] = now - 9 if w["open"] else now      # its window's open already
                 else:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
+
+    def _slid(self):
+        """How many icons the row of apps still has to go. It stops gently."""
+        left = 1 - (time.time() - self.list["when"]) / SLIDE if "when" in self.list else 0
+        return self.list["slid"] * max(left, 0) ** 2
 
     def _first_stop(self):
         return self.scene.first_stop(self.i % self.scene.frames) if hasattr(self.scene, "first_stop") else 0
@@ -544,7 +551,7 @@ class Show:
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names
-            f = macui.chooser(f, self.list["names"], self.list["at"], set(self.names) - set(can))
+            f = macui.chooser(f, self.list["names"], self.list["at"], set(self.names) - set(can), self._slid())
         if self.about and time.time() > self.about["until"]:
             self.about = None
         if self.about and self.about["look"].done() and not self.about["look"].exception():

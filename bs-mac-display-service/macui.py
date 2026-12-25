@@ -91,52 +91,61 @@ def label(name):
     return next((words for n, _, words in ICONS if n == name), None)
 
 
-def chooser(f, names, at, dim=()):
-    """A copy of a frame with a window to pick an app from. names: [(scene, what it's called)], a folder at a time.
+def chooser(f, names, at, dim=(), slid=0):
+    """A copy of a frame with a window to pick an app from: a row of icons that slides as the knob turns, under tabs for the folders.
 
-    dim: scenes with nothing to show."""
+    names: [(scene, what it's called)], a folder at a time. dim: scenes with nothing to show. slid: how many icons the row still has to go."""
     f = f.copy()
-    rows, step = 11, 18
-    x, y, w, h = 86, 40, 340, 262
-    window(f, x, y, w, h, "Applications")
-    every, last = [], None                                  # the rows: each folder's name, then what's in it
-    for name, words in names:
-        folder = folder_of(name) or "Desktop"
-        if folder != last:
-            every.append((None, folder))
-            last = folder
-        every.append((name, words))
-    row_at = next(k for k, (name, _) in enumerate(every) if name == names[at][0])
-    top = min(max(row_at - rows // 2, 0), max(len(every) - rows, 0))
-    lx, ly, lw, lh = x + 14, y + TITLE_H + 14, 200, rows * step + 2
+    x, y, w, h = 4, 62, 502, 214
+    step, tabs, cx = 108, y + TITLE_H + 34, x + w // 2
+    window(f, x, y, w, h, "Applications", scroll=at / max(len(names) - 1, 1))
+    kinds = [folder_of(name) or "Desktop" for name, _ in names]
+    folders = list(dict.fromkeys(kinds))
+    pictures = {n: pic for n, pic, _ in ICONS}
+    row = np.ones((102, w - 2), bool)                       # the row, which the window clips
+    im = Image.fromarray(row)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    around = range(-3, 4) if len(names) > 6 else range(-(len(names) - 1) // 2, len(names) // 2 + 1)
+    for j in around:                                        # a dotted line where the next folder starts
+        n = (at + j) % len(names)
+        if kinds[n] != kinds[n - 1]:
+            lx = round(cx - x - 1 + (j + slid - .5) * step)
+            d.line([(lx, yy) for yy in (14, 90)], 0, 1)
+            d.line([(lx + 2, yy) for yy in (14, 90)], 0, 1)
+    row = np.array(im)
+    for j in around:
+        name = names[(at + j) % len(names)][0]
+        off = j + slid
+        pic = art.bigger(pictures.get(name, art.original("floppy")), 3 if abs(off) < .5 else 2)
+        if name in dim:                                     # gray, as in a menu
+            pic = pic[0] | (np.indices(pic[0].shape).sum(0) % 2 == 0), pic[1]
+        tall, wide = pic[0].shape
+        art.stamp(row, pic, round(cx - x - 1 + off * step - wide / 2), 98 - tall)
+    f[tabs + 2:tabs + 104, x + 1:x + w - 1] = row
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
-    d.rectangle((lx, ly, lx + lw - 1, ly + lh - 1), 1, 0)
-    for k, (name, words) in enumerate(every[top:top + rows]):
-        yy = ly + 3 + k * step
-        if not name:                                        # a small open folder, or a small Mac for the desktop
-            if words == "Desktop":
-                d.rectangle((lx + 7, yy, lx + 16, yy + 11), 1, 0); d.rectangle((lx + 9, yy + 2, lx + 14, yy + 6), 1, 0); d.line((lx + 12, yy + 9, lx + 14, yy + 9), 0)
-            else:
-                d.polygon([(lx + 5, yy + 11), (lx + 5, yy + 2), (lx + 6, yy + 1), (lx + 10, yy + 1), (lx + 11, yy + 3), (lx + 18, yy + 3), (lx + 18, yy + 11)], 1, 0)
-        d.text((lx + (34 if name else 24), yy), words, 0, font(12))
-    cx = lx + lw + SCROLL_H + (x + w - lx - lw - SCROLL_H) // 2
-    button(d, cx - 34, ly + lh - 24, 68, "Open")
+    big = font(24)
+    here = folders.index(kinds[at])
+
+    def tab(middle, words, front):
+        half = d.textlength(words, big) / 2 + 12
+        edge = [(middle - half - 6, tabs), (middle - half, tabs - 29), (middle - half + 3, tabs - 31), (middle + half - 3, tabs - 31), (middle + half, tabs - 29), (middle + half + 6, tabs)]
+        d.polygon(edge, int(not front), 0)
+        d.text((round(middle - half + 12), tabs - 29), words, int(front), big)
+    if len(folders) > 2:                                    # the ones before and after, behind it
+        for words, side in (folders[here - 1], 0), (folders[(here + 1) % len(folders)], 1):
+            half = d.textlength(words, big) / 2 + 20
+            tab(x + w - 8 - half if side else x + 8 + half, words, False)
+    tab(cx, folders[here], True)
+    d.line((x, tabs, x + w - 1, tabs), 0, 2)
     name, words = names[at]
-    for k, line in enumerate(words.split(" ") if d.textlength(words, font(12)) > 90 else [words]):
-        d.text((cx - int(d.textlength(line, font(12))) // 2, ly + 80 + k * 15), line, 0, font(12))
+    wide = int(d.textlength(words, big))
+    d.text((cx - wide // 2, tabs + 107), words, 0, big)
     f[:] = np.asarray(im)
-    for k, (n, _) in enumerate(every[top:top + rows]):
-        yy = ly + 1 + k * step
-        row = f[yy:yy + step, lx + 1:lx + lw - 1]
-        if n in dim:                                        # gray, as in a menu
-            row |= np.indices(row.shape).sum(0) % 2 == 0
-        if top + k == row_at:
-            row ^= True
-    scroll_bar_down(f, lx + lw - 1, ly, lh, at / max(len(names) - 1, 1))
-    pic = next((pic for n, pic, _ in ICONS if n == name), art.original("floppy"))
-    art.stamp(f, art.bigger(pic), cx - 32, ly + 6)
+    if name in dim:
+        f[tabs + 107:tabs + 137, cx - wide // 2:cx + wide // 2 + 2] |= np.indices((30, wide // 2 * 2 + 2)).sum(0)[:, :wide // 2 + 2 + wide // 2] % 2 == 0
     return f
 
 

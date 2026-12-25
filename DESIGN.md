@@ -174,6 +174,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
+- **The app picker is a row, not a list** (`macui.chooser`): it slides sideways as the knob turns, because that's what a knob feels like. The one in the middle is
+  picked, its name is large, and tabs over it say which folder it's in and which ones come before and after. Dotted lines are where a folder ends.
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
 - **The Stereo's knob goes through a rack of tapes,** the household's Sonos playlists. Turning never plays anything, not even after a rest: **what happens in the real world
