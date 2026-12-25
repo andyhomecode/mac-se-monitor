@@ -4,7 +4,7 @@ import os
 
 import numpy as np
 
-from art import _draw, as_icon, cairo
+from art import _draw, _from_text, as_icon, cairo
 from screen import DATA
 
 
@@ -311,4 +311,50 @@ def PRESS(s, l):
     s([(18, 11), (24, 10), (26, 16), (20, 17)], 0)
 
 
-GLOBE = as_icon(cairo("g"))                                # Kare's Earth
+
+
+
+def _eagle():
+    """The eagle on the Great Seal: wings up, a striped shield on its chest, an olive branch in one claw and arrows in the other."""
+    half = """
+| X             |
+| XX            |
+|XXX X          |
+|XXX XX         |
+|XXXXXX X       |
+| XXXXX XX      |
+|XXXXXXXXX      |
+|XXXXXXXXXX     |
+| XXXXXXXXXX    |
+|XXXXXXXXXXXX...|
+| XXXXXXXXXXXXXX|
+| XXXXXXXXX.....|
+|XXXXXXXXXX.XXXX|
+|  XXXXXXXX.XXXX|
+| XXXXXXXXX.....|
+|   XXXXXXX.X.X.|
+|  XX XXXXX.X.X.|
+|    XX XXX.X.X.|
+|   XX XXXX.X.X.|
+|     X XXXX.X.X|
+|       XXXXX...|
+|       XXXXXXXX|
+|      XXX XXXXX|
+|     XXX  XXXXX|
+|    X X  XXX.XX|
+|         XX.XX.|
+|        XXX.XX.|
+|        XX.XX.X|
+|         X  X  |"""
+    rows = [list(r[1:-1] + r[-2:0:-1]) for r in half.split("\n")[1:]]
+    head = "   XXXXX   ", "  X.....X  ", " XX.X...X  ", "X.......X  ", "XXXX....X  ", "X  X....X  ", "   X....XX ", "  X......X ", "  X......X ", " X.X.XX.X.X"
+    for y, row in enumerate(head):                          # it looks toward the olive branch
+        rows[y][10:21] = [new if new != " " else old for new, old in zip(row, rows[y][10:21])]
+    for y, row in enumerate(("  X  X  ", " XX XX  ", "  XXX X ", "X  XXXX ", "XXXXXXXX", " X  X   ", "   XX   ")):        # the branch, then the arrows
+        rows[20 + y][0:8] = [new if new != " " else old for new, old in zip(row, rows[20 + y][0:8])]
+    for y, row in enumerate(("     XX ", "   XX XX", " XX  XX ", "XXXXXXXX", " XX  XX ", "   XX XX", "     XX ")):
+        rows[20 + y][22:30] = [new if new != " " else old for new, old in zip(row, rows[20 + y][22:30])]
+    return as_icon(_from_text(["".join(r) for r in rows]))
+
+
+EAGLE = _eagle()

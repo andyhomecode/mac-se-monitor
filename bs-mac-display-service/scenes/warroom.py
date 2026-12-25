@@ -29,7 +29,7 @@ class WarRoom:
     name, fps = "warroom", FPS
     uses, needs = ("flying", "carriers", "defcon"), ("flying",)
     box, enter, title = None, "iris", "War Room"
-    loading = "Warming up the big board\u2026", art.bigger(icons.GLOBE)
+    loading = "Warming up the big board\u2026", art.bigger(icons.EAGLE)
 
     def __init__(self, sample=False, when=None):
         self.d, at, _ = feeds.facts("flying", sample)
