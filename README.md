@@ -68,6 +68,10 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
 
 - Moon map: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Scientific Visualization Studio
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
+- Planets, and the sun up close: photographs by NASA and its missions, in the public domain, through Wikimedia Commons. `bs-mac-display-service/getplanets.py` lists them.
+  This isn't a NASA project, and NASA doesn't endorse it
+- The constellations' figures: [d3-celestial](https://github.com/ofrohn/d3-celestial), © 2015 Olaf Frohn, BSD 3-Clause, in `bs-mac-display-service/data/constellations-LICENSE.txt`
+- The bus to New Paltz: [Trailways](https://trailways.com/)' published timetable. The company has nothing to do with this, and its drivers aren't ducks
 - Radar: NWS NEXRAD, through the [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/)
 - Planes: [adsb.fi](https://adsb.fi/), with routes from adsb.lol
 - What planes say: data provided by [Airframes.io](https://airframes.io/) and its community of feeders
@@ -99,7 +103,8 @@ Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `
   from Wikipedia. They're fetched for this one screen and never kept in this repo
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
 - Fonts: Apple, 1984, from the [System 1.1 disk](https://archive.org/details/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k)
-- Toasters: after After Dark, by Berkeley Systems
+- Toasters, and the city at night: after After Dark, by Berkeley Systems. Drawn from scratch
+- The Happy Mac: Susan Kare's, from the Mac's ROM. Its surprised face is ours
 - Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document and the bomb are from
   posters of her icons. Kermit's frog is from [Mac Kermit](https://www.kermitproject.org/mac.html), Columbia University, off a
   screenshot. The rest were drawn for this project in their spirit.

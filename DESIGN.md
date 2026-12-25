@@ -174,8 +174,13 @@ Long, unshielded wires ruined the HDMI signals, so:
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
-- **Screen savers** (`scenes/savers.py`, `scenes/toasters.py`) are only for the button, or picked from their folder. Besides the toasters they're our own: a city whose windows go on and off,
-  mirrored lines, a wire maze, Life, fractals, stars and fireworks. Everything moves or goes dark in time, since that's what they're for.
+- **The Planetarium is a HyperCard stack** (`scenes/planetarium.py`): cards with a Home button, arrows and HyperCard's own ways of turning them. Home is a card with five chapters:
+  tonight's sky over New York, the solar system in straight lines, a star quiz, and an encyclopedia of planets and stars. The knob stays inside a chapter (`turn`), and holding it goes
+  back Home (`out`). In the daytime the sky is tonight's at nine. Everything in it is computed, so it needs no feed. Stars are drawn larger than life, and distances in the solar system are squeezed.
+- **The bus to New Paltz** (`scenes/trailways.py`) is a cartoon over a timetable. The cartoon's for fun; the small buses on the line under it are where the timetable says they are. The knob goes
+  through the buses, and a press prints a ticket.
+- **Screen savers** (`scenes/savers.py`, `scenes/toasters.py`) are only for the button, or picked from their folder. Besides the toasters they're our own: a city whose windows go on and off
+  (nothing but windows, on real boxes in perspective, so each building shows two sides), a Happy Mac that sees the corners coming, mirrored lines, a wire maze, Life, fractals, stars and fireworks. Everything moves or goes dark in time, since that's what they're for.
 - **The Inspector's restaurants are a shuffled deck** too: every one once, then a new shuffle.
 - **What comes on by itself is a mix** (`mix.py`): a shuffled deck of everything, so each app gets its turn, and in between, up to half the time, what's been opened by hand.
   Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.

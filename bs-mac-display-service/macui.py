@@ -17,13 +17,13 @@ FOLDERS = {
     "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("alert", icons.ALERT, "Alerts"), ("aurora", icons.AURORA, "Aurora"),
                 ("hurricanes", icons.HURRICANE, "Hurricanes"), ("iceberg", icons.ICEBERG, "Iceberg"), ("apocalypse", art.bomb(), "Warning"), ("warroom", icons.EAGLE, "War Room")],
     "Space": [("iss", icons.STATION, "Station"), ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"),
-              ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids")],
+              ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids"), ("planetarium", icons.PLANETARIUM, "Planetarium")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("well", icons.WELL, "New Paltz"),
-              ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea"), ("inflation", icons.BURGER, "Inflation")],
+              ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt")],
     "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
-                 ("power", icons.BULB, "Power"), ("debt", icons.DOLLAR, "Debt"),
+                 ("power", icons.BULB, "Power"),
                  ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.DETECTIVE, "Inspector"),
-                 ("tower", icons.TOWER, "Empire"), ("lifts", icons.LIFT, "Elevators")],
+                 ("tower", icons.TOWER, "Empire"), ("lifts", icons.LIFT, "Elevators"), ("trailways", icons.COACH, "Trailways")],
     "Reading": [("news", art.as_icon(art.kermit()), "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
                 ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"),
                 ("oldpaper", icons.PRESS, "Old News"), ("museum", icons.FRAME, "Museum")],
@@ -32,7 +32,7 @@ FOLDERS = {
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
 FOLDERS["Screen Savers"] = [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
-                            ("wiremaze", icons.MAZE, "Wire Maze"),
+                            ("happymac", art.original("mac"), "Happy Mac"), ("wiremaze", icons.MAZE, "Wire Maze"),
                             ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
                             ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]
 COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name not in ("Genki", "Screen Savers")])      # no room for that one: it's in the picker

@@ -56,6 +56,7 @@ from scenes.museum import Museum
 from scenes.news import News
 from scenes.notice import Notice
 from scenes.oldpaper import OldPaper
+from scenes.planetarium import Planetarium
 from scenes.philosophy import Philosophy
 from scenes.plane import Plane
 from scenes.power import Power
@@ -69,9 +70,10 @@ from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.subway import Subway
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
-from scenes.savers import MirrorLines, NightLights, WireMaze
+from scenes.savers import HappyMac, MirrorLines, NightLights, WireMaze
 from scenes.savers2 import Fractals, GrandFinale, Life, LightSpeed
 from scenes.tower import Tower
+from scenes.trailways import Trailways
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
 from scenes.warroom import WarRoom
@@ -86,12 +88,12 @@ from scenes.word import Word
 SCENES = {"moon": Moon, "weather": Weather, "home": Home, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
-          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "wiremaze": WireMaze,
+          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze,
           "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
-          "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
+          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "trailways": Trailways, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
+          "launch": Launch, "asteroids": Asteroids, "planetarium": Planetarium, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
 SECONDS = {"moon": 8, "radar": 29, "plane": 11,
@@ -440,7 +442,8 @@ class Show:
         open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
         careful: opening one does something in the real world, so the first click only shows what there is.
-        resets: a click goes back to the beginning. jump(which): a click goes to the one this says."""
+        resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
+        turn(which, way): the next one that way, if it isn't just the next. out(which): where holding the knob goes from it, or None."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -491,12 +494,12 @@ class Show:
             elif not many:
                 self.note = "Nothing to pick here", now + NOTE
             elif not self.wheel:
-                self.wheel = dict(n=(self._first_stop() + (way if paged and way else 0)) % many, open=not way and not getattr(self.scene, "careful", False), turned=bool(way), began=now, moved=now, when=now)
+                self.wheel = dict(n=self._turned(self._first_stop(), way if paged and way else 0, many), open=not way and not getattr(self.scene, "careful", False), turned=bool(way), began=now, moved=now, when=now)
             else:
                 w = self.wheel
                 w["when"] = now
                 if way:
-                    w["n"], w["turned"] = (w["n"] + way) % many, True
+                    w["n"], w["turned"] = self._turned(w["n"], way, many), True
                     if getattr(self.scene, "story", False):
                         w["open"] = False
                     w["moved"] = now - 9 if w["open"] else now      # its window's open already
@@ -519,6 +522,8 @@ class Show:
             self.key("up")                                  # nothing to go back from, so it's a press
         elif self.wheel and self.wheel["open"]:
             self.wheel.update(open=False, turned=False, moved=now, when=now)
+        elif self.wheel and getattr(self.scene, "out", lambda n: None)(self.wheel["n"]) is not None:
+            self.wheel.update(n=self.scene.out(self.wheel["n"]), turned=False, moved=now, when=now)
         elif self.wheel:
             self.wheel, self.i, self.start = None, 0, now
 
@@ -526,6 +531,10 @@ class Show:
         """How much of a page the folders still have to slide, -1 to 1. It stops gently."""
         left = 1 - (time.time() - self.list["when"]) / SLIDE
         return self.list["slid"] * min(max(left, 0), 1) ** 2
+
+    def _turned(self, n, way, many):
+        """The stop after this one, or before it. A scene with chapters says which, with turn()."""
+        return self.scene.turn(n, way) if hasattr(self.scene, "turn") and way else (n + way) % many
 
     def _first_stop(self):
         return self.scene.first_stop(self.i % self.scene.frames) if hasattr(self.scene, "first_stop") else 0

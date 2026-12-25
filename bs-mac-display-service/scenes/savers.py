@@ -1,7 +1,9 @@
 """Screen savers, for the Screen Saver button. They never come round by themselves. The Flying Toasters are in toasters.py.
 
-Night Lights: a city's windows go on, and one by one off again, and then it's another city.
+Night Lights: a sky full of stars, and a city under it made only of its windows, which go on, and one by one off again. Then it's another
+city. It's after the look of After Dark's Starry Night, but the buildings are real boxes in perspective: we see two sides of each.
 Mirror Lines: two points bounce around, the line between them leaves a trail, and mirrors make the most of it.
+Happy Mac: it bounces around, and sees the corners coming. If it hits one, the whole screen blinks.
 Wire Maze: a walk through a maze of straight lines, to a cup of coffee."""
 import collections
 import random
@@ -26,48 +28,98 @@ class NightLights(Saver):
     name, title = "nightlights", "Night Lights"
     loading = "Paying the electric bill\u2026", art.bigger(icons.CITY)
     NIGHT = 100                                             # seconds a city lasts
+    LENS, EYE, HORIZON = 230, 34, 270                       # we're on a roof, this many meters up
 
     def __init__(self, sample=False, when=None):
         self.city = None, None
 
+    def _see(self, p):
+        """Where points (x, y ahead, height) are on the screen."""
+        p = np.asarray(p, float)
+        return np.stack([W / 2 + self.LENS * p[..., 0] / p[..., 1], self.HORIZON - self.LENS * (p[..., 2] - self.EYE) / p[..., 1]], -1)
+
+    def _block(self, rng, x, y, wide, deep, tall, turn, base=0):
+        """The two sides of a building that we can see: ([its outline], [its windows, as x, y, how wide])"""
+        ax, ay = np.array([np.cos(turn), np.sin(turn)]), np.array([-np.sin(turn), np.cos(turn)])
+        mid = np.array([x, y], float)
+        corners = [mid + ax * a * wide / 2 + ay * b * deep / 2 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        outline, windows, asleep = [], [], rng.uniform(.04, .3)
+        for k in range(4):
+            a, b = corners[k], corners[(k + 1) % 4]
+            out = np.array([(b - a)[1], -(b - a)[0]])        # which way this side faces
+            if out @ a >= 0:
+                continue
+            quad = self._see([(*a, base), (*a, tall), (*b, tall), (*b, base)])
+            outline.append(quad)
+            across, near = abs(quad[1][0] - quad[2][0]), min(a[1], b[1])
+            front = k in (0, 2)
+            cols, rows = int((across - 3) // (5 if front else 4)), int((tall - base) * self.LENS / near // (6 if front else 5))
+            if cols < 1 or rows < 1:
+                continue
+            u, v = (np.arange(cols) + .5) / cols, (np.arange(rows) + .6) / rows
+            u, v = (g.ravel() for g in np.meshgrid(u, v))
+            lit = rng.random(len(u)) > asleep + (0 if front else .27)            # one side has fewer lights on
+            q = a + (b - a) * u[lit, None]
+            at = self._see(np.column_stack([q, tall - (tall - base) * v[lit]]))
+            windows.append(np.column_stack([at, np.full(len(at), 3 if front else 2)]))
+        return outline, windows
+
     def _build(self, n):
-        """A city: (stars, where buildings hide them, windows: x, y, when they go on and off, beacons)"""
+        """A city: (stars, windows: x, y, how wide, when they go on and off, beacons)"""
         rng = np.random.default_rng(1200 + n)
-        hidden, windows, beacons = black(), [], []
-        x = -int(rng.integers(0, 30))
-        while x < W:
-            wide, tall = int(rng.integers(5, 12)) * 8, int(rng.triangular(60, 120, 285))
-            top = H - tall
-            hidden[max(top, 0):, max(x, 0):x + wide] = True
-            if tall > 190:                                  # the tall ones step in, and have a mast
-                step = wide // 4 // 8 * 8
-                hidden[top - 24:top, max(x + step, 0):max(x + wide - step, 0)] = True
-                hidden[top - 52:top - 24, max(x + wide // 2, 0):max(x + wide // 2 + 2, 0)] = True
-                beacons.append((x + wide // 2, top - 54))
-            asleep = rng.random() * .5
-            for wx in range(x + 4, x + wide - 4, 8):
-                for wy in range(top + 8, H, 11):
-                    if rng.random() > asleep:
-                        windows.append((wx, wy))
-            x += wide + int(rng.integers(-1, 5))
-        w = np.array([(a, b) for a, b in windows if 0 <= a < W - 3 and b < H - 5])
-        on = 1 + 46 * rng.random(len(w)) ** .8
-        off = 58 + 34 * rng.random(len(w)) ** .7
-        stars = np.column_stack([rng.integers(0, W, 130), rng.integers(0, 260, 130)])
-        return stars[~hidden[stars[:, 1], stars[:, 0]]], hidden, w, on, off, beacons
+        hidden, kept, beacons, blocks = black(), [], [], []
+        for far, tallest, gap in ((140, 92, 12), (215, 178, 16), (320, 270, 26)):              # three rows, nearest first
+            x = -far * W / 2 / self.LENS - rng.uniform(0, 30)
+            while x < far * W / 2 / self.LENS + 20:
+                wide, deep = rng.uniform(54, 84) * far / 300, rng.uniform(44, 70) * far / 300
+                room = (wide + deep) * .7
+                tall = tallest * rng.triangular(.35, .55, 1)
+                blocks.append((x + room / 2, far + rng.uniform(-12, 12), wide, deep, tall))
+                x += room + rng.uniform(0, gap) * (1 if rng.random() < .75 else 3)
+        turn = rng.choice((-1, 1)) * rng.uniform(.45, .7)    # the streets all go the same way
+        for x, y, wide, deep, tall in blocks:
+            parts = [(wide, deep, tall, 0)]
+            if tall > 110 and rng.random() < .6:            # a smaller top on the tall ones
+                parts.append((wide * .6, deep * .6, tall * 1.18, tall))
+            mine = black()
+            for w, d, top, base in parts:
+                outline, windows = self._block(rng, x, y, w, d, top, turn, base)
+                for g in windows:
+                    gx, gy = np.rint(g[:, 0]).astype(int) - 1, np.rint(g[:, 1]).astype(int)
+                    on = (gx >= 0) & (gx < W - 3) & (gy >= 0) & (gy < H - 3)
+                    gx, gy, g = gx[on], gy[on], g[on]
+                    free = ~hidden[gy, gx] & ~hidden[gy + 2, gx + 2]
+                    kept.append(np.column_stack([gx, gy, g[:, 2]])[free])
+                for quad in outline:
+                    mine |= shape(quad)
+            if len(parts) > 1:
+                bx, by = self._see((x, y, parts[-1][2] + 14))
+                if 4 < bx < W - 4 and not hidden[int(by), int(bx)]:
+                    beacons.append((bx, by))
+            hidden |= mine
+            hidden[:, 2:] |= mine[:, :-2]; hidden[:, :-2] |= mine[:, 2:]; hidden[:-3] |= mine[3:]            # a dark edge, so each one stands out
+        w = np.concatenate(kept).astype(int)
+        on, off = 3 + 42 * rng.random(len(w)) ** .8, 62 + 30 * rng.random(len(w)) ** .7
+        stars = np.column_stack([rng.integers(1, W - 2, 1500), rng.integers(1, 300, 1500), rng.random(1500) < .55])
+        return stars[~hidden[stars[:, 1], stars[:, 0]]], w, on, off, beacons
 
     def frame(self, i):
         n, t = divmod(i / self.fps, self.NIGHT)
         if self.city[0] != n:
             self.city = n, self._build(int(n))
-        stars, hidden, w, on, off, beacons = self.city[1]
+        stars, w, on, off, beacons = self.city[1]
         f = black()
-        up = stars[np.arange(len(stars)) < t * 14]
-        f[up[:, 1], up[:, 0]] = np.random.default_rng(i // 3).random(len(up)) > .04    # they twinkle
+        up = stars[np.arange(len(stars)) < min(t * 60, (self.NIGHT - t) * 300)]
+        up = up[np.random.default_rng(i // 3).random(len(up)) > .03]                   # they twinkle
+        big = up[up[:, 2] > 0]
+        f[up[:, 1], up[:, 0]] = True
+        for dy, dx in ((0, 1), (1, 0), (1, 1)):
+            f[big[:, 1] + dy, big[:, 0] + dx] = True
         lit = w[(on < t) & (t < off)]
-        for dy in range(5):
-            for dx in range(3):
-                f[lit[:, 1] + dy, lit[:, 0] + dx] = True
+        for dx in range(3):
+            some = lit[lit[:, 2] > dx]
+            for dy in range(3):
+                f[some[:, 1] + dy, some[:, 0] + dx] = True
         with pen(f) as d:
             if t % 23 > 22:                                 # a shooting star
                 go, k = t % 23 - 22, int(t // 23)
@@ -122,6 +174,47 @@ class MirrorLines(Saver):
                         for p, q in ((a * turn, b * turn), (a.conjugate() * turn, b.conjugate() * turn)):
                             d.line((W / 2 + p.real, H / 2 + p.imag, W / 2 + q.real, H / 2 + q.imag), 1)
         return f
+
+
+# -- the Mac ----------------------------------------------------------------------
+
+
+class HappyMac(Saver):
+    name, title, fps = "happymac", "Happy Mac", 30
+    frames = 30 * 600
+    loading = "Checking the corners\u2026", art.happy_mac("happy", 2)
+    TIMES, SPEED = 3, (3, 2.7)                             # how large, and dots a frame each way
+    CLOSE, HIT = 75, 5                                      # it sees a corner coming this many dots off, and this near is a hit
+    START = 20, 200                                         # it hits one after 9 seconds, and then every minute or less
+
+    def __init__(self, sample=False, when=None):
+        h, w = art.happy_mac("happy", self.TIMES)[0].shape
+        self.far = W - w, H - h
+        self.hits, self.looked = [], 0                      # the frames it hit a corner on, as far as we've looked
+
+    def _at(self, i):
+        return tuple(int(bounce(s + v * i, far)) for s, v, far in zip(self.START, self.SPEED, self.far))
+
+    def _off(self, i):
+        """How far from the nearest corner: (across, down)."""
+        return tuple(min(p, far - p) for p, far in zip(self._at(i), self.far))
+
+    def _last_hit(self, i):
+        """The last frame it hit a corner on. A hit is when it bounces off one side within HIT dots of the end of it."""
+        for k in range(self.looked, i + 1):
+            if k and max(self._off(k)) <= self.HIT and not (self.hits and k - self.hits[-1] < 20):
+                self.hits.append(k)
+        self.looked = max(self.looked, i + 1)
+        return max((k for k in self.hits if k <= i), default=-999)
+
+    def frame(self, i):
+        x, y = self._at(i)
+        since = i - self._last_hit(i)
+        near, soon = np.hypot(*self._off(i)), np.hypot(*self._off(i + 1))
+        mood = "delighted" if since < 75 else "surprised" if near < self.CLOSE and soon <= near else "happy"
+        f = black()
+        art.stamp(f, art.happy_mac(mood, self.TIMES), x, y)
+        return ~f if since < 30 and since // 5 % 3 == 0 else f                      # the whole screen blinks, twice
 
 
 # -- the maze ---------------------------------------------------------------------

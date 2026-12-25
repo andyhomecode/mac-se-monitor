@@ -601,6 +601,53 @@ class TowerLights(unittest.TestCase):
         self.assertEqual([tower.color(*c) for c in ((255, 0, 0), (0, 40, 255), (255, 255, 0), (240, 240, 240), (128, 0, 200), (0, 0, 0))], ["red", "blue", "yellow", "white", "purple", "black"])
 
 
+class Trailways(unittest.TestCase):
+    TABLES = {
+        "stops": "stop_id,stop_name\nNYNYCPABT,New York (Port Authority Bus Terminal)\nX,Ridgewood\nNYNPZPKRD,New Paltz (Park & Ride)\nNYNPZNPLT,New Paltz\nK,Kingston\n",
+        "trips": "route_id,service_id,trip_id\nADT_P1,daily,up\nADT_P2,daily,down\nADT_P3,extra,extra\nADT_P4,daily,past\n",
+        "stop_times": "trip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type\n"
+                      "up,22:30:00,22:30:00,NYNYCPABT,1,0,1\nup,24:10:00,24:10:00,NYNPZNPLT,10,0,0\nup,24:00:00,24:05:00,NYNPZPKRD,9,0,0\nup,24:40:00,24:40:00,K,11,1,0\n"
+                      "down,07:00:00,07:00:00,NYNPZNPLT,1,0,0\ndown,07:10:00,07:10:00,NYNPZPKRD,2,0,0\ndown,08:40:00,08:40:00,NYNYCPABT,3,1,0\n"
+                      "extra,12:00:00,12:00:00,NYNYCPABT,1,0,1\nextra,13:30:00,13:30:00,NYNPZPKRD,2,0,0\npast,12:00:00,12:00:00,NYNYCPABT,1,0,1\npast,13:30:00,13:30:00,NYNPZNPLT,2,0,1\n",
+        "calendar": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\ndaily,1,1,1,1,1,1,1,20261201,20261225\n",
+        "calendar_dates": "service_id,date,exception_type\ndaily,20261225,2\nextra,20261225,1\n"}
+
+    def test_the_timetable(self):
+        import csv
+        import io
+        from feeds import trailways
+        got = trailways.timetable({k: list(csv.DictReader(io.StringIO(v))) for k, v in self.TABLES.items()}, dt.date(2026, 12, 24), 3)
+        self.assertEqual([b["bus"] for b in got["north"]], ["P1", "P3"])               # P4 doesn't let anyone off, and the 26th has none
+        self.assertEqual([b["bus"] for b in got["south"]], ["P2"])
+        late = got["north"][0]
+        self.assertEqual([s["name"] for s in late["stops"]], ["Port Authority", "Park & Ride", "New Paltz"])
+        self.assertEqual(dt.datetime.fromtimestamp(late["arrives"], places.ZONE).strftime("%d %H:%M"), "25 00:10")
+
+    def test_only_parts_of_the_file(self):
+        """A large zip is read without getting all of it."""
+        import io
+        import zipfile
+        from feeds import trailways
+        whole = io.BytesIO()
+        with zipfile.ZipFile(whole, "w") as z:
+            for name, text in self.TABLES.items():
+                z.writestr(name + ".txt", text)
+                z.writestr("shapes_%s.txt" % name, os.urandom(300000))
+        body, asked = whole.getvalue(), []
+
+        def get(url, timeout=20, headers=None):
+            a, b = headers["Range"][6:].split("-")
+            part = body[-int(b):] if not a else body[int(a):int(b) + 1]
+            asked.append(len(part))
+            return part
+        with mock.patch.object(net, "get", get), mock.patch.object(trailways, "today", lambda: dt.date(2026, 12, 24)):
+            got = trailways.Trailways().fetch(None)
+        self.assertEqual(len(got["north"]), 3)
+        self.assertLess(sum(asked), len(body) / 4)
+        with mock.patch.object(net, "get", lambda *a, **k: b"<html>Sorry</html>"):
+            self.assertRaises(ValueError, trailways.Trailways().fetch, None)
+
+
 class Lifts(unittest.TestCase):
     def test_only_whats_broken_now(self):
         from feeds import lifts

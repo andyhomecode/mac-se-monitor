@@ -139,6 +139,55 @@ TINY_MAC = _from_text([" XXXXXXXXX ", "X.........X", "X.XXXXXXX.X", "X.X.....X.X
                        "X.X.XXX.X.X", "X.X.....X.X", "X.XXXXXXX.X", "X.........X", "X.....XXX.X", "X.........X",
                        "XXXXXXXXXXX", " X.......X ", " XXXXXXXXX "])
 
+# Kare's Happy Mac, which was in the Mac's ROM. The dots are from bram_initializer/macicon.bmp, this project's first picture
+_HAPPY = ["  XXXXXXXXXXXXXXXXXXXXX",
+                      " X.....................X",
+                      "X.......................X",
+                      "X...XXXXXXXXXXXXXXXXX...X",
+                      "X..X.................X..X",
+                      "X..X.................X..X",
+                      "X..X.................X..X",
+                      "X..X....X...X..X.....X..X",
+                      "X..X....X...X..X.....X..X",
+                      "X..X........X........X..X",
+                      "X..X........X........X..X",
+                      "X..X........X........X..X",
+                      "X..X.......XX........X..X",
+                      "X..X.................X..X",
+                      "X..X.....X....X......X..X",
+                      "X..X......XXXX.......X..X",
+                      "X..X.................X..X",
+                      "X..X.................X..X",
+                      "X...XXXXXXXXXXXXXXXXX...X",
+                      "X.......................X",
+                      "X.......................X",
+                      "X.......................X",
+                      "X.......................X",
+                      "X..............XXXXXX...X",
+                      "X..XX...................X",
+                      "X.......................X",
+                      "X.......................X",
+                      "X.......................X",
+                      " XXXXXXXXXXXXXXXXXXXXXXX",
+                      " X.....................X",
+                      " X.....................X",
+                      " X.....................X",
+                      " XXXXXXXXXXXXXXXXXXXXXXX"]
+_FACES = {"surprised": ["XX.....XX...", "............", ".XX....XX...", "X..X..X..X..", "X..X..X..X..", ".XX....XX...", "............", ".....XX.....", "....X..X....", "....X..X....", ".....XX....."],
+          "delighted": ["............", ".X.....X....", "X.X...X.X...", "....X.......", "....X.......", "...XX.......", "............", ".XXXXXXX....", ".X.....X....", "..X...X.....", "...XXX......"]}
+
+
+@functools.lru_cache(None)
+def happy_mac(mood="happy", times=1):
+    """The Happy Mac. Its other moods, surprised and delighted, are ours."""
+    rows = [list(r.ljust(25)) for r in _HAPPY]
+    if mood != "happy":
+        for y in range(5, 17):
+            rows[y][4:21] = "." * 17
+        for y, row in enumerate(_FACES[mood]):
+            rows[y + 5][7:7 + len(row)] = row
+    return bigger(_from_text(["".join(r) for r in rows]), times)
+
 
 POINTER = _from_text(["X", "XX", "X.X", "X..X", "X...X", "X....X", "X.....X", "X......X", "X.......X", "X........X",
                       "X.....XXXXX", "X..X..X", "X.X X..X", "XX  X..X", "X    X..X", "     X..X", "      XX"])

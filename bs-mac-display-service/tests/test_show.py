@@ -7,22 +7,29 @@ import tempfile
 import time
 import unittest
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 import numpy as np
 import paint
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import art
 import feeds
 import lessons
 import macui
 import samples
 import show
+import sky
 import transitions
 import vector
 import cockpit
-from scenes import alert, genki, inspections, matchup, noir
+from scenes import alert, genki, inspections, matchup, noir, planetarium, trailways
+from scenes.planetarium import Planetarium
 from scenes.rooms import ROOMS
+from scenes.savers import HappyMac, NightLights
 from screen import H, W, font
+
+ZONE = ZoneInfo("America/New_York")
 
 
 def wait(s, done, most=20):
@@ -241,7 +248,8 @@ class Scenes(WithFolder):
                             f = s.pick(n, opened, 90, age)
                             self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
                         if not opened:
-                            self.assertTrue(last is None or (f ^ last).any(), n)
+                            answer = name == "planetarium" and s.cards[n][0] == "answer"          # the question comes to look like it
+                            self.assertTrue(last is None or answer or (f ^ last).any(), n)
                             last = f
 
     def test_pages_go_on_from_the_one_thats_up(self):
@@ -751,7 +759,7 @@ class Scenes(WithFolder):
 
     def test_screen_savers_only_come_when_asked(self):
         self.assertIn("toasters", show.SAVERS)
-        self.assertEqual(len(show.SAVERS), 8)
+        self.assertEqual(len(show.SAVERS), 9)
         for mixed in (False, True):
             s = show.Show(["moon", *show.SAVERS, "ransom"], sample=True, mixed=mixed)
             for _ in range(8):
@@ -765,7 +773,7 @@ class Scenes(WithFolder):
             s.tick()
             s.press("up")                                    # it only wakes it up
             self.assertEqual((s.saver, s.list, s.scene.name), (None, None, before))
-        self.assertEqual(sorted(seen[:8]), sorted(show.SAVERS))                       # each one once, in no special order
+        self.assertEqual(sorted(seen[:9]), sorted(show.SAVERS))                       # each one once, in no special order
         s.press("saver")
         on = lambda: s.saver["scene"].name
         first = on()
@@ -795,8 +803,106 @@ class Scenes(WithFolder):
             with self.subTest(name):
                 s = show.SCENES[name]()
                 lit = [s.frame(i).mean() for i in range(0, s.frames, 37)]
-                self.assertLess(max(lit), .5)                # easy on the tube
+                self.assertLess(sorted(lit)[-8], .5)         # easy on the tube, but for a blink
                 self.assertTrue((s.frame(5) == show.SCENES[name]().frame(5)).all())
+
+    def test_the_happy_mac_and_the_corners(self):
+        """It looks surprised on the way into a corner, and the screen blinks only if it gets within five dots."""
+        s, w, h = HappyMac(), W, H
+        s._last_hit(5 * 60 * s.fps)
+        self.assertGreater(len(s.hits), 3)
+        blinks, faces = [], set()
+        for i in range(s.hits[1] + 60):
+            f = s.frame(i)
+            if f.mean() > .5:
+                blinks.append(i)
+            self.assertLessEqual(s._at(i)[0], s.far[0]); self.assertLessEqual(s._at(i)[1], s.far[1])
+        self.assertTrue(blinks)
+        for i in blinks:
+            hit = max(k for k in s.hits if k <= i)
+            self.assertLess(i - hit, 30)
+            self.assertLessEqual(max(s._off(hit)), 5)
+        x, y = s._at(s.hits[0] - 8)                         # on its way in
+        self.assertTrue((s.frame(s.hits[0] - 8)[y:y + 99, x:x + 75] == art.happy_mac("surprised", 3)[0])[art.happy_mac("surprised", 3)[1]].all())
+        self.assertFalse((art.happy_mac("surprised")[0] == art.happy_mac()[0]).all())
+
+    def test_the_city_has_two_sides(self):
+        """Every building's roofline leans two ways: that's the perspective."""
+        s = NightLights()
+        outline, _ = s._block(np.random.default_rng(1), 0, 200, 50, 40, 150, .6)
+        slopes = [np.sign((q[2][1] - q[1][1]) / (q[2][0] - q[1][0])) for q in outline]
+        self.assertEqual(sorted(slopes), [-1, 1])
+
+    def test_the_planets_are_where_they_were(self):
+        """Known places, from almanacs: the great conjunction of 2020, and the total eclipse over New York State in 2024."""
+        t = dt.datetime(2020, 12, 21, 18, tzinfo=dt.timezone.utc)
+        p = sky.planets(t)
+        self.assertLess(abs(p["jupiter"][0] - p["saturn"][0]), .3)
+        self.assertLess(abs(p["jupiter"][1] - p["saturn"][1]), .3)
+        t = dt.datetime(2024, 4, 8, 19, 25, tzinfo=dt.timezone.utc)
+        self.assertLess(abs(sky.planets(t)["sun"][0] - 17.6), .5)
+        self.assertLess(abs(sky.planets(t)["sun"][1] - 7.5), .3)
+
+    def test_the_star_quiz(self):
+        """All year round: what it asks about is up, where it says, and one of the three names is right."""
+        for month in range(1, 13):
+            for hour in (3, 12, 21):
+                s = Planetarium(when=dt.datetime(2027, month, 11, hour, tzinfo=ZONE))
+                now = s._tonight()
+                self.assertLess(sky.where_is(*sky.planets(now["t"])["sun"], now["t"])[0], -7)
+                if hour != 21:                              # by then it depends on the time of year
+                    self.assertEqual(now["live"], hour == 3)
+                self.assertEqual(len(now["quiz"]), 8)
+                for name, az, alt, choices in now["quiz"]:
+                    self.assertGreater(alt, 10)
+                    self.assertEqual((choices.count(name), len(set(choices))), (1, 3))
+        for name, (ra, dec, mag, group, *_) in planetarium.STARS.items():             # and they're all in the catalog
+            a = sky.STARS
+            near = np.hypot((a[:, 0] - ra) * np.cos(np.radians(dec)), a[:, 1] - dec) < .15
+            self.assertTrue((abs(a[near, 2] - mag) < .6).any(), name)
+            self.assertIn(group, planetarium.figures())
+
+    def test_the_planetariums_chapters(self):
+        """A press opens a chapter, the knob stays in it, and holding it goes back to the contents."""
+        s = show.Show(["planetarium", "moon"], sample=True)
+        s.change = None
+        kind = lambda: s.scene.cards[s.wheel["n"]][0]
+        s.key("right")
+        self.assertNotEqual(kind(), "home")
+        s.back_out("down-hold")
+        self.assertEqual(kind(), "home")
+        s.key("right")
+        where = s.wheel["n"]
+        s.wheel["n"] = 2
+        s.key("down")
+        self.assertEqual(s.scene.cards[s.wheel["n"]], ("quiz", 0))
+        s.key("down")
+        self.assertEqual(s.scene.cards[s.wheel["n"]], ("answer", 0))
+        s.key("down")
+        self.assertEqual(s.scene.cards[s.wheel["n"]], ("quiz", 1))
+        for _ in range(9):
+            s.key("right")
+            self.assertEqual(kind(), "quiz")
+        s.back_out("down-hold")
+        self.assertEqual(s.wheel["n"], 2)
+        for _ in range(7):
+            s.key("left")
+            self.assertEqual(kind(), "home")
+        s.back_out("down-hold")
+        self.assertIsNone(s.wheel)
+
+    def test_the_bus(self):
+        """Buses that have left aren't offered, wherever we are in the timetable, and when it runs out so does the app."""
+        s = show.SCENES["trailways"](sample=True)
+        first = s._next("north")[0]
+        s.when = dt.datetime.fromtimestamp(first["leaves"] + 1)
+        self.assertGreater(s._next("north")[0]["leaves"], first["leaves"])
+        s.frame(0), s.frame(s.frames - 1)
+        s.when = dt.datetime.fromtimestamp(first["leaves"]) + dt.timedelta(days=30)
+        s.frame(0), s.frame(s.frames - 1)
+        self.assertEqual(s._next("south"), [])
+        self.assertIn("Run", trailways.quip(20, "north"))
+        self.assertEqual((trailways.soon(5), trailways.soon(65), trailways.soon(900)), ("in 5 min", "in 1 h 05", ""))
 
     def test_holding_a_knob_goes_back(self):
         s = show.Show(["alert", "stocks", "moon"], sample=True)
