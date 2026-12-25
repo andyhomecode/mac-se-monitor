@@ -302,7 +302,7 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not star
 
 ### Asked for on December 25, 2026
 
-Not started. What's marked "find out" hasn't been looked into.
+The rest of that day's list is built. What's left:
 
 - [ ] **Home control: two buttons to press, and the air conditioner.** The House app is built (`bs-data-service/house.py`, `scenes/home.py`), for the Hue bridge
   (192.168.1.23) and the Lutron Caseta one (192.168.1.41). Each has to be connected once: open House, turn the inside knob to Connect, press it, then press the
