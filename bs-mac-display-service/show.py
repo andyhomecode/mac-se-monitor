@@ -69,6 +69,8 @@ from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.subway import Subway
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
+from scenes.savers import MirrorLines, NightLights, SnowedUnder, WireMaze
+from scenes.savers2 import Fractals, FreshPowder, GrandFinale, Life, LightSpeed, TidyDisk
 from scenes.tower import Tower
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
@@ -84,7 +86,8 @@ from scenes.word import Word
 SCENES = {"moon": Moon, "weather": Weather, "home": Home, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
-          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
+          "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "wiremaze": WireMaze, "snowedunder": SnowedUnder,
+          "tidydisk": TidyDisk, "freshpowder": FreshPowder, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
@@ -105,7 +108,8 @@ AHEAD = 6                                                   # seconds before a c
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
 HOLDS = "up-hold", "down-hold"                              # and each of them held down: back out, one level
 BUTTONS = "power", "lock", "info", "quiet", "mute", "saver"
-SAVERS = "toasters",                                        # scenes that will do as a screen saver
+SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
+SAVE_FOR = 300                                              # seconds until another screen saver takes over
 ABOUT = 12                                                  # seconds the box about an app stays up
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
@@ -146,6 +150,7 @@ class Show:
         self.recent = []                                    # what was opened by hand, latest first
         self.mix, self.mixed = Mix(names), mixed
         self._remember()
+        self.savers = random.sample(SAVERS, len(SAVERS))    # a shuffled deck of screen savers. The one on top is the last one shown
         self.saver, self.about = None, None                 # the screen saver: dict(scene, i, since). The box about this app: dict(look, until)
         self.k, self.scene = (self._next if mixed else self._find)(-1, 1) or (0, None)
         if not self.scene:
@@ -316,8 +321,14 @@ class Show:
     # -- keys -------------------------------------------------------------------
 
     def press(self, what):
-        """One of the KEYS, HOLDS or BUTTONS. If the screen's off or the screen saver's on, the first one only wakes it up."""
+        """One of the KEYS, HOLDS or BUTTONS. If the screen's off or the screen saver's on, the first one only wakes it up.
+
+        But the knob for what's inside an app goes through the screen savers. Held down, it wakes the screen too."""
         now = time.time()
+        if self.saver and what in ("left", "right", "down"):
+            self._deal(-1 if what == "left" else 1)
+            self.saver["note"] = now + NOTE
+            return
         if self.off or self.saver and what != "power":
             return self.wake()
         if self.about:
@@ -334,9 +345,7 @@ class Show:
             self.about = dict(look=self.lookout.submit(self._facts, self.scene.name), until=now + ABOUT)
             return
         if what == "saver":
-            kind = random.choice([n for n in SAVERS if n != self.scene.name] or SAVERS)
-            self._rest()
-            self.saver = dict(scene=SCENES[kind](), i=0)
+            self._deal(1)
         elif what == "power":
             self._rest()
             self.off, self.saver = True, None
@@ -351,6 +360,17 @@ class Show:
             self.muted = not self.muted
             self._keep()
             self.note = "Sound off" if self.muted else "Sound on", now + NOTE
+
+    def _save(self, name):
+        """A screen saver, over the show, until somebody touches something."""
+        self._rest()
+        k = self.savers.index(name)
+        self.savers = self.savers[k:] + self.savers[:k]
+        self.saver = dict(scene=SCENES[name](), i=0, since=time.time(), note=0)
+
+    def _deal(self, way):
+        """The next screen saver in the deck, or the one before."""
+        self._save(self.savers[way])
 
     def _rest(self):
         """The show stops where it is, until wake()."""
@@ -451,6 +471,8 @@ class Show:
                 self.list["at"] = None
             else:
                 name, self.list = apps[at][0], None
+                if name in SAVERS:                          # those aren't apps, so they're not favorites either
+                    return self._save(name)
                 self.mix.picked(name, now)
                 self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
                 self._keep()
@@ -565,10 +587,12 @@ class Show:
         if not self.change:
             self._interrupt()
         if self.saver and not self.change:                  # an alert can still come up over it
+            if time.time() - self.saver["since"] > SAVE_FOR:
+                self._deal(1)
             s = self.saver
             s["i"] += 1
             self.shown = s["scene"].frame(s["i"] % s["scene"].frames)
-            return self.shown, 1 / s["scene"].fps
+            return macui.note(self.shown, s["scene"].title) if time.time() < s["note"] else self.shown, 1 / s["scene"].fps
         hands = self._hands()
         left = getattr(self.scene, "seconds", SECONDS[self.scene.name]) - (time.time() - self.start)
         if not self.change and not self.paused and not hands and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:

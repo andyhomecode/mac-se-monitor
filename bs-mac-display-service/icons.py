@@ -243,6 +243,87 @@ WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("
 CHAIR, TOWER, HOUSE = as_icon(cairo("3")), as_icon(cairo("R")), as_icon(cairo("%"))
 
 
+@draw
+def CITY(s, l):
+    for x, y, r in ((2, 12, 11), (12, 4, 20), (21, 9, 29)):
+        s((x, y, r, 30), 0, "rectangle")
+        for wx in range(x + 2, r - 1, 3):
+            for wy in range(y + 3, 29, 4):
+                if (wx * 7 + wy * 3) % 5:
+                    l([(wx, wy), (wx, wy + 1)], 1)
+
+
+@draw
+def MIRROR(s, l):
+    s((1, 3, 30, 28), 0, "rectangle")
+    for k in range(0, 13, 3):
+        for a, b in (((3 + k, 5), (15, 5 + k)), ((28 - k, 5), (16, 5 + k)), ((3 + k, 26), (15, 26 - k)), ((28 - k, 26), (16, 26 - k))):
+            l([a, b], 1)
+
+
+@draw
+def MAZE(s, l):
+    s((1, 1, 30, 30), 1, "rectangle")
+    for a in ([(1, 6), (12, 6)], [(17, 1), (17, 12), (7, 12)], [(23, 6), (23, 18), (12, 18), (12, 12)], [(6, 12), (6, 24), (18, 24)], [(24, 30), (24, 23), (30, 23)], [(12, 30), (12, 24)]):
+        l(a, 0, 2)
+
+
+@draw
+def SNOWMAN(s, l):
+    s((7, 14, 24, 30), 1, "ellipse"); s((10, 4, 21, 15), 1, "ellipse")
+    s((11, 0, 20, 4), 0, "rectangle"); l([(8, 5), (23, 5)], 0, 2)
+    for p in ((14, 9), (18, 9), (16, 19), (16, 23)):
+        l([p, (p[0], p[1] + 1)], 0)
+    l([(17, 12), (22, 12)], 0); l([(7, 19), (2, 14)], 0); l([(24, 19), (29, 14)], 0)
+
+
+@draw
+def TOASTER(s, l):
+    s([(5, 12), (22, 12), (25, 15), (25, 28), (2, 28), (2, 15)])
+    s([(7, 12), (7, 6), (9, 4), (18, 4), (20, 6), (20, 12)])
+    l([(5, 14), (22, 14)], 0); l([(22, 18), (22, 22)], 0, 2)
+    s([(14, 20), (30, 6), (30, 13), (26, 14), (27, 18), (22, 18), (20, 23)])
+
+
+@draw
+def PLATTER(s, l):
+    s((1, 1, 30, 30), 1, "ellipse"); s((6, 6, 25, 25), 1, "ellipse"); s((12, 12, 19, 19), 0, "ellipse")
+    l([(8, 15), (3, 15)], 0); l([(15, 2), (15, 11)], 0); l([(20, 20), (26, 26)], 0); l([(29, 29), (19, 9)], 0, 3)
+
+
+@draw
+def SKIS(s, l):
+    for a, b in ((6, 24), (24, 6)):
+        l([(a, 28), (b, 3)], 0, 3); s((b - 3, 0, b + 3, 5), 0, "ellipse")
+
+
+@draw
+def GLIDER(s, l):
+    for y, row in enumerate(("010", "001", "111")):
+        for x, c in enumerate(row):
+            s((1 + x * 10, 1 + y * 10, 10 + x * 10, 10 + y * 10), int(c == "0"), "rectangle")
+
+
+@draw
+def TRIANGLES(s, l):
+    s([(0, 30), (31, 30), (15, 0)], 0)
+
+    def cut(x, y, r):
+        s([(x - r, y - r), (x + r, y - r), (x, y + r - 1)], 1)
+        if r > 2:
+            for a, b in ((x - r, y + r // 2), (x + r, y + r // 2), (x, y - 3 * r // 2)):
+                cut(a, b, r // 2)
+    cut(15, 22, 7)
+
+
+@draw
+def WARP(s, l):
+    s((0, 0, 31, 31), 0, "rectangle")
+    for a in range(0, 360, 30):
+        c, n = np.cos(np.radians(a + 8)), np.sin(np.radians(a + 8))
+        l([(15 + c * (4 + a % 4), 15 + n * (4 + a % 4)), (15 + c * (10 + a % 70 / 10), 15 + n * (10 + a % 70 / 10))], 1, 1 + (a % 60 == 0))
+
+
 def _dice():
     """Two of Kare's die, from Cairo, one of them having rolled."""
     ink, mask = np.zeros((32, 32), bool), np.zeros((32, 32), bool)

@@ -31,7 +31,11 @@ FOLDERS = {
              ("stereo", icons.TAPE, "Stereo"), ("home", icons.HOUSE, "House"), ("casino", icons.DICE, "Casino"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
     "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
-COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name != "Genki"])
+FOLDERS["Screen Savers"] = [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
+                            ("wiremaze", icons.MAZE, "Wire Maze"), ("snowedunder", icons.SNOWMAN, "Snowed Under"), ("tidydisk", icons.PLATTER, "Tidy Disk"),
+                            ("freshpowder", icons.SKIS, "Fresh Powder"), ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
+                            ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]
+COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name not in ("Genki", "Screen Savers")])      # no room for that one: it's in the picker
 COLUMNS[1].append(("Genki", art.original("folder"), "Genki"))                    # the third is full
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
@@ -224,7 +228,7 @@ def icon_box(name):
     if folder:
         k = [i[0] for i in FOLDERS[folder]].index(name)
         return FOLDER_BOX[0] + 42 + k % 3 * 78 - 16, FOLDER_BOX[1] + TITLE_H + INFO_H + 5 + k // 3 * 56, 32, 32
-    c, k = next((c, k) for c, column in enumerate(COLUMNS) for k, i in enumerate(column) if i[0] == name)
+    c, k = next(((c, k) for c, column in enumerate(COLUMNS) for k, i in enumerate(column) if i[0] == name), (0, 0))     # not out on the desktop? Then it's on the disk
     return ICON_X - c * COLUMN_W - 16, 26 + round(k * 51.6), 32, 32
 
 
@@ -235,7 +239,8 @@ def icon(f, pic, label, cx, y, picked=False):
     w = int(d.textlength(label, font(12)))
     d.rectangle((0, 0, w + 3, 13), 1)
     d.text((2, 0), label, 0, font(12))
-    f[y + 33:y + 47, cx - w // 2 - 2:cx - w // 2 + w + 2] = bits(im)[:14, :w + 4] ^ picked
+    x = max(cx - w // 2 - 2, 0)
+    f[y + 33:y + 47, x:x + w + 4] = bits(im)[:14, :w + 4] ^ picked
 
 
 def window(f, x, y, w, h, title, info=None, scroll=None, active=True):

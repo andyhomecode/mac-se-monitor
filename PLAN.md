@@ -150,9 +150,9 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
 | Quiet | `quiet` | No alerts at all, critical ones included, until 4 AM or until it's pressed again |
 | Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. There's no sound yet, so it only remembers |
-| Screen Saver | `saver` | The toasters, over whatever's on. `SAVERS` in `show.py` is the list, for more of them |
+| Screen Saver | `saver` | One of the Screen Savers folder, over whatever's on, from a shuffled deck. Another takes over every five minutes, or when the Inside knob is turned or pressed. Anything else wakes the screen. They never come round by themselves. Picking one in the folder starts it too |
 
-With the screen off or the screen saver on, the first press of anything only wakes it up, and the show goes on from where it was. A restart forgets all of these.
+With the screen off or the screen saver on, the first press of anything only wakes it up (but the Inside knob changes the screen saver), and the show goes on from where it was. A restart forgets all of these.
 
 ### Moving around
 

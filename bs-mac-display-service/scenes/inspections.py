@@ -2,6 +2,8 @@
 import collections
 import datetime as dt
 
+import random
+
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -45,6 +47,7 @@ class Inspections:
     box, enter, title = None, "wipe", "Inspections"
     loading = "Turning up our collar\u2026", art.bigger(icons.DETECTIVE)
     first, paged = -VISIT, True
+    deck = {}                                               # {place: its card, a random number}. Kept when new data comes
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("inspections", sample, when)
@@ -54,11 +57,21 @@ class Inspections:
         self.frames, self.seconds = round(FPS * EACH) * len(self.cases), EACH * min(VISIT, len(self.cases))
         r = np.random.default_rng(1941)
         self.rain = np.stack([r.uniform(0, W + 120, 90), r.uniform(0, H, 90), r.uniform(420, 640, 90)], 1)
+        self._deal()
+
+    def _deal(self):
+        """The places in the order of their cards. A new one gets a card, and comes up when it comes up."""
+        card = lambda c: Inspections.deck.setdefault((c["name"], c["address"]), random.random())
+        self.cases = sorted(self.cases, key=card)
         self.streets = {}
         self.script = self._script()
 
     def begin(self):
-        Inspections.first = (Inspections.first + VISIT) % len(self.cases)
+        Inspections.first += VISIT
+        if Inspections.first >= len(self.cases):            # that's all of them, so shuffle
+            Inspections.first = 0
+            Inspections.deck.clear()
+            self._deal()
 
     def _street(self, n):
         """Outside, at night: the place, a street lamp, and somebody under it."""

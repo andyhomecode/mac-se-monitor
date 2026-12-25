@@ -1,13 +1,17 @@
-"""Flying toasters, after After Dark. Loops without a seam."""
+"""Flying toasters, after After Dark. They can't fly through each other: a fast one gets stuck behind a slow one, and after a while
+slips around it. Now and then one's in a great hurry, and now and then it isn't a toaster."""
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-from screen import W, H, DATA
+import art
+from paint import pen, words
+from screen import W, H, DATA, font
 
 S = 64                       # sprite size
-WRAP_W, WRAP_H = 640, 480    # the sky repeats at this size, a bit bigger than the screen
 FLAP = [0, 0, 1, 2, 3, 3, 2, 1]
 FLAP_FRAMES = 4              # screen frames per wing position
+BOX_W, BOX_H = 60, 54        # the room each one takes up
+HURRY, VISIT = 23, 71        # seconds from one in a hurry to the next, and between visits from a friend
 
 
 def sprite(sheet, col, row):
@@ -25,39 +29,107 @@ class Toasters:
     name, fps = "toasters", 30
     box, enter, title = None, "iris", "Flying Toasters"      # full screen, so no window to zoom
     loading = "Warming up\u2026", None                       # the picture is a toaster, below
-    frames = 320             # slow ones cross the wrapped sky once, fast ones twice
+    asked = True             # only for the Screen Saver button
+    frames = 30 * 600
 
     def __init__(self, sample=False, when=None):
         im = np.asarray(Image.open(os.path.join(DATA, "flyingtoasters.png")).convert("RGBA"))
         sheet = (im[..., 3] > 0) & (im[..., 0] > 128)
         self.wings = [sprite(sheet, c, 2) for c in range(4)]
         self.toast = sprite(sheet, 0, 3)
+        self.friend = art.cairo("z", 2, night=True)
         self.loading = self.loading[0], self.wings[0]
-        rng = np.random.default_rng(1989)
-        # back to front: (speed, toasters, slices)
-        self.flock = [f for speed, n, t in ((1, 4, 3), (2, 4, 2)) for f in self._layer(rng, speed, n, t)]
+        self._begin()
 
-    def _layer(self, rng, speed, toasters, slices):
-        """Things at one speed keep their spacing forever, so space them out once."""
-        spots = []
-        while len(spots) < toasters + slices:
-            x, y = int(rng.integers(WRAP_W)), int(rng.integers(WRAP_H))
-            if all(max(min(abs(x - a), WRAP_W - abs(x - a)),
-                       min(abs(y - b), WRAP_H - abs(y - b))) > S + 12 for a, b in spots):
-                spots.append((x, y))
-        return [(speed, i < toasters, x, y, int(rng.integers(len(FLAP) * FLAP_FRAMES)))
-                for i, (x, y) in enumerate(spots)]
+    def _begin(self):
+        self.rng, self.i, self.flock = np.random.default_rng(1989), 0, []
+        for k in range(11):
+            self._add("toast" if k % 5 > 2 else "toaster", True)
+
+    def _free(self, x, y, me=None):
+        """The one that's in the way there, or None."""
+        return next((o for o in self.flock if o is not me and abs(o["x"] - x) < BOX_W and abs(o["y"] - y) < BOX_H), None)
+
+    def _add(self, kind, anywhere=False):
+        """One more, where there's room: from the top or the right, unless it's the start. False if there isn't any."""
+        for _ in range(60):
+            if anywhere:
+                x, y = self.rng.uniform(-20, W), self.rng.uniform(-40, H - 40)
+            else:
+                k = self.rng.uniform(0, W + H * .8)
+                x, y = (k, -S - 2) if k < W else (W + 2, k - W - 40)
+            if kind in ("hurry", "friend"):                 # these come from the corner, to cross the whole screen
+                x, y = (W + 2, self.rng.uniform(-S, 60)) if self.rng.random() < .5 else (self.rng.uniform(W * .7, W), -S - 2)
+            if not self._free(x, y):
+                speed = dict(hurry=5.5, friend=1.3).get(kind) or self.rng.choice((.8, 1.1, 1.6, 2.1))
+                self.flock.append(dict(kind=kind, x=x, y=y, speed=speed, phase=int(self.rng.integers(32)), stuck=0, shoved=0, side=1, patience=int(self.rng.integers(20, 75)), around=0))
+                return True
+        return False
+
+    def _step(self):
+        """Everyone moves, those in front first. Nobody ever ends up on top of anybody."""
+        self.i += 1
+        for me in sorted(self.flock, key=lambda o: 2 * o["x"] - 1.5 * o["y"]):
+            dx, dy = -2 * me["speed"], 1.5 * me["speed"]
+            if me["shoved"]:                                # out of the way of one in a hurry
+                me["shoved"] -= 1
+                dx, dy = dx + 3.4 * me["side"], dy + 4.5 * me["side"]
+            other = self._free(me["x"] + dx, me["y"] + dy, me)
+            if other and me["shoved"] and other["kind"] != "hurry" and not other["shoved"]:
+                other["shoved"], other["side"] = 6, me["side"]                     # and so on down the line
+            if other and me["kind"] == "hurry" and other["kind"] != "hurry":
+                across = 1.5 * (other["x"] - me["x"]) + 2 * (other["y"] - me["y"])
+                other["shoved"], other["side"] = 9, 1 if across > 0 else -1
+            if other and not me["around"]:
+                me["stuck"] += 1
+                if me["stuck"] > (2 if me["kind"] == "hurry" else me["patience"]):         # enough of this
+                    me["around"] = 1 if other["y"] < me["y"] else -1               # under it, or past it on the left
+                k = min(other["speed"], me["speed"])
+                dx, dy = -2 * k, 1.5 * k
+            elif other:
+                dx, dy = (dx * .25, dy * 1.5) if me["around"] > 0 else (dx * 1.4, 0)
+                if self._free(me["x"] + dx, me["y"] + dy, me):                      # not that way, then
+                    me["around"] *= -1
+                    dx, dy = (dx * .25, me["speed"] * 2) if me["around"] > 0 else (-2.8 * me["speed"], 0)
+            else:
+                me["stuck"] = max(me["stuck"] - 1, 0)
+                if not me["stuck"]:
+                    me["around"] = 0
+            for part in (1, .5, .25):                       # as far as there's room for
+                if not self._free(me["x"] + dx * part, me["y"] + dy * part, me):
+                    me["x"] += dx * part
+                    me["y"] += dy * part
+                    break
+        gone = [o for o in self.flock if o["x"] < -S - 4 or o["y"] > H + 4]
+        self.flock = [o for o in self.flock if o not in gone]
+        for kind, every in ("hurry", HURRY), ("friend", VISIT):
+            if self.i % (every * self.fps) == 9 * self.fps:
+                self._add(kind)
+        while sum(o["kind"] in ("toast", "toaster") for o in self.flock) < 11:
+            if not self._add("toast" if sum(o["kind"] == "toast" for o in self.flock) < 4 else "toaster"):
+                break
 
     def frame(self, i):
+        if i < self.i:
+            self._begin()
+        while self.i < i:
+            self._step()
         f = np.zeros((H, W), bool)
-        for speed, flies, x, y, phase in self.flock:
-            x = (x - 2 * speed * i) % WRAP_W - S
-            y = (y + 3 * speed * i // 2) % WRAP_H - S
-            x0, x1, y0, y1 = max(x, 0), min(x + S, W), max(y, 0), min(y + S, H)
-            if x0 >= x1 or y0 >= y1:
+        for o in self.flock:
+            x, y, kind = round(o["x"]), round(o["y"]), o["kind"]
+            if kind == "friend":
+                art.stamp(f, self.friend, x + 4, y + 8 + round(3 * np.sin(i * .25)))
                 continue
-            ink, mask = self.wings[FLAP[(i + phase) // FLAP_FRAMES % len(FLAP)]] if flies else self.toast
-            part = np.s_[y0 - y:y1 - y, x0 - x:x1 - x]
-            area = f[y0:y1, x0:x1]
-            area[mask[part]] = ink[part][mask[part]]
+            beat = 1 if kind == "hurry" else FLAP_FRAMES    # flapping for all it's worth
+            art.stamp(f, self.toast if kind == "toast" else self.wings[FLAP[(i + o["phase"]) // beat % len(FLAP)]], x, y)
+            if kind == "hurry":
+                with pen(f) as d:
+                    for k in range(3):
+                        d.line((x + 66 + k * 4, y + 12 + k * 12, x + 90 + k * 7, y - 6 + k * 12), 1, 2)
+        for o in self.flock:
+            if o["kind"] == "friend" and 40 < o["x"] < W - 170 and -10 < o["y"]:
+                with pen(f) as d:
+                    x, y = round(o["x"]) + 58, max(round(o["y"]) - 26, 4)
+                    d.rounded_rectangle((x, y, x + 100, y + 34), 10, 1, 0); d.polygon([(x + 12, y + 33), (x - 8, y + 48), (x + 30, y + 33)], 1)
+                    words(d, x + 50, y + 1, "Moof!", font(24, "New York", "bold"), 0, .5)
         return f
