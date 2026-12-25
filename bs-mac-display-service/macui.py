@@ -91,61 +91,73 @@ def label(name):
     return next((words for n, _, words in ICONS if n == name), None)
 
 
-def chooser(f, names, at, dim=(), slid=0):
-    """A copy of a frame with a window to pick an app from: a row of icons that slides as the knob turns, under tabs for the folders.
+def chooser(f, groups, folder, at=None, dim=(), slid=0):
+    """A copy of a frame with a window to pick an app from: a folder's apps, all of them, under its tab.
 
-    names: [(scene, what it's called)], a folder at a time. dim: scenes with nothing to show. slid: how many icons the row still has to go."""
+    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app, or one more for Back, or None while the
+    folder's still being picked. dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go."""
     f = f.copy()
-    x, y, w, h = 4, 62, 502, 214
-    step, tabs, cx = 108, y + TITLE_H + 34, x + w // 2
-    window(f, x, y, w, h, "Applications", scroll=at / max(len(names) - 1, 1))
-    kinds = [folder_of(name) or "Desktop" for name, _ in names]
-    folders = list(dict.fromkeys(kinds))
+    x, y, w, h = 4, 7, 502, 326
+    tabs, cx = y + TITLE_H + 34, x + w // 2
+    window(f, x, y, w, h, "Applications")
     pictures = {n: pic for n, pic, _ in ICONS}
-    row = np.ones((102, w - 2), bool)                       # the row, which the window clips
-    im = Image.fromarray(row)
-    d = ImageDraw.Draw(im)
-    d.fontmode = "1"
-    around = range(-3, 4) if len(names) > 6 else range(-(len(names) - 1) // 2, len(names) // 2 + 1)
-    for j in around:                                        # a dotted line where the next folder starts
-        n = (at + j) % len(names)
-        if kinds[n] != kinds[n - 1]:
-            lx = round(cx - x - 1 + (j + slid - .5) * step)
-            d.line([(lx, yy) for yy in (14, 90)], 0, 1)
-            d.line([(lx + 2, yy) for yy in (14, 90)], 0, 1)
-    row = np.array(im)
-    for j in around:
-        name = names[(at + j) % len(names)][0]
-        off = j + slid
-        pic = art.bigger(pictures.get(name, art.original("floppy")), 3 if abs(off) < .5 else 2)
-        if name in dim:                                     # gray, as in a menu
-            pic = pic[0] | (np.indices(pic[0].shape).sum(0) % 2 == 0), pic[1]
-        tall, wide = pic[0].shape
-        art.stamp(row, pic, round(cx - x - 1 + off * step - wide / 2), 98 - tall)
-    f[tabs + 2:tabs + 104, x + 1:x + w - 1] = row
+    back = art.as_icon(art.cairo("=", 2))
+    small, big = font(12), font(24)
+
+    def page(n):
+        """A folder's icons, four to a row, as large as they were drawn times two."""
+        apps = [*groups[n][1], (None, "Back")][:12]
+        g = np.ones((240, w - 2), bool)
+        rows = (len(apps) + 3) // 4
+        for k, (name, words) in enumerate(apps):
+            tx, ty = 2 + k % 4 * 125, (240 - rows * 80) // 2 + k // 4 * 80
+            art.stamp(g, art.bigger(pictures.get(name, art.original("floppy")) if name else back), tx + 30, ty)
+            im = Image.fromarray(g)
+            d = ImageDraw.Draw(im)
+            d.fontmode = "1"
+            d.text((tx + 62 - int(d.textlength(words, small)) // 2, ty + 65), words, 0, small)
+            g = np.array(im)
+            tile = g[ty:ty + 80, tx:tx + 124]
+            if name in dim:                                 # gray, as in a menu
+                tile |= np.indices(tile.shape).sum(0) % 2 == 0
+            if n == folder and k == at:
+                tile ^= True
+                tile[[0, 0, -1, -1], [0, -1, 0, -1]] = True
+        return g
+    row = page(folder)
+    if slid and len(groups) > 1:                            # the old page goes out as this one comes in
+        gone, wide = round(slid * (w - 2)), w - 2
+        other = page((folder - (1 if slid > 0 else -1)) % len(groups))
+        both = np.hstack([other, row] if slid > 0 else [row, other])
+        start = wide - gone if slid > 0 else -gone
+        row = both[:, start:start + wide]
+    f[tabs + 2:tabs + 242, x + 1:x + w - 1] = row
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
-    big = font(24)
-    here = folders.index(kinds[at])
 
     def tab(middle, words, front):
         half = d.textlength(words, big) / 2 + 12
         edge = [(middle - half - 6, tabs), (middle - half, tabs - 29), (middle - half + 3, tabs - 31), (middle + half - 3, tabs - 31), (middle + half, tabs - 29), (middle + half + 6, tabs)]
         d.polygon(edge, int(not front), 0)
         d.text((round(middle - half + 12), tabs - 29), words, int(front), big)
-    if len(folders) > 2:                                    # the ones before and after, behind it
-        for words, side in (folders[here - 1], 0), (folders[(here + 1) % len(folders)], 1):
-            half = d.textlength(words, big) / 2 + 20
-            tab(x + w - 8 - half if side else x + 8 + half, words, False)
-    tab(cx, folders[here], True)
     d.line((x, tabs, x + w - 1, tabs), 0, 2)
-    name, words = names[at]
-    wide = int(d.textlength(words, big))
-    d.text((cx - wide // 2, tabs + 107), words, 0, big)
+    name = groups[folder][0]
+    if at is None:                                          # black is what the knob is on
+        if len(groups) > 2:
+            for words, side in (groups[folder - 1][0], 0), (groups[(folder + 1) % len(groups)][0], 1):
+                half = d.textlength(words, big) / 2 + 20
+                tab(x + w - 8 - half if side else x + 8 + half, words, False)
+        tab(cx, name, True)
+        many = len(groups[folder][1])
+        words = f"{many} application{'s' * (many != 1)}"
+    else:
+        tab(cx, name, False)
+        half = d.textlength(name, big) / 2 + 17
+        d.line((cx - half, tabs, cx + half, tabs), 1, 2)    # it's open
+        words = [*groups[folder][1], (None, "Back to folders")][at][1]
+    d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
     f[:] = np.asarray(im)
-    if name in dim:
-        f[tabs + 107:tabs + 137, cx - wide // 2:cx + wide // 2 + 2] |= np.indices((30, wide // 2 * 2 + 2)).sum(0)[:, :wide // 2 + 2 + wide // 2] % 2 == 0
     return f
 
 

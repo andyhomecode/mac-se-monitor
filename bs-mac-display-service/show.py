@@ -106,7 +106,8 @@ BUTTONS = "power", "lock", "info", "quiet", "mute", "saver"
 SAVERS = "toasters",                                        # scenes that will do as a screen saver
 ABOUT = 12                                                  # seconds the box about an app stays up
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
-SLIDE = .35                                                 # seconds the row of apps takes to catch up with the knob
+SLIDE = .35                                                 # seconds a page of apps takes to slide in
+FAVORITES = 7                                               # how many of the last ones opened are kept: two rows of icons, with Back
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
@@ -139,6 +140,7 @@ class Show:
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
+        self.recent = []                                    # what was opened by hand, latest first
         self._remember()
         self.saver, self.about = None, None                 # the screen saver: dict(scene, i, since). The box about this app: dict(look, until)
         self.k, self.scene = self._find(-1, 1) or (0, None)
@@ -149,12 +151,13 @@ class Show:
         self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
 
     def _remember(self):
-        """Quiet and Mute, as they were before the last restart."""
+        """Quiet, Mute and the favorites, as they were before the last restart."""
         if KEEP and not self.sample:
             try:
                 with open(KEEP) as f:
                     kept = json.load(f)
                 self.muted = kept.get("muted") is True
+                self.recent = [n for n in kept.get("recent") or [] if n in SCENES][:FAVORITES]
                 self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
             except FileNotFoundError:
                 pass
@@ -165,7 +168,7 @@ class Show:
         if KEEP and not self.sample:
             try:
                 with open(KEEP + ".new", "w") as f:
-                    json.dump(dict(muted=self.muted, quiet=self.quiet), f)
+                    json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
                 print(f"settings: {e}", flush=True)
@@ -391,7 +394,7 @@ class Show:
         self._ask(self._again, self.k)
 
     def key(self, what):
-        """Page Up and Page Down go through a row of the apps, and Up opens one. Left and Right are the wheel, for going
+        """Page Up and Page Down go through the folders of apps, and Up goes into one. Then they go through what's in it, and Up opens it. Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
 
@@ -408,18 +411,34 @@ class Show:
                 self.change = iter(())
             return
         if self.list or what in ("pageup", "pagedown", "up"):
-            if not self.list:
-                names = [(n, called(n)) for _, inside in grouped(self.names) for n in inside]
-                self.list = dict(names=names, at=[n for n, _ in names].index(self.scene.name), can=self.lookout.submit(self.available), slid=0)
-            elif not way:
-                name = self.list["names"][self.list["at"]][0]
-                self.list = None
-                if name != self.scene.name:
-                    self.go_to(name)
+            here = self.scene.name
+            if not self.list:                               # the first touch only brings it up
+                groups = [(folder, [(n, called(n)) for n in inside]) for folder, inside in grouped(self.names)]
+                recent = [(n, called(n)) for n in self.recent if n in self.names]
+                if recent:
+                    groups.insert(0, ("Favorites", recent))
+                start = 0 if recent else next(k for k, (_, apps) in enumerate(groups) if here in [n for n, _ in apps])
+                self.list = dict(groups=groups, folder=start, at=None, can=self.lookout.submit(self.available), slid=0, when=now)
                 return
-            self.list["slid"] = min(max(self._slid() + (way or 0), -2), 2)
-            self.list["at"] = (self.list["at"] + (way or 0)) % len(self.list["names"])
-            self.list["when"] = now
+            at, apps = self.list["at"], self.list["groups"][self.list["folder"]][1]
+            self.list["slid"], self.list["when"] = 0, now
+            if at is None and way:
+                self.list["folder"] = (self.list["folder"] + way) % len(self.list["groups"])
+                self.list["slid"] = way * (len(self.list["groups"]) > 1)
+            elif way:                                       # one past the last is Back
+                self.list["at"] = (at + way) % (len(apps) + 1)
+            elif at is None:                                # in we go: to what's on now, or among the favorites to one that isn't
+                names = [n for n, _ in apps]
+                favorites = self.list["groups"][self.list["folder"]][0] == "Favorites"
+                self.list["at"] = next((k for k, n in enumerate(names) if (n != here) == favorites), 0)
+            elif at == len(apps):
+                self.list["at"] = None
+            else:
+                name, self.list = apps[at][0], None
+                self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
+                self._keep()
+                if name != here:
+                    self.go_to(name)
         elif not self.change:
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
@@ -446,9 +465,9 @@ class Show:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
 
     def _slid(self):
-        """How many icons the row of apps still has to go. It stops gently."""
-        left = 1 - (time.time() - self.list["when"]) / SLIDE if "when" in self.list else 0
-        return self.list["slid"] * max(left, 0) ** 2
+        """How much of a page the folders still have to slide, -1 to 1. It stops gently."""
+        left = 1 - (time.time() - self.list["when"]) / SLIDE
+        return self.list["slid"] * min(max(left, 0), 1) ** 2
 
     def _first_stop(self):
         return self.scene.first_stop(self.i % self.scene.frames) if hasattr(self.scene, "first_stop") else 0
@@ -551,7 +570,7 @@ class Show:
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names
-            f = macui.chooser(f, self.list["names"], self.list["at"], set(self.names) - set(can), self._slid())
+            f = macui.chooser(f, self.list["groups"], self.list["folder"], self.list["at"], set(self.names) - set(can), self._slid())
         if self.about and time.time() > self.about["until"]:
             self.about = None
         if self.about and self.about["look"].done() and not self.about["look"].exception():

@@ -139,8 +139,8 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 
 | Control | Name | What it does |
 |---|---|---|
-| Apps knob, turned | `pageup`, `pagedown` | Goes through a list of all the apps, by folder. It goes away after 10 seconds |
-| Apps knob, pressed | `up` | Opens the app that's picked |
+| Apps knob, turned | `pageup`, `pagedown` | Goes through the folders of apps, Favorites first, then through what's in one. It goes away after 10 seconds |
+| Apps knob, pressed | `up` | Goes into the folder, then opens the app that's picked. Back is the last one in each folder |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
 | Inside knob, pressed | `down` | Opens the details at once, and closes them again. In the Stereo app the first press shows the tapes, and only a second one plays. In House the same goes for the lights and shades. In Comfort it goes back to now, and in Stocks on to the next market |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |

@@ -182,10 +182,17 @@ class Scenes(WithFolder):
         s = show.Show(["alert", "atc", "calendar", "moon"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         self.assertEqual(show.grouped(s.names), [("Desktop", ["atc", "moon"]), ("Weather", ["alert"]), ("Reading", ["calendar"])])
-        s.key("pagedown")                                    # from Alerts to Calendar, over the name of its folder
-        self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # the list is over the picture
-        self.assertEqual(s.list["names"][s.list["at"]][0], "calendar")
+        where = lambda: (s.list["groups"][s.list["folder"]][0], s.list["at"])
+        s.key("pagedown")                                    # the first touch only brings it up, at the folder of what's on
+        self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # it's over the picture
+        self.assertEqual(where(), ("Weather", None))
+        s.key("pagedown")
+        self.assertEqual(where(), ("Reading", None))
+        s.key("up"); s.key("pagedown")
+        self.assertEqual(where(), ("Reading", 1))            # past the only one, on Back
         s.key("up")
+        self.assertEqual(where(), ("Reading", None))
+        s.key("up"); s.key("up")
         self.assertIsNone(s.list)
         self.assertTrue(wait(s, lambda: s.scene.name == "calendar" and not s.change))
         for name in ("calendar", "atc", "alert"):
@@ -712,24 +719,30 @@ class Scenes(WithFolder):
             for i in range(0, s.frames, 11):
                 s.frame(i)
 
-    def test_the_row_of_apps_slides(self):
-        s = show.Show(["moon", "weather", "tower", "lifts"], sample=True)
-        s.change = None
-        s.key("pagedown")
-        self.assertEqual(s.list["names"][s.list["at"]][0], "weather")
-        s.list["when"] = time.time() + 1                    # just turned: a whole icon to go, at most two behind
-        self.assertGreaterEqual(s._slid(), 1)
-        for _ in range(9):
-            s.key("pagedown")
-        self.assertLessEqual(s.list["slid"], 2)
-        s.list["when"] -= show.SLIDE
-        self.assertEqual(s._slid(), 0)                      # there
-        names = s.list["names"]
-        for some in (names, names[:2], names[:1]):
-            for at in range(len(some)):
-                for slid in (-2, -.4, 0, .5, 2):
-                    f = macui.chooser(np.zeros((342, 512), bool), some, at, {"tower"}, slid)
-                    self.assertFalse(f[:60].any() or f[280:].any())             # it stays in its window
+    def test_favorites_are_the_last_ones_opened(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
+            with open(show.KEEP, "w") as f:
+                json.dump(dict(muted=True, quiet=None, recent=["gone", "moon", "toasters"]), f)
+            s = show.Show(["toasters", "ransom", "moon"])
+            self.assertEqual((s.muted, s.recent), (True, ["moon", "toasters"]))
+            s.change = None
+            s.key("pageup")
+            self.assertEqual([g for g, _ in s.list["groups"]], ["Favorites", "Desktop"])
+            s.key("up")
+            self.assertEqual(s.list["at"], 0)                # the last one that isn't on now
+            s.key("up")
+            self.assertEqual((s.list, s.recent), (None, ["moon", "toasters"]))
+            with open(show.KEEP) as f:
+                self.assertEqual(json.load(f), dict(muted=True, quiet=None, recent=["moon", "toasters"]))
+
+    def test_the_app_picker_stays_in_its_window(self):
+        groups = [(g, [(n, show.called(n)) for n in inside]) for g, inside in show.grouped(list(show.SCENES))]
+        self.assertLessEqual(max(len(apps) for _, apps in groups), 11)                 # with Back, three rows of four
+        for some in (groups, groups[:2], groups[:1]):
+            for k, (_, apps) in enumerate(some):
+                for at, slid in ((None, 0), (None, .4), (None, -1), (None, 1), (0, 0), (len(apps), 0)):
+                    f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, slid)
+                    self.assertFalse(f[:7].any() or f[333:].any())
 
     def test_the_casino_plays_at_the_odds(self):
         from scenes import casino
