@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 import numpy as np
+import paint
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import feeds
@@ -605,6 +606,73 @@ class Scenes(WithFolder):
         self.assertLessEqual(kanji.picture("\u30c7" * 50, width=200).shape[1], 200)
         self.put("sonos", dict(playing=dict(room="Living Room", artist="", title="\u30c7\u30a3\u30b9", album="", at_s=None, of_s=None, cover="pictures/sonos/gone.jpg")))
         self.assertEqual(show.SCENES["stereo"]().frame(3).shape, (H, W))
+
+    def test_what_its_like_out(self):
+        from scenes import comfort
+        for warm, damp, word in ((14, -20, "Freezing"), (41, 38, "Cold"), (61, 55, "Cool"), (74, 55, "Nice"), (74, 68, "Muggy"), (90, 50, "Hot"), (95, 10, "Dry")):
+            self.assertEqual(comfort.zone(warm, damp), word)
+            inside = paint.shape([comfort.at(*c) for c in next(z[1] for z in comfort.ZONES if z[0] == word)])
+            x, y = comfort.at(warm, damp)                    # the word and the graph agree
+            self.assertTrue(inside[round(y) - 1, round(x)], word)
+        w = samples.ALL["weather"]()
+        for now in (dict(temperature_f=-15, dew_point_f=-30), dict(temperature_f=112, dew_point_f=84)):       # off the graph
+            self.put("weather", dict(w, now=dict(w["now"], **now), recent=[]))
+            scene = show.SCENES["comfort"]()
+            self.assertEqual((scene.frame(90).shape, scene.stops()), ((H, W), 1))
+        self.put("weather", dict(w, now=dict(w["now"], dew_point_f=None)))
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["comfort"]()
+
+    def test_playlists(self):
+        off = dict(playing=None)
+        self.put("sonos", off)
+        self.put("sonos_playlists", dict(playlists=[dict(id="fv1", name="Aloha", kind="playlist"), dict(id="fv2", name="WNYC", kind="station"), dict(id="sq3", name="Mod", kind="playlist")]))
+        s = show.SCENES["stereo"]()
+        self.assertEqual((s.stops(), s.frame(0).shape), (2, (H, W)))
+        def done(k):
+            for _ in range(200):
+                s.pick(k, True, 0, 0)
+                if s.job["done"] is not None:
+                    return s.pick(k, True, 0, 0)
+                time.sleep(.01)
+        with mock.patch("feeds.play", return_value="Den") as play:
+            rack = s.pick(1, False, 0, 0)
+            self.assertFalse(play.called)                    # looking isn't playing
+            self.put("sonos", dict(playing=dict(room="Den", artist="A", title="B", album="", at_s=1, of_s=99)))
+            done(1)
+            play.assert_called_once_with("sq3")              # once, however long it's open
+            self.assertEqual(s.playing["title"], "B")
+            s.pick(0, False, 0, 0)
+            play.return_value = None
+            self.assertTrue((done(0) ^ rack).any())
+            self.assertEqual(play.call_count, 2)
+        self.put("sonos", off); self.put("sonos_playlists", dict(playlists=[]))
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["stereo"]()
+
+    def test_music_waits_for_a_second_press(self):
+        s = show.Show(["stereo"], sample=True)
+        s.change = None
+        s.key("down")
+        self.assertFalse(s.wheel["open"])                    # the first only shows the rack
+        s.key("right")
+        s.wheel["moved"] -= 20
+        s._hands()
+        self.assertFalse(s.wheel["open"])                    # and it never starts by itself
+        s.key("down")
+        self.assertTrue(s.wheel["open"])
+        s.key("right")
+        self.assertFalse(s.wheel["open"])                    # turning on doesn't play the next one
+
+    def test_the_stereo_comes_on_by_hand_with_the_music_off(self):
+        s = show.Show(["stereo", "moon"], sample=True)
+        s.skip = True
+        good = dict(expires=time.time() + 99, empty=False)
+        state = dict(sonos=dict(good, empty=True), sonos_playlists=good, moon=good)
+        self.assertFalse(s._has_something("stereo", state))
+        self.assertTrue(s._has_something("stereo", state, True))
+        self.assertFalse(s._has_something("stereo", dict(state, sonos_playlists=None), True))
+        self.assertTrue(s._has_something("stereo", dict(state, sonos=good, sonos_playlists=None)))
 
     def test_kermit_gets_the_news(self):
         from scenes.news import HELLO, LOGO

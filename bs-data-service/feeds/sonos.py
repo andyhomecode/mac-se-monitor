@@ -1,12 +1,17 @@
 """What's playing on the Sonos, asked of the speakers themselves. As in andysbullshitdisplay, src/feeds/sonos.cpp.
 
 Set SONOS_IP to the address of any speaker; the search for one can't get out of a Docker network.
-Only the speaker that leads a group knows what's playing, so this asks who leads each room."""
+Only the speaker that leads a group knows what's playing, so this asks who leads each room.
+
+The speakers also know the household's favorites and its own playlists, and can be told to play one: see play()."""
 import hashlib
 import html
 import os
 import re
 import socket
+import threading
+import time
+import unicodedata
 import urllib.parse
 
 import net
@@ -36,11 +41,11 @@ def find():
     raise OSError("no speaker found")
 
 
-def ask(ip, path, service, action, args=""):
+def ask(ip, path, service, action, args="", timeout=3):
     urn = f"urn:schemas-upnp-org:service:{service}:1"
     body = ('<?xml version="1.0"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" '
             f's:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:{action} xmlns:u="{urn}">{args}</u:{action}></s:Body></s:Envelope>')
-    return net.get(f"http://{ip}:1400{path}", 3, body=body.encode(),
+    return net.get(f"http://{ip}:1400{path}", timeout, body=body.encode(),
                    headers={"Content-Type": 'text/xml; charset="utf-8"', "SOAPACTION": f'"{urn}#{action}"'}).decode()
 
 
@@ -52,6 +57,83 @@ def leaders(layout):
         ips = dict(re.findall(r'UUID="([^"]+)" Location="http://([\d.]+):', group))
         out += [(room, ips[lead]) for room in ROOMS if f'ZoneName="{room}"' in group and lead in ips]
     return sorted(out, key=lambda r: ROOMS.index(r[0]))
+
+
+def deck(ip, action, timeout=3, **args):
+    """Ask or tell the part of a speaker that plays things."""
+    said = "".join(f"<{k}>{html.escape(str(v))}</{k}>" for k, v in dict(InstanceID=0, **args).items())
+    return ask(ip, "/MediaRenderer/AVTransport/Control", "AVTransport", action, said, timeout)
+
+
+def rooms(ip):
+    return tag(ask(ip, "/ZoneGroupTopology/Control", "ZoneGroupTopology", "GetZoneGroupState"), "ZoneGroupState")
+
+
+def shelf(ip):
+    """What there is to play, from A to Z: the playlists, albums and stations among the favorites, and the playlists made in the Sonos app.
+
+    [dict(id, name, kind, address, about)]. address and about are for the speaker, and stay here: there's an account number in them."""
+    found = []
+    for where in ("FV:2", "SQ:"):
+        at, total = 0, 1
+        while at < total:
+            page = ask(ip, "/MediaServer/ContentDirectory/Control", "ContentDirectory", "Browse",
+                       f"<ObjectID>{where}</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter><StartingIndex>{at}</StartingIndex>"
+                       "<RequestedCount>100</RequestedCount><SortCriteria></SortCriteria>", 8)
+            got, total = int(tag(page, "NumberReturned") or 0), int(tag(page, "TotalMatches") or 0)
+            for _, item in re.findall(r"<(item|container)\b(.*?)</\1>", tag(page, "Result"), re.S):
+                number = re.search(r' id="(?:FV:2/|SQ:)(\d+)"', item)
+                about = tag(item, "r:resMD")
+                what = tag(about or item, "upnp:class")
+                kind = next((k for k, sign in (("playlist", "playlistContainer"), ("album", "musicAlbum"), ("station", "audioBroadcast")) if sign in what), None)
+                if number and kind and tag(item, "res"):
+                    found.append(dict(id=("fv" if where == "FV:2" else "sq") + number[1], name=html.unescape(tag(item, "dc:title")), kind=kind,
+                                      address=tag(item, "res"), about=about))
+            if not got:
+                break
+            at += got
+    letters = lambda name: "".join(c for c in unicodedata.normalize("NFKD", name).casefold() if c.isalnum() or c == " ").strip()
+    return sorted(found, key=lambda p: (letters(p["name"]), p["id"]))
+
+
+_playing = threading.Lock()
+
+
+def play(which):
+    """Put something from the shelf on, where there's music already or else in the first of ROOMS. dict(room, name), or KeyError if it's not there.
+
+    Like Replace Queue in the Sonos app. The new songs go in first and the old ones out last, so if it fails, nothing's lost. The volume stays as it is."""
+    with _playing:
+        ip = os.environ.get("SONOS_IP") or find()
+        it = next((p for p in shelf(ip) if p["id"] == which), None)
+        if not it:
+            raise KeyError(which)
+        layout = rooms(ip)
+        places = leaders(layout)
+        if not places:
+            raise OSError("no speaker to play it on")
+        busy = lambda ip: tag(deck(ip, "GetTransportInfo"), "CurrentTransportState") == "PLAYING"
+        room, ip = next((p for p in places if busy(p[1])), places[0])
+        if it["kind"] == "station":
+            deck(ip, "SetAVTransportURI", 10, CurrentURI=it["address"], CurrentURIMetaData=it["about"])
+            deck(ip, "Play", 10, Speed=1)
+        else:
+            me = re.search(rf'UUID="([^"]+)" Location="http://{re.escape(ip)}:', layout)[1]
+            first = int(tag(deck(ip, "AddURIToQueue", 20, EnqueuedURI=it["address"], EnqueuedURIMetaData=it["about"],
+                                 DesiredFirstTrackNumberEnqueued=0, EnqueueAsNext=0), "FirstTrackNumberEnqueued"))
+            deck(ip, "SetAVTransportURI", 10, CurrentURI=f"x-rincon-queue:{me}#0", CurrentURIMetaData="")
+            deck(ip, "Seek", 10, Unit="TRACK_NR", Target=first)
+            deck(ip, "Play", 10, Speed=1)
+            if first > 1:
+                try:
+                    deck(ip, "RemoveTrackRangeFromQueue", 10, UpdateID=0, StartingIndex=1, NumberOfTracks=first - 1)
+                except (OSError, ValueError) as e:          # it's playing, which is what matters
+                    print("sonos: the old songs are still in the queue,", net.clean(e), flush=True)
+        for _ in range(16):                                 # it takes a moment to begin
+            if busy(ip):
+                break
+            time.sleep(.5)
+        return dict(room=room, name=it["name"])
 
 
 def clean(title):
@@ -100,7 +182,7 @@ class Sonos(Feed):
     def fetch(self, store, when=None):
         self.ip = self.ip or os.environ.get("SONOS_IP") or find()
         try:
-            layout = tag(ask(self.ip, "/ZoneGroupTopology/Control", "ZoneGroupTopology", "GetZoneGroupState"), "ZoneGroupState")
+            layout = rooms(self.ip)
         except (OSError, ValueError):
             self.ip = None                                  # it moved; look again next time
             raise
@@ -109,10 +191,9 @@ class Sonos(Feed):
             if ip in asked:
                 continue
             asked.add(ip)
-            ask_player = lambda action: ask(ip, "/MediaRenderer/AVTransport/Control", "AVTransport", action, "<InstanceID>0</InstanceID>")
-            if tag(ask_player("GetTransportInfo"), "CurrentTransportState") != "PLAYING":
+            if tag(deck(ip, "GetTransportInfo"), "CurrentTransportState") != "PLAYING":
                 continue
-            position = ask_player("GetPositionInfo")
+            position = deck(ip, "GetPositionInfo")
             artist, title = track(position)
             if artist or title:
                 seconds = lambda s: sum(int(n) * m for n, m in zip(s.split(":"), (3600, 60, 1))) if re.fullmatch(r"\d+:\d\d:\d\d", s) else None
@@ -125,4 +206,15 @@ class Sonos(Feed):
         return not data["playing"]
 
 
-FEEDS = [Sonos()]
+class Playlists(Feed):
+    name, title, source = "sonos_playlists", "What there is to play", "the Sonos at home"
+    every, keep, gap = 3600, 7 * 86400, 30
+
+    def fetch(self, store, when=None):
+        return dict(playlists=[{k: p[k] for k in ("id", "name", "kind")} for p in shelf(os.environ.get("SONOS_IP") or find())])
+
+    def empty(self, data):
+        return not data["playlists"]
+
+
+FEEDS = [Sonos(), Playlists()]

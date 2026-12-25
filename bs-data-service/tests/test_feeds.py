@@ -503,6 +503,99 @@ class Sonos(unittest.TestCase):
         self.assertEqual([sonos.clean(t) for t in ("So Danco Samba - 1996 Remastered", "Layla")], ["So Danco Samba", "Layla"])
 
 
+class Playlists(unittest.TestCase):
+    """A made-up speaker that remembers what it was told."""
+    LAYOUT = ('<ZoneGroup Coordinator="R1" ID="x"><ZoneGroupMember UUID="R1" Location="http://10.0.0.1:1400/x" ZoneName="Living Room"/></ZoneGroup>'
+              '<ZoneGroup Coordinator="R2" ID="y"><ZoneGroupMember UUID="R2" Location="http://10.0.0.2:1400/x" ZoneName="Dining Room"/></ZoneGroup>')
+
+    def setUp(self):
+        self.told, self.busy, self.first = [], None, 8
+        for p in (mock.patch.object(net, "get", self.speaker), mock.patch.dict(os.environ, SONOS_IP="10.0.0.1"), mock.patch("time.sleep")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def speaker(self, url, timeout, headers, body):
+        import html
+        e, ip, body = html.escape, url.split("/")[2].split(":")[0], body.decode()
+        action = headers["SOAPACTION"].split("#")[1].strip('"')
+        fav = lambda n, title, kind: (f'<item id="FV:2/{n}" parentID="FV:2"><dc:title>{e(title)}</dc:title><upnp:class>object.itemobject.item.sonos-favorite</upnp:class>'
+                                      f'<res protocolInfo="x">x-thing:{n}?sid=1&amp;sn=2</res><r:resMD>{e(f"<DIDL><upnp:class>object.{kind}</upnp:class><desc>SECRET</desc></DIDL>")}</r:resMD></item>')
+        if action == "Browse":
+            some = [fav(1, "Zither & Co", "container.playlistContainer"), fav(2, "One Song", "item.audioItem.musicTrack"), fav(3, "* Aloha", "container.playlistContainer"),
+                    fav(4, "WNYC", "item.audioItem.audioBroadcast")] if "FV:2" in body else [
+                    '<container id="SQ:7" parentID="SQ:"><dc:title>Mod</dc:title><res protocolInfo="f">file:///q#7</res><upnp:class>object.container.playlistContainer</upnp:class></container>']
+            at = int(sonos.tag(body, "StartingIndex"))
+            return f"<Result>{e(''.join(some[at:at + 3]))}</Result><NumberReturned>{len(some[at:at + 3])}</NumberReturned><TotalMatches>{len(some)}</TotalMatches>".encode()
+        if action == "GetZoneGroupState":
+            return f"<ZoneGroupState>{e(self.LAYOUT)}</ZoneGroupState>".encode()
+        if action == "GetTransportInfo":
+            return f"<CurrentTransportState>{'PLAYING' if ip == self.busy else 'STOPPED'}</CurrentTransportState>".encode()
+        self.told.append((ip, action, body))
+        if action == self.__dict__.get("broken"):
+            raise net.Refused(500, {})
+        if action == "Play":
+            self.busy = ip
+        return f"<FirstTrackNumberEnqueued>{self.first}</FirstTrackNumberEnqueued>".encode()
+
+    def test_shelf(self):
+        d = sonos.Playlists().fetch(None)
+        self.assertEqual([(p["id"], p["name"], p["kind"]) for p in d["playlists"]],
+                         [("fv3", "* Aloha", "playlist"), ("sq7", "Mod", "playlist"), ("fv4", "WNYC", "station"), ("fv1", "Zither & Co", "playlist")])
+        self.assertNotIn("SECRET", str(d))
+
+    def test_play(self):
+        self.assertEqual(sonos.play("fv1"), dict(room="Living Room", name="Zither & Co"))
+        self.assertEqual([a for _, a, _ in self.told], ["AddURIToQueue", "SetAVTransportURI", "Seek", "Play", "RemoveTrackRangeFromQueue"])
+        self.assertIn("<EnqueuedURI>x-thing:1?sid=1&amp;sn=2</EnqueuedURI>", self.told[0][2])
+        self.assertIn("SECRET", self.told[0][2])
+        self.assertIn("x-rincon-queue:R1#0", self.told[1][2])
+        self.assertIn("<Target>8</Target>", self.told[2][2])
+        self.assertIn("<NumberOfTracks>7</NumberOfTracks>", self.told[4][2])
+
+    def test_goes_where_the_music_is(self):
+        self.busy, self.first = "10.0.0.2", 1
+        self.assertEqual(sonos.play("sq7")["room"], "Dining Room")
+        self.assertEqual(({ip for ip, *_ in self.told}, len(self.told)), ({"10.0.0.2"}, 4))         # nothing old to take out
+
+    def test_station_leaves_the_queue_alone(self):
+        sonos.play("fv4")
+        self.assertEqual([a for _, a, _ in self.told], ["SetAVTransportURI", "Play"])
+
+    def test_trouble(self):
+        with self.assertRaises(KeyError):
+            sonos.play("fv2")                                # a song isn't on the shelf
+        self.broken = "AddURIToQueue"
+        with self.assertRaises(ValueError):
+            sonos.play("fv1")
+        self.assertEqual(len(self.told), 1)                 # and the old queue's still there
+
+    def test_over_the_web(self):
+        import threading, urllib.error, urllib.request, web
+        from runner import Runner
+        with tempfile.TemporaryDirectory() as folder:
+            server = web.serve(Runner({}, Store(folder)), "127.0.0.1", 0)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close); self.addCleanup(server.shutdown)
+            post = lambda which: urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/v1/sonos/play/{which}", b"", timeout=5)
+            self.assertIn(b"Living Room", post("fv1").read())
+            for which in ("fv2", "x", "fv1/../2"):
+                with self.assertRaises(urllib.error.HTTPError) as e:
+                    post(which)
+                self.assertEqual(e.exception.code, 404)
+            self.broken = "Play"
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                post("fv1")
+            self.assertEqual(e.exception.code, 502)
+
+
+class Comfort(unittest.TestCase):
+    def test_the_last_day(self):
+        at = lambda h, t=10, dew=5: dict(properties=dict(timestamp=(dt.datetime(2026, 12, 24, 12, tzinfo=UTC) - dt.timedelta(hours=h)).isoformat(), temperature=dict(value=t), dewpoint=dict(value=dew)))
+        got = weather.recent(dict(features=[at(0), at(.2), at(1, None), at(2, 0, -10), at(24), at(25)]))
+        self.assertEqual([(r["temperature_f"], r["dew_point_f"]) for r in got], [(50, 41), (32, 14), (50, 41)])
+        self.assertEqual(weather.recent(dict(features=[])), [])
+
+
 class Zodiac(unittest.TestCase):
     def test_against_jpl(self):                             # Horizons' answers, in degrees, for noon UTC
         for day, right in KNOWN_SKY.items():

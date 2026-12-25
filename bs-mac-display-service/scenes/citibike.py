@@ -10,13 +10,13 @@ import art
 import feeds
 import icons
 import macui
-from paint import black, large, pattern, pen, plain, words
+from paint import black, large, pen, plain, words
 from screen import H, W, font
 
 FPS, SECONDS = 15, 20
 WALK = 26                                                   # minutes on foot per mile as the crow flies: 3 mph, and round the corners
-MAIN, EYES, NEAR = (6, 24, 352, 142), (368, 24, 138, 142), (6, 180, 500, 98)
-RACK = 160                                                  # the ground under the docks
+MAIN, EYES, NEAR = (6, 26, 352, 142), (355, 34, 138, 142), (6, 170, 500, 98)             # each a little over the last, on the desktop
+RACK = 162                                                  # the ground under the docks
 MOST = 5                                                    # stations nearby
 RIDES = (.5, 80, 1, H - 3, False), (10.5, 110, -1, NEAR[1], True)                    # when, pixels a second, which way, along what, and is it electric?
 LONG = 150                                                  # pixels from the front wheel to the end of the dogcow's tail
@@ -103,8 +103,7 @@ class CitiBike:
         self.pages = [self._nearby(page.copy(), n) for n in range(len(self.near))] or [page]
 
     def _page(self):
-        f, b = macui.desktop(("File", "Edit", "Ride", "Helmet", "Bell")), self.now
-        f[macui.MENU_H:, 5:-5] = pattern(.5)[macui.MENU_H:, 5:-5]                    # an application of its own, so no icons behind it
+        f, b = macui.desktop(("File", "Edit", "Ride", "Helmet", "Bell"), open="citibike"), self.now
         x, y, w, h = MAIN
         name = plain(b.get("name") or "Citi Bike")
         macui.window(f, *MAIN, name if len(name) <= 36 else name[:35].rstrip() + "\u2026")

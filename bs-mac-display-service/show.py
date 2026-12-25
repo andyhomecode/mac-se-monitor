@@ -27,6 +27,7 @@ from scenes.calendar import Calendar
 from scenes.chart import Chart
 from scenes.co2 import CO2
 from scenes.citibike import CitiBike
+from scenes.comfort import Comfort
 from scenes.complaints import Complaints
 from scenes.countdown import Countdown
 from scenes.debt import Debt
@@ -72,7 +73,7 @@ from scenes.word import Word
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
-SCENES = {"moon": Moon, "weather": Weather, "alert": Alert, "radar": Radar, "atc": ATC,
+SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
           "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
           "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
@@ -132,23 +133,25 @@ class Show:
 
     # -- in the background ------------------------------------------------------
 
-    def _has_something(self, name, state):
+    def _has_something(self, name, state, by_hand=False):
+        """by_hand: did someone ask for it? Then the feeds in a scene's by_hand will do too: there's something to pick, if nothing to watch."""
         kind = SCENES[name]
-        return not self.skip or (all(feeds.worth_showing(state.get(n)) for n in getattr(kind, "needs", ()))
-                                 and (not hasattr(kind, "any_of") or any(feeds.worth_showing(state.get(n)) for n in kind.any_of)))
+        good = lambda some: all(feeds.worth_showing(state.get(n)) for n in some)
+        return not self.skip or by_hand and hasattr(kind, "by_hand") and good(kind.by_hand) or (
+            good(getattr(kind, "needs", ())) and (not hasattr(kind, "any_of") or any(feeds.worth_showing(state.get(n)) for n in kind.any_of)))
 
     def available(self):
         """The scenes that could be shown right now."""
         state = feeds.status()
         return [name for name in self.names
-                if self._has_something(name, state) and self.made.get(name, (True,))[0] is not None]
+                if self._has_something(name, state, True) and self.made.get(name, (True,))[0] is not None]
 
-    def _ready(self, name):
+    def _ready(self, name, by_hand=False):
         """The scene, made from the latest data. None if it has nothing to show, or it won't work."""
         kind = SCENES[name]
         uses = getattr(kind, "uses", ())
         state = feeds.status() if uses and not self.sample else {}
-        if not self._has_something(name, state):
+        if not self._has_something(name, state, by_hand):
             return None
         stamps = [(state.get(n) or {}).get("fetched") for n in uses]
         if name not in self.made or self.made[name][1] != stamps:
@@ -189,7 +192,7 @@ class Show:
 
     def _only(self, k):
         """Like _find(), but this scene, or else (None, why not)."""
-        scene = self._ready(self.names[k])
+        scene = self._ready(self.names[k], True)
         return (k, scene) if scene else (None, self._excuse(self.names[k]))
 
     def _excuse(self, name):
@@ -211,7 +214,7 @@ class Show:
 
     def _stay(self, k):
         """This scene, with new data if there is any. If its data is gone, as it was."""
-        return k, self._ready(self.names[k]) or self.scene
+        return k, self._ready(self.names[k], True) or self.scene
 
     def _again(self, k):
         """Fetch a scene's data again, then make it again."""
@@ -219,7 +222,8 @@ class Show:
         for feed in getattr(SCENES[name], "uses", ()) if not self.sample else ():
             feeds.refresh(feed)
         self.made.pop(name, None)
-        return self._find(k - 1, 1)
+        scene = self._ready(name, True)
+        return (k, scene) if scene else self._find(k, 1)
 
     def _due(self, alert):
         """Is it time for this critical alert to pop up, for the first time or again?"""
@@ -354,7 +358,8 @@ class Show:
         wheel was first used, seconds since the last press), the picture. It can say where to begin, with first_stop(frame).
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
         open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
-        wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened."""
+        wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
+        careful: opening one does something in the real world, so the first click only shows what there is."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -380,7 +385,7 @@ class Show:
             elif not many:
                 self.note = "Nothing to pick here", now + NOTE
             elif not self.wheel:
-                self.wheel = dict(n=(self._first_stop() + (way if paged and way else 0)) % many, open=not way, turned=bool(way), began=now, moved=now, when=now)
+                self.wheel = dict(n=(self._first_stop() + (way if paged and way else 0)) % many, open=not way and not getattr(self.scene, "careful", False), turned=bool(way), began=now, moved=now, when=now)
             else:
                 w = self.wheel
                 w["when"] = now

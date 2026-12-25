@@ -87,7 +87,7 @@ Weather and the sky:
 
 | Feed | Looks every | `data` |
 |---|---|---|
-| `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from` |
+| `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from`; `recent`: `time`, `temperature_f`, `dew_point_f` about every hour for the last day, oldest first |
 | `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`, `serious` (worth interrupting for) |
 | `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`, `serious` |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |
@@ -134,6 +134,7 @@ The city, reading, and the rest:
 | `holidays` | 12 h | `holidays`: `date`, `name`, `country` |
 | `countdowns` | 10 min | `countdowns`: `name`, `year`, `time`. Only when one's near |
 | `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s`, `cover` (a picture, or null) |
+| `sonos_playlists` | 1 h | `playlists`: `id`, `name`, `kind` (`playlist`, `album` or `station`), from A to Z: the favorites, and the playlists made in the Sonos app. `POST /v1/sonos/play/<id>` puts one on, where there's music already or else in the living room |
 | `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
 
 A plane's `path` is a list of `[time, lat, lon, feet]` for the last hour and a half, with the middle of straight stretches left out.

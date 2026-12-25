@@ -14,7 +14,7 @@ COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON,
             ("chart", icons.WHEEL, "Star Chart")]]
 # The rest are in folders, which make the third column. Each opens a window of icons.
 FOLDERS = {
-    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("alert", icons.ALERT, "Alerts"), ("aurora", icons.AURORA, "Aurora"),
+    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("alert", icons.ALERT, "Alerts"), ("aurora", icons.AURORA, "Aurora"),
                 ("hurricanes", icons.HURRICANE, "Hurricanes"), ("iceberg", icons.ICEBERG, "Iceberg"), ("apocalypse", art.bomb(), "Warning"), ("warroom", icons.EAGLE, "War Room")],
     "Space": [("iss", icons.STATION, "Station"), ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"),
               ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids")],

@@ -86,7 +86,7 @@ folders on the desktop:
 
 | Folder | Scenes |
 |---|---|
-| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg |
+| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg, comfort |
 | Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the New Paltz well, CO2 at Mauna Loa, Tokyo, the yen, the sea |
 | New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the debt clock, the living subway, the harbor, restaurant inspections |
@@ -142,7 +142,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Apps knob, turned | `pageup`, `pagedown` | Goes through a list of all the apps, by folder. It goes away after 10 seconds |
 | Apps knob, pressed | `up` | Opens the app that's picked |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
-| Inside knob, pressed | `down` | Opens the details at once, and closes them again |
+| Inside knob, pressed | `down` | Opens the details at once, and closes them again . In the Stereo app the first press shows the tapes, and only a second one plays |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Info | `info` | A box with the app's name, where its data comes from and how old it is. Only until there's a better idea |
@@ -283,16 +283,6 @@ only outlined, only the trains near home, or a closer view that moves along.
 ### Make the older scenes readable from 8 feet
 
 The rule came on 2026-12-24, after most of them. Go through them, largest offenders first: 311, Departures, Deep Space, Weather, the calendar's details.
-
-### A comfort app
-
-Asked for on December 25, 2026. An x-y graph of temperature against dew point, with areas marked comfortable, muggy, dry, hot, cold and so on, and a mark
-for right now. The `weather` feed already has `temperature_f` and `dew_point_f`.
-
-### Pick a playlist on Sonos
-
-Asked for on December 25, 2026. In the Sonos app, find playlists and pick one with the inside knob. Still to work out: where the list comes from. The data
-service would also have to tell the speakers to play it.
 
 ### The speaker
 

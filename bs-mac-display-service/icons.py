@@ -240,6 +240,7 @@ def TAPE(s, l):
 
 
 WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("?"))
+CHAIR = as_icon(cairo("3"))
 AURORA, STARS, TREE = as_icon(cairo("8")), as_icon(cairo("7")), as_icon(cairo("L"))
 
 

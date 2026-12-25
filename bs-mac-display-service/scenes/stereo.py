@@ -1,4 +1,7 @@
-"""What's playing on the stereo: the album's cover, and a cassette deck with real reels. The tape moves over as the song goes on."""
+"""What's playing on the stereo: the album's cover, and a cassette deck with real reels. The tape moves over as the song goes on.
+
+The knob goes through a rack of tapes: the household's playlists. A press puts one on, on the real stereo."""
+import threading
 import time
 
 import numpy as np
@@ -8,13 +11,14 @@ import art
 import feeds
 import icons
 import kanji
-from paint import black, pen, words
+from paint import black, large, pen, words
 from screen import atkinson, font
 
 FPS, SECONDS = 15, 24
 COVER, SIDE = (16, 32), 178                                 # its corner, and how big it is
 LEFT, RIGHT, REEL_Y = 284, 416, 148
 BAR = 18, 311, 494, 319
+ROWS, ROW = 6, 49                                           # tapes on the screen at once, and how far apart
 
 
 class Stereo:
@@ -24,12 +28,24 @@ class Stereo:
     box, enter, title = None, "barn door", "Stereo"
     loading = "Rewinding\u2026", art.bigger(icons.TAPE)
 
+    by_hand = "sonos_playlists",                            # with the music off, it only comes on when someone asks
+
     def __init__(self, sample=False, when=None):
+        self.sample, self.job, self.on, self.at, self.of = sample, None, 0, 0, 0
+        self.tapes = [p for p in (feeds.maybe("sonos_playlists", sample) or {}).get("playlists", ()) if p["kind"] == "playlist"]
         d, at, _ = feeds.facts("sonos", sample)
-        p = self.playing = d["playing"]
-        if not p:
+        if not d["playing"] and not self.tapes:
             raise feeds.Nothing
-        self.at, self.of = (p["at_s"] or 0) + min(max(time.time() - at, 0), 60), p["of_s"] or 0
+        self._load(d["playing"], at)
+
+    def _load(self, p, at):
+        """Put a tape in the deck. None: it's empty."""
+        still = self._deck(p or dict(room="", artist="", title="", album=""))
+        self.playing = p
+        self.at, self.of = ((p["at_s"] or 0) + min(max(time.time() - at, 0), 60), p["of_s"] or 0) if p else (0, 0)
+        self.still = still
+
+    def _deck(self, p):
         small = font(9, "Geneva")
         f = black()
         with pen(f) as d:
@@ -74,7 +90,7 @@ class Stereo:
         kanji.write(f, 252, 52, p["title"] or p["room"], font(12), 216, False)
         kanji.write(f, 234, 71, p["artist"] or "", font(12, "Geneva"), 234, False); kanji.write(f, 234, 90, p["album"] or "", font(12, "Geneva"), 234, False)
         f[y:y + SIDE, x:x + SIDE] = self._cover(p.get("cover"))
-        self.still = f
+        return f
 
     @staticmethod
     def _cover(name):
@@ -97,7 +113,23 @@ class Stereo:
         return out
 
     def frame(self, i):
-        t = i / FPS
+        f = self._run(i / FPS)
+        if not self.playing:
+            self._sign(f, "Turn the knob", "to pick a tape")
+        return f
+
+    @staticmethod
+    def _sign(f, *said):
+        """A few large words over the picture."""
+        tall = 34 * len(said) + 20
+        y = 171 - tall // 2
+        with pen(f) as d:
+            d.rectangle((56, y, 455, y + tall), 0, 1); d.rectangle((59, y + 3, 452, y + tall - 3), None, 1, 2)
+            for k, line in enumerate(said):
+                large(d, 256, y + 9 + k * 34, line, 376, (24, 18), 1, .5, style="bold")
+
+    def _run(self, t):
+        """The deck, t seconds after we looked."""
         at = min(self.at + t, self.of or 1e9)
         done = at / self.of if self.of else .3
         f = self.still.copy()
@@ -108,7 +140,7 @@ class Stereo:
                 for q in np.arange(16, r, 3):
                     d.ellipse((x - q, REEL_Y - q, x + q, REEL_Y + q), None, 1)
                 d.ellipse((x - 13, REEL_Y - 13, x + 13, REEL_Y + 13), 1)
-                turn = -t * 40 / r * 2
+                turn = -t * 40 / r * 2 if self.playing else 0
                 for k in range(6):
                     a = turn + k * np.pi / 3
                     d.line((x + 6 * np.cos(a), REEL_Y + 6 * np.sin(a), x + 10 * np.cos(a), REEL_Y + 10 * np.sin(a)), 0, 3)
@@ -118,7 +150,7 @@ class Stereo:
                 loud = abs(np.sin(t * 5.3 + side)) * .5 + abs(np.sin(t * 8.1 + side * 2)) * .3 + abs(np.sin(t * 2.2)) * .25
                 for k in range(28):
                     x = 300 + k * 7
-                    if k < loud * 28:
+                    if self.playing and k < loud * 28:
                         d.rectangle((x, y, x + 4, y + 9), 1)
                     else:
                         d.point((x + 2, y + 5), 1)
@@ -128,4 +160,65 @@ class Stereo:
                 x = x0 + (x1 - x0) * done
                 d.rectangle((x0, y0, x, y1), 1); d.rectangle((x - 3, y0 - 3, x + 3, y1 + 3), 1, 0)
                 words(d, 494, 298, f"-{int(self.of - at) // 60}:{int(self.of - at) % 60:02d}", font(9, "Geneva"), 1, 1)
+        return f
+
+    # -- by hand ----------------------------------------------------------------
+
+    careful = story = True                                  # music in the house only starts with a click
+    settle, open_for = None, 15
+
+    def stops(self):
+        return len(self.tapes)
+
+    def first_stop(self, i):
+        return self.on % max(len(self.tapes), 1)
+
+    def pick(self, n, opened, t, age):
+        if not opened:
+            self.job = None
+            return self._rack(n)
+        if not self.job:
+            self.on, self.job = n, dict(room=None, done=None)
+            threading.Thread(target=self._play, args=(self.tapes[n], self.job), daemon=True).start()
+        if self.job["done"] is None:
+            f = self._rack(n)
+            self._sign(f, "Putting on", self.tapes[n]["name"] + "." * (int(age * 2) % 4))
+        elif self.job["room"]:
+            since = time.monotonic() - self.job["done"]
+            f = self._run(since)
+            if since < 4 or not self.playing:
+                self._sign(f, self.tapes[n]["name"], f"in the {self.job['room']}")
+        else:
+            f = self._rack(n)
+            self._sign(f, "The stereo", "isn\u2019t answering")
+        return f
+
+    def _play(self, tape, job):
+        """Ask for a tape, away from the show, which can't wait."""
+        try:
+            room = "Living Room" if self.sample else feeds.play(tape["id"])
+            if room and not self.sample:
+                found = feeds.load("sonos")
+                if found and self.job is job:
+                    self._load(found["data"]["playing"], found["as_of"])
+            job["room"] = room
+        finally:
+            job["done"] = time.monotonic()
+
+    def _rack(self, n):
+        """The tapes, seen from the side, with this one pulled out."""
+        f, many = black(), len(self.tapes)
+        top = min(max(n - ROWS // 2 + 1, 0), max(many - ROWS, 0))
+        with pen(f) as d:
+            for k, tape in enumerate(self.tapes[top:top + ROWS]):
+                y, mine = 6 + k * ROW, top + k == n
+                x = 8 if mine else 40
+                d.rounded_rectangle((x, y, x + 440, y + ROW - 5), 5, int(mine), 1)
+                d.rectangle((x + 6, y + 5, x + 12, y + ROW - 10), int(not mine))      # the stripe on its label
+                large(d, x + 24, y + 7, tape["name"], 406, (24, 18), int(not mine), style="bold")
+            d.rectangle((494, 6, 503, 6 + ROWS * ROW - 5), 0, 1)                       # how far along the rack
+            if many > 1:
+                y = 8 + (ROWS * ROW - 45) * n // (many - 1)
+                d.rectangle((496, y, 501, y + 36), 1)
+            words(d, 8, 308, "Press to play", font(24, "New York")); words(d, 503, 308, f"{n + 1} of {many}", font(24, "New York"), 1, 1)
         return f

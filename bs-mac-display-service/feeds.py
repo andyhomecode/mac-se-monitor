@@ -108,18 +108,32 @@ def refresh(feed):
             print(f"{feed}: {e}", flush=True)
 
 
+def _ask(name, timeout, otherwise, **options):
+    """Something the data service only does when it's asked. otherwise: what to say if we don't know its web address."""
+    base = WHERE if on_the_web() else ASK
+    if not base:
+        return otherwise
+    with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/{name}", timeout=timeout, **options) as r:
+        return json.loads(r.read())
+
+
+def play(tape):
+    """Put a playlist on the real stereo. The name of the room it's in, or None if that didn't work. It can take a while."""
+    try:
+        return _ask(f"sonos/play/{urllib.parse.quote(tape, safe='')}", 90, dict(room=None), data=b"")["room"]
+    except (OSError, ValueError, KeyError) as e:
+        print(f"sonos: {e}", flush=True)
+        return None
+
+
 def messages(plane, flight, sample=False):
     """What a plane has told the ground, oldest first: [dict(time, kind, ...)]. Looked up when you ask, so it can take a few seconds.
 
     Empty if nobody's heard it, there's no key, or we've asked too much lately."""
     if sample:
         return samples.messages()
-    base = WHERE if on_the_web() else ASK
-    if not base:
-        return []
     try:
-        with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/messages/{urllib.parse.quote(plane, safe='')}.json?flight={urllib.parse.quote(flight)}", timeout=30) as r:
-            return json.loads(r.read())["messages"]
+        return _ask(f"messages/{urllib.parse.quote(plane, safe='')}.json?flight={urllib.parse.quote(flight)}", 30, dict(messages=[]))["messages"]
     except (OSError, ValueError, KeyError) as e:
         print(f"messages: {e}", flush=True)
         return []

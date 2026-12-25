@@ -166,6 +166,10 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **So is Citi Bike** (`scenes/citibike.py`): the station's window, a pair of eyes, and a window that turns through the stations nearby. The rider and the
   dogcow belong to the desktop, not to a window: out along the bottom, home along the top of a window and over whatever's there, in black with a white edge. The
   eyes follow them. Kare's dogcow looks to the left, so he's turned round to go right: **whoever moves faces the way they're going**.
+- **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is black. The dew point can't be above the
+  temperature, so the corner that leaves has the answer in it, large. Dots show the last day, and the knob goes back through it.
+- **The Stereo's knob goes through a rack of tapes,** the household's Sonos playlists. Turning never plays anything, not even after a rest: **what happens in the real world
+  waits for a press** (`careful` and `settle = None` in a scene).
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **Power is SimCity,** then a box with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
 - **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines. No login, no file transfer: straight to the news.

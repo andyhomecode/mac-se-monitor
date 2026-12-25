@@ -5,7 +5,7 @@ import net
 from feeds import Feed
 from places import HOME, unix
 
-NOW = "https://api.weather.gov/stations/KNYC/observations?limit=8"
+NOW = "https://api.weather.gov/stations/KNYC/observations?limit=30"
 AHEAD = "https://api.weather.gov/gridpoints/OKX/34,42/forecast"
 ALERTS = "https://api.weather.gov/alerts/active?point={},{}"
 OLDEST = 3 * 3600                                           # seconds; how far back to look for something the last report left out
@@ -37,6 +37,17 @@ def now(reply):
                 visibility_mi=get("visibility", times=1 / 1609.34, digits=1))
 
 
+def recent(reply):
+    """[dict(time, temperature_f, dew_point_f)] for about the last day, oldest first, an hour or so apart."""
+    out = []
+    for r in (f["properties"] for f in reply["features"]):
+        t, dew = ((r.get(n) or {}).get("value") for n in ("temperature", "dewpoint"))
+        at = unix(r["timestamp"])
+        if t is not None and dew is not None and (not out or out[-1]["time"] - at >= 3000):
+            out.append(dict(time=at, temperature_f=round(t * 1.8 + 32), dew_point_f=round(dew * 1.8 + 32)))
+    return [r for r in out[::-1] if out[0]["time"] - r["time"] <= 86400]
+
+
 def ahead(reply):
     return [dict(name=p["name"], day=p["isDaytime"], starts=unix(p["startTime"]), temperature_f=p["temperature"], sky=p["shortForecast"],
                  words=p["detailedForecast"], rain_pct=(p.get("probabilityOfPrecipitation") or {}).get("value") or 0,
@@ -48,8 +59,9 @@ class Weather(Feed):
     every, keep = 600, 3 * 3600
 
     def fetch(self, store, when=None):
-        found = now(net.get_json(NOW))
-        return dict(as_of=found.pop("as_of"), place="Central Park", now=found, forecast=ahead(net.get_json(AHEAD)))
+        reports = net.get_json(NOW)
+        found = now(reports)
+        return dict(as_of=found.pop("as_of"), place="Central Park", now=found, forecast=ahead(net.get_json(AHEAD)), recent=recent(reports))
 
 
 def serious(severity, urgency):

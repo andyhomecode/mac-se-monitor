@@ -7,6 +7,7 @@
   GET  /v1/pictures/...           pictures a feed's answer points to
   GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
+  POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, then say which room it's in
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import net
+from feeds import sonos
 from messages import PLANE, Messages
 from store import VERSION, encode
 
@@ -122,7 +124,22 @@ def handler(runner):
             except (OSError, ValueError, KeyError) as e:
                 self.reply(502, dict(error=net.clean(e)))
 
+        def play(self, which):
+            try:
+                done = sonos.play(which)
+            except KeyError:
+                return self.reply(404, dict(error="that's not on the shelf"))
+            except (OSError, ValueError, TypeError) as e:
+                print("sonos: can't play that,", net.clean(e), flush=True)
+                return self.reply(502, dict(error=net.clean(e)))
+            if "sonos" in runner.jobs:
+                runner.run("sonos")                         # so the display hears about the new song right away
+            self.reply(200, done)
+
         def do_POST(self):
+            tape = re.fullmatch(rf"/{VERSION}/sonos/play/((?:fv|sq)\d+)", self.path)
+            if tape:
+                return self.play(tape[1])
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))
