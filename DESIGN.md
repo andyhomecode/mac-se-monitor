@@ -174,7 +174,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
-- **The Planetarium is a HyperCard stack** (`scenes/planetarium.py`): cards with a Home button, arrows and HyperCard's own ways of turning them. Home is a card with five chapters:
+- **The Planetarium is a HyperCard stack** (`scenes/planetarium.py`), but white on black and without the menu bar, since a planetarium is dark: cards with a Home button, arrows and HyperCard's own ways of turning them. Home is a card with five chapters:
   tonight's sky over New York, the solar system in straight lines, a star quiz, and an encyclopedia of planets and stars. The knob stays inside a chapter (`turn`), and holding it goes
   back Home (`out`). In the daytime the sky is tonight's at nine. Everything in it is computed, so it needs no feed. Stars are drawn larger than life, and distances in the solar system are squeezed.
 - **The bus to New Paltz** (`scenes/trailways.py`) is a cartoon over a timetable. The cartoon's for fun; the small buses on the line under it are where the timetable says they are. The knob goes

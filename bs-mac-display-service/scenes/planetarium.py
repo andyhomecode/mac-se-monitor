@@ -1,4 +1,4 @@
-"""The Planetarium: a HyperCard stack. The sky over New York tonight, the solar system as it stands today, a star quiz, and cards
+"""The Planetarium: a HyperCard stack in the dark, on the whole screen. The sky over New York tonight, the solar system as it stands today, a star quiz, and cards
 about the planets and the stars.
 
 Everything's computed (sky.py), so it needs no feed. By hand, the first card is the contents: the knob picks a chapter and a press opens
@@ -23,7 +23,7 @@ FPS = 15
 SKY, ORBIT, QUIZ, PLANET, STAR = 17, 20, 14, 15, 11         # seconds each part of a visit lasts
 LAP = SKY + ORBIT + QUIZ + PLANET + STAR
 ASK, PAGE = 8, 7.5                                          # seconds to think, and until a planet's card says something else
-MENU, STRIP = 20, 304                                       # the card's menu bar ends here, and the strip under it starts here
+STRIP = 304                                                 # where the strip along the bottom starts. The rest is all picture: it's dark in here, and there's no menu bar
 WAYS = ("north", 0), ("east", 90), ("south", 180), ("west", 270)
 CHAPTERS = "Tonight\u2019s Sky", "Solar System", "Star Quiz", "The Planets", "The Stars"
 
@@ -126,38 +126,25 @@ def height(alt):
 
 
 def card(f):
-    """HyperCard's menu bar, and the strip along the bottom that every card in the stack has."""
-    f[:MENU - 1] = True
-    f[MENU - 1] = False
-    f[STRIP:] = True
-    f[STRIP] = False
-    with pen(f) as d:
-        x = 14
-        for m in ("File", "Edit", "Go", "Tools", "Objects"):
-            x = words(d, x, 3, m, font(12), 0) + 14
-        words(d, 500, 3, "Planetarium", font(12), 0, 1)
+    """Room for the strip along the bottom that every card in the stack has."""
+    f[STRIP:] = False
 
 
 def strip(f, text, page=None, home=True):
     """What the strip says, and its buttons: Home, and arrows with which card this is."""
     with pen(f) as d:
         if home:
-            d.rounded_rectangle((7, 309, 37, 337), 5, 1, 0)
-            d.polygon([(22, 312), (12, 322), (32, 322)], 0); d.rectangle((15, 322, 29, 332), 0); d.rectangle((20, 326, 24, 332), 1)
+            d.rounded_rectangle((7, 309, 37, 337), 5, 0, 1)
+            d.polygon([(22, 312), (12, 322), (32, 322)], 1); d.rectangle((15, 322, 29, 332), 1); d.rectangle((20, 326, 24, 332), 0)
         right = 504
         if page:
-            words(d, 452, 316, page, font(12), 0, .5)
+            words(d, 452, 316, page, font(12), 1, .5)
             for x, a in ((406, -1), (498, 1)):
-                d.polygon([(x + 9 * a, 323), (x, 314), (x, 319), (x - 9 * a, 319), (x - 9 * a, 327), (x, 327), (x, 332)], 0)
+                d.polygon([(x + 9 * a, 323), (x, 314), (x, 319), (x - 9 * a, 319), (x - 9 * a, 327), (x, 327), (x, 332)], 1)
             right = 388
         room = right - (48 if home else 14)
         size = next((s for s in (24, 18, 14) if font(s, "New York").getlength(text) <= room), 14)
-        words(d, 48 if home else 14, 323 - font(size, "New York").line // 2, text, font(size, "New York"), 0)
-
-
-def shadowed(d, box, r=0):
-    x, y, a, b = box
-    d.rounded_rectangle((x + 4, y + 4, a + 4, b + 4), r, 0); d.rounded_rectangle(box, r, 1, 0, 2)
+        words(d, 48 if home else 14, 323 - font(size, "New York").line // 2, text, font(size, "New York"), 1)
 
 
 def effect(before, after, k, kind):
@@ -236,35 +223,33 @@ class Planetarium:
     # -- the cards -----------------------------------------------------------------
 
     def _home(self, pick, t):
-        f = np.ones((H, W), bool)
-        fill(f, shape([(0, MENU), (W, STRIP)], "rectangle"), .8)
-        card(f)
+        f = black()
+        x, y, z = self.far.T                                # a few stars, going slowly round
+        a = np.arctan2(y, x) + t * .02
+        sx, sy = (256 + 330 * np.hypot(x, y) * np.cos(a)).astype(int), (150 + 330 * np.hypot(x, y) * np.sin(a)).astype(int)
+        ok = (sx >= 0) & (sx < W - 1) & (sy >= 0) & (sy < STRIP - 1)
+        f[sy[ok], sx[ok]] = True
         with pen(f) as d:
-            shadowed(d, (66, 34, 446, 92), 12)
-            words(d, 256, 42, "Planetarium", font(48 if font(48, "New York").getlength("Planetarium") < 360 else 36, "New York"), 0, .5)
+            words(d, 256, 24, "Planetarium", font(48, "New York"), 1, .5)
         for k, pic in enumerate((icons.STARS, icons.VOYAGER, art.original("question"), icons.PLANETARIUM, icons.STAR)):
-            x = 52 + k * 102
+            x, mine = 52 + k * 102, k == pick
             with pen(f) as d:
-                shadowed(d, (x - 42, 122, x + 42, 206), 8)
+                d.rounded_rectangle((x - 42, 104, x + 42, 188), 8, int(mine), 1, 2)
             ink, mask = art.bigger(pic)
-            art.stamp(f, (ink, mask), x - ink.shape[1] // 2, 164 - ink.shape[0] // 2)
-            if k == pick:
-                box = shape([(x - 40, 124), (x + 40, 204)], "rounded_rectangle", 6)
-                f[box] ^= True
+            art.stamp(f, (ink == mine, mask), x - ink.shape[1] // 2, 146 - ink.shape[0] // 2)
+            if mine:
                 with pen(f) as d:                           # HyperCard's hand
-                    y = 212 + 3 * (int(t * 3) % 2)
-                    d.line((x, y, x, y + 18), 0, 11); d.ellipse((x - 5, y - 5, x + 5, y + 5), 0); d.rounded_rectangle((x - 13, y + 14, x + 16, y + 38), 7, 0)
+                    y = 197 + 3 * (int(t * 3) % 2)
                     d.line((x, y - 1, x, y + 20), 1, 6); d.rounded_rectangle((x - 10, y + 17, x + 13, y + 35), 5, 1)
                     for a in (3, 8):
                         d.line((x + a, y + 17, x + a, y + 25), 0)
         with pen(f) as d:
-            shadowed(d, (96, 256, 416, 294), 6)
-            words(d, 256, 275 - font(24, "New York").line // 2, CHAPTERS[pick], font(24, "New York"), 0, .5)
+            words(d, 256, 252, CHAPTERS[pick], font(36, "New York"), 1, .5)
         strip(f, "Turn to choose, press to open", home=False)
         return f
 
     def _heavens(self, f, toward, up, cy, scale, foot, faintest=4.6, only=None, names=True):
-        """The sky on the card, from the menu bar down to foot. only: one constellation to show, rather than all of them. A function
+        """The sky on the card, from the top down to foot. only: one constellation to show, rather than all of them. A function
         that says where a place in the sky is on the card comes back."""
         now = self._tonight()
         t = now["t"]
@@ -288,14 +273,14 @@ class Planetarium:
                 x, y, ok = at(*np.array(c["at"])[:, None])
                 if ok[0] and names:
                     labels.append((c["rank"], c["name"], x[0], y[0], 18))
-        f[MENU:foot] = g[MENU:foot]
+        f[:foot] = g[:foot]
         taken = []
 
         def write(name, x, y, size, always=False):
             face = font(size, "New York")
             w, h = face.getlength(name) + 8, face.line
             box = x - w / 2, y - h / 2, x + w / 2, y + h / 2
-            if not always and (box[0] < 4 or box[2] > W - 4 or box[1] < MENU + 3 or box[3] > foot - 24):
+            if not always and (box[0] < 4 or box[2] > W - 4 or box[1] < 3 or box[3] > foot - 24):
                 return
             if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
                 return
@@ -307,10 +292,10 @@ class Planetarium:
         for name, (ra, dec) in now["bodies"].items():       # the planets, and the moon as it is
             x, y, ok = at(np.array([ra]), np.array([dec]))
             x, y = float(x[0]), float(y[0])
-            if ok[0] and -20 < x < W + 20 and MENU + 4 < y < foot - 4:
+            if ok[0] and -20 < x < W + 20 and 4 < y < foot - 4:
                 r = 11 if name == "moon" else 4
                 fill(f, shape([(x - r - 3, y - r - 3), (x + r + 3, y + r + 3)], "ellipse"), 0)
-                f[shape([(x - r, y - r), (x + r, y + r)], "ellipse") & (np.arange(H) >= MENU)[:, None]] = True
+                f[shape([(x - r, y - r), (x + r, y + r)], "ellipse")] = True
                 if name == "moon":
                     self._shade_moon(f, x, y, r, now)
                 if names:
@@ -331,7 +316,7 @@ class Planetarium:
             r = roofs[int((toward + az[k]) // 3) % 120]
             line += [(hx[k], hy[k] - r), (hx[k + 1], hy[k + 1] - r)]
         ground = shape([(line[0][0], H), *line, (line[-1][0], H)])
-        ground[:MENU] = ground[foot:] = False
+        ground[foot:] = False
         fill(f, ground, 0, 1)
         return at
 
@@ -357,7 +342,7 @@ class Planetarium:
     def _sky(self, toward, t, page=None):
         f = black()
         card(f)
-        self._heavens(f, toward, 34, 164, 4.15, STRIP)
+        self._heavens(f, toward, 34, 150, 4.4, STRIP)
         strip(f, f"Looking {way(toward % 360)}, {self._when()}", page, page is not None)
         return f
 
@@ -402,7 +387,7 @@ class Planetarium:
         right = np.cross(ahead, (0, 0, 1)); right /= np.linalg.norm(right)
         up = np.cross(right, ahead)
         view = np.stack([right, up, ahead])
-        mid = (MENU + STRIP) / 2
+        mid = STRIP / 2
         LENS = 330
 
         def at(p):
@@ -467,7 +452,7 @@ class Planetarium:
             tall = 18
             w = vector.width(n, tall)
             box = x - w / 2 - 8, y + r + 3, x + w / 2 + 8, y + r + 12 + tall
-            if n == near or box[0] < 4 or box[2] > W - 4 or box[1] < MENU + 4 or box[3] > STRIP - 4 or any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
+            if n == near or box[0] < 4 or box[2] > W - 4 or box[1] < 4 or box[3] > STRIP - 4 or any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
                 continue
             if dist > 6 and n not in ("sun", "jupiter", "saturn", "uranus", "neptune", "pluto"):
                 continue                                    # from far away, the inner ones are all in a heap
@@ -496,31 +481,31 @@ class Planetarium:
         foot = 214
         key = "quiz", k % 8, told
         if key not in self.stills:
-            f = np.ones((H, W), bool)
-            at = self._heavens(f, az, max(min(alt - 4, 60), 14), 126, 5.2, foot, 4.8, group if told else "", False)
+            f = black()
+            at = self._heavens(f, az, max(min(alt - 4, 60), 14), 112, 5.2, foot, 4.8, group if told else "", False)
             x, y, _ = at(np.array([ra]), np.array([dec]))
             self.stills[key] = f, (float(x[0]), float(y[0]))
         f, (x, y) = self.stills[key]
         f = f.copy()
         card(f)
-        f[foot:foot + 2] = False
+        f[foot:foot + 2] = True
         with pen(f) as d:
             r = 15 + 3 * abs(np.sin(t * 3))
             if told or t % 1 < .7:
                 for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0)):
                     d.line((x + a * r, y + b * r, x + a * (r + 13), y + b * (r + 13)), 1, 3)
             if told:
-                words(d, 256, foot + 4, name, font(48 if font(48, "New York").getlength(name) < 480 else 36, "New York"), 0, .5)
-                words(d, 256, foot + 62, f"{figures()[group]['name']}, {self._away(away)}", font(18, "New York"), 0, .5)
+                words(d, 256, foot + 4, name, font(48 if font(48, "New York").getlength(name) < 480 else 36, "New York"), 1, .5)
+                words(d, 256, foot + 62, f"{figures()[group]['name']}, {self._away(away)}", font(18, "New York"), 1, .5)
             else:
-                words(d, 16, foot + 8, "What star is this?", font(24, "New York"), 0)
+                words(d, 16, foot + 8, "What star is this?", font(24, "New York"), 1)
                 face, x = font(18, "New York"), 18
                 room = (W - 36 - sum(face.getlength(c) + 24 for c in choices)) / 2
                 for c in choices:
-                    d.ellipse((x, foot + 53, x + 15, foot + 68), 1, 0, 2)
-                    x = words(d, x + 23, foot + 61 - face.line // 2, c, face, 0) + min(room, 40)
+                    d.ellipse((x, foot + 53, x + 15, foot + 68), 0, 1, 2)
+                    x = words(d, x + 23, foot + 61 - face.line // 2, c, face, 1) + min(room, 40)
                 left = max(1 - t / ASK, 0)                  # time to think
-                d.rectangle((330, foot + 18, 494, foot + 30), 1, 0); d.rectangle((330, foot + 18, 330 + 164 * left, foot + 30), 0)
+                d.rectangle((330, foot + 18, 494, foot + 30), 0, 1); d.rectangle((330, foot + 18, 330 + 164 * left, foot + 30), 1)
         strip(f, f"Look {way(az)}, {height(alt)}", page, page is not None)
         return f
 
@@ -531,13 +516,12 @@ class Planetarium:
     # -- the encyclopedia ------------------------------------------------------------
 
     def _page(self, name, title):
-        """White paper with a black plate on the left. (the card, how far down the title goes)"""
-        f = np.ones((H, W), bool)
-        card(f)
+        """A plate on the left, and the title. (the card, how far down the title goes)"""
+        f = black()
         with pen(f) as d:
-            d.rectangle((16, 36, 263, 283), 0); d.rectangle((9, 29, 257, 277), 0, 1); d.rectangle((8, 28, 258, 278), None, 0)
-            tall = large(d, 276, 24, title, 226, (48, 36, 24), 0)
-        return f, 24 + tall
+            d.rectangle((8, 28, 257, 277), None, 1); d.rectangle((11, 31, 254, 274), None, 1)
+            tall = large(d, 276, 20, title, 226, (48, 36, 24), 1)
+        return f, 20 + tall
 
     def _planet(self, name, t, page=None):
         story = int(t // PAGE) % 3
@@ -547,17 +531,17 @@ class Planetarium:
             f, y = self._page(name, "The Sun" if name == "sun" else name.capitalize())
             f[35:35 + 236, 15:15 + 236] = photo(name)
             with pen(f) as d:
-                d.line((276, y + 2, 500, y + 2), 0, 2)
+                d.line((276, y + 2, 500, y + 2), 1, 2)
                 if story == 0:
                     rows = [(a, b) for a, b in (("Day", day), ("Year", year), ("Width", wide), ("Biggest moon", moon)) if b]
                     y += 10
                     for label, value in rows:
-                        words(d, 276, y, label, font(12), 0)
-                        y += 14 + large(d, 276, y + 14, value, 226, (24, 18), 0) + 3
+                        words(d, 276, y, label, font(12), 1)
+                        y += 14 + large(d, 276, y + 14, value, 226, (24, 18), 1) + 3
                     if len(rows) < 4:
-                        glyphs.draw(d, name, 460, 250, 22, 0, 3)
+                        glyphs.draw(d, name, 460, 250, 22, 1, 3)
                 else:
-                    paragraph(d, 276, y + 10, stories[story - 1], 226, STRIP - y - 16, (24, 18, 14), 0)
+                    paragraph(d, 276, y + 10, stories[story - 1], 226, STRIP - y - 16, (24, 18, 14), 1)
             self.stills[key] = f
         f = self.stills[key].copy()
         strip(f, self._find(name), page, page is not None)
@@ -605,16 +589,16 @@ class Planetarium:
             f[35:271, 15:251] = atkinson(gray)
             with pen(f) as d:
                 words(d, 15 + 226, 35 + 208, "Our sun", font(18, "New York"), 1, 1)
-                d.line((276, y + 2, 500, y + 2), 0, 2)
+                d.line((276, y + 2, 500, y + 2), 1, 2)
                 if story == 0:
                     y += 10
                     wide = f"{size:,} suns wide"
                     left = self._now().year - round(away)
                     for label, value in (("In", figures()[group]["name"]), ("Its light left", f"in {left}" if away < 130 else f"{away:,} years ago"), ("Size", wide)):
-                        words(d, 276, y, label, font(12), 0)
-                        y += 14 + large(d, 276, y + 14, value, 226, (24, 18), 0) + 8
+                        words(d, 276, y, label, font(12), 1)
+                        y += 14 + large(d, 276, y + 14, value, 226, (24, 18), 1) + 8
                 else:
-                    paragraph(d, 276, y + 10, about, 226, STRIP - y - 16, (24, 18, 14), 0)
+                    paragraph(d, 276, y + 10, about, 226, STRIP - y - 16, (24, 18, 14), 1)
             self.stills[key] = f
         f = self.stills[key].copy()
         strip(f, self._away(away).capitalize(), page, page is not None)
