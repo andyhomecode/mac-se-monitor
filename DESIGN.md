@@ -140,7 +140,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters).
-  - *Short film:* under a second, all over the screen. The War Room has a tank battle in wire (`tank.py`).
+  - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`).
 - **The desktop has seven folders** for the scenes that don't fit on it. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.

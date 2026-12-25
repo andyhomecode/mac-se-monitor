@@ -5,7 +5,7 @@ from paint import black, pen
 from screen import H, W
 from vector import write
 
-LONG = .8                                                   # seconds
+LONG = 2.                                                   # seconds
 SKY, LENS, EYE, NEAR = 176, 330, 1.1, .35                   # the horizon, how strong the lens is, how high we sit, and the closest we draw
 PEAKS = (0, 14), (34, 30), (58, 12), (96, 46), (128, 20), (150, 32), (196, 6), (236, 26), (262, 14), (300, 58), (352, 10), (392, 34), (420, 18), (470, 50), (512, 14), (560, 28), (600, 8)
 FOOT = (52, 12), (110, 0), (110, 24), (150, 8), (278, 30), (322, 0), (322, 36), (352, 8), (446, 26), (490, 0)
