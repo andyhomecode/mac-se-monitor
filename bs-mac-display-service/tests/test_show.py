@@ -300,9 +300,9 @@ class Scenes(WithFolder):
         scene = show.SCENES["warroom"](sample=True)
         now, (film, long) = scene.frame(0), scene.intro
         shots = [film(k / 14) for k in range(15)]
-        self.assertEqual((len({f.tobytes() for f in shots}), long), (15, .5))
+        self.assertEqual((len({f.tobytes() for f in shots}), long), (15, .8))
         frames = list(transitions.opening(scene, now, inside=True))
-        self.assertEqual(len(frames), 9 + 15 + 15)          # the double-click, half a second of tank, and the iris
+        self.assertEqual(len(frames), 9 + 24 + 15)          # the double-click, .8 seconds of tank, and the iris
         self.assertTrue((frames[9] == shots[0]).all() and (frames[-1] == now)[1:, 1:].all())          # the iris gets the very edge one picture later
 
     def test_the_war_room_with_little_to_go_on(self):
