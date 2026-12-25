@@ -66,9 +66,6 @@ class WarRoom:
             spots, up = [[v[k] for k in sorted(range(len(up)), key=lambda k: up[k])] for v in (spots, up)]              # those on top
             for n, ((x, y), (u, v)) in enumerate(spots):    # a long whisker, with the plane at the end of it
                 d.line((x, y, u, v), 0, 7 if up[n] else 4); d.line((x, y, u, v), 1, 3 if up[n] else 1 if aim else 2)
-                if up[n]:                                   # and a ping where it is
-                    q = 4 + 22 * (t * 1.2 + n * .37) % 22
-                    d.ellipse((x - q, y - q * .7, x + q, y + q * .7), None, 1, 2)
             for n, (_, (u, v)) in enumerate(spots):
                 if up[n] and t / BLINK % 2 < 1.4:
                     for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)):

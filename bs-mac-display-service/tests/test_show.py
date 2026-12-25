@@ -300,7 +300,7 @@ class Scenes(WithFolder):
         s = show.SCENES["warroom"](sample=True)
         n = next(k for k, (_, what) in enumerate(s.pages) if isinstance(what, tuple) and what[0] == "tankers")
         def globe():
-            return [s._draw(n, 4 + t, 4)[:, 240:] for t in (.1, .75)]              # crosshairs on, then off
+            return [s._draw(n, 4 + t, 4)[:, 240:] for t in (.1, .3)]               # crosshairs on, then off
         on, off = globe()
         self.assertGreater((on & ~off).sum(), 300)
         s.d["few"] = [dict(p, lat=30 + k, lon=-100 + k) for k in range(20) for p in s.d["few"][3:4]]
