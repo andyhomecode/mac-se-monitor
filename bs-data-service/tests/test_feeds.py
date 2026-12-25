@@ -611,6 +611,38 @@ class Lifts(unittest.TestCase):
         self.assertEqual(lifts.street("60 EAST   93 STREET"), "60 East 93 Street")
 
 
+class Bets(unittest.TestCase):
+    def test_kalshis_prices_are_odds(self):
+        from feeds import bets
+        market = lambda name, bid, ask, last=0, before=0: dict(yes_subtitle=name, yes_bid=bid, yes_ask=ask, last_price=last, previous_price=before)
+        event = lambda title, *markets: dict(event_title=title, category="Sports", total_volume=5, markets=list(markets))
+        game, steps, over, wide = bets.kalshi(dict(current_page=[
+            event("A vs B", market("A", 38, 39, 39, 35), market("B", 62, 63, 63)), event("Price?", market("$1 or above", 60, 62), market("$2 or above", 40, 42), market("$3 or above", 5, 6)),
+            event("Settled", market("A", 99, 100, 100), market("B", 0, 1, 1)), event("Quiet", market("Mars", 5, 60, 12)), event("Nobody")]) )[:4] + [None] * 1
+        self.assertEqual([(o["name"], o["pct"], o["change"]) for o in game["outcomes"]], [("B", 62.5, None), ("A", 38.5, 4)])
+        self.assertTrue(game["one"])
+        self.assertFalse(steps["one"])                      # it can be above both
+        self.assertEqual(steps["outcomes"][0]["name"], "$2 or above")                  # the closest call
+        self.assertEqual((over["title"], over["outcomes"][0]["name"], over["outcomes"][0]["pct"]), ("Quiet", "Yes", 12))      # nobody's between 5 and 60, so the last price
+        self.assertIsNone(wide)
+
+    def test_polymarkets(self):
+        from feeds import bets
+        m = dict(groupItemTitle="Up", outcomePrices='["0.355", "0.645"]', oneDayPriceChange=-.09, active=True)
+        got = bets.polymarket([dict(title="Which?", negRisk=True, volume=9.6, tags=[dict(label="Crypto")], markets=[m, dict(m, groupItemTitle="Down", outcomePrices='["0.6", "0.4"]'), dict(m, outcomePrices=None), dict(m, closed=True)]),
+                               dict(title="Done?", volume=1, markets=[dict(m, outcomePrices='["0.0005", "0.9995"]')])])
+        self.assertEqual(len(got), 1)
+        self.assertEqual(([o["name"] for o in got[0]["outcomes"]], got[0]["one"], got[0]["kind"], got[0]["volume"], got[0]["outcomes"][1]["change"]), (["Down", "Up"], True, "crypto", 10, -9))
+
+    def test_one_house_will_do(self):
+        from feeds import bets
+        page = dict(current_page=[dict(event_title=f"{w} vs C", category=w, markets=[dict(yes_subtitle="x", last_price=40)]) for w in "AAB"])
+        with mock.patch("net.get_json", side_effect=lambda url, *_: page if "kalshi" in url else (_ for _ in ()).throw(OSError("no"))):
+            self.assertEqual([b["title"] for b in bets.Bets().fetch(None)["bets"]], ["A vs C", "B vs C"])
+        with mock.patch("net.get_json", side_effect=OSError("no")), self.assertRaises(OSError):
+            bets.Bets().fetch(None)
+
+
 class Inflation(unittest.TestCase):
     def test_sums(self):
         from feeds import inflation

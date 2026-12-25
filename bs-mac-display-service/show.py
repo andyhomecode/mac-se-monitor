@@ -48,6 +48,7 @@ from scenes.iss import ISS
 from scenes.japan import Japan
 from scenes.launch import Launch
 from scenes.lifts import Lifts
+from scenes.casino import Casino
 from scenes.magic8 import Magic8
 from scenes.moon import Moon
 from scenes.museum import Museum
@@ -85,7 +86,7 @@ SCENES = {"moon": Moon, "weather": Weather, "home": Home, "comfort": Comfort, "a
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
+          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
           "launch": Launch, "asteroids": Asteroids, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}

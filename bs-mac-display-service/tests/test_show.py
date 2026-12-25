@@ -712,6 +712,34 @@ class Scenes(WithFolder):
             for i in range(0, s.frames, 11):
                 s.frame(i)
 
+    def test_the_casino_plays_at_the_odds(self):
+        from scenes import casino
+        self.assertEqual([casino.brief(n) for n in ("45,000 to 49,999.99", "25 bps increase", "50+ bps decrease", "No change")], ["45-50,000", "Up .25%", "Down .50%+", "No change"])
+        self.assertEqual(casino.question("What price will Bitcoin hit in December?", "\u2193 47,500"), "Will Bitcoin fall to $47,500 in December?")
+        self.assertEqual(casino.question("Will it move by...?", "June 30"), "Will it move by June 30?")
+        self.assertEqual(casino.question("Rate in 2027", "Above 4%"), "Rate in 2027: above 4%")
+        o = lambda name, pct: dict(name=name, pct=pct, change=-12.0)
+        b = dict(house="Kalshi", title="Who?", kind="sports", one=True, volume=0, outcomes=[o("Somebody With A Very Long Name Indeed", 97), o("B", 1)])
+        self.put("bets", dict(bets=[b, dict(b, kind="weather", outcomes=[o(c, 12) for c in "ABCDEFG"]), dict(b, one=False, title="Will a very long question " * 9), dict(b, title="The best AI")]))
+        s = show.SCENES["casino"]()
+        self.assertEqual(s.stops(), 4)                      # not the last one: it's 1987
+        for i in range(0, s.frames, 7):
+            s.frame(i)
+        for n in range(s.stops()):
+            for _ in range(6):                              # each click is another go, and it stays how it came out
+                s.pick(n, True, 0, 0)
+                was = s.played and s.played[3]
+                for age in (1, 3, 5, 9, 14):
+                    s.pick(n, True, age, age)
+                self.assertEqual(s.played and s.played[3], was)
+        with mock.patch("random.random", return_value=.96):
+            self.assertTrue(s._luck(3))
+        with mock.patch("random.random", return_value=.98):
+            self.assertFalse(s._luck(3))
+        self.put("bets", dict(bets=[dict(b, title="The best AI")]))
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["casino"]()
+
     def test_the_house_waits_for_a_press(self):
         s = show.Show(["home"], sample=True)
         s.change = s.scene.sample = None

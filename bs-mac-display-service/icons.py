@@ -243,6 +243,21 @@ WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("
 CHAIR, TOWER, HOUSE = as_icon(cairo("3")), as_icon(cairo("R")), as_icon(cairo("%"))
 
 
+def _dice():
+    """Two of Kare's die, from Cairo, one of them having rolled."""
+    ink, mask = np.zeros((32, 32), bool), np.zeros((32, 32), bool)
+    one = cairo("'")
+    h, w = one[0].shape
+    for pic, x, y in (one, 0, 1), (tuple(a[:, ::-1] for a in one), 31 - w, 31 - h):
+        part = np.s_[y:y + h, x:x + w]
+        ink[part] = np.where(pic[1], pic[0], ink[part])
+        mask[part] |= pic[1]
+    return as_icon((ink[:31], mask[:31]))
+
+
+DICE = _dice()
+
+
 @draw
 def LIFT(s, l):
     s([(3, 6), (28, 6), (28, 31), (3, 31)]); l([(15, 6), (15, 31)]); l([(16, 6), (16, 31)])
