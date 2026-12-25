@@ -5,7 +5,7 @@ import net
 from feeds import Feed
 from places import HOME, unix
 
-NOW = "https://api.weather.gov/stations/KNYC/observations?limit=30"
+NOW = "https://api.weather.gov/stations/KNYC/observations?limit=80"
 AHEAD = "https://api.weather.gov/gridpoints/OKX/34,42/forecast"
 ALERTS = "https://api.weather.gov/alerts/active?point={},{}"
 OLDEST = 3 * 3600                                           # seconds; how far back to look for something the last report left out
