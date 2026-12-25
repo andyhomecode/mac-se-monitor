@@ -296,6 +296,18 @@ class Scenes(WithFolder):
         self.assertTrue((alert.show_trouble("jets", 330, 86, 5, s.flying) ^ alert.show_trouble("plane", 330, 86, 5)).any())
         alert.show_trouble("jets", 330, 86, 5)               # and without our own counts
 
+    def test_planes_on_the_globe_stand_out(self):
+        s = show.SCENES["warroom"](sample=True)
+        n = next(k for k, (_, what) in enumerate(s.pages) if isinstance(what, tuple) and what[0] == "tankers")
+        def globe():
+            return [s._draw(n, 4 + t, 4)[:, 240:] for t in (.1, .75)]              # crosshairs on, then off
+        on, off = globe()
+        self.assertGreater((on & ~off).sum(), 300)
+        s.d["few"] = [dict(p, lat=30 + k, lon=-100 + k) for k in range(20) for p in s.d["few"][3:4]]
+        self.assertGreater(len({s._draw(n, .1 + k * .9, 4)[:, 240:].tobytes() for k in range(4)}), 3)           # a crowd takes turns
+        s.d["few"] = []
+        globe()
+
     def test_the_war_room_opens_with_a_tank(self):
         scene = show.SCENES["warroom"](sample=True)
         now, (film, long) = scene.frame(0), scene.intro

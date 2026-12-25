@@ -17,6 +17,7 @@ LEFT, EDGE = 14, 232                                        # where words start,
 MOST = 3                                                    # carriers, each with a page of its own
 FEW = ("command", "Command planes"), ("tankers", "Tankers"), ("watchers", "Spy planes")
 NAMES = {5: ("Fade Out", "Normal peacetime"), 4: ("Double Take", "Watching closer"), 3: ("Round House", "Air Force ready in 15 minutes"), 2: ("Fast Pace", "Forces ready in 6 hours"), 1: ("Cocked Pistol", "Nuclear war is near")}
+WHISKER, AIMED, BLINK = .38, 5, .45                         # how far planes stand off the globe, how many crosshairs at once, and seconds on or off
 RIDGES = 6                                                  # days of military planes, one behind another
 
 
@@ -47,7 +48,7 @@ class WarRoom:
 
     # -- the globe --------------------------------------------------------------
 
-    def _globe(self, f, lon, lat, r, t, planes=(), ships=True, jets=False):
+    def _globe(self, f, lon, lat, r, t, planes=(), ships=True, jets=False, aim=False):
         """The right side of the board. Returns the globe, to find places on."""
         g, side = Globe(lon, lat, r, (EDGE + W) // 2, H // 2), black()
         with pen(side) as d:
@@ -58,17 +59,28 @@ class WarRoom:
                     if seen:
                         u, v, _ = g.at(a, b, 1 + min(.04 + n * .012, .5))
                         d.line((x, y, u, v), 1, 2)
-            for p in planes:
-                x, y, seen = g.at(p["lon"], p["lat"])
-                if seen:
-                    u, v, _ = g.at(p["lon"], p["lat"], 1.14)
-                    d.line((x, y, u, v), 1, 1)
-                    d.polygon([(u, v - 8), (u + 7, v + 5), (u, v + 1), (u - 7, v + 5)], 1, 0)
+            spots = [(g.at(p["lon"], p["lat"]), g.at(p["lon"], p["lat"], 1 + (WHISKER if aim else .22))) for p in planes]
+            spots = [(a[:2], b[:2]) for a, b in spots if a[2]]
+            teams = max(-(-len(spots) // AIMED), 1)         # with a crowd of them, they take turns to stand out
+            up = [aim and n % teams == int(t / BLINK / 2) % teams for n in range(len(spots))]
+            spots, up = [[v[k] for k in sorted(range(len(up)), key=lambda k: up[k])] for v in (spots, up)]              # those on top
+            for n, ((x, y), (u, v)) in enumerate(spots):    # a long whisker, with the plane at the end of it
+                d.line((x, y, u, v), 0, 7 if up[n] else 4); d.line((x, y, u, v), 1, 3 if up[n] else 1 if aim else 2)
+                if up[n]:                                   # and a ping where it is
+                    q = 4 + 22 * (t * 1.2 + n * .37) % 22
+                    d.ellipse((x - q, y - q * .7, x + q, y + q * .7), None, 1, 2)
+            for n, (_, (u, v)) in enumerate(spots):
+                if up[n] and t / BLINK % 2 < 1.4:
+                    for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                        d.line((u + a * 12, v + b * 12, u + a * 25, v + b * 25), 0, 7); d.line((u + a * 12, v + b * 12, u + a * 25, v + b * 25), 1, 3)
+                    d.ellipse((u - 17, v - 17, u + 17, v + 17), None, 1, 2)
+                q = 1.3 if up[n] else .6 if aim else 1
+                d.polygon([(u, v - 9 * q), (u + 8 * q, v + 6 * q), (u, v + 2 * q), (u - 8 * q, v + 6 * q)], 1, 0)
             if ships:
                 for c in self.at_sea:
                     x, y, seen = g.at(c["lon"], c["lat"])
                     if seen:
-                        d.rectangle((x - 5, y - 5, x + 5, y + 5), 0, 1, 2)
+                        d.rectangle((x - 6, y - 6, x + 6, y + 6), 0, 1, 3)
         side[:, :EDGE] = False
         side[:, EDGE] = True
         f |= side
@@ -133,7 +145,7 @@ class WarRoom:
         f, k = black(), self.d.get(kind) or dict(now=0, usual=None, over=None)
         planes = [p for p in self.d.get("few", ()) if p["kind"] == kind]
         middle = planes[0]["lon"] if planes else -95
-        self._globe(f, middle - 36 + age * 9, 28, 128, t, planes, ships=False)
+        self._globe(f, middle - 36 + age * 9, 13, 116, t, planes, ships=False, aim=True)     # from low down, so the whiskers stand up
         with pen(f) as d:
             y = self._board(d, name, age)
             write(d, LEFT, y + 8, number(k["now"]), 60, wide=4)
