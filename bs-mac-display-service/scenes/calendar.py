@@ -1,25 +1,21 @@
-"""A calendar program for System 7: this month and next, with American and Japanese holidays. A reminder comes up for
-what's near, and the arrow opens each holiday in a window of its own.
+"""A calendar program for System 7: today, the month, the next few American and Japanese holidays, and the next season, one to a page.
 
+A click opens what's behind each: how the year's going, next month, what a holiday's about, all the seasons.
 Later it will show our own events too, from Google Calendar: S5 in PLAN.md."""
 import calendar as months
 import datetime as dt
 
-import numpy as np
-
 import art
 import feeds
 import macui
-import transitions
-from paint import black, lines, pen, words
+from paint import fill, large, paragraph, pen, shape, words
+from scenes.slides import Slides
 from screen import H, W, font
 from world import sun_overhead
 
-FPS = 15
-BOX = 4, 24, 359, 313                                       # the month
-CW, HEAD = 51, 15                                           # a day's width, and the names of the days
-SOON = 368, 24, 139, 194                                    # the window of what's coming up
-SEASONS = 368, 224, 139, 113
+FPS, EACH, HOLIDAYS = 15, 7, 4                              # how many holidays to look ahead to
+BOX = 4, 24, 502, 312
+TOP, BOTTOM = 44, 334                                       # inside the window
 # A little picture for each holiday, by a word in its name
 PICTURES = (("Christmas", "L"), ("New Year", "\\"), ("Coming of Age", ">"), ("King", "{"), ("Foundation", "g"), ("Presidents", "$"), ("Emperor", "("), ("Vernal", "X"),
             ("Greenery", "#"), ("Children", '"'), ("Memorial", ")"), ("Juneteenth", "8"), ("Independence", "u"), ("Marine", "t"), ("Mountain", "^"), ("Labor", "l"),
@@ -38,7 +34,7 @@ ABOUT = (("Christmas", "Cookies for Santa, carrots for the reindeer, and a train
          ("Culture", "Museums, mostly, and nice weather for them."), ("Veterans", "At the eleventh hour of the eleventh day of the eleventh month. Say thank you."),
          ("Thanksgiving Day", "Turkey, balloons as big as buildings, and a nap."), ("Thanks", "A holiday for hard work, on which nobody does any."),
          ("Constitution", "The rules, since 1947."), ("Sh\u014dwa", "Golden Week begins. Everyone in Japan is on the same train."))
-COUNTRY = {"US": "United States", "JP": "Japan"}
+SEASONS = {"Spring": "X", "Summer": "@", "Fall": "#", "Winter": "L"}
 
 
 def about(name):
@@ -61,7 +57,7 @@ def next_season(day):
     return None, None
 
 
-class Calendar:
+class Calendar(Slides):
     name, fps, box = "calendar", FPS, BOX
     uses = needs = "holidays",
 
@@ -73,250 +69,147 @@ class Calendar:
             names = dict(self.days.setdefault(dt.date.fromisoformat(h["date"]), []))
             names.setdefault(h["name"].strip(), []).append(h["country"])
             self.days[dt.date.fromisoformat(h["date"])] = list(names.items())
-        y, m = self.today.year, self.today.month
-        self.cells = {}                                     # {(page, day): its box}
-        self.pages = [self._page(0, y, m), self._page(1, y + m // 12, m % 12 + 1)]
-        self.steps, self.windows = [], {}
-        self._plan()
-        self.frames = sum(n for n, _ in self.steps)
-        self.seconds = self.frames / FPS
+        self.coming = [(day, name, who) for day in sorted(self.days) if day >= self.today for name, who in self.days[day]][:HOLIDAYS]
+        first = self.today.replace(day=1)
+        self.next = (first + dt.timedelta(32)).replace(day=1)
+        self.look = {"today": self._today(), "month": self._month(first), "next": self._month(self.next)}
+        self.lay_out([lambda t: self.look["today"], lambda t: self.look["month"]]
+                     + [lambda t, e=e: self._holiday(t, *e) for e in self.coming] + [lambda t: self._season()], EACH)
 
-    def _plan(self):
-        """What happens, as (frames, what draws it)."""
-        here = lambda page, most: [(page, day, name, who) for (p, day) in sorted(self.cells) if p == page and day >= self.today
-                                   for name, who in self.days.get(day, ())][:most]
-        self.steps.append((FPS, lambda i: self.pages[0].copy()))
-        near = [(day, name) for day in sorted(self.days) if 0 <= (day - self.today).days <= 7 for name, _ in self.days[day]]
-        if near:
-            self.near = near[0]
-            self.steps.append((FPS * 6, self._reminder))
-        self.steps.append((FPS * 6, self._today))
-        for event in here(0, 2):
-            self.steps.append((FPS * 6, lambda i, e=event: self._event(i, *e)))
-        self.steps.append((FPS + 5, self._next))
-        self.steps.append((FPS, lambda i: self.pages[1].copy()))
-        for event in here(1, 3):
-            self.steps.append((FPS * 6, lambda i, e=event: self._event(i, *e)))
-        self.steps.append((FPS, lambda i: self.pages[1].copy()))
+    @staticmethod
+    def _window(title):
+        f = macui.desktop(("File", "Edit", "View", "Event", "Window"), open="calendar")
+        macui.window(f, *BOX, title)
+        return f
 
-    # -- the still parts --------------------------------------------------------
-
-    def _flag(self, d, x, y, country):
-        d.rectangle((x, y, x + 17, y + 11), 1, 0)
+    @staticmethod
+    def _flag(d, x, y, country):
+        """Sixty dots wide."""
+        d.rectangle((x, y, x + 60, y + 39), 1, 0, 2)
         if country == "JP":
-            d.ellipse((x + 6, y + 3, x + 11, y + 8), 0)
+            d.ellipse((x + 19, y + 8, x + 42, y + 31), 0)
         else:
-            for k in range(2, 12, 2):
-                d.line((x, y + k, x + 17, y + k), 0)
-            d.rectangle((x, y, x + 7, y + 6), 0); d.point([(x + a, y + b) for a in (2, 4, 6) for b in (2, 4)], 1)
+            for k in range(3, 39, 6):
+                d.rectangle((x, y + k, x + 60, y + k + 2), 0)
+            d.rectangle((x, y, x + 27, y + 21), 0)
+            for a in range(5, 26, 8):
+                for b in range(5, 20, 6):
+                    d.rectangle((x + a, y + b, x + a + 1, y + b + 1), 1)
 
     @staticmethod
     def _picture(name):
         return next((c for part, c in PICTURES if part in name), ">")
 
-    def _page(self, page, y, m):
-        f = macui.desktop(("File", "Edit", "View", "Event", "Window"), open="calendar")
-        self._coming(f, max(self.today, dt.date(y, m, 1)))
-        self._season(f)
-        inside = macui.window(f, *BOX, f"{months.month_name[m]} {y}")
-        top, bottom, left = inside[0].start, inside[0].stop, inside[1].start
-        weeks = months.Calendar(6).monthdatescalendar(y, m)
-        ch = (bottom - top - HEAD) // len(weeks)
+    # -- the pages --------------------------------------------------------------
+
+    def _today(self):
+        """Today, on a pad with the month across the top."""
+        f = self._window("Today")
+        x, y, w = 22, 58, 226
+        for k in (10, 5, 0):                                # the days still to come, under it
+            with pen(f) as d:
+                d.rectangle((x + k, y + k, x + w + k, y + 254 + k), 1, 0, 2)
         with pen(f) as d:
-            d.rectangle((left, top, left + BOX[2] - 3, top + HEAD - 1), 0)
-            for k, name in enumerate(("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")):
-                words(d, left + k * CW + CW // 2, top + 2, name, font(9, "Geneva", "bold"), 1, .5)
-        small = font(9, "Geneva")
+            d.rectangle((x, y, x + w, y + 54), 0)
+            large(d, x + w / 2, y + 6, f"{self.today:%B}", w - 12, (36,), 1, .5, style="bold")
+            words(d, x + w / 2, y + 56, self.today.day, font(144, "New York", "bold"), 0, .5)
+            large(d, x + w / 2, y + 204, f"{self.today:%A}", w - 12, (36,), 0, .5)
+            left = (dt.date(self.today.year, 12, 31) - self.today).days
+            words(d, 380, 84, f"{left}", font(108, "New York", "bold"), 0, .5)
+            words(d, 380, 210, "day left" if left == 1 else "days left", font(36, "New York"), 0, .5)
+            words(d, 380, 254, f"in {self.today.year}", font(36, "New York"), 0, .5)
+        return f
+
+    def _month(self, first):
+        """A month. A holiday has its picture where its number would be."""
+        f = self._window(f"{first:%B %Y}")
+        weeks = months.Calendar(6).monthdatescalendar(first.year, first.month)
+        left, cw, head = 6, 71, 32
+        ch = (BOTTOM - TOP - head) // len(weeks)
+        with pen(f) as d:
+            d.rectangle((left, TOP, left + 7 * cw, TOP + head - 2), 0)
+            for k, name in enumerate("SMTWTFS"):
+                words(d, left + k * cw + cw // 2, TOP + 1, name, font(24, "New York", "bold"), 1, .5)
         for r, week in enumerate(weeks):
             for c, day in enumerate(week):
-                x, yy = left + c * CW, top + HEAD + r * ch
-                x1, y1 = (inside[1].stop - 1 if c == 6 else x + CW), (bottom - 1 if r == len(weeks) - 1 else yy + ch)
-                if day.month != m:
-                    gy, gx = np.mgrid[yy:y1, x:x1]
-                    f[yy:y1, x:x1] = (gx + 2 * gy) % 4 != 0
+                x, y = left + c * cw, TOP + head + r * ch
+                mid, now = x + cw // 2, day == self.today
+                if day.month != first.month:
+                    fill(f, shape((x, y, x + cw - 1, y + ch - 1), "rectangle"), .8)
                 with pen(f) as d:
-                    if c:
-                        d.line((x, yy, x, y1), 0)
-                    if r:
-                        d.line((x, yy, x1, yy), 0)
-                    if day.month != m:
-                        continue
-                    self.cells[page, day] = x, yy, x1 - x + 1, y1 - yy + 1
-                    if day == self.today:
-                        d.rounded_rectangle((x + 2, yy + 2, x + 21, yy + 17), 5, 0)
-                    words(d, x + 12, yy + 4, day.day, font(12), int(day == self.today), .5)
-                    events = self.days.get(day, ())
-                    if events:
-                        lines(d, x + 4, yy + 21, CW - 6, events[0][0].replace(" Day", "").replace(", Jr.", "").replace("Martin Luther", "M. L."), small, 0, (ch - 22) // 10, 10)
-                    elif day < self.today:                   # done
-                        d.line((x + 27, yy + 10, x + 31, yy + 14, x + 40, yy + 4), 0, 1)
-                if events:
-                    art.stamp(f, art.cairo(self._picture(events[0][0])), x + CW - 21, yy + 2)
+                    d.line((x, y + ch, x + cw, y + ch), 0); d.line((x + cw, y, x + cw, y + ch), 0)
+                    if now:
+                        d.rounded_rectangle((x + 4, y + 3, x + cw - 4, y + ch - 3), 8, 0)
+                    if day.month == first.month and (now or day not in self.days):
+                        words(d, mid, y + ch // 2 - 16, day.day, font(24, "New York", "bold" if now else ""), int(now), .5)
+                if day.month == first.month and not now and day in self.days:
+                    pic = art.cairo(self._picture(self.days[day][0][0]), 2)
+                    art.stamp(f, pic, mid - pic[0].shape[1] // 2, y + (ch - pic[0].shape[0]) // 2 + 1)
         return macui.round_corners(f)
 
-    def _coming(self, f, start):
-        x, y, w, h = SOON
-        macui.window(f, *SOON, "Coming Up")
-        yy = y + 24
+    def _holiday(self, t, day, name, countries):
+        f, left = self._window("Coming Up"), (day - self.today).days
+        shake = (int(t * 12) % 2) * 5 if left <= 7 and t < 2 else 0         # nearly here!
+        pic = art.fitted(self._picture(name), 152, 150)
+        art.stamp(f, pic, 98 - pic[0].shape[1] // 2 + shake, 56)
         with pen(f) as d:
-            for day in sorted(k for k in self.days if k >= start):
-                for name, countries in self.days[day]:
-                    if yy > y + h - 32:
-                        return
-                    for k, country in enumerate(countries):
-                        self._flag(d, x + 6, yy + 1 + k * 13, country)
-                    end = lines(d, x + 30, yy - 1, w - 36, name, font(9, "Geneva", "bold"), 0, 2, 11)
-                    words(d, x + 30, end, f"{day:%b %-d}, {soon((day - self.today).days)}", font(9, "Geneva"), 0)
-                    yy = end + 17
-                    d.line((x + 6, yy - 4, x + w - 8, yy - 4), 0)
-
-    def _season(self, f):
-        x, y, w, _ = SEASONS
-        macui.window(f, *SEASONS, "Seasons")
-        name, day = next_season(self.today)
-        if not name:
-            return
-        art.stamp(f, art.cairo({"Spring": "X", "Summer": "@", "Fall": "#", "Winter": "L"}[name], 2), x + 10, y + 34)
-        with pen(f) as d:
-            words(d, x + 54, y + 30, name, font(12), 0); words(d, x + 54, y + 46, f"{day:%B %-d}", font(9, "Geneva"), 0)
-            words(d, x + 54, y + 60, f"{(day - self.today).days}", font(24), 0); words(d, x + 54, y + 92, "days to go", font(9, "Geneva"), 0)
-
-    def _window(self, day, name, countries):
-        """A holiday's own window: (its box, a frame with it on)."""
-        x, y, w, h = box = 84, 78, 300, 206
-        f = black()
-        macui.window(f, *box, name if font(12).getlength(name) < w - 90 else "Event")
-        art.stamp(f, art.cairo(self._picture(name), 4), x + 16, y + 34)
-        with pen(f) as d:
-            left = x + 106
-            big = font(18, "New York", "bold")
-            yy = lines(d, left, y + 28, w - 116, name, big, 0, 2, 20)
-            words(d, left, yy + 2, f"{day:%A, %B %-d}", font(12), 0)
-            words(d, left, yy + 18, soon((day - self.today).days).capitalize(), font(12), 0)
+            paragraph(d, 192, 56, name, 308, 160, (48, 36, 24), 0)
             for k, c in enumerate(countries):
-                self._flag(d, left + k * 90, yy + 38, c); words(d, left + 22 + k * 90, yy + 38, COUNTRY.get(c, c), font(9, "Geneva"), 0)
-            d.line((x + 12, y + 126, x + w - 13, y + 126), 0)
-            lines(d, x + 14, y + 132, w - 28, about(name), font(12, "Geneva"), 0, 3, 15)
-            macui.check_box(d, x + 14, y + h - 22, "Repeats every year", True)
-        return box, f
-
-    # -- the moving parts -------------------------------------------------------
-
-    def _reminder(self, i):
-        """An alarm: the menu bar blinks, a box comes up, and the arrow clicks OK."""
-        f = self.pages[0].copy()
-        n, last = FPS * 6, FPS * 6 - i
-        day, name = self.near
-        x, y, w, h = 76, 92, 360, 128
-        ok = x + w - 92, y + h - 36, 72
-        if i < 12:
-            if i // 3 % 2:
-                f[:macui.MENU_H] ^= True
-            if i > 5:
-                go = (i - 5) / 7
-                transitions.outline(f, x + w * (1 - go) / 2, y + h * (1 - go) / 2, w * go, h * go, i % 2 == 0)
-            return f
-        if last <= 3:
-            return f
-        with pen(f) as d:
-            macui.alert(d, w, h, x, y)
-            lines(d, x + 92, y + 18, w - 110, f"{name} is {'today' if day == self.today else soon((day - self.today).days)}.", font(18, "New York", "bold"), 0, 2, 22)
-            words(d, x + 92, y + 66, f"{day:%A, %B %-d}", font(12), 0)
-            macui.button(d, ok[0] - 100, ok[1], 80, "Snooze", False); macui.button(d, *ok, "OK", pressed=last < 9)
-        shake = (i // 2 % 2) * 2 if i < 40 else 0
-        art.stamp(f, art.cairo("{", 3), x + 22 + shake, y + 24)
-        if last < 34:
-            art.stamp(f, art.POINTER, *macui.glide((250, 320), (ok[0] + 40, ok[1] + 8), (34 - last) / 20))
+                self._flag(d, 34 + k * 72, 218, c)
+            words(d, 192, 218, f"{day:%A, %b %-d}", font(24, "New York"), 0)
+            large(d, W / 2, 262, soon(left).capitalize(), 490, (60, 48), 0, .5, style="bold")
         return f
 
-    def _today(self, i):
-        f = self.pages[0].copy()
-        x, y, w, h = self.cells[0, self.today]
-        year = dt.date(self.today.year, 12, 31)
-        left = (year - self.today).days
-        if i < FPS * 6 - 8:
-            macui.explain(f, (x + 14, y + 12), "Today", f"{self.today:%A, %B %-d}. Day {self.today.timetuple().tm_yday} of the year, with "
-                          + (f"{left} left to go." if left else "none left to go."), i, (400, 180), 150)
-        return f
-
-    def _event(self, i, page, day, name, countries):
-        """The arrow double-clicks a day, and its window opens."""
-        f = self.pages[page].copy()
-        cell = x, y, w, h = self.cells[page, day]
-        key = page, day, name
-        if key not in self.windows:
-            self.windows[key] = self._window(day, name, countries)
-        box, look = self.windows[key]
-        at, last = (x + w // 2, y + h - 12), FPS * 6 - i
-        if i < 12:
-            art.stamp(f, art.POINTER, *macui.glide((430, 300), at, i / 10))
-        elif i < 18:                                        # click, click
-            if i in (12, 13, 15, 16, 17):
-                f[y + 1:y + h - 1, x + 1:x + w - 1] ^= True
-            art.stamp(f, art.POINTER, *at)
-        elif i < 25 or last <= 6:
-            go = (i - 17) / 7 if i < 25 else last / 7
-            a, b = np.array(cell, float), np.array(box, float)
-            for q in (go, max(go - .14, 0)):
-                transitions.outline(f, *(a + (b - a) * q), i % 2 == 0)
-        else:
-            bx, by, bw, bh = box
-            f[by:by + bh, bx:bx + bw] = look[by:by + bh, bx:bx + bw]
-            f[by + bh, bx + 2:bx + bw + 1] = f[by + 2:by + bh + 1, bx + bw] = False       # its shadow
-            if last < 24:                                    # the close box
-                art.stamp(f, art.POINTER, *macui.glide((bx + 160, by + bh + 20), (bx + 14, by + 9), (24 - last) / 14))
-        return f
-
-    def _next(self, i):
-        """Next Month, from the View menu."""
-        f = self.pages[0].copy()
-        x, y, w = 116, macui.MENU_H - 1, 150
-        art_at = macui.glide((300, 200), (x + 16, 8), i / 8) if i < 9 else macui.glide((x + 16, 8), (x + 40, y + 27), (i - 9) / 6)
-        if i >= 8:
+    def _season(self):
+        f, (name, day) = self._window("Seasons"), next_season(self.today)
+        if name:
+            pic = art.fitted(SEASONS[name], 190, 190)
+            art.stamp(f, pic, 118 - pic[0].shape[1] // 2, 54)
             with pen(f) as d:
-                d.rectangle((x + 1, y + 1, x + w + 1, y + 59), 0); d.rectangle((x, y, x + w, y + 58), 1, 0)
-                for k, name in enumerate(("Today", "Next Month", "Last Month")):
-                    words(d, x + 14, y + 4 + k * 18, name, font(12), 0)
-            if i >= 15 and (i < 17 or i % 2):
-                f[y + 20:y + 38, x + 1:x + w] ^= True
-        art.stamp(f, art.POINTER, *art_at)
+                words(d, 230, 66, name, font(72, "New York", "bold"), 0)
+                words(d, 232, 160, f"{day:%A, %b %-d}", font(24, "New York"), 0)
+                large(d, W / 2, 246, soon((day - self.today).days).capitalize(), 490, (72, 60), 0, .5, style="bold")
         return f
 
-    def frame(self, i):
-        i %= self.frames
-        for n, draw in self.steps:
-            if i < n:
-                return draw(i)
-            i -= n
+    # -- a click ----------------------------------------------------------------
 
-    # -- by hand ----------------------------------------------------------------
+    def more(self, n, age):
+        if n == 0:
+            return self._year()
+        if n == 1:
+            return self.look["next"]
+        return self._about(self.coming[n - 2][1]) if n - 2 < len(self.coming) else self._seasons()
 
-    def _events(self):
-        return [(page, day, name, who) for page, day in sorted(self.cells) for name, who in self.days.get(day, ())]
+    def _year(self):
+        """How much of the year is gone."""
+        f, day = self._window("Today"), self.today.timetuple().tm_yday
+        gone = day / dt.date(self.today.year, 12, 31).timetuple().tm_yday
+        with pen(f) as d:
+            words(d, W / 2, 56, f"Day {day}", font(72, "New York", "bold"), 0, .5)
+            d.rectangle((26, 170, W - 28, 222), 1, 0, 3)
+        fill(f, shape((32, 176, 32 + (W - 66) * gone, 216), "rectangle"), .3)
+        with pen(f) as d:
+            words(d, W / 2, 244, f"{self.today.year} is {gone * 100:.0f}% gone", font(36, "New York"), 0, .5)
+        return f
 
-    def stops(self):
-        return len(self._events())
+    def _about(self, name):
+        f = self._window(name if font(12).getlength(name) < 380 else "Event")
+        with pen(f) as d:
+            paragraph(d, 20, 60, about(name), 474, 200, (48, 36, 24), 0)
+        pic = art.cairo(self._picture(name), 4)
+        art.stamp(f, pic, W - 28 - pic[0].shape[1], BOTTOM - 10 - pic[0].shape[0])
+        return f
 
-    def first_stop(self, i):
-        return next((n for n, e in enumerate(self._events()) if e[1] >= self.today), 0)
-
-    def pick(self, n, opened, t, age):
-        """A month with one of its holidays picked, and the holiday's window if it's open."""
-        page, day, name, countries = self._events()[n]
-        f = self.pages[page].copy()
-        x, y, w, h = cell = self.cells[page, day]
-        if opened or age > .5 or int(age * 12) % 2 == 0:    # it blinks as you get there
-            f[y + 1:y + h - 1, x + 1:x + w - 1] ^= True
-        if not opened:
-            return f
-        key = page, day, name
-        if key not in self.windows:
-            self.windows[key] = self._window(day, name, countries)
-        box, look = self.windows[key]
-        if age < .3:
-            macui.opening(f, cell, box, age / .3)
-            return f
-        bx, by, bw, bh = box
-        f[by:by + bh, bx:bx + bw] = look[by:by + bh, bx:bx + bw]
-        f[by + bh, bx + 2:bx + bw + 1] = f[by + 2:by + bh + 1, bx + bw] = False
+    def _seasons(self):
+        f, day = self._window("Seasons"), self.today
+        for k in range(4):
+            name, at = next_season(day)
+            if not name:
+                break
+            y = 52 + k * 70
+            pic = art.fitted(SEASONS[name], 70, 64)
+            art.stamp(f, pic, 60 - pic[0].shape[1] // 2, y)
+            with pen(f) as d:
+                words(d, 110, y + 6, name, font(36, "New York", "bold"), 0); words(d, W - 28, y + 6, f"{at:%b %-d}", font(36, "New York"), 0, 1)
+            day = at + dt.timedelta(5)
         return f

@@ -238,6 +238,12 @@ def cairo(char, times=1, night=False):
     return big(line if night else mask & ~line), big(mask)
 
 
+def fitted(char, w, h, night=False):
+    """A Cairo character as large as fits, in whole dots."""
+    tall, wide = cairo(char)[0].shape
+    return cairo(char, max(min(w // wide, h // tall), 1), night)
+
+
 def bigger(pic, times=2):
     return tuple(a.repeat(times, 0).repeat(times, 1) for a in pic)
 

@@ -19,11 +19,11 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **iss**: Redone. A bigger map and station, and one large fact at a time: what's under it, how far, day or night. Click: Mission Control's numbers.
 - [x] **voyagers**: Redone. The odometer, how long a hello takes, and a ruler. Gone: launch dates, small labels, balloon. Click: the golden record plays.
 - [x] **quakes**: Redone. The map jolts, and the magnitude is huge. Click: the seismograph, full screen.
-- [ ] **well**
-- [ ] **calendar**
-- [ ] **horoscope**
-- [ ] **chart**
-- [ ] **aurora**
+- [x] **well**: Redone as two pictures: the well, then the river. Gone: tick marks, graph, staff, times. Click: three months of the well, or the river filling an Olympic pool.
+- [x] **calendar**: Redone, still in its window. Today, a readable month, each coming holiday, the next season. Gone: the reminder box, menu play, side windows, balloon. Click: next month, what a holiday is about, all the seasons.
+- [x] **horoscope**: Redone. The constellation fills the screen, then the first sentence or two. Click: all of it, a page at a time.
+- [x] **chart**: Redone, still in its window. One planet at a time, then the couple and a full-width Love-O-Meter. Gone: the busy wheel, small list, balloon. Click: every planet, or the couple's angles.
+- [x] **aurora**: Redone. Taller curtains and one phrase, then the week's best night. Click: the week in bars.
 - [ ] **iceberg**
 - [ ] **launch**
 - [ ] **asteroids**
