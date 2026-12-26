@@ -7,6 +7,7 @@
   GET  /screen.png      the picture right now
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
   GET  /stream          every picture, one after another (multipart PNG)
+  GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
                         are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet, mute and saver
@@ -35,6 +36,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
+from scenes.notice import Notice
 from screen import pack
 from show import BUTTONS, HOLDS, KEYS, SCENES, Show
 
@@ -148,6 +150,31 @@ watch(); setInterval(() => { if (!document.hidden) look() }, 1000)
 </script></html>"""
 
 
+BOARD = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Notice Board</title><style>
+body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center}
+img{width:min(100vw,calc(100vh*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}</style>
+<img alt="The Notice Board"><script>
+const picture = document.querySelector("img")
+const next = wait => setTimeout(() => { if (document.hidden) next(1000); else picture.src = "/noticeboard/screen.png?" + Date.now() }, wait)
+picture.onload = () => next(120); picture.onerror = () => next(3000)
+next(0)
+</script></html>"""
+
+
+class Board:
+    """The Notice Board by itself, for its own page. It's made again when there's something new, or the time on it is old."""
+
+    def __init__(self, sample=False):
+        self.sample, self.lock, self.scene, self.key = sample, threading.Lock(), None, None
+
+    def picture(self):
+        with self.lock:
+            key = json.dumps([{k: v for k, v in n.items() if k not in ("sent", "until")} for n in feeds.notices(self.sample)]), int(time.time() // 600)
+            if key != self.key:
+                self.scene, self.key = Notice(self.sample), key
+            return self.scene.frame(int(time.time() * self.scene.fps) % self.scene.frames)
+
+
 class Screen:
     """The picture that's up, for everyone who's looking."""
 
@@ -215,7 +242,7 @@ def png(frame):
 
 
 def handler(screen):
-    show = screen.show
+    show, board = screen.show, Board(screen.show.sample)
 
     def pause():
         show.paused = not show.paused
@@ -245,6 +272,10 @@ def handler(screen):
         def do_GET(self):
             if self.path == "/":
                 self.reply(200, PAGE, "text/html; charset=utf-8")
+            elif self.path in ("/noticeboard", "/noticeboard/"):
+                self.reply(200, BOARD, "text/html; charset=utf-8")
+            elif self.path.split("?")[0] == "/noticeboard/screen.png":
+                self.reply(200, png(board.picture()), "image/png")
             elif self.path == "/healthz":
                 ok = time.time() - screen.beat < 60
                 self.reply(200 if ok else 503, dict(ok=ok))

@@ -10,6 +10,7 @@
   POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
   POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
+  POST /v1/message/delete/<id>    throw away a message, here and at ntfy
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
@@ -22,6 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import net
 import stereo
+from feeds.message import throw_away
 from messages import PLANE, Messages
 from runner import Busy
 from store import VERSION, encode
@@ -149,6 +151,18 @@ def handler(runner):
                 runner.run("sonos")                         # so the display hears about the new song right away
             self.reply(200, done)
 
+        def gone(self, name):
+            try:
+                done = throw_away(runner.store, name)
+            except KeyError:
+                return self.reply(404, dict(error="there's no such message"))
+            except (OSError, ValueError) as e:
+                print("message: can't delete one,", net.clean(e), flush=True)
+                return self.reply(502, dict(error=net.clean(e)))
+            if "message" in runner.jobs:
+                runner.run("message")
+            self.reply(200, done)
+
         def do_POST(self):
             origin = self.headers.get("Origin")             # a browser says which site is asking. Other people's can't
             if origin and urlsplit(origin).netloc != self.headers.get("Host"):
@@ -161,6 +175,9 @@ def handler(runner):
             skip = re.fullmatch(rf"/{VERSION}/sonos/skip/(-?(?:1?[1-9]|10|20))", self.path)
             if skip:
                 return self.music(stereo.skip, int(skip[1]))
+            note = re.fullmatch(rf"/{VERSION}/message/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
+            if note:
+                return self.gone(note[1])
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))

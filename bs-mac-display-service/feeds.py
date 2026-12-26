@@ -226,20 +226,19 @@ def plane(sample=False):
                 origin=(p["origin"] or {}).get("code", ""), city=(p["origin"] or {}).get("city", ""))
 
 
-MESSAGE_LONGEST = 160
+def notices(sample=False):
+    """[dict(id, title, text, priority, sent, click, icon, font, picture)] for what's been sent to us in the last day, the newest first. picture is a name, for picture()."""
+    found = maybe("message", sample) or {}
+    return [n for n in found.get("notices", ()) if time.time() < n["until"]]
 
 
-def message(sample=False):
-    """dict(title, text, urgent, sent) or None. An urgent one wins. title may be empty; sent is a Unix time, or None if made up."""
-    found = data("message", sample=True)[0] if sample else load("message")
-    if not found:
-        return None
-    for kind in ("urgent", "latest"):
-        m = found["data"][kind]
-        if m and time.time() <= m["until"]:
-            text = m["text"] if len(m["text"]) <= MESSAGE_LONGEST else m["text"][:MESSAGE_LONGEST - 1] + "\u2026"
-            return dict(title=m["title"], text=text, urgent=kind == "urgent", sent=m["sent"])
-    return None
+def throw_away(name):
+    """Delete a notice, at ntfy too. Did it work?"""
+    try:
+        return bool(_ask(f"message/delete/{urllib.parse.quote(name, safe='')}", 30, {}, data=b""))
+    except (OSError, ValueError) as e:
+        print(f"message: {e}", flush=True)
+        return False
 
 
 def on_this_day(when=None, sample=False):

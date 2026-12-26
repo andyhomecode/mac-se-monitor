@@ -8,10 +8,12 @@ import threading
 import time
 import unittest
 import urllib.request
+import zlib
 from unittest import mock
 from zoneinfo import ZoneInfo
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import alarms
@@ -906,9 +908,10 @@ class Scenes(WithFolder):
             wrote.assert_not_called()
 
     def test_keys_where_theres_nothing_to_pick(self):
-        s = show.Show(["notice", "numbers"], sample=True)
-        self.assertTrue(wait(s, lambda: not s.change))
-        s.key("right")
+        with mock.patch.dict(prefs.KEPT, moon=dict(full=False)):
+            s = show.Show(["moon", "numbers"], sample=True)
+            self.assertTrue(wait(s, lambda: not s.change))
+            s.key("right")
         self.assertTrue(s.note and not s.wheel)
         s.key("pageup"); s.list["when"] -= show.LIST + 1; s.tick()
         self.assertIsNone(s.list)
@@ -1362,6 +1365,88 @@ class Scenes(WithFolder):
                 kept = json.load(f)
             self.assertEqual((kept["muted"], kept["recent"], [n for n, _ in kept["picks"]]), (True, ["moon", "numbers"], ["moon"]))
             self.assertEqual([n for n, _ in show.Show(["numbers", "moon"]).mix.picks], ["moon"])
+
+    def _notices(self, *some):
+        now = int(time.time())
+        return [dict(dict(id=f"n{k}", title="", text="Dinner", priority=3, sent=now - 60 * k, until=now + 9999, icon=None, font=None, click=None, picture=None), **m) for k, m in enumerate(some)]
+
+    def test_the_notice_board(self):
+        import clip
+        from scenes import notice
+        cat = Image.new("L", (300, 200), 128)
+        found = self._notices(dict(text="\U0001f355"), dict(text="A " * 300, title="Long"), dict(priority=5, icon="moof", font="san francisco"), dict(click="https://example.com/"), dict(picture="pictures/message/a.png"),
+                              dict(picture="pictures/message/gone.png", text=""), dict(text="W" * 90, font="No Such Font", icon="no such icon", title="W" * 90), dict(priority=4, click="https://example.com/" + "a" * 260), dict())
+        with mock.patch("feeds.notices", return_value=found), mock.patch("feeds.picture", side_effect=lambda n: cat if "a.png" in n else (_ for _ in ()).throw(OSError("gone"))):
+            s = show.SCENES["notice"](sample=True)
+            self.assertEqual([m["id"] for m in s.notices], ["n2", "n7", "n0", "n1", "n3", "n4", "n5", "n6", "n8"])                 # priority first, then the newest
+            self.assertEqual((s.stops(), len(s.slides)), (9, notice.FIRST))
+            for n in range(9):
+                for opened in (False, True):
+                    self.assertEqual(s.pick(n, opened, 9, 6).shape, (H, W))
+            blinks = lambda n: len({s._show(n, 5 + k / 8).tobytes() for k in range(8)}) > 1
+            self.assertEqual([blinks(n) for n in (0, 1, 2)], [True, True, False])
+            more = [n for n in range(9) if s.more(n, 5) is not None]
+            self.assertEqual([s.notices[n]["id"] for n in more], ["n1", "n3", "n4", "n6"])       # the long ones, the code and the picture. One address is too long for a code
+            for time_ in tour.TIMES:
+                t = tour.plan(s, time_, s.seconds)[0]
+                t and [t.frame(k) for k in range(0, t.frames, 97)]
+        with mock.patch("feeds.notices", return_value=[]):
+            moon = show.SCENES["notice"](sample=True)
+            self.assertEqual((len(moon.notices), moon.question(0), moon.more(0, 3)), (2, None, None))
+        self.assertGreater(len(notice.engravings()), 20)
+
+    def test_a_notice_is_thrown_away(self):
+        with mock.patch("feeds.notices", return_value=self._notices(dict(), dict(text="Lunch"))), mock.patch("feeds.throw_away", return_value=False) as gone:
+            s = show.Show(["notice", "numbers"])
+            s.change = None
+            s.key("right")
+            s.press("down-hold"); s.tick()
+            self.assertEqual(s.asking["at"], 0)             # on Cancel
+            s.key("down")
+            self.assertIsNone(s.asking)
+            gone.assert_not_called()
+            for works, left in ((False, 2), (True, 1), (True, 2)):                    # after the last one, the moon's two cards
+                gone.return_value = works
+                s.press("down-hold"); s.key("right"); s.tick(); s.key("down")
+                s.tuning.join(5)
+                s.tick()
+                self.assertEqual((s.note[0], len(s.scene.notices)), ("Done" if works else "That didn\u2019t work", left))
+            self.assertEqual([c[0][0] for c in gone.call_args_list], ["n1", "n1", "n0"])
+            s.press("down-hold")
+            self.assertIsNone(s.asking)                     # the moon stays
+            s.tick()
+
+    def test_pictures_and_fonts_by_name(self):
+        import clip
+        from screen import font
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "docs", "noticeboard.md"), encoding="utf-8") as f:
+            said = f.read()
+        for name in [*clip.CAIRO, *clip.OTHERS]:
+            ink, mask = clip.icon(name.upper())
+            self.assertTrue(max(ink.shape) <= 96 and mask.any(), name)
+            self.assertIn(f"`{name}`", said)
+        for name, sizes in clip.FONTS.items():
+            self.assertEqual(clip.typeface(name.lower().replace(" ", "")), name)
+            self.assertIn(f"`{name}`", said)
+            for size in sizes:
+                font(size, name)
+        self.assertEqual((clip.icon("nonsense"), clip.icon(None), clip.typeface(None)), (None, None, "New York"))
+        from scenes import notice
+        for name in notice.engravings():
+            self.assertEqual(notice.asked(name.replace("_", " ").title()), name)
+            self.assertIn(f"`{name.replace('_', ' ')}`", said)
+        self.assertEqual((notice.asked("engraved duck"), notice.asked("nonsense"), notice.asked(None)), ("duck", None, None))
+
+    def test_qr_codes(self):
+        import qr
+        q = qr.code("https://example.com/")
+        self.assertEqual(q.shape, (25, 25))
+        # Read back with a real decoder when it was written, and it mustn't change
+        self.assertEqual(zlib.crc32(np.packbits(qr.code("https://ntfy.sh/")).tobytes()), 3806216890)
+        self.assertEqual([len(qr.code("x" * n)) for n in (17, 18, 271)], [21, 25, 57])
+        self.assertIsNone(qr.code("x" * 272))
+        self.assertEqual(qr.picture("https://example.com/", 140).shape, (132, 132))
+        self.assertIsNone(qr.picture("https://example.com/", 30))
 
     def test_choices_inside_an_app(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")), mock.patch.dict(prefs.KEPT, clear=True):
@@ -1893,15 +1978,13 @@ class Scenes(WithFolder):
             self.assertEqual(atc._tail(v, dict(path=[], dx=0, dy=0), x, y), [(x, y), (x, y)])
 
 class Feeds(WithFolder):
-    def test_messages(self):
-        now = time.time()
-        m = lambda text, until: dict(title="", text=text, sent=int(now), until=until)
-        self.put("message", dict(urgent=m("fire", now + 60), latest=m("lunch", now + 60)))
-        self.assertEqual((feeds.message()["text"], feeds.message()["urgent"]), ("fire", True))
-        self.put("message", dict(urgent=m("fire", now - 60), latest=m("x" * 500, now + 60)))
-        self.assertEqual(len(feeds.message()["text"]), 160)
-        self.put("message", dict(urgent=None, latest=m("lunch", now - 60)))
-        self.assertIsNone(feeds.message())
+    def test_notices(self):
+        now = int(time.time())
+        n = lambda name, until: dict(id=name, title="", text=name, priority=3, sent=now, until=until, icon=None, font=None, click=None, picture=None)
+        self.put("message", dict(urgent=None, latest=None, notices=[n("lunch", now + 60), n("breakfast", now - 60)]))
+        self.assertEqual([m["id"] for m in feeds.notices()], ["lunch"])
+        self.put("message", dict(urgent=None, latest=None))          # as an older data service would say it
+        self.assertEqual(feeds.notices(), [])
 
     def test_delays_in_words(self):
         got = feeds.airport_delays(["EWR", "JFK", "LGA"], sample=True)
@@ -2068,6 +2151,18 @@ class Choices(WithFolder):
             self.assertRegex(serve.PAGE, f'data-(do|back|on|press)="{name}"')
         self.assertNotIn("<select", serve.PAGE)
 
+    def test_the_notice_board_by_itself(self):
+        import serve
+        b = serve.Board(sample=True)
+        first = b.picture()
+        self.assertEqual(first.shape, (H, W))
+        was = b.scene
+        b.picture()
+        self.assertIs(b.scene, was)
+        with mock.patch("feeds.notices", return_value=[]):
+            b.picture()
+        self.assertIsNot(b.scene, was)
+
     def test_it_sleeps_when_nobody_watches(self):
         import serve
         s = show.Show(["numbers", "moon"], skip=True)
@@ -2192,7 +2287,7 @@ class Choices(WithFolder):
         self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["notice", "numbers", "alert"])
 
     def test_moves_on_by_itself(self):
-        with mock.patch.dict(show.SECONDS, notice=.05, moon=.05):
+        with mock.patch.object(show, "usually", return_value=.05):
             s = show.Show(["notice", "moon"], sample=True)
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
             self.assertTrue(wait(s, lambda: s.scene.name == "notice"))
@@ -2244,7 +2339,7 @@ class Choices(WithFolder):
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
     def test_lock_runs_out(self):
-        with mock.patch.object(show, "LOCK", .5), mock.patch.dict(show.SECONDS, notice=.05, moon=.05):
+        with mock.patch.object(show, "LOCK", .5), mock.patch.object(show, "usually", return_value=.05):
             s = show.Show(["notice", "moon"], sample=True)
             s.lock()
             self.assertTrue(wait(s, lambda: not s.locked))

@@ -171,7 +171,8 @@ class Show:
         self.mix, self.mixed = Mix(names), mixed
         self._remember()
         self.savers = random.sample(SAVERS, len(SAVERS))    # a shuffled deck of screen savers. The one on top is the last one shown
-        self.saver, self.tuning = None, None                # the screen saver: dict(scene, i, since). The thread that's talking to the stereo
+        self.saver, self.tuning = None, None                # the screen saver: dict(scene, i, since). The thread that's talking to the stereo, or to ntfy
+        self.after = None                                   # something to do in the scene once that's worked
         self.k, self.scene = (self._next if mixed else self._find)(-1, 1) or self._find(-1, 1, True) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
@@ -577,7 +578,30 @@ class Show:
         """Bring up the box. The knob goes from one row to the next, and a press changes it, or opens its menu. Done, or holding the knob, puts it away."""
         self.asking = dict(rows=self.scene.settings(), at=0, held=False, to=0, new=False, when=time.time())
 
+    def _answer(self, way):
+        """A question's up: the knob goes between Cancel and OK."""
+        a, now = self.asking, time.time()
+        a["when"] = now
+        if way:
+            a["at"] = min(max(a["at"] + way, 0), 1)
+            return
+        self.asking = None
+        if not a["at"] or self.tuning and self.tuning.is_alive():
+            return
+        words, do, done = a["ask"]
+
+        def work():                                         # ntfy can take seconds, and the show can't wait
+            good = self.sample or do()
+            if good:
+                self.after = done
+            self.note = "Done" if good else "That didn\u2019t work", time.time() + NOTE
+        self.note = "One moment\u2026", now + 40
+        self.tuning = threading.Thread(target=work, daemon=True)
+        self.tuning.start()
+
     def _choose(self, way):
+        if "ask" in self.asking:
+            return self._answer(way)
         a, name = self.asking, self.scene.name
         rows, a["when"] = a["rows"], time.time()
         row = rows[a["at"]] if a["at"] < len(rows) else None
@@ -603,7 +627,7 @@ class Show:
     def _chosen(self):
         """The box goes away. If something's changed, it's kept, and the app starts over with it."""
         a, self.asking = self.asking, None
-        if a and a["new"]:
+        if a and a.get("new"):
             self._keep()
             self.scene.chosen()
             self._plan(self.scene, self.by_hand, True)
@@ -720,7 +744,7 @@ class Show:
     def back_out(self, what):
         """A knob held down. The one for apps brings up what's pinned, or puts it away; in the list of apps, options for the picked one. The inside one goes back a level: from what's
         open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything, but a scene
-        with settings() brings those up instead (prefs.py), and one with a held() has its own idea."""
+        with settings() brings those up instead (prefs.py), one with a question(which) asks that, and one with a held() has its own idea."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
@@ -739,6 +763,9 @@ class Show:
             self._chosen()
         elif what == "down-hold" and hasattr(self.scene, "settings"):
             self.ask()
+        elif what == "down-hold" and hasattr(self.scene, "question") and self.scene.question(self.wheel["n"] if self.wheel else self._first_stop()):
+            n = self.wheel["n"] if self.wheel else self._first_stop()
+            self.asking = dict(ask=self.scene.question(n), at=0, when=now)
         elif what == "down-hold" and hasattr(self.scene, "held"):
             self.scene.held()
             self._linger(now)
@@ -858,6 +885,11 @@ class Show:
             s["i"] += 1
             self.shown = s["scene"].frame(s["i"] % s["scene"].frames)
             return macui.note(self.shown, s["scene"].title) if time.time() < s["note"] else self.shown, 1 / s["scene"].fps
+        if self.after:                                      # what was asked for is done, so now it shows
+            done, self.after = self.after, None
+            done()
+            self._plan(self.scene, self.by_hand, True)
+            self.wheel, self.i, self.start = None, 0, time.time()
         hands = self._hands()
         left = self._seconds() - (time.time() - self.start)
         if not self.change and not self.paused and not hands and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
@@ -898,7 +930,7 @@ class Show:
             f = macui.menu_mute(f, bool(self.locked))
         if self.asking:
             a = self.asking
-            f = macui.settings(f, self.scene.name, called(self.scene.name), a["rows"], a["at"], a["held"], a["to"])
+            f = macui.question(f, a["ask"][0], a["at"]) if "ask" in a else macui.settings(f, self.scene.name, called(self.scene.name), a["rows"], a["at"], a["held"], a["to"])
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names

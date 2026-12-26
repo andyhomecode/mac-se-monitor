@@ -419,6 +419,23 @@ def settings(f, name, title, rows, at, held=False, to=0):
     return f
 
 
+def question(f, words, ok):
+    """A copy of a frame with a box over it that asks something. ok: is the knob on OK? It starts on Cancel."""
+    big = font(24)
+    w, h = int(big.getlength(words)) + 110, 112
+    x, y = (W - w) // 2, (H - h) // 2 - 10
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    alert(d, w, h, x, y)
+    d.text((x + 76, y + 24), words, 0, big)
+    button(d, x + w - 196, y + h - 38, 82, "Cancel", not ok, not ok)
+    button(d, x + w - 100, y + h - 38, 82, "OK", ok, ok)
+    f = np.array(im)
+    art.stamp(f, art.original("question"), x + 24, y + 22)
+    return f
+
+
 def _menu_open(f, some, was, to, x, y, w):
     """A pop-up menu, open, with the knob's place at the height the menu was, if there's room. The check mark is on the one that's chosen."""
     deep, big, most = 30, font(24), 9

@@ -53,7 +53,7 @@ def bulletins(sample=False):
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
         out.append((f"message{m['sent']}", plain(m["title"]) or "Urgent", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
-                    dict(level=5, critical=True, kind="message", sent=m.get("sent"), whole=plain(m["text"]))))
+                    dict(level=5, critical=True, kind="message", sent=m.get("sent"), whole=plain(m["text"]), icon=m.get("icon"))))
     seen = set()
     for feed, enough, major in QUAKES:
         for q in (feeds.maybe(feed, sample) or {}).get("quakes", ()):

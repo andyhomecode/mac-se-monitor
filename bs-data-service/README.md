@@ -65,7 +65,7 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 |---|---|---|
 | `moon` | 10 min | `phase`, `lit` (0 to 1), `elongation_deg` (180 is full), `next_full`, `next_new` |
 | `here` | 1 day | `lat`, `lon`: where home is, for whoever draws the sky or says how far something is |
-| `message` | 20 s | `urgent` and `latest`, each null or `title`, `text`, `priority`, `sent`, `until` (when to stop showing it) |
+| `message` | 20 s | `urgent` and `latest`, each null or `title`, `text`, `priority`, `sent`, `until` (when to stop showing it). `notices`: all of the last day's, the newest first, with `id`, `click`, `icon`, `font` and `picture` as well. `POST /v1/message/delete/<id>` throws one away. See [Sending a notice](../docs/noticeboard.md) |
 | `plane` | 20 s | `plane`: null or `flight`, `airline`, `type`, `type_code`, `altitude_ft`, `lat`, `lon`, `origin` (null or `code`, `city`) |
 | `airport_delays` | 5 min | `airports`: `code`, `reason`, and `kind`: `ground_stop` (`until`), `ground_delay` (`average_min`), `late` (`direction`, `least_min`, `most_min`) or `closed` |
 | `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day`, `year` and `decade` (weekly, or null), each with side-by-side lists `time`, `close`, `low`, `high` |

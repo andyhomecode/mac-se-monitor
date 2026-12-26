@@ -276,6 +276,7 @@ have its own time:
 
 - **Until its source says it's over,** where there is one: weather warnings have an end, and the jets go back to a lower level.
 - **Otherwise by its kind:** say 15 minutes for an earthquake, and for an airplane squawking until it lands or stops.
+- **A web page to write a notice:** a form with the title, words, priority, link, picture, icon and font, each from a list with pictures of them, that sends it to ntfy the right way ([how](docs/noticeboard.md)). For now it's `curl` or ntfy's own app.
 - **An ntfy message can say it itself,** with a tag such as `30m` or `2h`. Without one, an hour, as now.
 - Feeds give an `until` time, the scene passes it on, and `Show._due()` goes by that. The box can say it too: "until 6:00 PM".
 - Restarting the display shouldn't start the time over, as it does now: count from when the alert began.

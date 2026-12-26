@@ -14,6 +14,7 @@ import unittest
 from unittest import mock
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import flights
@@ -255,6 +256,42 @@ class Message(unittest.TestCase):
 
     def test_nothing(self):
         self.assertEqual(message.pick(""), dict(urgent=None, latest=None))
+
+    def test_the_board(self):
+        now, png = time.time(), io.BytesIO()
+        Image.new("RGBA", (900, 700), (255, 0, 0, 0)).save(png, "PNG")
+        event = lambda name, ago, **k: dict(dict(event="message", id=name, time=int(now - ago), message=name), **k)
+        file = dict(name="cat.png", url="https://example.com/cat.png", size=99)
+        lines = [event("old", 90000), event("first", 40000, title=" The  Title", tags=["tada", "icon=Moof", "font= San Francisco"], priority=4), event("bad", 300, click="javascript:alert(1)"),
+                 event("cat", 200, message="You received a file: cat.png", attachment=file, click="https://example.com/?q=1"), event("../x", 50), event("x", 40), dict(event="message_delete", id="y", sequence_id="x", time=int(now) - 30)]
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, NTFY_TOPIC="hush"):
+            store, feed = Store(folder), message.Message()
+
+            def look(some, picture):
+                with mock.patch("net.get", side_effect=lambda url, *a: "\n".join(map(json.dumps, some)).encode() if "ntfy.sh/hush/json" in url else picture()) as asked:
+                    return feed.fetch(store)["notices"], asked.call_count
+            got, _ = look(lines, png.getvalue)
+            self.assertEqual([n["id"] for n in got], ["cat", "bad", "first"])
+            self.assertEqual((got[2]["title"], got[2]["icon"], got[2]["font"], got[1]["click"], got[0]["text"], got[0]["click"]), ("The Title", "Moof", "San Francisco", None, "", "https://example.com/?q=1"))
+            self.assertNotIn("file", got[0])
+            with Image.open(store.path(got[0]["picture"])) as im:
+                self.assertEqual((im.mode, im.size, im.getpixel((5, 5))), ("L", (411, 320), 255))                # small, gray, and what was clear is white
+            self.assertEqual(look(lines, png.getvalue), (got, 1))              # it's only asked for once
+            self.assertEqual([n["id"] for n in look(lines[2:4], png.getvalue)[0]], ["cat", "bad", "first"])         # ntfy has forgotten the first, but we haven't
+            with mock.patch("net.get", return_value=b"{}") as asked:
+                message.throw_away(store, "cat")
+            self.assertEqual(asked.call_args[0][0], "https://ntfy.sh/hush/cat/delete")
+            again, _ = look(lines, png.getvalue)
+            self.assertEqual([n["id"] for n in again], ["bad", "first"])
+            self.assertEqual(os.listdir(os.path.join(folder, "v1", "pictures", "message")), [])
+            for name in ("../../etc", "a/b", ""):
+                self.assertRaises(KeyError, message.throw_away, store, name)
+            for wrong, times in ((lambda: b"<svg/>", 1), (lambda: (_ for _ in ()).throw(OSError("no")), message.TRIES)):
+                new = [event("dog", 10 + times, attachment=dict(file, url=f"https://example.com/{times}"))]
+                counts = [look(new, wrong) for _ in range(5)]
+                self.assertIsNone(counts[0][0][0]["picture"])
+                self.assertEqual(sum(n for _, n in counts), 5 + times)
+                self.assertEqual(os.listdir(os.path.join(folder, "v1", "pictures", "message")), [])
 
     def test_off_without_a_topic(self):
         with mock.patch.dict(os.environ, NTFY_TOPIC=""):

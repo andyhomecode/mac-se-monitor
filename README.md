@@ -97,8 +97,8 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - The MTA's M of the 1980s, on its splash screen, is redrawn from a picture of it. The MTA has nothing to do with this
 - The [seal of New York City](https://commons.wikimedia.org/wiki/File:Seal_of_New_York_City_BW.svg), on 311's splash screen: public domain,
   from Wikimedia Commons. The city has nothing to do with this either
-- The Notice Board's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
-  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
+- The Notice Board: the last day's messages on the same [ntfy.sh](https://ntfy.sh) topic as
+  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`. [How to send one](docs/noticeboard.md)
 - Around New York: permits, rat inspections and lottery drawings from [NYC Open Data](https://opendata.cityofnewyork.us/) and [data.ny.gov](https://data.ny.gov/); parking, trash and schools from
   [NYC 311](https://portal.311.nyc.gov/)
 - Gasoline: the [Energy Information Administration](https://www.eia.gov/petroleum/gasdiesel/)'s weekly survey
@@ -130,6 +130,9 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - Engraved hands, public domain, from Wikimedia Commons:
   [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;
   [pointing hand](https://commons.wikimedia.org/wiki/File:Right_Index_1_from_Cincinnati_Type_Foundry_1882.png), Cincinnati Type Foundry, 1882
+- The rest of the Notice Board's engravings, `bs-mac-display-service/data/cuts/cut_*.png`: public domain, from the Cincinnati Type Foundry's
+  [Fifteenth Book of Specimens](https://archive.org/details/fifteenthbookofs00cincrich), 1882, and the Franklin Type Foundry's
+  [Convenient Book of Specimens](https://archive.org/details/convenientbookof00allirich), 1889, at the Internet Archive
 
 ## What's here
 

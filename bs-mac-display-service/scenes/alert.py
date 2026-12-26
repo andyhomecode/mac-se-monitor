@@ -11,6 +11,7 @@ import time
 import numpy as np
 
 import art
+import clip
 import feeds
 import macui
 import transitions
@@ -36,6 +37,11 @@ BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="F
 def trouble(headline):
     """Which moving picture goes with it."""
     return next((kind for kind, keys in KINDS if re.search(keys, headline, re.I)), "city")
+
+
+def face(more):
+    """The talking Mac, or the icon that somebody asked for."""
+    return clip.icon(more.get("icon"), 64, 64) or art.bigger(art.original("note"))
 
 
 def largest(text, wide, deep):
@@ -260,7 +266,7 @@ class Alert:
         if not top:
             return
         jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 and self.kinds[k] != "message" else 0                  # it really wants to tell you
-        art.stamp(f, art.bigger(art.original("note")), x + 14, y + 10 + jump)
+        art.stamp(f, face(self.found[k][5]), x + 14, y + 10 + jump)
         if self.kinds[k] != "message":
             f[y + 79:y + 79 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.flying)
 
@@ -334,7 +340,7 @@ class Popup:
     """One critical alert, over whatever's on. Plain on purpose: the face, a title, and the message as big as it fits."""
 
     def __init__(self, bulletin):
-        _, title, text, *_ = bulletin
+        _, title, text, *rest = bulletin
         w, wide = 456, 456 - 48
         rows = Alert._rows
         head = next((t for t, most in ((font(36), 1), (font(24), 2), (font(18, "New York", "bold"), 2)) if len(rows(title, t, w - 124)) <= most), font(12))
@@ -352,7 +358,7 @@ class Popup:
                 lines(d, x + 104, y + ((30 if head.line > 40 else 38) if many == 1 else 22), w - 124, title, head, 0, 2, 27)
                 lines(d, x + 24, y + 98, wide, text, body, 0, most, step)
                 macui.button(d, x + w - 146, y + h - 40, 122, "Don\u2019t Panic", pressed=pressed)
-            art.stamp(f, art.bigger(art.original("note")), x + 22, y + 20)
+            art.stamp(f, face(rest[-1] if rest else {}), x + 22, y + 20)
             self.looks.append(f)
 
     def over(self, was):

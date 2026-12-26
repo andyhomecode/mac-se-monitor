@@ -28,7 +28,11 @@ def plane():
 
 
 def message():
-    return dict(urgent=None, latest=dict(title="", text="Dinner\u2019s ready", priority=3, sent=None, until=time.time() + 3600))
+    now = int(time.time())
+    one = lambda n, ago, text, **k: dict(dict(id=f"sample{n}", title="", text=text, priority=3, sent=now - ago, until=now - ago + 86400, icon=None, font=None, click=None, picture=None), **k)
+    return dict(urgent=None, latest=dict(title="", text="Dinner\u2019s ready", priority=3, sent=None, until=time.time() + 3600), notices=[
+        one(1, 600, "Dinner\u2019s ready"), one(2, 5400, "The Computer History Museum has the source code of MacPaint.", title="Worth reading", click="https://computerhistory.org/blog/macpaint/"),
+        one(3, 20000, "The cat is on the roof again", title="Clarus", icon="moof", priority=4, font="San Francisco")])
 
 
 def history():
