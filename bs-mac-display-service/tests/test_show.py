@@ -26,7 +26,8 @@ import sky
 import transitions
 import vector
 import cockpit
-from scenes import alert, genki, inspections, matchup, noir, planetarium, trailways, visitors
+import moods
+from scenes import alert, around, gas, genki, inspections, matchup, noir, oddnews, oem, planetarium, rats, stocks, trailways, visitors
 from scenes.planetarium import Planetarium
 from scenes.rooms import ROOMS
 from scenes.savers import HappyMac, NightLights
@@ -438,17 +439,112 @@ class Scenes(WithFolder):
         self.put("sp500", d)
         self.assertEqual(show.SCENES["stocks"]().stops(), 3)    # and no other markets, without data
 
-    def test_three_markets(self):
+    def test_four_markets(self):
         s = show.Show(["stocks"], sample=True)
         s.change = None
-        self.assertEqual((s.scene.stops(), s.scene.seconds), (12, 48))
+        self.assertEqual((s.scene.stops(), s.scene.seconds), (17, 60))
         s.key("down")
         self.assertEqual(s.scene.all[s.wheel["n"]], (1, 0))
         s.key("right"); s.key("down")
         self.assertEqual(s.scene.all[s.wheel["n"]], (2, 1))      # the next market, over the same stretch
         s.key("down")
+        self.assertEqual(s.scene.all[s.wheel["n"]], (3, 1))
+        s.key("down")
         self.assertEqual((s.scene.all[s.wheel["n"]], s.wheel["open"]), ((0, 1), False))
+        for _ in range(3):
+            s.key("left"); s.key("down")
         self.assertEqual(s.scene.frame(s.scene.frames - 1).shape, (H, W))
+
+    def test_the_vix_has_words_for_it(self):
+        s = show.SCENES["stocks"](sample=True)
+        at = s.all.index((3, stocks.MOOD))
+        self.assertEqual((s.jump(8), s.jump(9)), (at, at + 2))                        # gold today leads to the meter, and so on
+        self.assertEqual((s.jump(at), s.jump(at + 1)), (0, 0))
+        seen = set()
+        for vix in (0, 9, 11.9, 12, 19, 24, 31, 44, 45, 90, 400):
+            how, what = moods.pick(vix, vix * 7)
+            self.assertTrue(how[0].isupper() and what.islower())
+            s.fear[3], s.mood = dict(s.fear[3], price=vix, before=20), (how, what)
+            f = s.pick(at, False, 3, 3)
+            self.assertFalse(f[:, 0].any() and f[:, -1].any())
+            seen.add(f.tobytes())
+        self.assertEqual(len(seen), 11)
+        for _, how, what in moods.MOODS:                    # they all fit
+            self.assertLess(max(font(48, "New York", "bold").getlength(w.capitalize()) for w in (how + " " + what).split()), W - 8)
+
+    def test_posters_are_for_what_anybody_can_see(self):
+        now = dt.datetime(2026, 12, 26, 9)
+        names = {"2027 NYD Polar Bear Plunge": "Polar Bear Plunge", "New Years Eve 2026 confetti test": "New Year\u2019s Eve Confetti Test", "2027.01.08 Mulchfest: Inwood Hill": "Mulchfest: Inwood Hill",
+                 "THE QUEENS NYC CHILER HALF MARATHON, 10K, 5K": "Queens NYC Chiler Half Marathon", "New Years Eve Celebration; Fireworks Display at Prospect Park": "Fireworks Display at Prospect Park",
+                 "Kids Week: Nature Puppet Show": "Nature Puppet Show", "VIRGEN DE LA NUBE PROCESSION": "Virgen de la Nube Procession", "49th Annual Three Kings Day Parade": "49th Annual Three Kings Day Parade"}
+        for typed, name in names.items():
+            self.assertEqual(around.named(typed), name)
+        self.assertEqual([around.located(dict(place=p)) for p in ("EAST 106 STREET between PARK AVENUE and 5 AVENUE", "Coney Island Beach & Boardwalk: Stillwell Avenue Area", "WEST 42 STREET", "Forest Park: a ,Forest Park: b")],
+                         ["East 106th Street", "Coney Island Beach", "West 42nd Street", "Forest Park"])
+        e = lambda name, hours=30, days=1: dict(name=name, kind="", borough="Queens", place="Forest Park: Lawn", closes="", starts=now.timestamp() + hours * 3600, ends=now.timestamp() + (hours + 2) * 3600, days=days)
+        got = lambda *some: [name for _, name, _ in around.choose([*some], now)]
+        self.assertEqual(got(*map(e, ("Celebration", "Maria\u2019s Wedding Parade", "Lawn Closure", "2026 No Amplified Sound", "Two Private Names", "Tree Installation", "Construction"))), [])
+        self.assertEqual(got(e("Owls", 40), e("Jazz", 20), e("OWLS", 60), e("Late Jazz", -3)), ["Jazz", "Owls"])
+        self.assertEqual(len(got(*(e(f"Parade {'ABCDEFGHIJKL'[k]}") for k in range(12)))), 2)
+        self.put("events", dict(events=[e("Celebration")]))
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["around"]()
+        long = dict(e("The Annual " + "Extraordinarily Long " * 9 + "Parade"), place="THE " + "VERY LONG STREET " * 12, closes="Sidewalk and Curb Lane Closure", days=4)
+        self.put("events", dict(events=[long]))
+        s = show.SCENES["around"]()
+        for f in (s.frame(5), s.pick(0, False, 3, 3), s.pick(0, True, 3, 3)):
+            self.assertEqual(f.shape, (H, W))
+
+    def test_the_city_by_day(self):
+        self.put("city_alerts", dict(alerts=[], recent=[]))
+        s = show.SCENES["oem"]()
+        self.assertEqual((s.stops(), s.more(0, 1)), (1, None))                         # all quiet, and nothing to look back on
+        days = samples.ALL["city_day"]()["days"]
+        days[1]["trash"]["status"], days[1]["schools"]["status"] = "SOMETHING NEW", "PARTLY IN SESSION"
+        self.put("city_day", dict(days=days))
+        s = show.SCENES["oem"]()
+        self.assertEqual((s.stops(), s.off["date"], oem.holiday(s.off)), (3, days[2]["date"], "Founders\u2019 Day"))
+        self.assertEqual([oem.says(k, days[1]) for k in ("trash", "schools")], ["Something new", "Some open"])
+        self.assertFalse((s.pick(1, False, 3, 3) == s.pick(1, True, 3, 3)).all())
+        old = [dict(d, date=str(dt.date.today() - dt.timedelta(9 - k))) for k, d in enumerate(days)]
+        self.put("city_day", dict(days=old))
+        self.assertEqual(show.SCENES["oem"]().stops(), 1)                             # a calendar that ran out says nothing
+
+    def test_gasoline(self):
+        self.assertEqual([gas.tenths(p) for p in (3.379, 3.5, 4.0)], [(3.37, 9), (3.5, 0), (4.0, 0)])
+        self.assertEqual([gas.cents(c) for c in (-.469, 1.2)], ["47\u00a2", "$1.20"])
+        d = samples.ALL["gasoline"]()
+        self.put("gasoline", dict(d, weeks=d["weeks"][-20:]))
+        s = show.SCENES["gas"]()
+        self.assertEqual(s.stops(), 3)                      # no year ago, so nothing to compare
+        self.put("gasoline", dict(d, dollars=12.349))
+        s = show.SCENES["gas"]()
+        self.assertEqual(s.stops(), 4)
+        for n in range(4):
+            for t in (0, 3, 9):
+                self.assertEqual((s.pick(n, False, t, t).shape, s.pick(n, True, t, t).shape), ((H, W),) * 2)
+
+    def test_rats_have_names_of_their_own(self):
+        s = show.SCENES["rats"](sample=True)
+        self.assertEqual(len(set(s.names)), len(s.rats))
+        self.assertTrue(all(a != b for a, b in zip(s.hats, s.hats[1:])))
+        self.assertEqual(s.names, show.SCENES["rats"](sample=True).names)
+        self.assertLess(max(font(36, "New York").getlength(n) for n in rats.NAMES), 304)
+        self.put("rats", dict(looked=5, passed=5, found=0, baited=0, rats=[], days=90, zip="10002"))
+        self.assertEqual(show.SCENES["rats"]().stops(), 1)
+
+    def test_odd_news_and_the_lottery(self):
+        s = show.SCENES["oddnews"](sample=True)
+        self.assertEqual([oddnews.picture(t) for t in ("Loose emu wrangled", "Man wins a carrot", "Something else")], ["U", "8", "2"])
+        self.put("odd_news", dict(stories=[dict(title="Word " * 60, words="", sent=time.time()), dict(title="Incomprehensibilities " * 5, words="Long. " * 300, sent=time.time())]))
+        s = show.SCENES["oddnews"]()
+        for n in (0, 1):
+            self.assertEqual((s.pick(n, False, 3, 3).shape, s.pick(n, True, 3, 3).shape), ((H, W),) * 2)
+        g = dict(game="new_game", name="An Entirely New Game", date="2026-12-24", numbers=list(range(10, 17)), bonus=88)
+        self.put("lottery", dict(games=[g]))
+        s = show.SCENES["lottery"]()
+        self.assertIsNone(s.more(0, 1))
+        self.assertEqual(s.pick(0, False, 8, 8).shape, (H, W))
 
     def test_quiet_runs_out_and_mute_is_kept(self):
         import datetime as dt

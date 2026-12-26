@@ -91,7 +91,7 @@ Weather and the sky:
 |---|---|---|
 | `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from`; `recent`: `time`, `temperature_f`, `dew_point_f` about every hour for the last day, oldest first |
 | `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`. `severity` and `urgency` are the official ones: what's worth interrupting for is up to each display |
-| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme" |
+| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last dozen of a month, for looking back |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |
 | `tides` | 1 h | `tides`: `time`, `feet`, `kind` (`high`, `low`), from yesterday on; `water_f` or null |
 | `sun` | 10 min | `rises`, `sets`, `next_rises`, `daylight_s`, `change_s` (since yesterday), `season` (the next one), `micro_season` and `tokyo_micro_season`: `number`, `of`, `name` |
@@ -122,13 +122,18 @@ The city, reading, and the rest:
 | `subway` | 45 s | `station`, `trains`: `line`, `way`, `to`, `time` |
 | `bus` | 60 s | `buses`: `line`, `to`, `time`, `live` (or from the timetable). Needs `BUSTIME_API_KEY` |
 | `citibike` | 5 min | `bikes`, `electric` (how many of them), `docks`, `name` (or null), `nearby`: the same for the nearest five others, and `miles` |
+| `city_day` | 3 h | `days`, today and the next six: `date`, and for `parking` (alternate side), `trash` and `schools`: `status` (in the city's words, such as SUSPENDED), `words` (a sentence), `why` (the holiday, or empty) |
+| `events` | 6 h | What the city has given a permit for, in the next two weeks, but no ball games: `events`, soonest first: `name`, `kind`, `borough`, `place`, `closes` (the street, how much of it), `starts`, `ends`, `days` (how many it's on). Lawns being closed are in there, too |
+| `rats` | 6 h | 10002, the last `days`: buildings the city `looked` at, `passed`, `found` (signs of rats, the last time they looked) and `baited`; `rats`, newest first: `address`, `date`, `again` (it was a second look) |
 | `complaints` | 3 h | `complaints` to 311: `kind`, `what`, `last`, `calls` in `days` |
 | `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
 | `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |
-| `yen`, `bitcoin` | 5 min | The same as `sp500` |
+| `yen`, `bitcoin`, `vix` | 5 min | The same as `sp500`. `vix` is how nervous Wall Street is: about 12 is calm, and over 40 is a panic |
+| `gasoline` | 6 h | A gallon of regular in New York City: `dollars`, `week` (the Monday they asked), `weeks`: [date, dollars] since 2000; and `state_dollars`, `state_week` for the whole state |
 | `sports` | 30 min, 60 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `city`, `score`, `home`, `won`; `watch`: null or how it's going, below |
 | `news` | 15 min | `headlines`, `stories`: `title`, `words`, `picture`, `shows` (what's in the picture), `credit`, `by`, `sent` |
 | `wikipedia` | 3 h | `date`, `pages`: `title`, `views`, `about` (a few words), `words` (a paragraph), `picture` |
+| `odd_news` | 1 h | UPI's: `stories`, newest first: `title`, `words`, `sent` |
 | `word` | 3 h | `word`, `says`, `kind`, `means`, `example`, `did_you_know` |
 | `horoscope` | 6 h | `signs`, all twelve: `sign`, `words` |
 | `zodiac` | 30 min | `bodies`: `name`, `longitude_deg`, `sign`, `in_sign_deg`, `backwards`; `people`: up to two, each with `bodies` when they were born, from `BIRTHDAYS`. No internet needed |
@@ -140,6 +145,7 @@ The city, reading, and the rest:
 | `lifts` | 15 min | `subway`: what's out of order now: `station`, `lines`, `kind` (`elevator` or `escalator`), `where`, `since`, `until` (can be null), `why`; `have`: how many there are; and from 311, `worst`: the five buildings with the most `calls` in a year, `boroughs` and `near` (our community board): calls in the last `days` |
 | `trailways` | 8 h | `north` (New York to New Paltz) and `south`: every bus from yesterday to four days from now: `leaves`, `arrives`, `bus` (its number), `stops`: `name`, `at`. [Trailways'](https://trailways.com/) own timetable (GTFS). The file is over 200 MB, so only the parts we need are fetched, about 250 KB |
 | `bets` | 15 min | `bets`, the busiest at Kalshi and at Polymarket, and there can be several about the same thing: `house`, `title`, `kind`, `one` (true: only one outcome can come true), `outcomes`: `name`, `pct` (the odds), `change` (points since yesterday, can be null), likeliest first, or closest to even if several can come true; `volume` so far (contracts at Kalshi, dollars at Polymarket) |
+| `lottery` | 2 h | New York's last drawings: `games`: `game`, `name`, `date`, `numbers` as drawn, `bonus` (the Powerball, say, or null) |
 | `inflation` | 1 day | `rate_pct` for the year to `month` of `year`, `year_ago_pct`, `rates`: [year, percent] since 1918, `times`: what prices are now against `then` (1987), `things`: `id`, `was`, `now`, `year`, `price` (false: what $100's worth costs now), `times`, `against` (the same, next to all prices) |
 | `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
 

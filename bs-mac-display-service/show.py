@@ -23,6 +23,7 @@ from screen import W, H
 from scenes.alert import Alert, Popup
 from scenes.apocalypse import Apocalypse
 from scenes.arithmetic import Arithmetic
+from scenes.around import Around
 from scenes.asteroids import Asteroids
 from scenes.atc import ATC
 from scenes.aurora import Aurora
@@ -35,6 +36,7 @@ from scenes.countdown import Countdown
 from scenes.debt import Debt
 from scenes.departures import Departures
 from scenes.dsn import DSN
+from scenes.gas import Gas
 from scenes.gazette import Gazette
 from scenes.genki import Hiragana, Numbers, Phrases, SayIt, Vocabulary
 from scenes.horoscope import Horoscope
@@ -48,11 +50,14 @@ from scenes.japan import Japan
 from scenes.launch import Launch
 from scenes.lifts import Lifts
 from scenes.casino import Casino
+from scenes.lottery import Lottery
 from scenes.magic8 import Magic8
 from scenes.moon import Moon
 from scenes.museum import Museum
 from scenes.news import News
 from scenes.notice import Notice
+from scenes.oddnews import OddNews
+from scenes.oem import OEM
 from scenes.oldpaper import OldPaper
 from scenes.planetarium import Planetarium
 from scenes.philosophy import Philosophy
@@ -60,6 +65,7 @@ from scenes.plane import Plane
 from scenes.power import Power
 from scenes.quakes import Quakes
 from scenes.radar import Radar
+from scenes.rats import Rats
 from scenes.ransom import Ransom
 from scenes.sea import Sea
 from scenes.sports import Pretend, Sports
@@ -83,14 +89,14 @@ from scenes.word import Word
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
-SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, "radar": Radar, "atc": ATC,
-          "news": News, "oldpaper": OldPaper, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
-          "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "stocks": Stocks,
+SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, "oem": OEM, "radar": Radar, "atc": ATC,
+          "news": News, "oldpaper": OldPaper, "oddnews": OddNews, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
+          "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "around": Around, "stocks": Stocks,
           "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze,
           "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale,
           "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "trailways": Trailways, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
+          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "trailways": Trailways, "casino": Casino, "lottery": Lottery, "inspections": Inspections, "rats": Rats, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation, "gas": Gas,
           "launch": Launch, "asteroids": Asteroids, "planetarium": Planetarium, "wikipedia": Wikipedia, "philosophy": Philosophy,
           "volcanoes": Volcanoes, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}

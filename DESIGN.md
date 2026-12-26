@@ -183,6 +183,14 @@ Long, unshielded wires ruined the HDMI signals, so:
   temperature, so the corner that leaves has the answer in it, large. Dots show the last day, and the knob goes back through it.
 - **Inflation draws prices as sizes** (`scenes/inflation.py`): each thing stands next to itself in 1987, this Mac's year, as large as its price is next to everything else's.
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
+- **Gasoline is what you'd see at the station** (`scenes/gas.py`): the sign with its 9/10, and a pump with numbers on wheels. The arrows and the chart come after.
+- **What's on is posters on a construction fence** (`scenes/around.py`), pasted over the last ones. The city's list is mostly lawns being closed and weddings, so a poster takes a word that says it's for
+  everybody (`SORTS`), and private things never get one (`NEVER`).
+- **Emergency Management** (`scenes/oem.py`) is a telephone that isn't ringing, most of the time. Its notices, when there are some, look like a station's emergency slide.
+- **The VIX has a meter and two words** (`moods.py`): an unusual adverb and an unusual adjective, for how frightened Wall Street is.
+- **Fun about real buildings stays with the rat** (`scenes/rats.py`): its name and hat are ours. The address, the day and the finding are the city's, and nothing's added.
+- **Odd news is a supermarket tabloid** (`scenes/oddnews.py`): the shouting is ours, the headlines are UPI's as written.
+- **The lottery is the drawing on television** (`scenes/lottery.py`), with the odds behind a click.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
 - **The Planetarium is a HyperCard stack** (`scenes/planetarium.py`), but white on black and without the menu bar, since a planetarium is dark: cards with a Home button, arrows and HyperCard's own ways of turning them. Home is a card with five chapters:

@@ -101,6 +101,22 @@ def airport_delays():
                           dict(code="EWR", kind="late", direction="departure", least_min=16, most_min=30, reason="Low ceilings")])
 
 
+def city_day():
+    """A week with a holiday in it, two days from now."""
+    say = lambda status, words, why="": dict(status=status, words=words, why=why)
+    out = []
+    for n in range(7):
+        day, off = dt.date.today() + dt.timedelta(n), n == 2
+        sunday, weekend = day.weekday() == 6, day.weekday() > 4
+        out.append(dict(date=day.isoformat(),
+                        parking=say("SUSPENDED", "Alternate side parking is suspended. Meters are in effect.", "Founders\u2019 Day") if off else
+                        say("NOT IN EFFECT", "Alternate side parking and meters are not in effect on Sundays.") if sunday else say("IN EFFECT", "Alternate side parking and meters are in effect."),
+                        trash=say("SUSPENDED", "Trash, recycling, and compost collections are suspended.", "Founders\u2019 Day") if off else
+                        say("NOT IN EFFECT", "There are no collections on Sundays.") if sunday else say("ON SCHEDULE", "Trash, recycling, and compost collections are on schedule."),
+                        schools=say("CLOSED", "Public schools are closed.", "Founders\u2019 Day") if off else say("NOT IN SESSION", "Public schools are not in session on weekends.") if weekend else say("OPEN", "Public schools are open.")))
+    return dict(days=out)
+
+
 def sp500():
     rng = np.random.default_rng(500)
     opens = dt.datetime.now().astimezone().replace(hour=9, minute=30, second=0, microsecond=0)
@@ -135,6 +151,8 @@ def _captured():
 def _again(name):
     def make():
         late = int(time.time()) - _captured()["captured"]
+        if name == "events":
+            late = late // 86400 * 86400                    # noon stays noon
 
         def move(v):
             if isinstance(v, dict):
@@ -147,5 +165,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, city_day, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

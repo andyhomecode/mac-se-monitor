@@ -7,6 +7,7 @@ import os
 import struct
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -671,6 +672,69 @@ class Playlists(unittest.TestCase):
             self.assertEqual(e.exception.code, 502)
 
 
+class AroundTown(unittest.TestCase):
+    def test_what_kind_of_day_it_is(self):
+        from feeds import city_day
+        row = lambda name, special="": dict(CalendarName=name, WeekDayRecordName="IN EFFECT", WeekDayContentFormat="On  weekdays.", SaturdayRecordName="SAT", SaturdayContentFormat="s", SundayRecordName="NOT IN EFFECT",
+                                            SundayContentFormat="Not today.", CalendarDetailStatus=special, CalendarDetailName="A Holiday" if special else "", CalendarDetailMessage="It is suspended." if special else "")
+        page = json.dumps(dict(results=[row("Alternate Side Parking", "SUSPENDED"), row("Collections"), row("Schools"), row("Something new")]))
+        got = city_day.read(page, dt.date(2026, 12, 25))
+        self.assertEqual(got["parking"], dict(status="SUSPENDED", words="It is suspended.", why="A Holiday"))
+        self.assertEqual(got["trash"], dict(status="IN EFFECT", words="On weekdays.", why=""))
+        self.assertEqual(city_day.read(page, dt.date(2026, 12, 27))["schools"]["status"], "NOT IN EFFECT")
+        with self.assertRaises(ValueError):
+            city_day.read(json.dumps(dict(results=[row("Schools")])), dt.date(2026, 12, 25))
+
+    def test_events(self):
+        from feeds import events
+        row = dict(event_name="Polar  Bear Plunge", event_type="Special Event", event_borough="Brooklyn", event_location="Coney Island: Boardwalk", street_closure_type="N/A", a="2027-01-01T10:00:00.000", b="2027-01-01T14:00:00.000", n="1")
+        got = events.events([row, dict(row, event_name="A Parade", street_closure_type="Full Street Closure", a="2026-12-31T10:00:00.000", n="3"), dict(event_type="no name")])
+        self.assertEqual([(e["name"], e["closes"], e["days"]) for e in got], [("A Parade", "Full Street Closure", 3), ("Polar Bear Plunge", "", 1)])
+        self.assertEqual(got[1]["ends"] - got[1]["starts"], 4 * 3600)
+
+    def test_gasoline(self):
+        from feeds import gasoline
+        page = ("<tr><td class='B6'>&nbsp;&nbsp;2026-Nov</td><td class='B5'>11/30&nbsp;</td><td class='B3'>3.678&nbsp;</td><td class='B5'>&nbsp;</td><td class='B3'>&nbsp;</td></tr>\n"
+                "<tr><td class='B6'>&nbsp;&nbsp;2026-Dec</td><td class='B5'>12/07&nbsp;</td>\n<td class='B3'>3.573&nbsp;</td><td class='B5'>12/14&nbsp;</td><td class='B3'></td></tr>")
+        self.assertEqual(gasoline.weeks(page), [("2026-11-30", 3.678), ("2026-12-07", 3.573)])
+        with self.assertRaises(ValueError):
+            gasoline.weeks("<html>Sorry</html>")
+
+    def test_rats(self):
+        from feeds import rats
+        row = lambda house, day, result, kind="Initial": dict(house_number=house, street_name="CHERRY STREET", inspection_date=f"2026-12-{day}T10:00:00.000", result=result, inspection_type=kind)
+        got = rats.reports([row("1", "20", "Passed", "Compliance"), row("1", "02", "Failed for Rat Activity"), row("2", "10", "Failed for Rat Activity and Other Reason", "Compliance"),
+                            row("3", "11", "Failed for Rat Activity"), row("4", "11", "Failed for Other Reason"), row("3", "12", "Bait applied", "Treatments"), dict(inspection_date="2026-12-01")])
+        self.assertEqual({k: got[k] for k in ("looked", "passed", "found", "baited")}, dict(looked=4, passed=1, found=2, baited=1))
+        self.assertEqual(got["rats"], [dict(address="3 Cherry Street", date="2026-12-11", again=False), dict(address="2 Cherry Street", date="2026-12-10", again=True)])
+
+    def test_lottery(self):
+        from feeds import lottery
+        self.assertEqual(lottery.drawing("powerball", dict(winning_numbers="31 41 46 55 64 19")), dict(numbers=[31, 41, 46, 55, 64], bonus=19))
+        self.assertEqual(lottery.drawing("mega_millions", dict(winning_numbers="13 17 20 32 50", mega_ball="20")), dict(numbers=[13, 17, 20, 32, 50], bonus=20))
+        self.assertEqual(lottery.drawing("take_5", dict(midday_winning_numbers="03 04 05 33 39")), dict(numbers=[3, 4, 5, 33, 39], bonus=None))
+        self.assertEqual(lottery.drawing("numbers", dict(evening_daily="45", midday_daily="462")), dict(numbers=[0, 4, 5], bonus=None))
+        with self.assertRaises(ValueError):
+            lottery.drawing("take_5", {})
+
+    def test_odd_news(self):
+        rss = """<rss><channel><item><title>Watch: &#039;Yogurt&#039; the pig</title><description>&lt;img src="x"&gt; A pig &amp;amp; a deputy.</description><pubDate>Thu, 24 Dec 2026 11:41:08 -0500</pubDate></item></channel></rss>"""
+        self.assertEqual(reading.odd(rss), [dict(title="'Yogurt' the pig", words="A pig & a deputy.", sent=1798130468)])
+
+    def test_the_citys_messages_are_kept_for_looking_back(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            store, now = Store(folder), time.time()
+            said = lambda n, ago: dict(headline=f"No. {n}", sent=round(now - ago))
+            feed, some = city_alerts.CityAlerts(), [said(1, 3600), said(2, 40 * 86400)]
+            with mock.patch.object(city_alerts, "english", lambda rss: [("u1", now - 3600)]), mock.patch.object(city_alerts, "read", lambda cap: some[0]), mock.patch.object(city_alerts.net, "get", lambda *a: b""):
+                self.assertEqual([len(feed.fetch(store)[k]) for k in ("alerts", "recent")], [1, 1])
+            store.cache("city_alerts_log", some)
+            with mock.patch.object(city_alerts, "english", lambda rss: []), mock.patch.object(city_alerts.net, "get", lambda *a: b""):
+                got = feed.fetch(store)                     # they've taken it down, but we remember. Not for ever
+            self.assertEqual((got["alerts"], [a["headline"] for a in got["recent"]]), ([], ["No. 1"]))
+
+
 class TowerLights(unittest.TestCase):
     def test_nights(self):
         from feeds import tower
@@ -858,6 +922,18 @@ class Others(unittest.TestCase):
     def test_quotes_skip_gaps(self):
         r = dict(timestamp=[1, 2, 3], indicators=dict(quote=[dict(close=[5.00001, None, 7], low=[4, None, 6], high=[6, None, 8])]))
         self.assertEqual(quotes.series(r), dict(time=(1, 3), close=[5.0, 7], low=[4, 6], high=[6, 8]))
+
+    def test_a_holiday_shows_the_last_day_with_prices(self):
+        times = [*range(100, 110), *range(200, 210), 300]   # the third day has only one, and it's empty
+        close = [*range(10), *range(20, 30), None]
+        week = dict(timestamp=times, indicators=dict(quote=[dict(close=close, low=close, high=close)]),
+                    meta=dict(chartPreviousClose=7, tradingPeriods=[[dict(start=a, end=a + 50)] for a in (100, 200, 300)], regularMarketTime=209, regularMarketPrice=29, exchangeTimezoneName="UTC"))
+        prices, opens, closes, before = quotes.last_day(week)
+        self.assertEqual((prices["close"], opens, closes, before), (list(range(20, 30)), 200, 250, 9))
+        q = quotes.Quote("x", "X", "X")
+        empty = dict(meta=dict(week["meta"], tradingPeriods=None), indicators=dict(quote=[{}]))
+        with mock.patch.object(q, "_get", lambda span, step: empty if span == "1d" else week):
+            self.assertEqual((q.fetch(None)["previous_close"], q.fetch(None)["opens"]), (9, 200))
 
     def test_ten_years_of_prices_are_asked_once_a_day(self):
         day = dict(timestamp=[1], indicators=dict(quote=[dict(close=[5], low=[4], high=[6])]),

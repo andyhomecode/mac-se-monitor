@@ -2,7 +2,7 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 53 scenes. A server draws the pictures, an
+well in New Paltz is. There are 78 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
@@ -97,6 +97,10 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
   from Wikimedia Commons. The city has nothing to do with this either
 - The Notice Board's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
   [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`
+- Around New York: permits, rat inspections and lottery drawings from [NYC Open Data](https://opendata.cityofnewyork.us/) and [data.ny.gov](https://data.ny.gov/); parking, trash and schools from
+  [NYC 311](https://portal.311.nyc.gov/)
+- Gasoline: the [Energy Information Administration](https://www.eia.gov/petroleum/gasdiesel/)'s weekly survey
+- Odd news: headlines and first lines by [United Press International](https://www.upi.com/Odd_News/)
 - Japanese: X11's 14-dot k14 font, in the public domain, in `bs-mac-display-service/data/kanji.npz`
 - The Genki folder's Japanese: [Noto Sans CJK JP](https://github.com/notofonts/noto-cjk) Bold, © Adobe, under the
   [SIL Open Font License 1.1](https://openfontlicense.org). `getkanji.py` keeps only the letters we use, in `bs-mac-display-service/data/japanese.otf`

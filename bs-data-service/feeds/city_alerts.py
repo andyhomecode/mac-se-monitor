@@ -13,6 +13,7 @@ from places import unix
 LIST = "https://feeds.everbridge.net/feeds/453003085617722/rss/rss.xml"
 MOST = 6                                                    # messages to look into
 KEEP = 24 * 3600                                            # seconds a message is worth showing
+LOG, LOGGED = 30 * 86400, 12                                # seconds, and how many, for looking back
 
 
 def english(rss):
@@ -54,7 +55,11 @@ class CityAlerts(Feed):
             if found[url] and not found[url]["sent"]:
                 found[url]["sent"] = round(sent or time.time())
         store.cache("city_alerts", found)
-        return dict(alerts=[a for a in found.values() if a and time.time() - a["sent"] < KEEP])
+        now = time.time()
+        log = {(a["headline"], a["sent"]): a for a in (*(store.cache("city_alerts_log") or ()), *filter(None, found.values())) if now - a["sent"] < LOG}
+        log = sorted(log.values(), key=lambda a: -a["sent"])[:LOGGED]
+        store.cache("city_alerts_log", log)
+        return dict(alerts=[a for a in found.values() if a and now - a["sent"] < KEEP], recent=log)
 
     def empty(self, data):
         return not data["alerts"]

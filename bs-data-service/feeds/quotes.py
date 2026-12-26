@@ -18,6 +18,20 @@ def series(result):
     return dict(time=time, **{k: [round(v, 4) for v in p] for k, p in zip(("close", "low", "high"), prices)})
 
 
+def last_day(week):
+    """(the last day with prices, when it opened, when it closed, the close before it) from the last five. For a holiday, when today has none."""
+    every, before = series(week), week["meta"]["chartPreviousClose"]
+    found = None
+    for (hours,) in week["meta"]["tradingPeriods"]:
+        some = [k for k, t in enumerate(every["time"]) if hours["start"] <= t <= hours["end"]]
+        if len(some) > 5:
+            found = {k: [v[n] for n in some] for k, v in every.items()}, hours["start"], hours["end"], before
+            before = every["close"][some[-1]]
+    if not found:
+        raise ValueError("no prices all week")
+    return found
+
+
 class Quote(Feed):
     source, every, keep = "Yahoo Finance", 300, 86400
 
@@ -42,11 +56,15 @@ class Quote(Feed):
     def fetch(self, store, when=None):
         day, year = self._get("1d", "5m"), self._get("1y", "1d")
         meta = day["meta"]
-        hours = meta["tradingPeriods"][0][0]                # the day shown; short before some holidays
-        return dict(as_of=meta["regularMarketTime"], price=meta["regularMarketPrice"], previous_close=meta["chartPreviousClose"],
-                    timezone=meta["exchangeTimezoneName"], opens=hours["start"], closes=hours["end"],
-                    day=series(day), year=series(year), decade=self._decade())
+        if day.get("timestamp") and meta.get("tradingPeriods"):
+            hours = meta["tradingPeriods"][0][0]            # the day shown; short before some holidays
+            prices, opens, closes, before = series(day), hours["start"], hours["end"], meta["chartPreviousClose"]
+        else:
+            prices, opens, closes, before = last_day(self._get("5d", "5m"))
+        return dict(as_of=meta["regularMarketTime"], price=meta["regularMarketPrice"], previous_close=before,
+                    timezone=meta["exchangeTimezoneName"], opens=opens, closes=closes, day=prices, year=series(year), decade=self._decade())
 
 
 FEEDS = [Quote("sp500", "S&P 500", "%5EGSPC"), Quote("nasdaq", "Nasdaq", "%5EIXIC"), Quote("gold", "Gold, an ounce", "GC%3DF"),
-         Quote("yen", "Yen to the dollar", "JPY%3DX"), Quote("bitcoin", "Bitcoin", "BTC-USD")]
+         Quote("yen", "Yen to the dollar", "JPY%3DX"), Quote("bitcoin", "Bitcoin", "BTC-USD"),
+         Quote("vix", "The VIX, how nervous Wall Street is", "%5EVIX")]

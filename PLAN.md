@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-24.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 53.
+The scenes are ahead of the hardware: there are 78.
 
 ## Where things stand
 
@@ -18,8 +18,8 @@ running on the thinkcentre.
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 50-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 53 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 60-odd feeds, as files and over HTTP, with a status page |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 78 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -86,12 +86,12 @@ folders on the desktop:
 
 | Folder | Scenes |
 |---|---|
-| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg, comfort |
+| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg, comfort, the city's Emergency Management |
 | Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs, the Planetarium |
-| Earth | Earthquakes, volcanoes, the New Paltz well, Tokyo, the yen, the sea, inflation, the debt clock |
-| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, power, the living subway, the harbor, restaurant inspections, the Empire State Building's lights, elevators out of order, the bus to New Paltz |
-| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, the museum |
-| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin |
+| Earth | Earthquakes, volcanoes, the New Paltz well, Tokyo, the yen, the sea, inflation, gasoline, the debt clock, power |
+| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, events around town, rats, the living subway, the harbor, restaurant inspections, the Empire State Building's lights, elevators out of order, the bus to New Paltz |
+| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, odd news, the museum |
+| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin, the lottery |
 | Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
 
 Left out: the other project's retirement countdown and the one to a video game.

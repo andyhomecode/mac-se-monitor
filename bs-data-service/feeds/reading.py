@@ -19,6 +19,7 @@ VIEWS = "https://wikimedia.org/api/rest_v1/metrics/pageviews/top/en.wikipedia/al
 PAGE = "https://en.wikipedia.org/api/rest_v1/page/summary/"
 BOT = {"User-Agent": "WallDisplayBot/1.0 (a personal wall display; Python-urllib)"}         # Wikimedia insists on something like this
 WORD = "https://www.merriam-webster.com/wotd/feed/rss2"
+ODD = "https://rss.upi.com/news/odd_news.rss"
 STARS = "https://freehoroscopeapi.com/api/v1/get-horoscope/daily?day=TODAY&sign="
 NOT_PAGES = re.compile(r"Main_Page|(Special|Wikipedia|Portal|File|Help|Category|Template|Talk|User):|Deaths_in_|\.|-$")
 PLAIN = {"User-Agent": "Python-urllib"}                     # NPR turns away anything that says it's Mozilla but isn't
@@ -153,4 +154,25 @@ class Horoscope(Feed):
         return dict(date=str(today()), signs=out)
 
 
-FEEDS = [News(), Wikipedia(), Word(), Horoscope()]
+def odd(rss):
+    """[dict(title, words, sent)], newest first. "Watch:" and "Look:" are about a video we haven't got."""
+    out = []
+    for item in ET.fromstring(rss).iter("item"):
+        title = re.sub(r"^(Watch|Look|Video|Listen): *", "", text(item.findtext("title") or ""))
+        if title:
+            out.append(dict(title=title, words=text(item.findtext("description") or ""), sent=round(email.utils.parsedate_to_datetime(item.findtext("pubDate")).timestamp())))
+    return out
+
+
+class OddNews(Feed):
+    name, title, source = "odd_news", "Odd news", "UPI"
+    every, keep = 3600, 3 * 86400
+
+    def fetch(self, store, when=None):
+        found = odd(net.get(ODD, headers=BOT))
+        if not found:
+            raise ValueError("no stories")
+        return dict(stories=found[:20])
+
+
+FEEDS = [News(), Wikipedia(), Word(), Horoscope(), OddNews()]
