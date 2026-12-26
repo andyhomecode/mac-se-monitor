@@ -14,6 +14,7 @@ everything if you don't say (`./ntfybs --help`). `$TOPIC` is `NTFY_TOPIC` in `se
     curl -T cat.jpg -H "Filename: cat.jpg" -H "Message: Look at this" ntfy.sh/$TOPIC        # or a file from here
 
 It's on the board within half a minute. The same page, http://thinkcentre.local:8342/post, shows what's up, keeps itself up to date, and takes down one or all of them.
+Its Picture box takes a name from the lists below, or the web address of a photo.
 
 | What | How | What it does |
 |---|---|---|
@@ -23,11 +24,13 @@ It's on the board within half a minute. The same page, http://thinkcentre.local:
 | | `Priority: 5` or `urgent` | The same, but it's an emergency: it stays up for 20 seconds, whatever Alerts is set to, and comes back every two minutes for an hour |
 | | the rest | Pops up once, if Alerts is set to "Info and up" (hold the right knob there) |
 | Link | `Click:` | A QR code beside the card, up to 270 letters. A click holds the card up close, with the code on it. When the notice pops up, the box goes back and forth between the words and the code, if it's up for 8 seconds or more |
-| Picture | `Attach:`, or a file | Beside the card, in black and white dots. A click fills the screen with it. Only JPEG, GIF (its first picture) and PNG, up to 15 MB |
+| Picture | `Attach:`, or a file | Beside the card, in black and white dots. A click fills the screen with it, or if there's a link too, holds the card up close with both. Only JPEG, GIF (its first picture) and PNG, up to 15 MB |
 | Icon | the tag `icon=moof` | That picture beside the card, over the QR code if there's a link. In an alert, it takes the place of the face with the "!" |
 | Font | the tag `font=London` | One of the first Mac's fonts, for the words on the card |
 
 Emoji in the message turn into the nearest picture in Cairo. Without a picture, a link or an icon, the card gets one of the engravings below.
+
+**The Quiet button** lets only emergencies pop up until 4 in the morning. Pressed twice, nothing does. They're all still on the board.
 
 **Throw one away** by holding the right knob, then OK. It's deleted at ntfy, too, and so it goes from every telephone that has it.
 

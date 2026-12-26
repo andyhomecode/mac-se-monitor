@@ -8,8 +8,9 @@ They're the same names and the same bytes, so a display can use either.
     /v1/pictures/...             pictures a feed's answer points to
     /v1/messages/<plane>.json    what one plane has been saying. Only over HTTP, see below
 
-There's a page for people at `/`. Everything is plain HTTP with no password, so keep it on the home network: anyone there
-can read the latest message, and use the music's buttons.
+There's a page for people at `/`, and one at `/post` for posting notices and flights, seeing what's up and taking it down. The pictures it offers come from the
+display service, on port 8343. Everything is plain HTTP with no password, so keep it on the home network: anyone there can read, post and delete
+notices and flights, and use the music's buttons.
 
 ## What a plane has been saying
 
@@ -65,7 +66,7 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 |---|---|---|
 | `moon` | 10 min | `phase`, `lit` (0 to 1), `elongation_deg` (180 is full), `next_full`, `next_new` |
 | `here` | 1 day | `lat`, `lon`: where home is, for whoever draws the sky or says how far something is |
-| `message` | 20 s | `urgent` and `latest`, each null or `title`, `text`, `priority`, `sent`, `until` (when to stop showing it), `click`. `notices`: all of the last day's, the newest first, with `id`, `click`, `icon`, `font` and `picture` as well. `POST /v1/message/delete/<id>` throws one away, `POST /v1/notices/clear` throws away all of them, or with `ids`, those, and `POST /v1/notices` puts one up, with `title`, `text`, `priority`, `icon`, `font` and `click`. See [Sending a notice](../docs/noticeboard.md) |
+| `message` | 20 s | `urgent` and `latest`, each null or `title`, `text`, `priority`, `sent`, `until` (when to stop showing it), `click`. `notices`: all of the last day's, the newest first, with `id`, `click`, `icon`, `font` and `picture` as well. `POST /v1/message/delete/<id>` throws one away, `POST /v1/notices/clear` throws away all of them, or with `ids`, those, and `POST /v1/notices` puts one up, with `title`, `text`, `priority`, `icon` (a picture's name, or a photo's web address), `font` and `click`. See [Sending a notice](../docs/noticeboard.md) |
 | `plane` | 20 s | `plane`: null or `flight`, `airline`, `type`, `type_code`, `altitude_ft`, `lat`, `lon`, `origin` (null or `code`, `city`) |
 | `airport_delays` | 5 min | `airports`: `code`, `reason`, and `kind`: `ground_stop` (`until`), `ground_delay` (`average_min`), `late` (`direction`, `least_min`, `most_min`) or `closed` |
 | `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day`, `year` and `decade` (weekly, or null), each with side-by-side lists `time`, `close`, `low`, `high` |

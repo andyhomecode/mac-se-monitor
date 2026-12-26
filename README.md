@@ -2,7 +2,7 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 78 scenes. A server draws the pictures, an
+well in New Paltz is. There are 82 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
@@ -22,7 +22,7 @@ what's next.
 
 One fetches the data, the other draws the show. They run in Docker on the thinkcentre:
 
-    cp settings.env.example settings.env   # once: put the ntfy topic in it
+    cp settings.env.example settings.env   # once: put the ntfy topics and any keys in it
     docker compose up -d --build           # start them, or update them after a git pull
     docker compose logs -f                 # see what they're up to
 
@@ -98,7 +98,8 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - The [seal of New York City](https://commons.wikimedia.org/wiki/File:Seal_of_New_York_City_BW.svg), on 311's splash screen: public domain,
   from Wikimedia Commons. The city has nothing to do with this either
 - The Notice Board: the last day's messages on the same [ntfy.sh](https://ntfy.sh) topic as
-  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`. [How to send one](docs/noticeboard.md)
+  [Andy's Bullshit Display](https://github.com/andyhomecode/andysbullshitdisplay), from `NTFY_TOPIC` in `settings.env`. [How to send one](docs/noticeboard.md), or
+  use the page at <http://thinkcentre.local:8342/post>, on the home network
 - Flight Tracker: flights posted to a topic of their own, `NTFY_FLIGHTS`. Where the planes are: [adsb.fi](https://adsb.fi/) and [adsb.lol](https://adsb.lol/) (ODbL). Airports' time zones:
   [OpenFlights](https://openflights.org/data.php) (ODbL), and airlines' codes: [standing-data](https://github.com/vradarserver/standing-data). Both are in `bs-data-service/data/airports.json`.
   Post one with `./ntfybs`, or from http://thinkcentre.local:8342/post. [How](docs/noticeboard.md#a-flight-to-follow)

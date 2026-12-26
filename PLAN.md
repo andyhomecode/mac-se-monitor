@@ -3,10 +3,10 @@
 What's next, what's done, and what we've learned. The design itself is in
 [DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
 
-Last updated 2026-12-24.
+Last updated 2026-12-26.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 80.
+The scenes are ahead of the hardware: there are 82.
 
 ## Where things stand
 
@@ -18,8 +18,8 @@ running on the thinkcentre.
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 60-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 78 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 90 feeds, as files and over HTTP, with a status page |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 82 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -86,15 +86,15 @@ eleven folders on the desktop, and a few are loose on it: the newspaper, the Not
 
 | Folder | Scenes |
 |---|---|
-| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora |
+| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora, air quality |
 | New York | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the city's Emergency Management, events around town, the bus to New Paltz |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, inflation, the debt clock, the yen, gasoline, bitcoin, sports |
-| Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, philosophy, the museum, calendar |
-| Space | The moon, the Planetarium, Look Up, the ISS, launches, Deep Space Network with the Voyagers, asteroids and fireballs |
-| Earth | Earthquakes, volcanoes, the sea, the iceberg, the New Paltz well |
-| Control Room | The War Room, air traffic control, the airport, the Apocalypse Early Warning System |
-| Woo Woo | Horoscope, star charts, Magic 8 Ball, Deep Thoughts, the lottery, the casino, arithmetic |
+| Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |
+| Space | The moon, the Planetarium, the ISS, astronauts, launches, Deep Space Network with the Voyagers, asteroids and fireballs |
+| Earth | Earthquakes, volcanoes, the sea, the iceberg, wildfires, the New Paltz well |
+| Control Room | The War Room, air traffic control, the Flight Tracker, the airport, the Apocalypse Early Warning System |
+| Woo Woo | Horoscope, star charts, Magic 8 Ball, Look Up, Deep Thoughts, Middle-earth, the lottery, the casino, arithmetic |
 | Japan | Tokyo, and beginner's Japanese: numbers, hiragana, vocabulary and phrases |
 | Screen Savers | Those |
 
@@ -104,8 +104,8 @@ Left out: the other project's retirement countdown and the one to a video game.
 
 **Alerts interrupt.** Each one is Info, Notice or Emergency (`alarms.py` says which is which). Holding the right knob in Alerts picks which pop up in a box
 over whatever's on, within seconds, even if that's locked: Notice and up, unless somebody says otherwise. It also picks for how long: 4, 8 or 20 seconds.
-An emergency blinks the screen, and comes back every 2 minutes for an hour or until it's over. The others pop up once. What's popped up is remembered over a
-restart. The city marks nearly everything "extreme", traffic jams and restored trains included, so `alarms.py` leaves those out.
+An emergency blinks the screen, stays up for 20 seconds whatever's been picked, and comes back every 2 minutes for an hour or until it's over. The others pop up once. What's popped up is remembered over a
+restart. They wait while the list of apps or a box of options is open. Pressing a knob closes one, and its button goes black for a moment. The city marks nearly everything "extreme", traffic jams and restored trains included, so `alarms.py` leaves those out.
 
 In this order:
 
@@ -154,7 +154,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |
-| Quiet | `quiet` | No alerts at all, critical ones included, until 4 AM or until it's pressed again |
+| Quiet | `quiet` | Once: only emergencies, until 4 AM. Twice: no alerts at all, and a crossed-out bell shows in the menu bar. A third time: all of them again |
 | Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. There's no sound yet, so it only remembers |
 | Screen Saver | `saver` | One of the Screen Savers folder, over whatever's on, from a shuffled deck. Another takes over every five minutes, or when the Inside knob is turned or pressed. Anything else wakes the screen. They never come round by themselves. Picking one in the folder starts it too |
 
