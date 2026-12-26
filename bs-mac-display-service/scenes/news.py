@@ -1,6 +1,7 @@
 """The headlines, over the phone: Mac Kermit, a modem with a row of red lights, and somebody else's big computer.
 
-The modem dials behind the frog's hello. When that goes away, NPR's 1971 logo scrolls by in letters, and then it's straight to the news."""
+The modem dials behind the frog's hello. When that goes away, NPR's 1971 logo scrolls by in letters, and then it's straight to the news.
+A click on a headline asks the big computer for the start of the story."""
 import datetime as dt
 
 import numpy as np
@@ -8,15 +9,16 @@ import numpy as np
 import art
 import feeds
 import macui
-from paint import pen, plain, wrap, words
+from paint import clause, pen, plain, sentences, words, wrapped
 from screen import W, font
 
-FPS, MOST = 15, 9
+FPS, MOST = 15, 7
 BOX = 6, 24, 500, 252
-LEFT, TOP, ROWS, STEP = 14, 47, 15, 15
+LEFT, TOP, TALL, ACROSS = 14, 47, 226, 476
+SMALL, BIG = 15, 32                                         # how tall a line is, for the logo and for the news
 HELLO, HELLO_BOX = 3, (106, 92, 300, 100)                   # seconds the frog's box stays up, and where
 MODEM = 86, 288, 340, 44
-SPEED = 75                                                  # letters a second. A real one did 240, but you couldn't read it
+SPEED, READ = 45, 3.2                                       # letters a second (a real one did 240, but you couldn't read it), and seconds to read each
 LOGO = r"""
      .############.
      ##          ##
@@ -43,8 +45,7 @@ class News:
 
     def __init__(self, sample=False, when=None):
         d, at, _ = feeds.facts("news", sample)
-        self.type, small = font(12, "Monaco"), font(9, "Geneva")
-        across = (BOX[2] - 34) // int(self.type.getlength("m"))
+        self.type, self.large, small = font(12, "Monaco"), font(24, "Monaco"), font(9, "Geneva")
         self.page = macui.desktop(("File", "Edit", "Settings", "Remote", "Log"), open="news")
         self.inside = macui.window(self.page, *BOX, "Kermit 0.9(40)")
         x, y, w, h = MODEM
@@ -56,14 +57,15 @@ class News:
             for k, name in enumerate(("HS", "AA", "CD", "OH", "RD", "SD", "TR", "MR")):
                 words(p, x + 27 + k * 30, y + 24, name, small, 1, .5)
 
-        # What gets typed, and when each letter arrives. "you" is slower than the computer at the other end.
-        self.shown, self.when, self.starts, self.noise, t = [], [], [], [], .2
+        # What gets typed, how tall each line is, and when each letter arrives. "you" is slower than the computer at the other end.
+        self.shown, self.tall, self.when, self.starts, self.noise, t = [], [], [], [], [], .2
         day = dt.datetime.fromtimestamp(at)
 
-        def send(text, speed=SPEED, wait=0., you=False):
+        def send(text, speed=SPEED, wait=0., you=False, tall=BIG):
             nonlocal t
             for line in text.split("\n"):
                 self.shown.append(line)
+                self.tall.append(tall)
                 self.when.append(t + np.arange(len(line)) / speed)
                 self.starts.append(t)
                 self.noise.append((t, t + len(line) / speed, you))
@@ -72,20 +74,19 @@ class News:
         send("ATDT 212 555-1988", 14, .7, True)
         send("CONNECT 2400")
         self.online, t = t, HELLO                           # connected by the time the frog goes
-        send(LOGO, 420, 1.2)
-        send(f"\nNATIONAL PUBLIC RADIO   {day:%A, %B %-d, %-I:%M %p}", wait=.6)
-        for n, head in enumerate(d["headlines"][:MOST], 1):
-            rows, row = [], f"{n}."
-            for word in plain(head).split():
-                if len(row) + 1 + len(word) > across:
-                    rows.append(row); row = ""
-                row += (" " if row else "") + word
-            send("\n" + "\n".join(rows + [row]), wait=1.7)
-        send("")
-        send("+++ NO CARRIER", 9, 1.6)
+        send(LOGO, 420, 1.2, tall=SMALL)
+        send(f"\nNATIONAL PUBLIC RADIO\n{day:%A, %B %-d}", 60, .6)
+        self.heads, self.ends = [plain(h) for h in d["headlines"][:MOST]], []
+        for n, head in enumerate(self.heads, 1):
+            send("", tall=SMALL)
+            send("\n".join(wrapped(f"{n}. {head}", self.large, ACROSS)))
+            self.ends.append(t)
+            t += READ
+        send("\n+++ NO CARRIER", 9, 1.6)
         self.off = t - 1.6
         self.frames = round(t * FPS)
         self.seconds = t
+        self.more = {plain(s["title"]).lower(): plain(s["words"]) for s in d.get("stories") or ()}
 
     @staticmethod
     def _hello(f):
@@ -98,12 +99,30 @@ class News:
             words(d, x + 100, y + 65, "Columbia University, New York", font(9, "Geneva"), 0)
         art.stamp(f, art.bigger(art.kermit()), x + 20, y + 18)
 
+    def _draw(self, rows, i, typing, lit):
+        """The terminal with rows of (text, how tall) on it, the newest at the bottom, and the modem's lights."""
+        f = self.page.copy()
+        y = min(TOP, TOP + TALL - sum(tall for _, tall in rows))
+        with pen(f) as d:
+            x = LEFT
+            for text, tall in rows:
+                if y >= TOP:
+                    d.text((LEFT, y), text, 0, self.large if tall == BIG else self.type)        # not words(), which closes up the logo's spaces
+                y += tall
+            if rows and (typing or i // 7 % 2):
+                text, tall = rows[-1]
+                big = tall == BIG
+                x = LEFT + int((self.large if big else self.type).getlength(text)) + 1
+                y -= tall
+                d.rectangle((x, y + 1 + big, x + 6 + 6 * big, y + 12 + 13 * big), 0)
+            for k, name in enumerate(("HS", "AA", "CD", "OH", "RD", "SD", "TR", "MR")):
+                x, y = MODEM[0] + 21 + k * 30, MODEM[1] + 14
+                d.rectangle((x, y, x + 12, y + 5), int(name in lit), 1)
+        return f
+
     def frame(self, i):
         t = i / FPS
-        f = self.page.copy()
-        so_far = [line[:int(np.searchsorted(at, t, "right"))] for line, at in zip(self.shown, self.when)]
-        n = sum(a <= t for a in self.starts)
-        so_far = so_far[max(n - ROWS, 0):n]
+        rows = [(line[:int(np.searchsorted(at, t, "right"))], tall) for line, tall, at, a in zip(self.shown, self.tall, self.when, self.starts) if a <= t]
         lit = {"TR", "MR", "HS"}
         for a, b, you in self.noise:
             if a <= t < b and i % 3:
@@ -112,16 +131,37 @@ class News:
             lit.add("CD")
         if .2 < t < self.off:
             lit.add("OH")
-        with pen(f) as d:
-            for k, line in enumerate(so_far):
-                d.text((LEFT, TOP + k * STEP), line, 0, self.type)      # not words(), which closes up the logo's spaces
-            k, last = max(len(so_far) - 1, 0), so_far[-1] if so_far else ""
-            if i // 7 % 2 or any(a <= t < b for a, b, _ in self.noise):
-                x = LEFT + int(self.type.getlength(last)) + 1
-                d.rectangle((x, TOP + k * STEP + 1, x + 6, TOP + k * STEP + 12), 0)
-            for k, name in enumerate(("HS", "AA", "CD", "OH", "RD", "SD", "TR", "MR")):
-                x, y = MODEM[0] + 21 + k * 30, MODEM[1] + 14
-                d.rectangle((x, y, x + 12, y + 5), int(name in lit), 1)
+        f = self._draw(rows, i, any(a <= t < b for a, b, _ in self.noise), lit)
         if t < HELLO:
             self._hello(f)
         return f
+
+    # -- by hand: a headline at a time --------------------------------------------
+
+    paged, settle = True, None
+
+    def stops(self):
+        return len(self.heads)
+
+    def first_stop(self, i):
+        return sum(e + READ <= i / FPS for e in self.ends[:-1])
+
+    def pick(self, n, opened, t, age):
+        """A headline, just as it's come in. Opened, we ask for the story."""
+        if not opened:
+            i = round((self.ends[n] - .4 + min(age, .4)) * FPS) + 1
+            return self.frame(i + int(max(age - .4, 0) * FPS) // 7 % 2 * 7 if age > .4 else i)
+        ask = f"READ {n + 1}"
+        text, most = self.more.get(self.heads[n].lower()), (TALL - BIG - SMALL) // BIG
+        if text:
+            text = clause(sentences(text, 3, self.large, ACROSS, most), self.large, ACROSS, most)
+        rows, left = [(ask[:int(age * 14)], BIG)], int((age - .9) * 60)
+        if left > 0:
+            rows.append(("", SMALL))
+            for row in wrapped(text or "THAT STORY HASN\u2019T COME IN YET.", self.large, ACROSS):
+                rows.append((row[:left], BIG))
+                left -= len(row)
+                if left <= 0:
+                    break
+        typing = age < .5 or age > .9 and left <= 0
+        return self._draw(rows, int(t * FPS), typing, {"TR", "MR", "HS", "CD", "OH"} | ({"SD"} if age < .5 else {"RD"} if typing else set()))

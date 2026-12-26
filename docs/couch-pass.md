@@ -29,9 +29,9 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **asteroids**: Redone. Score-sized distance, bigger ship and rocks, then what it's as big as. Gone: small print, tags. Click: high scores (day, speed, moons away).
 - [x] **wikipedia**: Redone, still a stack of cards. Bigger picture, number and name, what it is in a few words, then the top five. Click: the picture fills the screen, with how many looked.
 - [x] **gazette**: Redone, still in its window. A story to a page, and the pages turn: the front page, today in history, then the news. Gone: columns, small print. Click on a news page: the start of the story.
-- [ ] **news**
-- [ ] **word**
-- [ ] **complaints**
+- [x] **news**: Redone, still Kermit with its frog, modem and logo. Seven headlines, twice the size, with time to read each. Click: the start of the story.
+- [x] **word**: Redone. One page of the dictionary fills the screen, and turns: the word and its meaning, an example, how it came about. The worm's bigger. Click: everything it says, page by page.
+- [x] **complaints**: Redone. One big slip at a time: the complaint, whose fault, how many calls. Gone: to, date, time, most check boxes. Click: the slip turns over: how often, and when last.
 - [x] **volcanoes**: Redone. The mountain fills the screen, with its name and one phrase. Gone: color-code chart, elevation. Click: where it is.
 - [x] **co2**: Deleted, with its data feed and icon, at Andy's request.
 - [ ] **japan**

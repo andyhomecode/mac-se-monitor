@@ -1,18 +1,16 @@
-"""What the neighbors told 311 this month, as phone messages: While You Were Out."""
-import datetime as dt
-
+"""What the neighbors told 311 this month, as phone messages: While You Were Out. A click turns one over."""
 import numpy as np
 
 import art
 import feeds
 import logos
 import macui
-from paint import ago, black, lines, pattern, pen, shape, words
+from paint import ago, black, large, paragraph, pattern, pen, shape, words
 from screen import H, W, bayer, font
 
-FPS, EACH, MOST = 15, 5, 7
+FPS, EACH, MOST = 15, 6, 7
 PHONE = 392, 98                                             # where it is on the desk
-SLIP_W, SLIP_H = 232, 292
+SLIP_W, SLIP_H = 376, 308
 SAYS = {"Rodent": "Someone met a rat", "Noise - Residential": "It's the neighbors", "Noise - Street/Sidewalk": "It's the street", "Noise - Commercial": "It's the bar",
         "Noise - Vehicle": "It's a car", "Noise - Park": "It's the park", "Noise - Helicopter": "It's a helicopter", "Illegal Parking": "It's in the way",
         "Animal in a Park": "It's loose", "Illegal Animal Kept as Pet": "It's not a dog", "Drinking": "They've had a few", "Graffiti": "It's art, or it isn't"}
@@ -49,6 +47,13 @@ def phone(f, x, y, shown="", key=None):
         d.line((x + 6, y + 6, x + w - 6, y + 6), 1)
 
 
+def _long(hours):
+    """How long, about: 40 minutes, 6 hours, 3 days"""
+    n, what = (hours * 60, "minute") if hours < .95 else (hours, "hour") if hours < 36 else (hours / 24, "day")
+    n = round(n)
+    return what if n == 1 else f"{n} {what}s"
+
+
 def dial(t):
     """The splash screen: the city's seal, and somebody calling 3-1-1."""
     f = np.ones((264, 400), bool)
@@ -73,57 +78,58 @@ class Complaints:
     def __init__(self, sample=False, when=None):
         d, self.time, _ = feeds.facts("complaints", sample)
         rng = np.random.default_rng(int(self.time) // 3600)
-        every = d["complaints"]
+        every, self.days = d["complaints"], d["days"]
         some = self.some = [every[k] for k in rng.permutation(len(every))[:MOST]]
         self.every, self.slip_for = sorted(every, key=lambda c: -c["calls"]), {}
         self.slips = [self._slip(c) for c in some]
         self.frames = FPS * EACH * len(some)
-        self.at = [(int(rng.integers(20, 150)), int(rng.integers(8, 42))) for _ in some]
-        self.at[0] = 84, 24
+        self.at = [(int(rng.integers(6, 26)), int(rng.integers(6, 26))) for _ in some]
         f = self.desk = black()
         gy, gx = np.mgrid[0:H, 0:W]
         f[:] = bayer(.13 + .05 * np.sin(gy / 3. + 2 * np.sin(gx / 60)) + .04 * np.sin(gy / 13), 4)               # a wooden desk
         phone(f, *PHONE, "311")
         with pen(f) as p:
             p.rectangle((398, 14, 500, 70), 0, 1)
-            words(p, 449, 18, "311", font(24, "New York", "bold"), 1, .5); words(p, 449, 46, f"{sum(c['calls'] for c in every):,} calls", font(9, "Geneva"), 1, .5)
-            words(p, 449, 57, f"in {d['days']} days", font(9, "Geneva"), 1, .5)
+            words(p, 449, 12, "311", font(48, "New York", "bold"), 1, .5)
 
     def _slip(self, c):
         """The pink slip (it's white here)."""
         f = np.ones((SLIP_H, SLIP_W), bool)
-        small, chicago = font(9, "Geneva"), font(12)
-        t = dt.datetime.fromtimestamp(c["last"])
-        pic = next((ch for key, ch in PICTURES if key in c["kind"]), "S")
+        kind = c["kind"].replace("Noise - ", "Noise: ").replace("/", " / ")
+        what = c["what"].replace("/", " / ") or kind
+        say = SAYS.get(c["kind"]) or (kind if c["what"] else "")
         with pen(f) as d:
             d.rectangle((0, 0, SLIP_W - 1, SLIP_H - 1), None, 0)
-            d.rectangle((6, 6, SLIP_W - 7, 32), 0); words(d, SLIP_W / 2, 8, "While You Were Out", font(18, "New York", "bold"), 1, .5)
-            hand = font(14, "New York")
-            for y, label, value in ((40, "To", "Andy"), (62, "Date", f"{t:%a %b %-d}"), (84, "M", "A neighbor"), (106, "Of", "the Lower East Side")):
-                words(d, 10, y + 4, label, small, 0); d.line((38, y + 16, SLIP_W - 10, y + 16), 0); words(d, 44, y, value, hand, 0)
-            words(d, 150, 66, "Time", small, 0); words(d, 178, 62, f"{t:%-I:%M}", hand, 0)
-            for n, (label, on) in enumerate((("Telephoned", True), ("Please call", False), ("Wants it to stop", True), ("Will call again", c["calls"] > 4))):
-                x, y = 12 + n % 2 * 102, 132 + n // 2 * 18
-                d.rectangle((x, y, x + 8, y + 8), 1, 0); words(d, x + 13, y - 1, label, small, 0)
-                if on:
-                    d.line((x, y, x + 10, y + 9), 0, 2); d.line((x + 10, y - 3, x, y + 9), 0, 2)
-            d.line((6, 168, SLIP_W - 7, 168), 0); words(d, 10, 171, "Message", small, 0)
-            kind = c["kind"].replace("Noise - ", "Noise: ")
-            y = lines(d, 12, 184, 168, (c["what"] or kind).replace("/", " / "), font(18, "New York", "bold"), 0, 3, 21)
-            if c["what"]:
-                y = lines(d, 12, y + 2, 170, kind, chicago, 0, 1)
-            say = SAYS.get(c["kind"])
-            if say and y < 256:
-                words(d, 12, y + 1, say, small, 0)
-            words(d, 12, SLIP_H - 18, f"{c['calls']} call{'s' * (c['calls'] != 1)}, the last one {ago(c['last'], self.time)}", small, 0)
-        ink, mask = art.cairo(pic, 2)
-        art.stamp(f, (ink, mask), SLIP_W - 12 - ink.shape[1], 190)
+            d.rectangle((6, 6, SLIP_W - 7, 42), 0); words(d, SLIP_W / 2, 8, "While You Were Out", font(24, "New York", "bold"), 1, .5)
+            y = paragraph(d, 14, 48, what, SLIP_W - 28, 116, (48, 36, 24), 0)
+            if say:
+                large(d, 14, max(y + 2, 130) if y < 150 else y, say, SLIP_W - 28, (24, 18), 0)
+            d.line((6, 206, SLIP_W - 7, 206), 0, 2)
+            words(d, 14, 212, f"{c['calls']} call{'s' * (c['calls'] != 1)}", font(36, "New York", "bold"), 0)
+            x, y = 16, 268                                  # the box that's checked
+            d.rectangle((x, y, x + 18, y + 18), 1, 0, 2); d.line((x + 1, y, x + 20, y + 18), 0, 4); d.line((x + 20, y - 4, x, y + 18), 0, 4)
+            words(d, x + 32, 259, "Wants it to stop" if "Noise" in kind else "Will call again" if c["calls"] > 4 else "Please call", font(24, "New York"), 0)
+        ink, mask = art.fitted(next((ch for key, ch in PICTURES if key in c["kind"]), "S"), 100, 88)
+        art.stamp(f, (ink, mask), SLIP_W - 14 - ink.shape[1], 212 + (88 - ink.shape[0]) // 2)
+        return f
+
+    def _back(self, n):
+        """What's on the back of the slip."""
+        c = self.every[n]
+        f = np.ones((SLIP_H, SLIP_W), bool)
+        hours = self.days * 24 / max(c["calls"], 1)
+        often = "They only called once." if c["calls"] == 1 else f"That\u2019s a call every {_long(hours)}."
+        with pen(f) as d:
+            d.rectangle((0, 0, SLIP_W - 1, SLIP_H - 1), None, 0)
+            y = paragraph(d, 14, 12, often, SLIP_W - 28, 90, (36,), 0)
+            y = paragraph(d, 14, y + 12, f"The last one was {ago(c['last'], self.time).replace('1 day ago', 'yesterday')}.", SLIP_W - 28, 90, (36,), 0)
+            words(d, 14, SLIP_H - 40, f"No. {n + 1} of {len(self.every)} complaints", font(24, "New York"), 0)
         return f
 
     @staticmethod
     def _lay(f, slip, x, y):
         """A slip on the desk, and its shadow."""
-        under = np.s_[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + SLIP_W + 4]
+        under = np.s_[max(y + 4, 0):max(y + SLIP_H + 4, 0), x + 4:x + slip.shape[1] + 4]
         f[under] &= pattern(.05)[under]
         art.stamp(f, (slip, np.ones_like(slip)), x, y)
 
@@ -141,7 +147,7 @@ class Complaints:
 
     # -- by hand: every complaint there is, the most calls first --------------------
 
-    paged = flat = True
+    paged, settle = True, None
 
     def stops(self):
         return len(self.every)
@@ -154,10 +160,13 @@ class Complaints:
         for m in (n - 1, n):
             if m not in self.slip_for:
                 self.slip_for[m] = self._slip(self.every[m])
-            slip, x, y = self.slip_for[m], 84 + m * 37 % 60 - 30, 24 + m * 23 % 24 - 10
-            if m == n:
+            slip, x, y = self.slip_for[m], 16 + m * 37 % 20 - 10, 16 + m * 23 % 20 - 10
+            if m == n and opened:                           # it turns over
+                c = np.cos(np.pi * min(age / .5, 1))
+                slip = slip if c > 0 else self._back(n)
+                wide = max(round(abs(c) * SLIP_W), 4)
+                slip, x = slip[:, np.arange(wide) * SLIP_W // wide], x + (SLIP_W - wide) // 2
+            elif m == n:
                 y = int(y - (1 - min(age * 4, 1)) ** 2 * 340)
             self._lay(f, slip, x, y)
-        with pen(f) as d:
-            d.rectangle((398, 74, 500, 88), 0); words(d, 449, 76, f"{n + 1} of {len(self.every)}", font(9, "Geneva"), 1, .5)
         return f
