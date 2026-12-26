@@ -24,7 +24,7 @@ import engraved
 import feeds
 import macui
 import qr
-from paint import black, large, pen, wrapped
+from paint import black, large, pen, shape, wrapped
 from scenes import reader
 from scenes.gazette import plain, wrap
 from scenes.slides import Slides
@@ -38,7 +38,9 @@ BESIDE = 11, 52, 162, 276                                   # where what came wi
 HAND_W = 190
 WIPE, POINT, VISIT, THUMP, HIT, COME = 1.7, 3.4, 4.6, 1.3, .45, 2.1                             # seconds to wipe the card, for the pointing hand, for somebody who points, for the stamp, until it lands, and for a picture to get there
 PEOPLE = dict(gentleman=1, miss=-1, cupid=1, old_woman=1, grin=-1)                                  # who comes to point at it. Two of them have a hand for a head. -1: they point the other way, so they're turned round
-READ, GLASS, GROW = 2.5, 3.2, .8                            # seconds with the card before the glass comes, that it looks around for, and that it takes to fill the window
+READ, GLASS, GROW, AWAY = 2.5, 3.2, .8, 1.                  # seconds with the card before the glass comes, that it looks around for, that it takes to grow, or shrink again, and to go away
+GROWN = 22, 94, 464, 324                                    # and where it is then: the top of the card is still there behind it, and the thumb
+SCROLL, PATIENCE = 17, 26                                   # dots a second that long words go by in it, and the most seconds it's there if nobody's at the knob
 FIRST = 6                                                   # how many come round by themselves
 PRIORITY = 4                                                # ntfy's: 4 is high and 5 is urgent
 
@@ -100,6 +102,7 @@ class Notice(Slides):
     uses, needs = ("message", "moon"), ("moon",)
     box = 8, 28, W - 17, H - 36
     extra_for, too_for, open_for = 12, 9, 60
+    short_for = property(lambda self: max(18, self.lasts[0] / self.fps))        # the glass has to have time to go away again
 
     def __init__(self, sample=False, when=None):
         found = feeds.notices(sample)
@@ -127,7 +130,7 @@ class Notice(Slides):
         for n in range(min(len(self.notices), FIRST)):      # now, and not when it's on its way
             self._card(n), self._beside(n)
         self.fresh = True
-        self.lay_out([(lambda t, n=n: self._show(n, t), self._long(m)) for n, m in enumerate(self.notices[:FIRST])])
+        self.lay_out([(lambda t, n=n: self._show(n, t), self._long(n)) for n in range(min(len(self.notices), FIRST))])
         self.flat = not any(m["id"] for m in self.notices)
         self.too = range(FIRST, len(self.notices))
         self.__dict__.pop("_extras", None)
@@ -159,9 +162,19 @@ class Notice(Slides):
         """Seconds to write it."""
         return min(max((len(m["text"]) + len(m["title"])) / 15, 1.6), 5.5)
 
-    def _long(self, m):
+    def _hold(self, n):
+        """Seconds that the glass is needed for, once it's grown. None if the card can be read without."""
+        m, (_, _, tall, whole) = self.notices[n], self._card(n)
+        if whole and (tall >= 32 or len(m["text"]) <= 40 or m["click"]):
+            return None
+        return max(6 + (len(self._large(n)) - GROWN[3] + GROWN[1]) / SCROLL, len(m["text"]) / 13 + 2)
+
+    def _long(self, n):
         """Seconds for it all to arrive, to read it, and to see what came with it."""
+        m, hold = self.notices[n], self._hold(n)
         many = len(m["text"]) + len(m["title"])
+        if hold:
+            return WIPE + max(self._write(m) + .7, VISIT) + COME + READ + GLASS + 2 * GROW + min(hold, PATIENCE) + AWAY + 1
         return min(WIPE + max(self._write(m), 2.5) + COME + 5 + many / 13 + 4 * bool(m["click"] or m["picture"]), 42 if many > 60 else 24)
 
     # -- a notice ---------------------------------------------------------------
@@ -261,10 +274,14 @@ class Notice(Slides):
         low, high = np.percentile(g, (1, 99))
         return np.pad(atkinson(np.clip((g - low) / max(high - low, .2), 0, 1)), edge)
 
-    def _show(self, n, t, hand=True):
-        """hand: all of it, from a blank card. Without, for somebody at the knob, the words are there already."""
+    def look(self, n, t):
+        """One there isn't much time for."""
+        return self._show(n, t, False, False)
+
+    def _show(self, n, t, hand=True, glass=True):
+        """hand: all of it, from a blank card. Without, for somebody at the knob, the words are there already. glass: is there time for it?"""
         m, plan = self.notices[n], self.plans[n]
-        plain_, framed, tall, whole = self._card(n)
+        plain_, framed, _, _ = self._card(n)
         here = min(n, len(self.plans) - 1)
         wipe = WIPE * plan["wipe"] if hand else 0
         words = {"pen": self._write(m) + .7, "stamp": THUMP, "point": POINT, "visit": VISIT}[plan["words"]] if hand else 0
@@ -276,9 +293,9 @@ class Notice(Slides):
         else:
             f = (framed if m["priority"] >= PRIORITY and t * 1.6 % 1 < .6 else plain_).copy()
             self._arriving(f, here, t - there)
-            glass = there + COME + READ
-            if (tall < 32 and len(m["text"]) > 40 and not m["click"] or not whole) and t > glass:
-                self._magnified(f, n, t - glass)
+            hold, since = self._hold(n) if glass else None, t - there - COME - READ
+            if hold and since > 0:
+                self._magnified(f, n, since, min(hold, PATIENCE) if hand else hold)
         g = self.page.copy()
         g[self.inside] = f[self.inside]
         return g
@@ -379,10 +396,11 @@ class Notice(Slides):
     # -- the magnifying glass ---------------------------------------------------
 
     def _large(self, n):
-        """All of it, in the largest type that fits the window, or 24 point on a paper that's longer than that."""
+        """All of it, in the largest type that fits the glass, or 24 point on a paper that's longer than that."""
         if ("large", n) not in self.cards:
-            m, (x, y, w, h) = self.notices[n], self.box
-            wide, tall, face = w - 36, h - macui.TITLE_H - 24, clip.typeface(m["font"])
+            m = self.notices[n]
+            w, left = GROWN[2] - GROWN[0], 18
+            wide, tall, face = w - 2 * left, GROWN[3] - GROWN[1] - 24, clip.typeface(m["font"])
             said = emoji.swap(m["text"], plain)
             blank = black()
             with pen(blank) as d:
@@ -394,52 +412,51 @@ class Notice(Slides):
                     long = sum(map(len, rows)) + len(top) * head.line + 10 * bool(top)
                     if long <= tall and all(p.shape[1] <= wide for p in rows):
                         break
-            paper = np.ones((max(long, tall) + 24, w - 2), bool)
+            paper = np.ones((max(long, tall) + 24, w), bool)
             at = 12 + max(tall - long, 0) // 2
             for r in top:
-                im = Image.new("1", (w - 2, head.line), 1)
+                im = Image.new("1", (w, head.line), 1)
                 d = ImageDraw.Draw(im); d.fontmode = "1"
-                d.text(((w - 2 - int(head.getlength(r))) // 2, 0), r, 0, head)
+                d.text(((w - int(head.getlength(r))) // 2, 0), r, 0, head)
                 paper[at:at + head.line] = np.asarray(im)
                 at += head.line
             at += 10 * bool(top)
             for p in rows:
                 p = p[:, :wide]
-                paper[at:at + len(p), 18:18 + p.shape[1]] = ~p[:len(paper) - at]
+                paper[at:at + len(p), left:left + p.shape[1]] = ~p[:len(paper) - at]
                 at += len(p)
             self.cards["large", n] = paper
         return self.cards["large", n]
 
-    def _magnified(self, f, n, t):
-        """A glass goes over the words, and then it's as large as the window."""
+    def _magnified(self, f, n, t, hold):
+        """A glass goes over the words, grows until they can be read from across the room, and when they have been, it shrinks and goes away again."""
         r = round(engraved.RING * engraved.SIZE["lens"])
+        shut = GLASS + GROW + hold                          # when it starts to shrink
+        gone = max((t - shut - GROW) / AWAY, 0)
+        if gone >= 1:
+            return
         q = np.clip((t - .7) / (GLASS - .7), 0, 1)
-        away = max(1 - t / .7, 0) ** 2
-        x, y = CARD[0] + 60 + 75 * (1 - np.cos(q * 3 * np.pi)) + 330 * away, CARD[1] + 44 + 74 * q + 120 * away
-        gy, gx = np.mgrid[0:H, 0:W]
-        if t < GLASS:                                       # twice the size
+        off = max(1 - t / .7, 0) ** 2 + max(gone * 1.25 - .25, 0) ** 2                  # it stops for a moment first
+        x, y = CARD[0] + 60 + 75 * (1 - np.cos(q * 3 * np.pi)) + 330 * off, CARD[1] + 44 + 74 * q + 120 * off
+        if t < GLASS or gone:                               # twice the size
+            gy, gx = np.mgrid[0:H, 0:W]
             under = np.hypot(gx - x, gy - y) <= r
             f[under] = f[np.clip((y + (gy[under] - y) / 2).astype(int), 0, H - 1), np.clip((x + (gx[under] - x) / 2).astype(int), 0, W - 1)]
             engraved.put(f, "lens", x, y)
             return
-        go = min((t - GLASS) / GROW, 1)
+        go = min((t - GLASS) / GROW, (shut + GROW - t) / GROW, 1)
         go = go * go * (3 - 2 * go)
-        mx, my = self.box[0] + self.box[2] / 2, self.box[1] + self.box[3] / 2
-        x, y, r = x + (mx - x) * go, y + (my - y) * go, r + (310 - r) * go
-        paper = self._large(n)
-        inside = self.inside
-        high = inside[0].stop - inside[0].start
-        far = max(len(paper) - high, 0)
-        down = int(np.clip((t - GLASS - GROW - 3) * 17, 0, far))
-        g = f[inside].copy()
-        part = paper[down:down + high, :g.shape[1]]
-        g[:len(part), :part.shape[1]] = part
-        away = np.hypot(gx - x, gy - y)
-        f[(away > r - 1) & (away < r + 8)] = False; f[(away > r + 1) & (away < r + 6)] = True
-        see = np.zeros((H, W), bool)
-        see[inside] = True
-        see &= away <= r - 1
-        f[see] = np.where(see[inside], g, False)[see[inside]]
+        x0, y0, x1, y1 = GROWN
+        mix = lambda small, large: small + (large - small) * go
+        x, y, a, b, bend = mix(x, (x0 + x1) / 2), mix(y, (y0 + y1) / 2), mix(r, (x1 - x0) / 2), mix(r, (y1 - y0) / 2), mix(r, 46)      # from a round one to one like those for reading the telephone book
+        glass = lambda more: shape((x - a - more, y - b - more, x + a + more, y + b + more), "rounded_rectangle", bend + more)
+        paper, page = self._large(n), np.ones((H, W), bool)
+        down = int(np.clip((t - GLASS - GROW - 3) * SCROLL, 0, len(paper) - (y1 - y0)))
+        page[y0:y1, x0:x1] = paper[down:down + y1 - y0]
+        for more, ink in ((8, False), (6, True), (1, False)):
+            f[glass(more)] = ink
+        see = glass(-1)
+        f[see] = page[see]
 
     # -- by hand ----------------------------------------------------------------
 

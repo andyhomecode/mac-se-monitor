@@ -1578,7 +1578,11 @@ class Scenes(WithFolder):
         x, y = notice.CARD
         words = [(~s._show(n, t)[y + 12:y + 150, x + 14:x + 100]).sum() for t in (0, s._write(s.notices[n]) + .69)]
         self.assertGreater(words[1], words[0] + 300)        # they've been written
-        self.assertFalse((s._show(n, 40) == s._card(n)[0])[60:300, 180:460].all())         # and then the glass came
+        came = s._write(s.notices[n]) + .7 + notice.COME + notice.READ + notice.GLASS + notice.GROW
+        same = lambda t: s._show(n, t) == s._card(n)[0]
+        self.assertFalse(same(came + 3)[120:300, 180:460].all())                            # and then the glass came
+        self.assertTrue(same(came + 3)[66:84, 180:480].all())                               # with the top of the card still there behind it
+        self.assertTrue(same(s.lasts[n] / s.fps - .1)[60:300, 180:480].all())                # and it's gone again before the next one
         for way in engraved.WAYS.values():                  # everything ends up in its place, the right way up
             x, y, turn, size = way(1.)
             self.assertTrue(abs(x) < 1.5 and abs(y) < 1.5 and min(turn % 360, -turn % 360) < 1.5 and abs(size - 1) < .02, way)
