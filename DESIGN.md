@@ -153,13 +153,13 @@ Long, unshielded wires ruined the HDMI signals, so:
   scenes match.
 - **Every scene opens from one shared desktop.** Its icon blinks and something zooms open in flickering
   outlines. `bs-mac-display-service/transitions.py` does all of it; a scene picks a way in with one attribute:
-  - *Window:* it stays in its window (Gazette, Notice Board, Untitled).
+  - *Window:* it stays in its window (Gazette, Notice Board).
   - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon).
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters).
   - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`).
-- **The desktop has seven folders** for the scenes that don't fit on it. One opens on the way to a scene and closes after, and stays open
+- **The desktop has twelve folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only the Gazette, the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
 - **It's 1987:** no words of ours mention AI, or sound like it: no "Thinking…", and no "Reticulating splines…" either. A loading message says what somebody with that job would be
@@ -228,9 +228,6 @@ Long, unshielded wires ruined the HDMI signals, so:
   first. A helmet has the team's first letter: the real logos are the teams' own.
 - **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the list of apps, plays one when there's none on. It never comes round by itself.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
-- **The subway is Vignelli's map of 1972:** every line at 0, 45 or 90 degrees, and side by side where they share a street. `subwaymap.py` works
-  that out from the real places. All the trains crawl along it, a little ahead of the clock, from the MTA's times for their next few
-  stations. Then we ride a couple of them.
 - **The sea is as high as the buoy says,** made of plain waves on top of each other, and seen from a small boat through a long lens. Only the duck isn't to scale.
 - **The harbor is through a periscope** in the Upper Bay, with the real ferries at their real bearings. They're drawn a little large, so they can be made out.
 - **A hundred years ago comes spinning in** like a newspaper in a movie. The Library of Congress knows where each word is on the page, so
@@ -241,7 +238,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The museum has four rooms:** the Louvre with the Winged Victory, the Accademia with David, a white one with a mobile that turns, and one
   with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.
 - **The War Room is a vector screen** from a movie of 1983: only lines, capitals drawn stroke by stroke, a wire globe that swings round and locks on. It says what's known and how old it is, and calls the DEFCON level a guess.
-- **The Genki folder teaches beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, Japanese first in one app and English first in another, and two of
+- **The lessons in the Japan folder teach beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, Japanese first in one app and English first in another, and two of
   Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.
 - **An airplane's details have a map of its route,** a great circle, with the airplane where it really is. It's from the route on file for
@@ -261,7 +258,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   Disk First Aid, ResEdit and others).
 - **Fonts are the real 1984 bitmaps** (`bs-mac-display-service/getfonts.py`). Chicago for anything the Mac itself would say.
   Otherwise New York for reading, Geneva for small print, Monaco for fixed-width (Geneva isn't), London for
-  mastheads, San Francisco for ransom notes, Cairo for pictures. Whole-number sizes only.
+  mastheads, Cairo for pictures. Whole-number sizes only.
 - **Emoji become Cairo pictures** (`bs-mac-display-service/emoji.py`): Cairo was the emoji of 1984. The thumbs, heart
   and crying eye are ours, drawn to match. Ones with nothing close are dropped.
 - The dogcow is the actual pixel design, `z` in Cairo. (A homemade one was tried and dropped 2026-12-22.)

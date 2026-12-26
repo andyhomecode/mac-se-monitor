@@ -19,7 +19,7 @@ running on the thinkcentre.
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 60-odd feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 80 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 78 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -81,18 +81,25 @@ This server gets its own copy of every feed and shares no code with the other pr
 instead of fetching for itself: [how that would work](bs-data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
 (MTA buses need one) go in `settings.env`, ignored by git.
 
-The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). They're in seven
-folders on the desktop:
+The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). Since December 26 they're in
+twelve folders on the desktop, and a few are loose on it: the newspaper, the Notice Board, the stereo and the countdowns.
 
 | Folder | Scenes |
 |---|---|
-| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), alerts, aurora, hurricanes, the iceberg, comfort, the city's Emergency Management |
-| Space | Space station, launches, Deep Space Network, the Voyagers, asteroids and fireballs, the Planetarium |
-| Earth | Earthquakes, volcanoes, the New Paltz well, Tokyo, the yen, the sea, inflation, gasoline, the debt clock, power |
-| New York | Departures (subway, bus, Citi Bike), Citi Bike docks, 311 complaints, sports, events around town, rats, the living subway, the harbor, restaurant inspections, the Empire State Building's lights, elevators out of order, the bus to New Paltz |
-| Reading | News, Wikipedia's top ten, word of the day, horoscope, calendar, philosophy, the newspaper, star charts, the paper of 100 years ago, odd news, the museum |
-| Toys | Magic 8 Ball, Deep Thoughts, arithmetic, the stereo, countdowns, bitcoin, the lottery |
-| Genki | Numbers, hiragana, vocabulary and phrases: beginner's Japanese |
+| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora |
+| New York | What's useful: departures (subway, bus, Citi Bike), Citi Bike docks, closed streets, the city's Emergency Management, events around town, the bus to New Paltz |
+| Only in New York | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
+| Data | Stocks, inflation, the debt clock, the yen, gasoline, bitcoin, sports |
+| Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, philosophy, the museum, calendar |
+| Space | The moon, the Planetarium, Look Up, the Space Station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
+| Earth | Earthquakes, volcanoes, the sea, the iceberg, the New Paltz well |
+| Control Room | The War Room, air traffic control, the airport, the Apocalypse Early Warning System |
+| Woo Woo | Horoscope, star charts, Magic 8 Ball, Deep Thoughts, the lottery |
+| Toys | The casino, arithmetic |
+| Japan | Tokyo, and beginner's Japanese: numbers, hiragana, vocabulary and phrases |
+| Screen Savers | Those |
+
+Deleted on December 26: Untitled (a ransom note, with no use yet) and Subway (every train on a map nobody could follow), with its two feeds. They're in git, up to `fd6c449`.
 
 Left out: the other project's retirement countdown and the one to a video game.
 
@@ -160,10 +167,10 @@ With the screen off or the screen saver on, the first press of anything only wak
 On the web page, point at a knob and scroll: a notch of the mouse's wheel is a click of the knob. Or drag it round. On a PC's keyboard, Page Up, Page Down and Up are the
 Apps knob, and Left, Right and Down the other. Half a second makes a press a hold, on both. The page sends the hold while it's still down, and nothing when it's let go: the keypad should too.
 
-The Inside knob works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Genki
+The Inside knob works in the alerts, the calendar, Wikipedia, the horoscope, 311, the stocks and other charts (to change the scale), the Japanese
 lessons, and ATC, which goes straight to picking planes: no airports yet. After 30 seconds without a
-key the scene runs itself again. The inspections, the museum and the subway take a little longer to open, to show the street,
-the room or the line first, and do so again at each turn. Wikipedia and the Genki cards open only with a click, because the
+key the scene runs itself again. The inspections and the museum take a little longer to open, to show the street or
+the room first, and do so again at each turn. Wikipedia and the Japanese cards open only with a click, because the
 card is what was picked. A scene joins in by having `stops()` and `pick()`: see `Show.key` in `show.py`.
 
 **An older plan, from when there was one knob.** Still wanted: airports in ATC, and fast turns. The rest has been overtaken by the table above.
@@ -241,7 +248,7 @@ Each step uses only things already proven by the one before.
 
 ### The Apocalypse Early Warning System
 
-Built on 2026-12-25, after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Warning app in the Weather folder
+Built on 2026-12-25, after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Warning app in the Control Room folder
 (`scenes/apocalypse.py`), and an alert. We count for ourselves, from the same adsb.fi files he uses, and keep only the counts.
 
 - **5 is the worst, and 1 is calm.** Our 5 is as far over the usual as the most unusual hour of the past year.
@@ -279,11 +286,6 @@ The harbor only has ferries. Cargo ships, tugs and liners say where they are by 
 aisstream.io, stopped giving out keys and closes on December 31, 2026. We could listen ourselves: a USB radio stick (RTL-SDR, about $30), a small
 VHF antenna at a window, and the AIS-catcher program on the thinkcentre. The East River is close enough. The `harbor` feed would get
 `kind: "ship"` with a name, what it is, and where it's bound. AISHub gives access to everyone else's in return for sharing.
-
-### Fewer trains on the subway map
-
-Andy likes it, but there are so many trains that it's hard to see (December 24, 2026). To be decided later. Some ways: one line at a time with the rest
-only outlined, only the trains near home, or a closer view that moves along.
 
 ### Make every scene readable from the couch
 

@@ -110,6 +110,22 @@ class Scenes(WithFolder):
             for feed in (*getattr(kind, "uses", ()), *getattr(kind, "needs", ()), *getattr(kind, "any_of", ())):
                 self.assertIn(feed, {*samples.ALL, "radar_newyork", "radar_japan", "radar_us"}, name)
 
+    def test_everything_has_a_place(self):
+        names = [n for n, *_ in macui.ICONS]
+        self.assertEqual(len(names), len(set(names)))        # and only one
+        groups = show.grouped(list(show.SCENES))
+        self.assertEqual([f for f, _ in groups], ["Desktop", *macui.FOLDERS])
+        self.assertEqual(sum(len(inside) for _, inside in groups), len(show.SCENES))
+        for folder, inside in groups:
+            self.assertLessEqual(len(inside), 12, folder)    # that's all the list has room for
+            if folder != "Desktop":
+                self.assertEqual([n for n in inside if n != "pretend"], [n for n, *_ in macui.FOLDERS[folder]])                  # in the same order
+        data = dict(groups)["Data"]
+        self.assertEqual(data[data.index("sports"):], ["sports", "pretend"])
+        boxes = [macui.icon_box(n) for column in macui.COLUMNS for n, *_ in column]
+        self.assertEqual(len(boxes), len(set(boxes)))
+        self.assertTrue(all(x > 0 and y + 47 <= H for x, y, _, _ in boxes))
+
     def test_ways_in_and_out(self):
         """Between two in a folder, into another folder, out to the desktop, and back in."""
         made = {name: show.SCENES[name](sample=True) for name in ("iss", "dsn", "news", "moon", "stereo")}
@@ -196,7 +212,7 @@ class Scenes(WithFolder):
     def test_keys_pick_an_app_and_go_through_whats_in_it(self):
         s = show.Show(["alert", "atc", "calendar", "moon"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        self.assertEqual(show.grouped(s.names), [("Desktop", ["atc", "moon"]), ("Weather", ["alert"]), ("Reading", ["calendar"])])
+        self.assertEqual(show.grouped(s.names), [("Weather", ["alert"]), ("Reading", ["calendar"]), ("Space", ["moon"]), ("Control Room", ["atc"])])
         where = lambda: (s.list["groups"][s.list["folder"]][0], s.list["at"])
         s.key("pagedown")                                    # the first touch only brings it up, at what's on
         self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # it's over the picture
@@ -204,9 +220,9 @@ class Scenes(WithFolder):
         seen = []
         for _ in range(4):
             s.key("pagedown"); seen.append(where())
-        self.assertEqual(seen, [("Reading", 0), ("Desktop", 0), ("Desktop", 1), ("Weather", 0)])               # all the way through, and round
+        self.assertEqual(seen, [("Reading", 0), ("Space", 0), ("Control Room", 0), ("Weather", 0)])               # all the way through, and round
         s.key("pageup")
-        self.assertEqual(where(), ("Desktop", 1))            # back to the end of the folder before
+        self.assertEqual(where(), ("Control Room", 0))       # back to the end of the folder before
         s.key("pageup"); s.key("pageup")
         self.assertEqual(where(), ("Reading", 0))
         s.key("up")
@@ -291,7 +307,7 @@ class Scenes(WithFolder):
         self.assertIsNone(s.wheel)
 
     def test_the_wheel_opens_what_it_rests_on(self):
-        s = show.Show(["atc", "inspections", "wikipedia", "museum", "subway", "calendar", "alert"], sample=True)
+        s = show.Show(["atc", "inspections", "wikipedia", "museum", "calendar", "alert"], sample=True)
         for name in s.names:
             with self.subTest(name):
                 if s.scene.name != name:
@@ -642,20 +658,6 @@ class Scenes(WithFolder):
         full = np.zeros((H, W), bool)
         self.assertIs(macui.menu_mute(full), full)
 
-    def test_the_subway_map_is_vignellis(self):
-        import scenes.subway as subway
-        city = subway._city(json.dumps(samples.ALL["subway_lines"](), sort_keys=True))
-        for name in ("Coney Island-Stillwell Av", "Van Cortlandt Park-242 St", "Times Sq-42 St", "East Broadway"):
-            self.assertIn(name, [s[1] for s in city["stations"].values()])
-        d = np.array([city["places"][j] - city["places"][i] for i, j in city["links"]])
-        off = np.degrees(np.abs((np.arctan2(d[:, 1], d[:, 0]) + np.pi / 8) % (np.pi / 4) - np.pi / 8))
-        self.assertGreater((off < 5).mean(), .9)            # nearly all of it at 0, 45 or 90 degrees
-        s = show.SCENES["subway"](sample=True)
-        train = s.rides[0]
-        (a, _), (b, _) = s._spot(train, train.legs[0][0]), s._spot(train, train.legs[-1][1])
-        self.assertGreater(np.hypot(*(a - b)), .3)
-        self.assertEqual(train.where(train.legs[0][1] + 1, city)[0], train.legs[0][2][-1])                    # it's in the station when the MTA said
-
     def test_the_sea_is_as_high_as_the_buoy_says(self):
         from scenes.sea import Water
         for high, period in ((.5, 5), (5, 12)):
@@ -784,7 +786,7 @@ class Scenes(WithFolder):
             wrote.assert_not_called()
 
     def test_keys_where_theres_nothing_to_pick(self):
-        s = show.Show(["ransom", "numbers"], sample=True)
+        s = show.Show(["notice", "numbers"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         s.key("right")
         self.assertTrue(s.note and not s.wheel)
@@ -982,7 +984,7 @@ class Scenes(WithFolder):
         self.assertIn("toasters", show.SAVERS)
         self.assertEqual(len(show.SAVERS), 9)
         for mixed in (False, True):
-            s = show.Show(["moon", *show.SAVERS, "ransom"], sample=True, mixed=mixed)
+            s = show.Show(["moon", *show.SAVERS, "notice"], sample=True, mixed=mixed)
             for _ in range(8):
                 k, scene = s._next(s.k)
                 s._switch(k, scene)
@@ -1226,7 +1228,7 @@ class Scenes(WithFolder):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
             with open(show.KEEP, "w") as f:
                 json.dump(dict(muted=True, quiet=None, recent=["gone", "moon", "numbers"]), f)
-            s = show.Show(["numbers", "ransom", "moon"])
+            s = show.Show(["numbers", "notice", "moon"])
             self.assertEqual((s.muted, s.recent), (True, ["moon", "numbers"]))
             s.change = None
             s.press("up-hold")
@@ -1282,7 +1284,7 @@ class Scenes(WithFolder):
         self.assertEqual(m.picks[:2], [("b", 1005), ("a", 1100)])                      # the first was only in passing
 
     def test_a_mixed_show(self):
-        s = show.Show(["moon", "numbers", "pretend", "ransom", "alert"], sample=True, mixed=True)
+        s = show.Show(["moon", "numbers", "pretend", "notice", "alert"], sample=True, mixed=True)
         s.quiet = time.time() + 99
         seen = []
         for _ in range(12):
@@ -1290,7 +1292,7 @@ class Scenes(WithFolder):
             self.assertNotEqual(k, s.k)
             s._switch(k, scene)
             seen.append(scene.name)
-        self.assertEqual(set(seen), {"moon", "numbers", "ransom"})                    # not the one that has to be asked for, nor alerts when it's quiet
+        self.assertEqual(set(seen), {"moon", "numbers", "notice"})                    # not the one that has to be asked for, nor alerts when it's quiet
         self.assertEqual(show.Show(["moon"], sample=True, mixed=True)._next(0)[1].name, "moon")
 
     def test_the_app_picker_stays_in_its_window(self):
@@ -1442,8 +1444,8 @@ class Scenes(WithFolder):
             if getattr(kind, "needs", ()) or getattr(kind, "any_of", ()):
                 with self.assertRaises(feeds.Nothing, msg=name):
                     kind()
-        self.assertIsNone(show.Show(["ransom", "quakes"], skip=True)._ready("quakes"))
-        self.assertIsNotNone(show.Show(["ransom", "quakes"])._ready("quakes"))
+        self.assertIsNone(show.Show(["hiragana", "quakes"], skip=True)._ready("quakes"))
+        self.assertIsNotNone(show.Show(["hiragana", "quakes"])._ready("quakes"))
         self.put("plane", dict(plane=None))
         with self.assertRaises(feeds.Nothing):
             feeds.plane()
@@ -1473,17 +1475,6 @@ class Scenes(WithFolder):
         bet = lambda house, title, kind="x": dict(house=house, title=title, kind=kind)
         got = casino.mixed([bet("K", "Price of Bitcoin on June 1"), bet("K", "Price of Bitcoin on May 2"), bet("K", "Rain?"), bet("P", "Snow?")] + [bet("P", f"{n} geese", "geese") for n in range(9)])
         self.assertEqual([b["title"] for b in got], ["Price of Bitcoin on June 1", "Snow?", "Rain?", *[f"{n} geese" for n in range(5)]])
-
-    def test_the_subway_map_from_the_feed(self):
-        from subwaymap import layout
-        d = layout(samples.ALL["subway_lines"]())
-        self.assertGreater(len(d["places"]), 400)
-        self.assertTrue(all(len(w) > 2 for w in d["ways"].values()) and all(a in d["stations"] and b in d["stations"] for a, b, _ in d["edges"]))
-        self.put("subway_map")
-        with self.assertRaises(feeds.Nothing):
-            show.SCENES["subway"]()                          # trains, but no map
-        self.put("subway_lines")
-        self.assertEqual(show.SCENES["subway"]().frame(0).shape, (H, W))
 
     def test_only_ordinary_pictures(self):
         folder = os.path.join(self.folder, "pictures", "x")
@@ -1628,8 +1619,8 @@ class Choices(WithFolder):
 
     def test_an_emergency_comes_first_but_only_once(self):
         self.put("moon")
-        s = show.Show(["moon", "ransom", "numbers", "alert"], skip=True)
-        self.assertEqual(s.names[s._next(0)[0]], "ransom")
+        s = show.Show(["moon", "notice", "numbers", "alert"], skip=True)
+        self.assertEqual(s.names[s._next(0)[0]], "notice")
         self.put("aurora", dict(samples.ALL["aurora"](), kp=5))
         self.assertNotIn("alert", [s.names[s._next(k)[0]] for k in range(3)])       # it's up, but nothing to interrupt for
         self.assertNotIn("alert", s.available())
@@ -1638,8 +1629,8 @@ class Choices(WithFolder):
         at, scene = s._next(0)
         self.assertEqual(scene.name, "alert")
         s._switch(at, scene)
-        self.assertEqual(s.names[s._next(s.k)[0]], "ransom")                          # picks up where it was
-        s._switch(1, s._ready("ransom"))
+        self.assertEqual(s.names[s._next(s.k)[0]], "notice")                          # picks up where it was
+        s._switch(1, s._ready("notice"))
         self.assertEqual(s.names[s._next(1)[0]], "numbers")
 
     def _critical(self):
@@ -1689,7 +1680,7 @@ class Choices(WithFolder):
 
     def test_the_buttons(self):
         self.put("moon")
-        s = show.Show(["moon", "ransom"], skip=True)
+        s = show.Show(["moon", "notice"], skip=True)
         self.assertTrue(wait(s, lambda: not s.change))
         s.press("power")
         self.assertFalse(s.tick()[0].any())
@@ -1803,7 +1794,7 @@ class Choices(WithFolder):
 
     def test_after_a_long_sleep_it_begins_anew(self):
         def fresh():
-            s = show.Show(["numbers", "ransom"], skip=True)
+            s = show.Show(["numbers", "hiragana"], skip=True)
             self.assertTrue(wait(s, lambda: not s.change))
             return s
         s = fresh()
@@ -1874,17 +1865,17 @@ class Choices(WithFolder):
         self.put("moon")
         d = samples.ALL["weather_alerts"]()
         self.put("weather_alerts", dict(alerts=[dict(e, severity="Minor") for e in d["alerts"]]))
-        s = show.Show(["moon", "ransom", "numbers", "alert"], skip=True)
-        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["ransom", "numbers", "alert"])
+        s = show.Show(["moon", "notice", "numbers", "alert"], skip=True)
+        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["notice", "numbers", "alert"])
 
     def test_moves_on_by_itself(self):
-        with mock.patch.dict(show.SECONDS, ransom=.05, moon=.05):
-            s = show.Show(["ransom", "moon"], sample=True)
+        with mock.patch.dict(show.SECONDS, notice=.05, moon=.05):
+            s = show.Show(["notice", "moon"], sample=True)
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
-            self.assertTrue(wait(s, lambda: s.scene.name == "ransom"))
+            self.assertTrue(wait(s, lambda: s.scene.name == "notice"))
 
     def test_keys(self):
-        s = show.Show(["ransom", "numbers", "power", "debt"], sample=True)
+        s = show.Show(["notice", "numbers", "power", "debt"], sample=True)
         s.go(1); s.go(1)
         self.assertTrue(wait(s, lambda: s.scene.name == "power"))
         s.go(-1)
@@ -1899,20 +1890,20 @@ class Choices(WithFolder):
 
     def test_picking_a_scene_with_nothing_to_say_stays_put(self):
         self.put("moon")
-        s = show.Show(["ransom", "atc", "moon"], skip=True)
-        self.assertEqual(s.available(), ["ransom", "moon"])
+        s = show.Show(["notice", "atc", "moon"], skip=True)
+        self.assertEqual(s.available(), ["notice", "moon"])
         s.go_to("atc")
         self.assertTrue(wait(s, lambda: not s.job))
         self.assertIsNotNone(s.change)                      # the box that says why
         self.assertTrue(wait(s, lambda: not s.change))
-        self.assertEqual(s.scene.name, "ransom")
+        self.assertEqual(s.scene.name, "notice")
         s.go_to("moon")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
     def test_lock_stays_and_gets_new_data(self):
         self.put("moon")
-        with mock.patch.dict(show.SECONDS, moon=.05, ransom=.05):
-            s = show.Show(["moon", "ransom"], skip=True)
+        with mock.patch.dict(show.SECONDS, moon=.05), mock.patch.object(Planetarium, "seconds", .05):
+            s = show.Show(["moon", "planetarium"], skip=True)
             s.lock()
             self.assertTrue(wait(s, lambda: not s.change))
             first = s.scene
@@ -1923,18 +1914,18 @@ class Choices(WithFolder):
             self.put("moon", age=3600)                      # too old now, but we're locked on it
             self.assertFalse(wait(s, lambda: s.scene is not latest or s.change, .5))
             s.go(1)
-            self.assertTrue(wait(s, lambda: s.scene.name == "ransom" and not s.change))
+            self.assertTrue(wait(s, lambda: s.scene.name == "planetarium" and not s.change))
             self.put("moon")
             self.assertFalse(wait(s, lambda: s.scene.name == "moon", .5))
             s.lock()
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
     def test_lock_runs_out(self):
-        with mock.patch.object(show, "LOCK", .5), mock.patch.dict(show.SECONDS, ransom=.05, moon=.05):
-            s = show.Show(["ransom", "moon"], sample=True)
+        with mock.patch.object(show, "LOCK", .5), mock.patch.dict(show.SECONDS, notice=.05, moon=.05):
+            s = show.Show(["notice", "moon"], sample=True)
             s.lock()
             self.assertTrue(wait(s, lambda: not s.locked))
-            self.assertEqual((s.scene.name, s.note[0]), ("ransom", "Unlocked"))
+            self.assertEqual((s.scene.name, s.note[0]), ("notice", "Unlocked"))
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
     def test_padlock_only_in_a_menu_bar(self):
@@ -1948,7 +1939,7 @@ class Choices(WithFolder):
         self.assertTrue(macui.menu_lock(~black).all())      # all white isn't a menu bar
 
     def test_excuses(self):
-        s = show.Show(["ransom", "plane", "stocks"], skip=True)
+        s = show.Show(["hiragana", "plane", "stocks"], skip=True)
         self.assertEqual(s._excuse("stocks"), "Sorry, no word from the data service yet.")
         self.put("plane", dict(plane=None), empty=True)
         self.put("sp500", age=3600)
@@ -1958,7 +1949,7 @@ class Choices(WithFolder):
         self.assertRegex(s._excuse("stocks"), r"^Sorry, no word from Yahoo Finance since \w+ \d+:\d\d [AP]M\.$")
 
     def test_a_broken_scene_doesnt_stop_the_show(self):
-        s = show.Show(["ransom", "numbers"], sample=True)
+        s = show.Show(["notice", "numbers"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         with mock.patch.object(s.scene, "frame", side_effect=ZeroDivisionError), mock.patch("traceback.print_exc"):
             self.assertTrue(wait(s, lambda: s.scene.name == "numbers"))

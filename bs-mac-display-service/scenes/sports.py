@@ -116,7 +116,7 @@ class Pretend(Sports):
     """What a game in play looks like, for when there isn't one: real plays from games in 2026, as if they were on now.
 
     It only comes on when it's asked for."""
-    name, title, asked = "pretend", "Simulated Game", True
+    name, title, asked, with_ = "pretend", "Simulated Game", True, "sports"
     uses = needs = ()
 
     def __init__(self, sample=False, when=None):

@@ -6,37 +6,33 @@ import art
 import icons
 
 # The icons, in columns from the right. The first word is the scene each one opens.
-COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("moon", art.MOON, "Moon"), ("radar", art.RADAR, "Radar"),
-            ("plane", art.JET, "Airport"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"), ("trash", art.original("trash"), "Trash")],
-           [("gazette", art.NEWS, "Gazette"),
-            ("ransom", art.original("document"), "Untitled"),
-            ("atc", art.SCOPE, "ATC"), ("stocks", art.CHART, "Stocks"),
-            ("chart", icons.WHEEL, "Star Chart")]]
-# The rest are in folders, which make the third column. Each opens a window of icons.
+COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("gazette", art.NEWS, "Gazette"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"),
+            ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("trash", art.original("trash"), "Trash")]]
+# The rest are in folders, which make the other columns, in the same order. Each opens a window of icons. In the list of apps, 12 fit.
 FOLDERS = {
-    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("alert", icons.ALERT, "Alerts"), ("oem", icons.SIREN, "OEM"), ("aurora", icons.AURORA, "Aurora"),
-                ("hurricanes", icons.HURRICANE, "Hurricanes"), ("iceberg", icons.ICEBERG, "Iceberg"), ("apocalypse", art.bomb(), "Warning"), ("warroom", icons.EAGLE, "War Room")],
-    "Space": [("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "Station"), ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"),
-              ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids"), ("planetarium", icons.PLANETARIUM, "Planetarium")],
-    "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("well", icons.WELL, "New Paltz"), ("trailways", icons.COACH, "Trailways"),
-              ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea"), ("gas", icons.PUMP, "Gas"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("power", icons.BULB, "Power")],
-    "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
-                 ("around", icons.POSTER, "Events"), ("streets", icons.BARRICADE, "Streets"), ("rats", icons.RAT, "Rat Patrol"),
-                 ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.DETECTIVE, "Inspector"),
-                 ("tower", icons.TOWER, "Empire"), ("lifts", icons.LIFT, "Elevators")],
-    "Reading": [("news", art.as_icon(art.kermit()), "News"), ("wikipedia", icons.CARDS, "Wikipedia"), ("word", icons.BOOK, "Word"),
-                ("horoscope", icons.STARS, "Horoscope"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"),
-                ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("museum", icons.FRAME, "Museum")],
-    "Toys": [("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("arithmetic", icons.OWL, "Arithmetic"),
-             ("stereo", icons.TAPE, "Stereo"), ("casino", icons.DICE, "Casino"), ("lottery", icons.BALLS, "Lottery"), ("countdown", icons.TREE, "Countdown"), ("bitcoin", icons.COIN, "Bitcoin")],
-    "Genki": [("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
-              ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")]}
-FOLDERS["Screen Savers"] = [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
-                            ("happymac", art.original("mac"), "Happy Mac"), ("wiremaze", icons.MAZE, "Wire Maze"),
-                            ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
-                            ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]
-COLUMNS.append([(name, art.original("folder"), name) for name in FOLDERS if name not in ("Genki", "Screen Savers")])      # no room for that one: it's in the picker
-COLUMNS[1].append(("Genki", art.original("folder"), "Genki"))                    # the third is full
+    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("radar", art.RADAR, "Radar"), ("alert", icons.ALERT, "Alerts"),
+                ("hurricanes", icons.HURRICANE, "Hurricanes"), ("aurora", icons.AURORA, "Aurora")],
+    "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("streets", icons.BARRICADE, "Streets"),
+                 ("oem", icons.SIREN, "OEM"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
+    "Only in New York": [("tower", icons.TOWER, "Empire"), ("complaints", icons.PHONE, "311"), ("inspections", icons.DETECTIVE, "Inspector"), ("lifts", icons.LIFT, "Elevators"),
+                         ("rats", icons.RAT, "Rat Patrol"), ("harbor", icons.PERISCOPE, "Harbor"), ("power", icons.BULB, "Power")],
+    "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),
+             ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
+    "Reading": [("news", art.as_icon(art.kermit()), "News"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
+                ("word", icons.BOOK, "Word"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
+    "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "Station"),
+              ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids")],
+    "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("well", icons.WELL, "New Paltz")],
+    "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", art.SCOPE, "ATC"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Warning")],
+    "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("lottery", icons.BALLS, "Lottery")],
+    "Toys": [("casino", icons.DICE, "Casino"), ("arithmetic", icons.OWL, "Arithmetic")],
+    "Japan": [("japan", icons.FUJI, "Tokyo"), ("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
+              ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")],
+    "Screen Savers": [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
+                      ("happymac", art.original("mac"), "Happy Mac"), ("wiremaze", icons.MAZE, "Wire Maze"), ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
+                      ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]}
+_on_desktop = [(name, art.original("folder"), {"Only in New York": "Only in NY"}.get(name, name)) for name in FOLDERS]          # or it would run into the next one
+COLUMNS += [_on_desktop[k:k + 6] for k in range(0, len(_on_desktop), 6)]
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
 FOLDER_BOX = 5, 44, 240, 156                               # a folder's window, with two rows in it

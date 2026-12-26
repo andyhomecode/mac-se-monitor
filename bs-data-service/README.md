@@ -69,8 +69,6 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | `plane` | 20 s | `plane`: null or `flight`, `airline`, `type`, `type_code`, `altitude_ft`, `lat`, `lon`, `origin` (null or `code`, `city`) |
 | `airport_delays` | 5 min | `airports`: `code`, `reason`, and `kind`: `ground_stop` (`until`), `ground_delay` (`average_min`), `late` (`direction`, `least_min`, `most_min`) or `closed` |
 | `sp500` | 5 min | `price`, `previous_close`, `opens`, `closes`, `timezone`, and `day`, `year` and `decade` (weekly, or null), each with side-by-side lists `time`, `close`, `low`, `high` |
-| `subway_map` | 30 s | `trains`: `id`, `line`, `way`, `to`, `last` and `left` (the station it was at last, and when), `stops`: [station, time] for the next few. Stations are the MTA's numbers |
-| `subway_lines` | 1 week | What to draw a map from: `stations`: number, then `name`, `lat`, `lon`; `links`: [station, next station, the lines between them]; `passages`: pairs of stations you can walk between. From the MTA's timetable |
 | `sea` | 15 min | `buoys`, nearest first: `number`, `name`, `where`, `wave_m`, `period_s`, and maybe `average_period_s`, `from_deg`, `water_c`, `wind_mps`, `wind_from_deg` |
 | `harbor` | 30 s | `boats`: `name`, `kind` (ferry or staten), `lat`, `lon`, `heading_deg`, `speed_kt`, `to`, `live` (false: by the timetable), and maybe `next`, `docked`, `route`, `arrives` |
 | `inspections` | 6 h | 10002 and the zip codes around it, the last year: from each zip code the 30 worst and the 10 newest A's, the worst first. A display picks from those. `cases`: `name`, `address`, `zip`, `cuisine`, `date`, `score`, `grade` (null: not graded yet), `closed`, `miles`, `violations`: `code`, `critical`, `words` |

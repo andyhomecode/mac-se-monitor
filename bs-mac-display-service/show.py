@@ -66,13 +66,11 @@ from scenes.power import Power
 from scenes.quakes import Quakes
 from scenes.radar import Radar
 from scenes.rats import Rats
-from scenes.ransom import Ransom
 from scenes.sea import Sea
 from scenes.sports import Pretend, Sports
 from scenes.stereo import Stereo
 from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.streets import Streets
-from scenes.subway import Subway
 from scenes.thoughts import Thoughts
 from scenes.toasters import Toasters
 from scenes.savers import HappyMac, MirrorLines, NightLights, WireMaze
@@ -90,19 +88,19 @@ from scenes.word import Word
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
-SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, "oem": OEM, "radar": Radar, "atc": ATC,
-          "news": News, "oldpaper": OldPaper, "oddnews": OddNews, "museum": Museum, "word": Word, "gazette": Gazette, "plane": Plane,
-          "departures": Departures, "subway": Subway, "citibike": CitiBike, "complaints": Complaints, "around": Around, "streets": Streets, "stocks": Stocks,
-          "lookup": LookUp, "iss": ISS, "dsn": DSN, "voyagers": Voyagers, "numbers": Numbers, "hiragana": Hiragana, "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze,
-          "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale,
-          "sea": Sea, "quakes": Quakes, "well": Well, "calendar": Calendar, "horoscope": Horoscope, "chart": Chart,
-          "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
-          "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "trailways": Trailways, "casino": Casino, "lottery": Lottery, "inspections": Inspections, "rats": Rats, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation, "gas": Gas,
-          "launch": Launch, "asteroids": Asteroids, "planetarium": Planetarium, "wikipedia": Wikipedia, "philosophy": Philosophy,
-          "volcanoes": Volcanoes, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
-          "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
+SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": Comfort, "departures": Departures, "citibike": CitiBike,
+          "tower": Tower, "complaints": Complaints, "stocks": Stocks, "inflation": Inflation, "news": News, "oldpaper": OldPaper,
+          "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC,
+          "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
+          "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
+          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "sea": Sea, "iceberg": Iceberg, "well": Well,
+          "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "thoughts": Thoughts, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
+          "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
+          "gas": Gas, "bitcoin": Bitcoin, "word": Word, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,
+          "sports": Sports, "pretend": Pretend, "museum": Museum, "calendar": Calendar, "voyagers": Voyagers, "asteroids": Asteroids,
+          "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
 SECONDS = {"moon": 8, "radar": 29, "plane": 11,
-           "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}
+           "notice": 10, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 MORNING = 4                                                 # the hour that alerts come back on, if they were off
@@ -137,8 +135,11 @@ def called(name):
 
 
 def grouped(names):
-    """[(folder, the scenes in it)], as on the desktop, whose own come first."""
-    folders = {f: [n for n in names if (macui.folder_of(n) or "Desktop") == f] for f in ("Desktop", *macui.FOLDERS)}
+    """[(folder, the scenes in it)], as on the desktop, whose own come first. One without an icon is at the end of the folder it's asked to be `with_`."""
+    place = {n: k for k, (n, *_) in enumerate(macui.ICONS)}
+    folder = lambda n: macui.folder_of(n if n in place else getattr(SCENES[n], "with_", n)) or "Desktop"
+    ordered = sorted(names, key=lambda n: place.get(n, len(place)))
+    folders = {f: [n for n in ordered if folder(n) == f] for f in ("Desktop", *macui.FOLDERS)}
     return [(f, inside) for f, inside in folders.items() if inside]
 
 

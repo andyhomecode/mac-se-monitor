@@ -431,13 +431,6 @@ NUMBERS, HIRAGANA, VOCABULARY, SAY_IT, PHRASES = map(letter, "数あ語英話")
 
 
 @draw
-def TOKEN(s, l):
-    """A subway token, the kind with the Y cut out."""
-    s((1, 1, 30, 30), 1, "ellipse"); s((4, 4, 27, 27), 1, "ellipse")
-    l([(10, 8), (16, 16), (16, 24)], 0, 3); l([(21, 8), (16, 16)], 0, 3)
-
-
-@draw
 def WAVES(s, l):
     s([(1, 1), (30, 1), (30, 30), (1, 30)])
     s([(1, 30), (1, 20), (6, 17), (11, 10), (18, 6), (25, 8), (28, 13), (24, 11), (20, 13), (20, 18), (24, 22), (30, 22), (30, 30)], 0)

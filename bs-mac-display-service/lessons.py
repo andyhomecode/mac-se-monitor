@@ -1,4 +1,4 @@
-"""What the Genki folder teaches: beginner's Japanese, about as far as the first part of a first textbook goes. The words here are ours.
+"""What the lessons in the Japan folder teach: beginner's Japanese, about as far as the first part of a first textbook goes. The words here are ours.
 
 Japanese is written with spaces between words, as for beginners. A particle has a - before it, since three of them aren't
 said the way they're spelled (は wa, へ e, を o); = is the same, but it belongs to its word, as in こんにち=は."""
@@ -230,7 +230,7 @@ PHRASES = [
     ("えいご-が わかります-か。", "Do you understand English?", "すこし わかります。", "A little.", "Everybody says a little. It can mean anything from hello to Shakespeare."),
     ("にほんご-で なん です-か。", "What is it in Japanese?", "\u201cねこ\u201d です。", "It\u2019s \u201cneko\u201d.", "Point at a cat while you say it."),
     ("おしごと-は なん です-か。", "What do you do?", "がくせい です。", "I\u2019m a student.", "Everybody asks. Shigoto is work, and o makes it polite."),
-    ("おげんき です-か。", "How are you?", "はい、 げんき です。", "Yes, I\u2019m fine.", "Only when you haven\u2019t seen someone for a while. Genki is being well and full of energy, and also what this folder\u2019s called."),
+    ("おげんき です-か。", "How are you?", "はい、 げんき です。", "Yes, I\u2019m fine.", "Only when you haven\u2019t seen someone for a while. Genki is being well and full of energy."),
     ("いっしょに ひるごはん-を たべません-か。", "Won\u2019t you have lunch with me?", "いい です-ね。", "That sounds good.", "Asking with masen ka is a polite way to invite. It leaves room for a no."),
     ("コーヒー、 のむ？", "Want some coffee?", "うん、 のむ！", "Yeah!", "Between friends. The short form of the verb, and your voice goes up."),
     ("きょう-は さむい です-ね。", "It\u2019s cold today, isn\u2019t it?", "そう です-ね。", "It is, isn\u2019t it?", "Ne asks for agreement, and you\u2019ll get it. It\u2019s how talk about the weather works everywhere."),

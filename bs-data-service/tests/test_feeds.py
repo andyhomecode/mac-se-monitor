@@ -20,7 +20,7 @@ import net
 import stereo
 import places
 from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
-                   reading, sea, sonos, space, sports, squawks, streets, subway_lines, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
+                   reading, sea, sonos, space, sports, squawks, streets, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
 UTC = dt.timezone.utc
@@ -143,14 +143,19 @@ class Readiness(unittest.TestCase):
 
 
 class Transit(unittest.TestCase):
-    def test_subway_trains(self):
-        now = 1798140000
-        trip = {1: "089450_G..S14R", 5: "G"}
-        body = pack({2: [{1: "1", 3: {1: trip, 2: [{2: {2: now + 60}, 4: "F27S"}, {2: {2: now + 160}, 4: "G30S"}]}},
-                         {1: "2", 4: {1: trip, 5: now - 40, 7: "F26S"}},
-                         {1: "3", 3: {1: {1: "later", 5: "G"}, 2: [{2: {2: now + 5000}, 4: "F27S"}]}}, {1: "4", 4: {1: {1: "later", 5: "G"}, 5: now, 7: "F26S"}}]})
-        self.assertEqual(subway_map.trains(body, now), [dict(id="089450_G..S14R", line="G", way="S", to="G30", last="F26", left=now - 40, stops=[["F27", now + 60], ["G30", now + 160]])])
+    def test_messages_cut_short(self):
+        body = pack({2: [{1: "1", 3: {5: "G"}}]})
+        self.assertEqual(gtfs.words(gtfs.fields(gtfs.fields(gtfs.fields(body)[2][0])[3][0]), 5), "G")
         self.assertRaises(ValueError, gtfs.fields, body[:-3])
+
+    def test_no_enormous_timetables(self):
+        import zipfile
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            z.writestr("stops.txt", "stop_id,stop_name\n" + "1,Here\n" * 200)
+        self.assertEqual(len(gtfs.tables(out.getvalue(), "stops")[0]), 200)
+        with mock.patch.object(gtfs, "LONGEST", 1000), self.assertRaises(ValueError):
+            gtfs.tables(out.getvalue(), "stops")
 
     def test_staten_island_ferry_by_the_timetable(self):
         noon = dt.datetime(2026, 12, 24, 12, 10, tzinfo=places.ZONE).timestamp()
@@ -843,27 +848,6 @@ class Lifts(unittest.TestCase):
         self.assertEqual([(g["kind"], g["lines"], g["until"]) for g in got], [("elevator", ["E", "G", "LIRR"], None), ("escalator", ["E", "G", "LIRR"], None)])
         self.assertEqual(dt.datetime.fromtimestamp(got[1]["since"], UTC).hour, 15)
         self.assertEqual(lifts.street("60 EAST   93 STREET"), "60 East 93 Street")
-
-
-class SubwayLines(unittest.TestCase):
-    def test_from_the_timetable(self):
-        import zipfile
-        n = 320
-        text = {"stops": "stop_id,stop_name,stop_lat,stop_lon,parent_station\n" + "".join(f"{k},Stop {k},40.{k:04},-73.9,\n{k}N,Stop {k},40.{k:04},-73.9,{k}\n" for k in range(n)),
-                "trips": "route_id,trip_id,service_id\n1,a,x\n6X,b,x\nSI,c,x\n",
-                "stop_times": "trip_id,stop_id,arrival_time,departure_time,stop_sequence\n" + "".join(f"a,{k}N,1,1,{k}\n" for k in reversed(range(n))) + "b,0N,1,1,1\nb,2N,1,1,2\nb,3N,1,1,3\nc,0N,1,1,1\nc,9N,1,1,2\n",
-                "transfers": "from_stop_id,to_stop_id\n1,1\n5,1\n1,5\n1,ZZ\n"}
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as z:
-            for name, words in text.items():
-                z.writestr(name + ".txt", words)
-        with mock.patch("net.get", return_value=out.getvalue()):
-            d = subway_lines.SubwayLines().fetch(None)
-        links = {(a, b): some for a, b, some in d["links"]}
-        self.assertEqual((len(d["stations"]), links["0", "1"], links["0", "2"], links["2", "3"], ("0", "9") in links, d["passages"]), (n, "1", "6", "16", False, [["1", "5"]]))
-        import gtfs
-        with mock.patch.object(gtfs, "LONGEST", 1000), mock.patch("net.get", return_value=out.getvalue()), self.assertRaises(ValueError):
-            subway_lines.SubwayLines().fetch(None)
 
 
 class Bets(unittest.TestCase):

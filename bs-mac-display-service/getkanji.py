@@ -1,4 +1,4 @@
-"""Makes data/japanese.otf: Noto Sans JP Bold with only the letters the Genki folder uses. Run it again when lessons.py has a new kanji.
+"""Makes data/japanese.otf: Noto Sans JP Bold with only the letters the Japanese lessons use. Run it again when lessons.py has a new kanji.
 
   python3 bs-mac-display-service/getkanji.py /usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc
 

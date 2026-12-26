@@ -2,7 +2,7 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 80 scenes. A server draws the pictures, an
+well in New Paltz is. There are 78 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
@@ -102,11 +102,11 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - Gasoline: the [Energy Information Administration](https://www.eia.gov/petroleum/gasdiesel/)'s weekly survey
 - Odd news: headlines and first lines by [United Press International](https://www.upi.com/Odd_News/)
 - Japanese: X11's 14-dot k14 font, in the public domain, in `bs-mac-display-service/data/kanji.npz`
-- The Genki folder's Japanese: [Noto Sans CJK JP](https://github.com/notofonts/noto-cjk) Bold, © Adobe, under the
+- The Japanese lessons' Japanese: [Noto Sans CJK JP](https://github.com/notofonts/noto-cjk) Bold, © Adobe, under the
   [SIL Open Font License 1.1](https://openfontlicense.org). `getkanji.py` keeps only the letters we use, in `bs-mac-display-service/data/japanese.otf`
 - The large hiragana, written stroke by stroke: from [KanjiVG](https://kanjivg.tagaini.net) by Ulrich Apel,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so is our version, `bs-mac-display-service/data/kana.json`
-- The Genki folder's words, phrases and hints are our own (`bs-mac-display-service/lessons.py`). They aren't from the textbook of that name
+- The Japanese lessons' words, phrases and hints are our own (`bs-mac-display-service/lessons.py`). They aren't from the textbook of that name
 - News photos are from [NPR](https://www.npr.org) and its photographers, covers from the Sonos, and the pictures in the top ten
   from Wikipedia. They're fetched for this one screen and never kept in this repo
 - Today in history: Wikipedia's [On this day](https://en.wikipedia.org/wiki/Wikipedia:Selected_anniversaries), text CC BY-SA
@@ -116,8 +116,7 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document and the bomb are from
   posters of her icons. Kermit's frog is from [Mac Kermit](https://www.kermitproject.org/mac.html), Columbia University, off a
   screenshot. The rest were drawn for this project in their spirit.
-- Subway: the MTA's [live feeds and timetable](https://www.mta.info/developers). The map is drawn by `bs-mac-display-service/subwaymap.py`, after
-  Massimo Vignelli's of 1972, and isn't the MTA's
+- Elevators: the MTA's [live feeds](https://www.mta.info/developers)
 - The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
 - The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
 - Museum: [The Met's Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) pictures, CC0. Two are in `bs-mac-display-service/data/sample/`
