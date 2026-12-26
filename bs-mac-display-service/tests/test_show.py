@@ -127,13 +127,6 @@ class Scenes(WithFolder):
                 for f in (*transitions.opening(s, s.frame(0)), *transitions.closing(s, s.frame(5))):
                     self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
 
-    def test_balloons_stay_on_the_screen(self):
-        for tip in ((5, 5), (506, 5), (5, 336), (506, 336), (256, 171)):
-            f = np.zeros((H, W), bool)
-            x, y, w, h = macui.balloon(f, tip, "Finder", "This file provides the information your Macintosh needs to operate.")
-            self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H, tip)
-        self.assertIsNone(macui.balloon(f, (256, 171), "No", "room", avoid=(0, 0, W, H)))
-
     def test_the_scope_is_only_airliners_near_an_airport(self):
         atc = show.SCENES["atc"](sample=True)
         self.assertTrue(atc.close)

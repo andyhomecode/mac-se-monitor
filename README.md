@@ -65,7 +65,8 @@ attributes, listed at the top of `bs-mac-display-service/transitions.py`. Its ic
 patterns, `world.py` has maps, and `wx.py` and `craft.py` have weather and spacecraft to draw. Fetching goes in `bs-data-service/feeds/`,
 and `bs-mac-display-service/feeds.py` turns the answers into what scenes like.
 
-Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `bs-mac-display-service/tests`.
+Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `bs-mac-display-service/tests`. `python3 bs-mac-display-service/tests/fast.py` runs the display's
+in parallel, in half a minute. `couch.py NAME` in there shows a scene at the size it is from the couch.
 
 ### Where things come from
 

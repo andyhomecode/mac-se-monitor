@@ -146,7 +146,7 @@ class Sea:
             tall = f"{feet:.0f} feet" if round(feet) != 1 else "1 foot"
             large(d, 16, 4, tall, 330, (72,))
             large(d, 496, 14, b["name"], 220 if len(tall) < 7 else 200, (36, 24, 18), align=1)
-            words(d, 496, 56, "right now", font(18, "New York"), 1, 1)
+            words(d, 496, 52, "right now", font(24, "New York"), 1, 1)
             saying = next(s for most, s in AS_HIGH if feet < most)
             low = f"One every {b['period_s']:.0f} seconds" if t % 10 < 5 else f"{saying}"
             words(d, 18, 86, low, font(24, "New York"), 1)

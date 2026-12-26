@@ -174,7 +174,7 @@ class Casino:
                     x, y = 48 + int(rng.integers(0, 146)), 306 - k // 9 * 9
                     d.ellipse((x - 7, y - 4, x + 7, y + 4), 1, 0)
             else:
-                words(d, 122, 278, f"$1 pays {pays(p)}", font(18, "New York", "bold"), 1, .5)
+                large(d, 122, 277, f"$1 pays {pays(p)}", 172, (24, 18), 1, .5, style="bold")
         for k in range(3):
             self._reel(f, 24 + k * 68, 86, stop[k], t, 1.3 + k * (.7 if won is None else 1.3), k)
         with pen(f) as d:

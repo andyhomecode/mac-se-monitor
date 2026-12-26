@@ -276,7 +276,7 @@ class Planetarium:
                             d.point(list(zip(np.rint(x[k] + (x[k + 1] - x[k]) * n).tolist(), np.rint(y[k] + (y[k + 1] - y[k]) * n).tolist())), 1)
                 x, y, ok = at(*np.array(c["at"])[:, None])
                 if ok[0] and names:
-                    labels.append((c["rank"], c["name"], x[0], y[0], 18))
+                    labels.append((c["rank"], c["name"], x[0], y[0], 24))
         f[:foot] = g[:foot]
         taken = []
 
@@ -304,7 +304,7 @@ class Planetarium:
                     self._shade_moon(f, x, y, r, now)
                 if names:
                     taken.append((x - r - 4, y - r - 4, x + r + 4, y + r + 4))
-                    write(name.capitalize(), x, y + r + 16 if y + r + 40 < foot else y - r - 14, 18)
+                    write(name.capitalize(), x, y + r + 20 if y + r + 44 < foot else y - r - 20, 24)
         for _, name, x, y, size in sorted(labels, key=lambda q: (q[0], q[1])):
             write(name, x, y, size)
         az = np.arange(-75, 76, 3)                          # the roofs of the neighborhood
@@ -500,10 +500,10 @@ class Planetarium:
                     d.line((x + a * r, y + b * r, x + a * (r + 13), y + b * (r + 13)), 1, 3)
             if told:
                 words(d, 256, foot + 4, name, font(48 if font(48, "New York").getlength(name) < 480 else 36, "New York"), 1, .5)
-                words(d, 256, foot + 62, f"{figures()[group]['name']}, {self._away(away)}", font(18, "New York"), 1, .5)
+                large(d, 256, foot + 59, f"{figures()[group]['name']}, {self._away(away)}", 496, (24, 18), 1, .5)
             else:
                 words(d, 16, foot + 8, "What star is this?", font(24, "New York"), 1)
-                face, x = font(18, "New York"), 18
+                face, x = next((q for q in (font(24, "New York"), font(18, "New York")) if sum(q.getlength(c) + 28 for c in choices) < W - 40), font(18, "New York")), 18
                 room = (W - 36 - sum(face.getlength(c) + 24 for c in choices)) / 2
                 for c in choices:
                     d.ellipse((x, foot + 53, x + 15, foot + 68), 0, 1, 2)
@@ -538,14 +538,14 @@ class Planetarium:
                 d.line((276, y + 2, 500, y + 2), 1, 2)
                 if story == 0:
                     rows = [(a, b) for a, b in (("Day", day), ("Year", year), ("Width", wide), ("Biggest moon", moon)) if b]
-                    y += 10
+                    y += 5
                     for label, value in rows:
-                        words(d, 276, y, label, font(12), 1)
-                        y += 14 + large(d, 276, y + 14, value, 226, (24, 18), 1) + 3
+                        words(d, 276, y, label, font(18, "New York"), 1)
+                        y += 19 + large(d, 276, y + 19, value, 226, (24, 18), 1)
                     if len(rows) < 4:
                         glyphs.draw(d, name, 460, 250, 22, 1, 3)
                 else:
-                    paragraph(d, 276, y + 10, stories[story - 1], 226, STRIP - y - 16, (24, 18, 14), 1)
+                    paragraph(d, 276, y + 10, stories[story - 1], 226, STRIP - y - 16, (24, 18), 1)
             self.stills[key] = f
         f = self.stills[key].copy()
         strip(f, self._find(name), page, page is not None)
@@ -599,10 +599,10 @@ class Planetarium:
                     wide = f"{size:,} suns wide"
                     left = self._now().year - round(away)
                     for label, value in (("In", figures()[group]["name"]), ("Its light left", f"in {left}" if away < 130 else f"{away:,} years ago"), ("Size", wide)):
-                        words(d, 276, y, label, font(12), 1)
-                        y += 14 + large(d, 276, y + 14, value, 226, (24, 18), 1) + 8
+                        words(d, 276, y, label, font(18, "New York"), 1)
+                        y += 20 + large(d, 276, y + 20, value, 226, (24, 18), 1) + 8
                 else:
-                    paragraph(d, 276, y + 10, about, 226, STRIP - y - 16, (24, 18, 14), 1)
+                    paragraph(d, 276, y + 10, about, 226, STRIP - y - 16, (24, 18), 1)
             self.stills[key] = f
         f = self.stills[key].copy()
         strip(f, self._away(away).capitalize(), page, page is not None)

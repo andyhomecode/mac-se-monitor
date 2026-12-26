@@ -66,26 +66,26 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 
 ## Probably fine: check it, and fix what's small
 
-- [ ] **sea**
-- [ ] **trailways**
-- [ ] **casino**
+- [x] **sea**: One small line up to 24 points.
+- [x] **trailways**: Already right. Unchanged.
+- [x] **casino**: One small line up to 24 points.
 - [x] **inspections**: Unchanged. Andy likes it as it is.
 - [x] **sports**: The arena as in Simulated Game, and one small line on the scoreboard. The coming games were already right.
-- [ ] **warroom**
-- [ ] **planetarium**
-- [ ] **ransom**
-- [ ] **numbers**
-- [ ] **hiragana**
-- [ ] **vocabulary**
-- [ ] **sayit**
-- [ ] **phrases**
-- [ ] **toasters**
-- [ ] **nightlights**
-- [ ] **mirrorlines**
-- [ ] **happymac**
-- [ ] **wiremaze**
-- [ ] **life**
-- [ ] **fractals**
-- [ ] **lightspeed**
-- [ ] **grandfinale**
+- [x] **warroom**: Unchanged. Andy's example of what works.
+- [x] **planetarium**: Names, choices and labels up from 9 to 18 points to 18 to 24. Fewer names fit on the sky.
+- [x] **ransom**: Already right. Unchanged.
+- [x] **numbers**: Already right. Unchanged.
+- [x] **hiragana**: Already right. Unchanged.
+- [x] **vocabulary**: Already right. Unchanged.
+- [x] **sayit**: Already right. Unchanged.
+- [x] **phrases**: Already right. Unchanged.
+- [x] **toasters**: A picture. Unchanged.
+- [x] **nightlights**: A picture. Unchanged.
+- [x] **mirrorlines**: A picture. Unchanged.
+- [x] **happymac**: A picture. Unchanged.
+- [x] **wiremaze**: A picture. Unchanged.
+- [x] **life**: A picture. Unchanged.
+- [x] **fractals**: A picture. Unchanged.
+- [x] **lightspeed**: A picture. Unchanged.
+- [x] **grandfinale**: A picture. Unchanged.
 
