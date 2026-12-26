@@ -226,9 +226,12 @@ class Power:
         d.polygon([(x + 62, y + 52), (x + 88, y + 52), (x + 98, y + 116), (x + 74, y + 116)], 0)
         d.ellipse((x + 52, y + 14, x + 88, y + 48), 1); d.ellipse((x + 57, y + 19, x + 83, y + 43), 0)
         d.rectangle((x + 78, y + 64, x + 83, y + 78), 1)
-        for k in range(3):
-            q = np.arange(0, 44, 4)
-            d.line([(x - 4 - a, y + 18 + k * 11 + 3 * np.sin(a / 6 + t * 12 + k)) for a in q], 0, 3)
+        for k in range(3):                                  # the air, on its way out: gusts that leave the nozzle and thin out
+            for m in range(2):
+                go = (t * 1.3 + k * .37 + m / 2) % 1
+                far, long = 6 + go * 54, 24 - 10 * go
+                q = np.arange(far, far + long, 3)
+                d.line([(x - a, y + 16 + k * 10 + (k - 1) * a * .06 + 2.5 * np.sin(a / 5)) for a in q], 0, 4 if go < .5 else 3 if go < .8 else 2)
 
     def _row(self):
         return min(232 // len(self.shares), 48)
@@ -281,7 +284,7 @@ class Power:
         if i < HAIR * FPS:
             f[y:y + h, x:x + w] = self.looks["hair"][y:y + h, x:x + w]
             with pen(f) as d:
-                self._dryer(d, x + 338, y + 118, t)
+                self._dryer(d, x + 338, y + 9, t)
             return
         i -= HAIR * FPS
         k = (i - FPS) // (EACH * FPS)

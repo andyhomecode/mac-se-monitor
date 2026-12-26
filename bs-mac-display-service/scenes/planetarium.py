@@ -301,7 +301,7 @@ class Planetarium:
                     labels.append((c["rank"], c["name"], x[0], y[0], 24))
         f[:foot] = g[:foot]
         taken = [(0, 0, *corner)] if corner else []
-        low = 270 if corner else foot - 24                  # names stay above this
+        low = 268 if corner else foot - 24                  # names stay above this
 
         def write(name, x, y, size, always=False):
             face = font(size, "New York")
@@ -334,7 +334,7 @@ class Planetarium:
             write(name, x, y, size)
         az = np.arange(-75, 79, 3) - toward % 3             # the roofs of the neighborhood
         rng = np.random.default_rng(12)
-        roofs = rng.integers(2, 6, 120) * rng.choice((1, 1, 1, 2), 120)
+        roofs = rng.integers(2, 6, 120) * rng.choice((1, 1, 1, 2), 120) if not corner else rng.choice((7, 9, 12, 14, 17, 22), 120)          # taller where there's room
         a = np.radians(az)
         u, c0 = np.radians(up), np.cos(a)
         c = c0 * np.cos(u)
@@ -350,6 +350,7 @@ class Planetarium:
         with pen(f) as d:
             d.line([p for p in line if p[1] < foot], 1)
             if corner:
+                self._windows(f, d, toward, az, hx, hy, roofs)
                 for a in range(0, 360, 15):
                     off = (a - toward + 180) % 360 - 180
                     if abs(off) > 62:
@@ -361,6 +362,31 @@ class Planetarium:
                     else:
                         words(d, x, COMPASS - font(36, "New York", "bold").line // 2, "NESW"[a // 90], font(36, "New York", "bold"), 1, .5)
         return at
+
+    @staticmethod
+    def _windows(f, d, toward, az, hx, hy, roofs):
+        """Who's still up: lit windows in the neighborhood, brick on some of the buildings, and a water tank here and there. They stay with
+        their buildings as the sky turns."""
+        for k in range(len(az) - 1):
+            n = round((toward + az[k]) / 3) % 120
+            rng = np.random.default_rng(700 + n)
+            x, y, wide, foot = round(hx[k]), round(hy[k] - roofs[n]), round(hx[k + 1] - hx[k]), round(hy[k]) + 5
+            if x + wide < 0 or x > W or y > H:
+                continue
+            if n % 5 == 2:                                  # a tank, on its legs
+                a = x + wide // 2
+                d.polygon([(a - 4, y - 9), (a, y - 13), (a + 4, y - 9)], 1)
+                d.rectangle((a - 4, y - 9, a + 4, y - 4), 0, 1); d.line((a - 3, y - 4, a - 3, y), 1); d.line((a + 3, y - 4, a + 3, y), 1)
+            if n % 4 == 1:
+                part = f[max(y + 2, 0):foot, max(x + 2, 0):max(x + wide - 1, 0)]
+                gy, gx = np.mgrid[:part.shape[0], :part.shape[1]]
+                part[(gy % 3 == 0) & ((gx + gy // 3 * 2 + (2 - x if x < -2 else 0)) % 4 != 0) & (gx % 2 == 0)] = True
+                continue
+            for row, b in enumerate(range(y + 3, foot - 1, 4)):
+                lit = rng.random(12) < .5
+                for col, a in enumerate(range(x + 3, x + wide - 2, 4)):
+                    if lit[col % 12]:
+                        d.rectangle((a, b, a + 1, b + 1), 1)
 
     @staticmethod
     def _shade_moon(f, x, y, r, now):

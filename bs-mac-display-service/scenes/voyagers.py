@@ -1,40 +1,31 @@
-"""The two Voyagers, the farthest things anyone ever made. The odometer runs.
+"""The two Voyagers, the farthest things anyone ever made: the last part of Deep Space, dsn.py. The odometer runs.
 
-Each one and its miles, how long a hello takes to get there, and where they are on a ruler with the planets, to scale.
-The stars behind each are the real ones, in the direction it is from here. A click plays the golden record."""
+Each one and its miles, and where they are on a ruler with the planets, to scale. The stars behind each are the real ones,
+in the direction it is from here. A click tells how long a hello takes to get there."""
 import datetime as dt
 
 import numpy as np
 
 import craft
 import feeds
-import logos
 import sky
-from paint import black, lines, pen, words
-from scenes.slides import Slides
+from paint import black, pen, words
 from screen import H, W, font
 
-FPS, EACH = 15, 8
+EACH = 8
 WHERE = {"Voyager 1": (258.0, 12.2), "Voyager 2": (301.5, -59.3)}                  # right ascension and declination
 PLANETS = (("Earth", 1), ("Jupiter", 5.2), ("Saturn", 9.6), ("Uranus", 19.2), ("Neptune", 30.1), ("Pluto", 39.5))
-RECORD = ("\u201cHello from the children of planet Earth.\u201d", "Whales, singing.", "Bach. A lot of Bach.", "Chuck Berry: Johnny B. Goode.", "Hello in 55 languages.")
 
 
-class Voyagers(Slides):
-    name, fps = "voyagers", FPS
-    short, extra_for = (0, 2), 20                            # the record takes that long
-    uses = needs = "voyagers",
-    box, enter, title, splash = None, "iris", "Voyagers", staticmethod(logos.nasa)
+class Voyagers:
+    """slides: [(function of seconds, how many of them it's on)]. more(n, age): what a click on one shows."""
 
-    def __init__(self, sample=False, when=None):
+    def __init__(self, sample=False):
         d, at, _ = feeds.facts("voyagers", sample)
         now = dt.datetime.now().timestamp()
         self.craft = [dict(c, miles=c["miles"] + c["miles_a_second"] * (now - at)) for c in d["craft"]]
         self.skies = [self._sky(c) for c in self.craft]
-        slides = []
-        for k in range(len(self.craft)):
-            slides += [lambda t, k=k: self._miles(k, t), lambda t, k=k: self._hello(k, t)]
-        self.lay_out([*slides, self._ruler], EACH)
+        self.slides = [(lambda t, k=k: self._miles(k, t), EACH) for k in range(len(self.craft))] + [(self._ruler, EACH)]
 
     @staticmethod
     def _sky(c):
@@ -60,7 +51,7 @@ class Voyagers(Slides):
             words(d, W - 12, 8, c["name"], font(48, "New York"), 1, 1)
             years = (dt.date.today() - dt.date.fromisoformat(c["launched"])).days // 365.2425
             words(d, W - 12, 72, f"{years:.0f} years out", font(36, "New York"), 1, 1)
-            digits = f"{int(c['miles'] + c['miles_a_second'] * (k * 2 * EACH + t)):,}"
+            digits = f"{int(c['miles'] + c['miles_a_second'] * (k * EACH + t)):,}"
             wide = sum(12 if ch == "," else 38 for ch in digits)
             d.rectangle((0, 226, W, H), 0)
             x, big = (W - wide) // 2, font(48, "New York")   # an odometer, a digit in each window
@@ -117,20 +108,4 @@ class Voyagers(Slides):
         return f
 
     def more(self, n, age):
-        """The golden record they carry, going round. Whoever finds it will need a turntable."""
-        f = black()
-        k = int(age // 3.5) % len(RECORD)
-        x, y, r = 124, 166, 112
-        with pen(f) as d:
-            d.ellipse((x - r, y - r, x + r, y + r), 1)
-            for g in range(r - 8, 46, -9):
-                d.ellipse((x - g, y - g, x + g, y + g), None, 0)
-            d.ellipse((x - 40, y - 40, x + 40, y + 40), 0)
-            for a in (0, np.pi):                            # light on the grooves, going round with it
-                b = np.degrees(age * 3.4 + a)
-                d.pieslice((x - r + 6, y - r + 6, x + r - 6, y + r - 6), b - 9, b + 9, 0)
-            d.ellipse((x - 34, y - 34, x + 34, y + 34), 1); d.ellipse((x - 5, y - 5, x + 5, y + 5), 0)
-            d.line((238, 30, 222, 120, 176, 160), 1, 5); d.rectangle((228, 20, 250, 40), 1)
-            words(d, 262, 8, "The record", font(36, "New York", "bold"))
-            lines(d, 262, 72, W - 270, RECORD[k], font(36, "New York"), most=6)
-        return f
+        return self._hello(n, age) if n < len(self.craft) else None

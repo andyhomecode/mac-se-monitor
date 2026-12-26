@@ -92,6 +92,23 @@ def defcon():
     return dict(level=4, updated=now - 3600, why=None, headlines=[dict(time=now - 7200, title="Ministry of Defense: seven aircraft and eight ships seen near the strait")])
 
 
+def flashpoints():
+    now = int(time.time())
+    return dict(spots=[dict(place=place, lat=lat, lon=lon, title=title, words="", paper=paper, time=now - hours * 3600) for place, lat, lon, title, paper, hours in (
+        ("Finland", 61.5, 27.5, "Finland investigates suspected airspace violation on Christmas evening", "BBC", 2),
+        ("Cuba", 21.8, -79, "US warship seen near Cuba", "Al Jazeera", 7),
+        ("East China Sea", 28, 125, "Chinese carrier Liaoning wraps record-breaking patrol", "USNI News", 60))])
+
+
+def service():
+    now = int(time.time())
+    return dict(others=["A", "C", "Q"], alerts=[
+        dict(lines=["F"], kind="Delays", planned=False, now=True, here=True, begins=now - 900, ends=None, when=None, title="[F] trains are running with delays in both directions",
+             words="We're moving a train that has a problem with its brakes at 34 St-Herald Sq.\n\nFor service between Brooklyn and Manhattan, take the [A] or [C] instead."),
+        dict(lines=["F"], kind="Stops Skipped", planned=True, now=False, here=False, begins=now + 3 * 86400, ends=now + 5 * 86400, when="Dec 29 - 31, Tue to Thu, 9:15 AM to 3:30 PM",
+             title="In Brooklyn, Manhattan-bound [F] skips Avenue P, Avenue N, Bay Pkwy and Avenue I", words="For service to these stations, take the [F] to 18 Av and transfer to a Coney Island-bound [F].")])
+
+
 def early_warning():
     return dict(latest=None)
 
@@ -180,5 +197,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

@@ -1,5 +1,4 @@
 """Our teams: games to come as TV would put them up, the ones being played in an arena, and a scoreboard of light bulbs when all we know is the score."""
-import copy
 import datetime as dt
 
 import numpy as np
@@ -111,27 +110,3 @@ class Sports:
         if n < 10:                                          # the board fills in from the left
             f[62:250, 16 + 480 * (n + 1) // 10:500] = False
         return f
-
-
-class Pretend(Sports):
-    """What a game in play looks like, for when there isn't one: real plays from games in 2026, as if they were on now.
-
-    It only comes on when it's asked for."""
-    name, title, asked, with_ = "pretend", "Simulated Game", True, "sports"
-    uses = needs = ()
-
-    def __init__(self, sample=False, when=None):
-        super().__init__(True)
-        self.seconds = self.frames / FPS                    # all of them
-
-    def _games(self, sample):
-        games = [g for g in copy.deepcopy(feeds.facts("sports", True)[0]["games"]) if g.get("watch")]
-        for g in games:
-            w = g["watch"]
-            if g["state"] == "final":                       # go back to its last score
-                last = max(n for n, p in enumerate(w["plays"]) if p["scored"])
-                w["plays"], w["chance"] = w["plays"][:last + 1], None
-                w["period"], w["clock"] = w["plays"][-1]["period"], w["plays"][-1]["clock"]
-            g.update(state="on", pretend=True)
-            g["us"]["won"] = g["them"]["won"] = None
-        return dict(games=games)

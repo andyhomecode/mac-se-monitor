@@ -105,7 +105,7 @@ class Scenes(WithFolder):
 
     def test_everything_on_the_desktop_opens_a_scene(self):
         icons = {name for name, *_ in macui.ICONS} - {"disk", "trash"} - set(macui.FOLDERS)
-        self.assertEqual(icons, set(show.SCENES) - {"pretend"})
+        self.assertEqual(icons, set(show.SCENES))
         for name, kind in show.SCENES.items():
             for feed in (*getattr(kind, "uses", ()), *getattr(kind, "needs", ()), *getattr(kind, "any_of", ())):
                 self.assertIn(feed, {*samples.ALL, "radar_newyork", "radar_japan", "radar_us"}, name)
@@ -119,9 +119,7 @@ class Scenes(WithFolder):
         for folder, inside in groups:
             self.assertLessEqual(len(inside), 12, folder)    # that's all the list has room for
             if folder != "Desktop":
-                self.assertEqual([n for n in inside if n != "pretend"], [n for n, *_ in macui.FOLDERS[folder]])                  # in the same order
-        data = dict(groups)["Data"]
-        self.assertEqual(data[data.index("sports"):], ["sports", "pretend"])
+                self.assertEqual(inside, [n for n, *_ in macui.FOLDERS[folder]])                  # in the same order
         boxes = [macui.icon_box(n) for column in macui.COLUMNS for n, *_ in column]
         self.assertEqual(len(boxes), len(set(boxes)))
         self.assertTrue(all(x > 0 and y + 47 <= H for x, y, _, _ in boxes))
@@ -200,14 +198,6 @@ class Scenes(WithFolder):
                 m = matchup.Matchup(dict(sport=sport, time=time.time(), us=side("Timberwolves", home), them=side("Diamondbacks", not home, city="Golden State")))
                 for t in (0, .3, .8, 5):
                     self.assertEqual(m.frame(t).shape, (H, W))
-
-    def test_a_simulated_game_only_comes_when_asked(self):
-        s = show.Show(["sports", "pretend", "numbers"], sample=True)
-        self.assertEqual([s._find(0, way)[0] for way in (1, -1)], [2, 2])
-        s.go_to("pretend")
-        self.assertTrue(wait(s, lambda: s.scene.name == "pretend" and not s.change))
-        self.assertEqual({a.sport for a in s.scene.arenas}, {"basketball", "baseball", "football"})
-        self.assertTrue(all(a.plays and not a.final for a in s.scene.arenas))
 
     def test_keys_pick_an_app_and_go_through_whats_in_it(self):
         s = show.Show(["alert", "atc", "calendar", "moon"], sample=True)
@@ -342,6 +332,42 @@ class Scenes(WithFolder):
         self.assertTrue((alert.show_trouble("jets", 330, 86, 5, s.flying) ^ alert.show_trouble("plane", 330, 86, 5)).any())
         alert.show_trouble("jets", 330, 86, 5)               # and without our own counts
 
+    def test_a_click_on_the_board_shows_whats_wrong(self):
+        s = show.SCENES["departures"](sample=True)
+        self.assertEqual((s.boards, len(s.signs), s.stops()), (2, 3, 5))               # two notices, and the lines elsewhere
+        self.assertEqual(len(s.slides), 3)                  # the one that's on now comes round by itself
+        self.assertEqual([s.jump(0), s.jump(1), s.jump(3)], [2, 2, 0])
+        self.assertEqual([s.turn(0, 1), s.turn(1, 1), s.turn(2, -1), s.turn(4, 1)], [1, 0, 4, 2])                # the knob stays with the boards, or the signs
+        self.assertTrue((s.pick(2, False, 9, 1)[:100] == s.pick(2, False, 9, 9)[:100]).all())
+        self.assertFalse((s.pick(2, False, 9, 1) == s.pick(2, False, 9, 9)).all())                    # the words go up
+        for alerts, others, signs in (([], ["A"], 1), ([], [], 1), (samples.service()["alerts"][:1], [], 1)):
+            self.put("subway"); self.put("service", dict(alerts=alerts, others=others))
+            s = show.SCENES["departures"]()
+            self.assertEqual((len(s.signs), s.pick(s.stops() - 1, False, 9, 3).shape), (signs, (H, W)))
+        self.put("service", dict(alerts=[dict(samples.service()["alerts"][0], title="[M14A] and [E][F] " * 40, words="", kind="", lines=["F", "M14A", "M9"])], others=[]))
+        self.assertLessEqual(show.SCENES["departures"]()._long(0), 40)
+
+    def test_deep_space_and_the_voyagers_are_one_app(self):
+        s = show.SCENES["dsn"](sample=True)
+        self.assertEqual(s.stops(), len(s.calls) + 3)
+        self.assertIsNone(s.more(s.stops() - 1, 3))         # the ruler has nothing behind it
+        self.put("deep_space_network", dict(contacts=[])); self.put("voyagers")
+        s = show.SCENES["dsn"]()
+        self.assertEqual((s.stops(), s.frame(0).shape), (3, (H, W)))
+        self.put("voyagers", age=9999)
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["dsn"]()
+
+    def test_miles_in_short(self):
+        from scenes.asteroids import short
+        self.assertEqual([short(m) for m in (337_412, 999_700, 1_540_000, 9_949, 12_345)], ["337K", "1.0M", "1.5M", "9.9K", "12K"])
+
+    def test_the_great_lakes(self):
+        import world
+        m = world.Map((0, 0, 400, 300), -95, -70, 38, 50)
+        spot = lambda lon, lat: bool(m.land[tuple(int(v) for v in m.at(lon, lat)[::-1])])
+        self.assertEqual([spot(-87, 43.5), spot(-88, 47.7), spot(-85, 41), spot(-81, 42.3)], [False, False, True, False])
+
     def test_planes_on_the_globe_stand_out(self):
         s = show.SCENES["warroom"](sample=True)
         n = next(k for k, (_, what) in enumerate(s.pages) if isinstance(what, tuple) and what[0] == "tankers")
@@ -366,17 +392,20 @@ class Scenes(WithFolder):
     def test_the_war_room_with_little_to_go_on(self):
         d = samples.ALL["flying"]()
         self.put("flying", {k: v for k, v in d.items() if k not in ("few", "command", "tankers", "watchers")})
-        s = show.SCENES["warroom"]()                        # no carriers, no guess
+        s = show.SCENES["warroom"]()                        # no carriers, no guess, no trouble
         self.assertEqual(s.stops(), 5)
         d["military"].update(quiet=5)
         self.put("flying", d); self.put("carriers")
-        self.put("defcon", dict(level=1, updated=None, why="STRAIT \u2014 " + "Something went on for a very long time. " * 12, headlines=[]))
+        self.put("defcon", dict(level=1, updated=None, why=None, headlines=[]))
+        spot = lambda place, title: dict(place=place, lat=0, lon=179, title=title, words="", paper="Kyiv Independent", time=time.time() - 60)
+        self.put("flashpoints", dict(spots=[spot("South China Sea", "Something went on for a very long time. " * 12), spot("Cuba", "")]))
         s = show.SCENES["warroom"]()
         self.assertEqual(s.stops(), 9)
         for n in range(s.stops()):
             for age in (0, .3, 2, 7.9):
                 self.assertEqual(s.pick(n, False, 9, age).shape, (H, W))
         self.assertEqual(s.first_stop(s.frames - 1), 8)
+        self.assertEqual([what["place"] for draw, what in s.pages if draw == s._spot], ["South China Sea"])            # one with nothing to say stays off
 
     def test_the_globe_hides_its_far_side(self):
         g = vector.Globe(-74, 40, 100, 256, 171)
@@ -1436,7 +1465,7 @@ class Scenes(WithFolder):
         self.assertEqual(m.picks[:2], [("b", 1005), ("a", 1100)])                      # the first was only in passing
 
     def test_a_mixed_show(self):
-        s = show.Show(["moon", "numbers", "pretend", "notice", "alert"], sample=True, mixed=True)
+        s = show.Show(["moon", "numbers", "notice", "alert"], sample=True, mixed=True)
         s.quiet = time.time() + 99
         seen = []
         for _ in range(12):
@@ -1444,7 +1473,7 @@ class Scenes(WithFolder):
             self.assertNotEqual(k, s.k)
             s._switch(k, scene)
             seen.append(scene.name)
-        self.assertEqual(set(seen), {"moon", "numbers", "notice"})                    # not the one that has to be asked for, nor alerts when it's quiet
+        self.assertEqual(set(seen), {"moon", "numbers", "notice"})                    # no alerts when it's quiet
         self.assertEqual(show.Show(["moon"], sample=True, mixed=True)._next(0)[1].name, "moon")
 
     def test_the_app_picker_stays_in_its_window(self):
@@ -1718,7 +1747,7 @@ class Scenes(WithFolder):
     def test_tails_are_short(self):
         atc = show.SCENES["atc"](sample=True)
         long = lambda t: sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(t, t[1:]))
-        for v, miles in ((atc.region[0], 4), (atc.close[0], 2.5)):
+        for v, miles in ((atc.region[0], 2.2), (atc.close[0], 2)):
             path = [[atc.now - 600 + 60 * n, -73.9, 40.3 + n / 20, 8000] for n in range(11)]          # 3 miles a minute
             x, y = v.xy(-73.9, 40.8)
             p = dict(path=path, dx=0, dy=0)

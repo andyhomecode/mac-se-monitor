@@ -9,9 +9,12 @@ from PIL import Image, ImageDraw
 from screen import DATA, H, W
 
 
+CLOSE = 1.8                                                 # dots to a degree. On a map smaller than that, lakes are only specks
+
+
 @functools.lru_cache(None)
-def _rings():
-    with open(os.path.join(DATA, "world.json")) as f:
+def _rings(name="world"):
+    with open(os.path.join(DATA, name + ".json")) as f:
         return json.load(f)
 
 
@@ -25,12 +28,14 @@ class Map:
         self.inside[self.y:self.y + self.h, self.x:self.x + self.w] = True
         im = Image.new("1", (W, H), 0)
         d = ImageDraw.Draw(im)
-        for ring in rings or _rings():
-            for turn in (-360, 0, 360):
-                pts = [self._at(lon + turn, lat) for lon, lat in ring]
-                xs = [p[0] for p in pts]
-                if max(xs) >= self.x and min(xs) <= self.x + self.w:
-                    d.polygon(pts, 1, 1)
+        lakes = _rings("lakes") if not rings and self.w / (east - west) >= CLOSE else ()
+        for land, some in ((1, rings or _rings()), (0, lakes)):
+            for ring in some:
+                for turn in (-360, 0, 360):
+                    pts = [self._at(lon + turn, lat) for lon, lat in ring]
+                    xs = [p[0] for p in pts]
+                    if max(xs) >= self.x and min(xs) <= self.x + self.w:
+                        d.polygon(pts, land, land)
         self.land = np.asarray(im) & self.inside
         p = np.pad(self.land, 1)
         self.coast = self.land & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])

@@ -58,7 +58,7 @@ class ISS(Slides):
     name, fps = "iss", FPS
     extras = -1,                                            # it's the same for all three
     uses = needs = "iss",
-    box, enter, title, splash = None, "barn door", "Station", staticmethod(logos.nasa)
+    box, enter, title, splash = None, "barn door", "ISS", staticmethod(logos.nasa)
 
     def __init__(self, sample=False, when=None):
         d, _, self.live = feeds.facts("iss", sample)

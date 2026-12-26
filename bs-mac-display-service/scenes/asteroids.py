@@ -16,6 +16,11 @@ SIZES = ((8, "a refrigerator"), (17, "a car"), (30, "a garbage truck"), (50, "a 
 SHIP = ((12, 0), (-9, -7), (-6, 0), (-9, 7))
 
 
+def short(miles):
+    """337K. A million and a half is 1.5M."""
+    return f"{miles / 1e6:.1f}M" if miles >= 999500 else f"{miles / 1000:.0f}K" if miles >= 9950 else f"{miles / 1000:.1f}K"
+
+
 def like(feet):
     return next(name for most, name in SIZES if feet <= most)
 
@@ -107,7 +112,7 @@ class Asteroids(Slides):
                 if 0 < go < 440:
                     bx, by = sx + np.cos(turn) * (28 + go), sy + np.sin(turn) * (28 + go)
                     d.rectangle((bx - 2, by - 2, bx + 2, by + 2), 1)
-            words(d, 12, 0, f"{q['miles']:,}", font(48, "Monaco")); words(d, 14, 56, "MILES AWAY", font(24, "Monaco"))
+            large(d, 12, 0, q["name"], W - 160, (48, 36, 24), name="Monaco"); words(d, 13, 58, f"{short(q['miles'])} MI", font(36, "Monaco"))
             for life in range(len(self.rocks) - k):
                 self._ship(d, W - 28 - life * 32, 30, -np.pi / 2, 1.4)
             d.rectangle((0, 286, W, H), 0)
@@ -118,7 +123,7 @@ class Asteroids(Slides):
         return f
 
     def more(self, n, age):
-        """How fast and when, or the biggest one that burned up."""
+        """How close, how fast and when, or the biggest one that burned up."""
         f = black()
         with pen(f) as d:
             if n >= len(self.rocks):
@@ -127,7 +132,8 @@ class Asteroids(Slides):
             else:
                 q = self.rocks[n]
                 m = q["moon_distances"]
-                rows = q["name"], f"{dt.datetime.fromtimestamp(q['time']):%a, %b %-d}".upper(), f"{q['mph']:,} MPH", f"{m:.0f} MOONS AWAY" if m >= 1.5 else "PAST THE MOON" if m >= 1 else "INSIDE THE MOON"
+                rows = "CLOSEST:", f"{q['miles']:,} MI", f"{dt.datetime.fromtimestamp(q['time']):%a, %b %-d}".upper(), f"{m:.0f} MOONS AWAY" if m >= 1.5 else "PAST THE MOON" if m >= 1 else "INSIDE THE MOON", f"{q['mph']:,} MPH"
+            step = 304 // len(rows)
             for k, row in enumerate(rows[:int(age * 4) + 1]):
-                large(d, W / 2, 26 + k * 76, row, W - 16, (60, 48, 36), align=.5, name="Monaco")
+                large(d, W / 2, 26 + k * step, row, W - 16, (60, 48, 36) if len(rows) < 5 else (48, 36), align=.5, name="Monaco")
         return f

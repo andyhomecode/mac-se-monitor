@@ -153,13 +153,13 @@ Long, unshielded wires ruined the HDMI signals, so:
   scenes match.
 - **Every scene opens from one shared desktop.** Its icon blinks and something zooms open in flickering
   outlines. `bs-mac-display-service/transitions.py` does all of it; a scene picks a way in with one attribute:
-  - *Window:* it stays in its window (Gazette, Notice Board).
+  - *Window:* it stays in its window (News, Notice Board).
   - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon).
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters).
   - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`).
-- **The desktop has eleven folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only the Gazette, the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
+- **The desktop has eleven folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only News (the paper, `gazette`), the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
 - **It's 1987:** no words of ours mention AI, or sound like it: no "Thinking…", and no "Reticulating splines…" either. A loading message says what somebody with that job would be
@@ -174,7 +174,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   Words stay beside the scope, never on it, with no old paths and no replay: that was a tangle, and with no words at all it was too bare. The knob picks a plane, and a click has its details.
 - **Pick an airliner and the cockpit's printer starts** (`cockpit.py`): a second after its details open, a strip of paper comes up beside them
   with what the plane and its pilots have told the ground, in plain words. Five messages at most, with time to read each one.
-- **Warning is an application** (`scenes/apocalypse.py`), so any page says where you are: a palette of tools on the left with the current one picked, a window on the right,
+- **Early Warning is an application** (`scenes/apocalypse.py`), so any page says where you are: a palette of tools on the left with the current one picked, a window on the right,
   the level in bombs, and scroll bars that mean it. The graphs scroll from two weeks ago up to now, and the map from America to Asia.
 - **So is Citi Bike** (`scenes/citibike.py`): the station's window, a pair of eyes, and a window that turns through the stations nearby. The rider and the
   dogcow belong to the desktop, not to a window: out along the bottom, home along the top of a window and over whatever's there, in black with a white edge. The
@@ -223,18 +223,18 @@ Long, unshielded wires ruined the HDMI signals, so:
   A new app gets all that from its stops; the attributes at the top of `tour.py` are for when it knows better.
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
-- **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop
+- **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop The tape going from one reel to the other is how far the song is; there's no other bar, only an arrow for those who never had a cassette.
   or loading box (`straight`). Holding the knob opens the catalog, the household's Sonos
   playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SONOS_ROOMS` in `settings.env`). Skips and pauses happen right away,
   but **starting something new in the house waits for a press** (`settle = None` in a scene): only going past it never does.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **The Daily Macintosh, the dictionary and Wikipedia are things you page through:** a paper with a story to a page, a book, a stack of cards. The pages turn by themselves (`paint.turn_page`). Long text is its first sentence or two, in its own words.
 - **Power is SimCity,** then a box with how many hair dryers it all is, and one with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.
-- **News is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines, twice the size. A click asks it for the start of the story. No login, no file transfer: straight to the news.
+- **Modem is Mac Kermit,** version 0.9(40), 1988, with its own menus and a hello from the frog. It dials behind that, and NPR's 1971 logo scrolls by in letters, then the headlines, twice the size. A click asks it for the start of the story. No login, no file transfer: straight to the news.
 - **A game to come is TV before kickoff:** the crowd, the field, and each team sliding on from its own side with its city over its name. Visitors are on top and
   white, home's black. Football has helmets, basketball has basketballs, and for baseball the visitors have a bat and home has a glove, since visitors bat
   first. A helmet has the team's first letter: the real logos are the teams' own.
-- **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right. `POST /show/pretend`, or Simulated Game in the list of apps, plays one when there's none on. It never comes round by itself.
+- **A game on now is an arena:** the light-bulb scoreboard over the crowd, and little players acting out the last few real plays. Ours are solid and go to the right.
 - **Too much for one visit?** A scene with a `begin()` goes on from where it was last time: the horoscopes do three at a time.
 - **The sea is as high as the buoy says,** made of plain waves on top of each other, and seen from a small boat through a long lens. Only the duck isn't to scale.
 - **The harbor is through a periscope** in the Upper Bay, with the real ferries at their real bearings. They're drawn a little large, so they can be made out.
@@ -245,7 +245,11 @@ Long, unshielded wires ruined the HDMI signals, so:
   hasn't given one the card says Grade Pending. These are real places, so the report's short words never say more than the city's code does.
 - **The museum has four rooms:** the Louvre with the Winged Victory, the Accademia with David, a white one with a mobile that turns, and one
   with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.
-- **The War Room is a vector screen** from a movie of 1983: only lines, capitals drawn stroke by stroke, a wire globe that swings round and locks on. It says what's known and how old it is, and calls the DEFCON level a guess.
+- **The War Room is a vector screen** from a movie of 1983: only lines, capitals drawn stroke by stroke, a wire globe that swings round and locks on. It says what's known and how old it is. Trouble spots come from the `flashpoints` feed: a headline has to name a place and something military. The hottest for each place gets the globe, with its words under it.
+- **MTA is two things:** the board, and behind a click the signs, white on black with the stripe and the lines' own bullets, as they hang in the stations. The knob stays with whichever is up (`turn`, `jump`). Something wrong right now comes round by itself after the board.
+- **ATC has only the coast, the runways and triangles.** Rings and heading marks hid the map. Tails are two miles.
+- **Deep Space has the Voyagers in it** (`scenes/voyagers.py` is only a part now): who's on the line, then the two farthest things there are.
+- **An alert's details are one long page** that goes up by itself (`scenes/reader.py`): its title again, large, how bad, how long, then every word.
 - **The lessons in the Japan folder teach beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, Japanese first in one app and English first in another, and two of
   Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.

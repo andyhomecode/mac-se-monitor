@@ -17,7 +17,6 @@ from screen import atkinson, font
 FPS, SECONDS = 15, 24
 COVER, SIDE = (16, 32), 178                                 # its corner, and how big it is
 LEFT, RIGHT, REEL_Y = 284, 416, 148
-BAR = 18, 311, 494, 319
 LOOK, REST, IDLE = 3, .45, 30                              # seconds between looks at the feed; until a skip is sent, for more clicks; and until the catalog closes
 ROWS, ROW = 6, 49                                           # tapes on the screen at once, and how far apart
 
@@ -74,16 +73,16 @@ class Stereo:
             for x in (284, 330, 372, 418):
                 d.ellipse((x - 5, 206, x + 5, 216), 0)
             d.rectangle((232, 54, 248, 71), 0); words(d, 241, 57, "A", font(12), 1, .5)
-            large(d, 16, 214, p["room"], 184, (24, 18))
-            words(d, 16, 249, "LONG PRESS FOR CATALOG", font(12))
-            x = words(d, 16, 273, "SHORT PRESS", font(12)) + 12
-            d.polygon([(x, 273), (x + 11, 279), (x, 285)], 1)
-            d.rectangle((x + 16, 273, x + 19, 285), 1); d.rectangle((x + 24, 273, x + 27, 285), 1)
-            words(d, 236, 249, "COUNTER", small, 1, .5)
-            for side, y in ((0, 262), (1, 278)):
+            large(d, 16, 220, p["room"], 184, (24, 18))
+            words(d, 16, 263, "LONG PRESS FOR CATALOG", font(12))
+            x = words(d, 16, 287, "SHORT PRESS", font(12)) + 12
+            d.polygon([(x, 287), (x + 11, 293), (x, 299)], 1)
+            d.rectangle((x + 16, 287, x + 19, 299), 1); d.rectangle((x + 24, 287, x + 27, 299), 1)
+            words(d, 236, 263, "COUNTER", small, 1, .5)
+            for side, y in ((0, 276), (1, 292)):
                 words(d, 288, y, "LR"[side], small)
             for x, db in ((300, "-20"), (366, "-10"), (414, "-3"), (446, "0"), (486, "+3")):
-                words(d, x, 249, db, small)
+                words(d, x, 263, db, small)
             x, y = COVER
             d.rectangle((x - 1, y - 1, x + SIDE, y + SIDE), 0, 1)
         self._label(f, 256, 48, p["title"] or p["room"], 214)
@@ -168,9 +167,10 @@ class Stereo:
                     a = turn + k * np.pi / 3
                     d.line((x + 6 * np.cos(a), REEL_Y + 6 * np.sin(a), x + 10 * np.cos(a), REEL_Y + 10 * np.sin(a)), 0, 3)
                 d.ellipse((x - 5, REEL_Y - 5, x + 5, REEL_Y + 5), 0)
-            d.rectangle((208, 262, 264, 282), 1); words(d, 236, 265, f"{int(at) // 60:02d}:{int(at) % 60:02d}", font(12, "Monaco", "bold"), 0, .5)
+            d.line((328, REEL_Y, 362, REEL_Y), 1, 5); d.polygon([(358, REEL_Y - 12), (374, REEL_Y), (358, REEL_Y + 12)], 1)      # which way the tape goes, for anyone who never had one
+            d.rectangle((208, 276, 264, 296), 1); words(d, 236, 279, f"{int(at) // 60:02d}:{int(at) % 60:02d}", font(12, "Monaco", "bold"), 0, .5)
             t = time.time() % 1000
-            for side, y in ((0, 264), (1, 279)):             # level meters, dancing if there's music
+            for side, y in ((0, 278), (1, 293)):             # level meters, dancing if there's music
                 loud = abs(np.sin(t * 5.3 + side)) * .5 + abs(np.sin(t * 8.1 + side * 2)) * .3 + abs(np.sin(t * 2.2)) * .25
                 for k in range(28):
                     x = 300 + k * 7
@@ -178,12 +178,6 @@ class Stereo:
                         d.rectangle((x, y, x + 4, y + 9), 1)
                     else:
                         d.point((x + 2, y + 5), 1)
-            x0, y0, x1, y1 = BAR                             # how far into the song
-            d.rectangle((x0, y0, x1, y1), 0, 1)
-            if of:
-                x = x0 + (x1 - x0) * done
-                d.rectangle((x0, y0, x, y1), 1); d.rectangle((x - 3, y0 - 3, x + 3, y1 + 3), 1, 0)
-                words(d, 494, 298, f"-{int(of - at) // 60}:{int(of - at) % 60:02d}", font(9, "Geneva"), 1, 1)
         return f
 
     # -- by hand ----------------------------------------------------------------

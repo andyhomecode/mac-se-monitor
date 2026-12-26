@@ -17,6 +17,7 @@ import transitions
 import wx
 from paint import ago, black, clause, fill, large, lines, pen, plain, sentences, shape, words
 from alarms import bulletins
+from scenes import reader
 from screen import H, W, font
 
 FPS, EACH, MENU = 15, 13, macui.MENU_H
@@ -301,61 +302,32 @@ class Alert:
         return min(max(i - self.opening, 0) // (EACH * FPS), len(self.found) - 1)
 
     def pick(self, n, opened, t, age):
-        """One of the alerts on top. Opened: how bad it is and how long it has to go, then everything it says."""
+        """One of the alerts on top. Opened: what it's about again, how bad it is and how long it has to go, then everything it says, going by."""
         f = self.desk.copy()
         for m in range(len(self.found) - 1, n - 1, -1):
             self._draw(f, m, age if not opened else 3, False, m == n)
         if not opened:
             return f
-        box = 6, 24, W - 14, H - 32
         if age < .3:
-            macui.opening(f, self._place(n), box, age / .3)
+            macui.opening(f, self._place(n), reader.PAPER, age / .3)
             return f
         if n not in self.details:
-            self.details[n] = self._details(self.found[n], self.kinds[n], box)
-        pages, long = self.details[n], 9
-        return pages[int((age - .3) // long) % len(pages)].copy()
+            self.details[n] = self._details(self.found[n], self.kinds[n])
+        self.open_for = self.details[n].long
+        return self.details[n].at(age - .3)
 
-    def _details(self, bulletin, kind, box):
-        """Windows full of the facts, one after another."""
+    def _details(self, bulletin, kind):
+        """Everything about it, on one long page that goes up by itself."""
         _, head, text, who, _, more = bulletin
-        pages, body, (x, y, w, h) = [], font(24, "New York"), box
-        rows = []
+        facts = []
         if kind != "message":
-            rows.append(("How bad", more.get("level", 3)))
+            facts.append(f"How bad: {('barely', 'a little', 'bad', 'very bad', 'the worst')[min(max(more.get('level', 3), 1), 5) - 1]}, {more.get('level', 3)} out of 5")
         if more.get("until") and more["until"] > self.now:
             hours = (more["until"] - self.now) / 3600
-            rows.append(("Still to go", f"{hours:.0f} hours" if hours >= 1.5 else f"{hours * 60:.0f} minutes"))
-        if more.get("sent"):
-            rows.append(("Sent", ago(more["sent"], self.now)))
-        rows.append(("From", who))
-        f = macui.desktop(("File", "Edit", "Alarm", "Panic"), open="alert", folder=None)
-        macui.window(f, *box, head)
-        blank = f.copy()
-        with pen(f) as d:
-            for k, (what, answer) in enumerate(rows):
-                yy = y + 30 + k * 64
-                words(d, x + 16, yy, what, body, 0)
-                if what == "How bad":                       # five boxes, checked off
-                    for m in range(5):
-                        d.rectangle((x + 180 + m * 46, yy - 2, x + 214 + m * 46, yy + 32), int(m >= answer), 0, 3)
-                else:
-                    large(d, x + 180, yy - 8, answer, w - 196, (36, 24, 18), 0, style="bold")
-        pages.append(f)
-        every, most = self._rows(more.get("whole") or text, body, w - 36), (h - 34) // LINE
-        yy = y + 34 + len(rows) * 64
-        if len(every) * LINE <= y + h - yy - 8:             # there's room for it all on the first one
-            with pen(f) as d:
-                for m, row in enumerate(every):
-                    words(d, x + 18, yy + m * LINE, row, body, 0)
-            return pages
-        for k in range(0, len(every), most):
-            f = blank.copy()
-            with pen(f) as d:
-                for m, row in enumerate(every[k:k + most]):
-                    words(d, x + 18, y + 26 + m * LINE, row, body, 0)
-            pages.append(f)
-        return pages
+            facts.append(f"Still to go: {f'{hours:.0f} hours' if hours >= 1.5 else f'{hours * 60:.0f} minutes'}")
+        under = f"From {who}" + (f", {ago(more['sent'], self.now)}" if more.get("sent") else "")
+        said = [p.strip() for p in (more.get("whole") or text).split("\n")]
+        return reader.Page("Alarm Center", head, under, [*facts, *[""] * bool(facts), *said])
 
 
 class Popup:

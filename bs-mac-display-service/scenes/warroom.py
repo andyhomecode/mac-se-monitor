@@ -1,8 +1,10 @@
 """The War Room: the big board from a movie of 1983, with real planes and ships on it. Everything's drawn with lines, on a globe that turns.
 
-Where the aircraft carriers are, one at a time. The planes a war would be run from, the tankers and the spy planes. Whether military planes
-have gone quiet, which may matter more than a crowd. And what one website guesses the DEFCON level is: the real one's a secret."""
+Where there's trouble, from the news of the day. Where the aircraft carriers are, one at a time. The planes a war would be run from, the
+tankers and the spy planes. Whether military planes have gone quiet, which may matter more than a crowd. And what one website guesses the
+DEFCON level is: the real one's a secret."""
 import datetime as dt
+import time
 
 import numpy as np
 
@@ -14,7 +16,8 @@ from vector import Globe, on_sphere, width, wrapped, write
 
 FPS, EACH, MOVE = 15, 8, 1.6                                # seconds for each page, and to swing round to it
 LEFT, EDGE = 14, 232                                        # where words start, and where the globe's side does
-MOST = 3                                                    # carriers, each with a page of its own
+MOST = 2                                                    # carriers, each with a page of its own
+SPOTS, SKY = 4, 214                                         # places with trouble, the same. SKY: how much of the board the globe gets there, with the words under it
 FEW = ("command", "Command planes"), ("tankers", "Tankers"), ("watchers", "Spy planes")
 NAMES = {5: ("Fade Out", "Normal peacetime"), 4: ("Double Take", "Watching closer"), 3: ("Round House", "Air Force ready in 15 minutes"), 2: ("Fast Pace", "Forces ready in 6 hours"), 1: ("Cocked Pistol", "Nuclear war is near")}
 WHISKER, AIMED, BLINK = .38, 5, .45                         # how far planes stand off the globe, how many crosshairs at once, and seconds on or off
@@ -27,23 +30,24 @@ def number(v):
 
 class WarRoom:
     name, fps = "warroom", FPS
-    short = property(lambda self: [k for what in (self._defcon, self._status) for k, (draw, _) in enumerate(self.pages) if draw == what])
-    uses, needs = ("flying", "carriers", "defcon"), ("flying",)
+    short = property(lambda self: [k for what in (self._defcon, self._spot, self._status) for k, (draw, _) in enumerate(self.pages) if draw == what])
+    uses, needs = ("flying", "carriers", "defcon", "flashpoints"), ("flying",)
     box, enter, title = None, "iris", "War Room"
     intro = tank.drive, tank.LONG
 
     def __init__(self, sample=False, when=None):
         self.d, at, _ = feeds.facts("flying", sample)
-        self.at = dt.datetime.fromtimestamp(at)
+        self.at, self.now = dt.datetime.fromtimestamp(at), time.time()
         self.carriers = (feeds.maybe("carriers", sample) or {}).get("carriers", [])
         self.defcon = feeds.maybe("defcon", sample)
         newest = max((c["seen"] for c in self.carriers), default=0)
         self.at_sea = [c for c in self.carriers if not c["in_port"] and newest - c["seen"] < 15 * 86400]
         some = self.at_sea[:MOST]
+        self.spots = [s for s in (feeds.maybe("flashpoints", sample) or {}).get("spots", ()) if s.get("title")][:SPOTS]
         self.jets = [(on_sphere(lon, lat), lon, lat, n) for lat, lon, n in self.d["places"]]
-        self.pages = [(self._status, None)] + [(self._carrier, c) for c in some] + [(self._few, k) for k in FEW] + [(self._quiet, None)]
+        self.pages = [(self._status, None)] + [(self._spot, s) for s in self.spots] + [(self._carrier, c) for c in some] + [(self._few, k) for k in FEW] + [(self._quiet, None)]
         if self.defcon:
-            self.pages += [(self._defcon, None)] + [(self._wire, None)] * bool(self.defcon.get("why") or self.defcon["headlines"])
+            self.pages += [(self._defcon, None)]
         self.seconds = EACH * len(self.pages)
         self.frames = FPS * self.seconds
 
@@ -210,36 +214,52 @@ class WarRoom:
             write(d, 128, 88, name, 26, wide=3, most=int(max(age - .6, 0) * 18))
             for n, line in enumerate(wrapped(means, 20, W - 142)):
                 write(d, 128, 142 + n * 32, line, 20, most=int(max(age - 1.4 - n, 0) * 24))
-            d.line((128, 236, W - 14, 236), 1, 1)
-            for n, line in enumerate(("A guess from the news.", "The real one\u2019s secret.")):
-                write(d, 128, 254 + n * 32, line, 18, most=int(max(age - 2.4 - n, 0) * 24))
         return f
 
-    def _wire(self, _, t, age):
-        """What they say is behind it, typed out."""
-        text = self.defcon.get("why") or self.defcon["headlines"][0]["title"]
-        tall = 20 if len(wrapped(text, 20, W - 28)) <= 8 else 18
-        rows, f = wrapped(text, tall, W - 28), black()
-        most = (H - 66) // (tall + 13)
-        if len(rows) > most:
-            rows = rows[:most]
-            rows[-1] = rows[-1][:24].rstrip() + "..."
-        left = int(age * 45)
+    def _spot(self, s, t, age, before=None):
+        """Somewhere with trouble: the globe swings round to it and closes in, and what happened comes in under it."""
+        f = black()
+        go = min(age / MOVE, 1)
+        go = go * go * (3 - 2 * go)
+        lon0, lat0 = before or (s["lon"] - 90, 20)
+        lon = lon0 + ((s["lon"] - lon0 + 180) % 360 - 180) * go
+        g = Globe(lon, lat0 + (s["lat"] - lat0) * go, 104 + 226 * go, 336, SKY // 2)
         with pen(f) as d:
-            write(d, LEFT, 14, "Why they say so" if self.defcon.get("why") else "The latest", 20)
-            d.line((LEFT, 44, W - 14, 44), 1, 2)
+            g.draw(d)
+            x, y, seen = g.at(s["lon"], s["lat"])
+            if seen:                                        # rings going out from it, and the crosshairs
+                for k in range(3):
+                    r = 10 + (age * 26 + k * 22) % 66
+                    d.ellipse((x - r, y - r, x + r, y + r), None, 1, 3 if r < 40 else 2)
+                d.ellipse((x - 6, y - 6, x + 6, y + 6), 1, 0)
+                q = 78 + 60 * max(1 - max(age - .8, 0) / 1.2, 0)
+                for a in (-1, 1):
+                    d.line((x + a * q, y, x + a * 400, y), 1, 1); d.line((x, y + a * q, x, y + a * 400), 1, 1)
+            tall = next((n for n in (30, 26, 22, 18) if width(s["place"], n) <= W // 2), 16)
+            d.rectangle((0, 0, LEFT + width(s["place"], tall) + 14, 24 + tall), 0)
+            write(d, LEFT, 14, s["place"], tall, wide=4, most=int(age * 20))
+            old = max(self.now - s["time"], 0) / 3600
+            told = f"{old * 60:.0f} min ago" if old < 1 else f"{old:.0f} h ago" if old < 36 else f"{old / 24:.0f} days ago"
+            if age > 1:
+                d.rectangle((0, SKY - 62, LEFT + max(width(told, 18), width(s["paper"], 18)) + 12, SKY), 0)
+                write(d, LEFT, SKY - 58, told, 18); write(d, LEFT, SKY - 28, s["paper"], 18)
+            d.rectangle((0, SKY, W, H), 0); d.line((0, SKY, W, SKY), 1, 2)
+            room, text = W - 2 * LEFT, s["title"]
+            tall = next((n for n in (24, 22, 20, 18) if len(wrapped(text, n, room)) * (n + 11) <= H - SKY - 12), 18)
+            rows = wrapped(text, tall, room)
+            most = (H - SKY - 12) // (tall + 11)
+            if len(rows) > most:
+                rows = rows[:most]
+                rows[-1] = rows[-1][:int(room / (5.7 * tall / 6)) - 3].rstrip(" ,") + "..."
+            left = int(max(age - .8, 0) * 40)
             for n, line in enumerate(rows):
-                y = 60 + n * (tall + 13)
-                write(d, LEFT, y, line, tall, most=max(left, 0))
-                if 0 <= left < len(line) or n == len(rows) - 1 and left >= len(line) and t * 2 % 1 < .5:
-                    x = LEFT + min(left, len(line)) * 5.7 * tall / 6
-                    d.rectangle((x, y, x + 11, y + tall), 1)
+                write(d, LEFT, SKY + 14 + n * (tall + 11), line, tall, most=max(left, 0))
                 left -= len(line)
         return f
 
     def _draw(self, n, t, age):
         draw, what = self.pages[n]
-        if draw == self._carrier:
+        if draw in (self._carrier, self._spot):
             last = self.pages[n - 1][1] if n > 1 else None
             return draw(what, t, age, (last["lon"], last["lat"]) if last else None)
         return draw(what, t, age)

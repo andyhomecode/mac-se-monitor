@@ -21,6 +21,7 @@ from PIL import Image, ImageDraw
 import art
 import cockpit
 import feeds
+import icons
 import macui
 import transitions
 import world
@@ -34,7 +35,7 @@ MILE, CLOSER = 5.6, 2.6                                     # pixels per nautica
 LEFT, EDGE = 12, 204                                        # where the words start, and the scope
 CX, CY, ROOM = (EDGE + W) // 2, H // 2, EDGE - 2 * 12
 LOW, FEW = 10000, 4                                         # feet. With fewer planes than this under it, the higher ones count too
-BEHIND, TRAIL = {False: 4, True: 2.5}, 40                   # miles of tail behind a plane, from afar and up close. TRAIL: seconds of one nobody's followed
+BEHIND, TRAIL = {False: 2.2, True: 2}, 40                   # miles of tail behind a plane, from afar and up close. TRAIL: seconds of one nobody's followed
 TURN = 5                                                    # seconds for the beam to go round
 TAIL = np.radians(50)                                       # how far the glow trails behind it
 TOUR = (("LGA", "LaGuardia"), ("JFK", "Kennedy"), ("EWR", "Newark"))
@@ -80,7 +81,7 @@ class ATC:
     uses, needs = ("traffic", "airport_delays"), ("traffic",)
     nothing = "nobody is flying around New York right now."
     box, enter, title = None, "iris", "ATC"
-    loading = "Counting the airplanes\u2026", art.bigger(art.SCOPE)
+    loading = "Counting the airplanes\u2026", art.bigger(icons.ANTENNA)
 
     def __init__(self, sample=False, when=None):
         self.sample, sky = sample, feeds.traffic(sample)
@@ -182,7 +183,7 @@ class ATC:
         return True
 
     def _map(self, v):
-        """Draw a view's map: the coast, the runways, and rings every so many miles."""
+        """Draw a view's map: the coast and the runways."""
         im, d = canvas()
         for line in self.data["lines"]:
             d.line([v.xy(*p) for p in line], 1, 1 if v.mile == MILE else 2)
@@ -190,10 +191,6 @@ class ATC:
         f = bits(im) & ((x + y) % 2 == 0)                   # gray, so the planes stand out
         near = v.mile != MILE
         with pen(f) as d:
-            for r in (50, 100, 150):
-                d.point([(CX + r * np.cos(a), CY + r * np.sin(a)) for a in np.arange(0, 2 * np.pi, 6 / r)], 1)
-            for a in np.radians(np.arange(0, 360, 10)):     # and marks around the edge, for the headings
-                d.line((CX + 150 * np.cos(a), CY + 150 * np.sin(a), CX + (142 if round(np.degrees(a)) % 30 else 134) * np.cos(a), CY + (142 if round(np.degrees(a)) % 30 else 134) * np.sin(a)), 1)
             for code, _, *at in self.data["runways"]:
                 if code in dict(TOUR):
                     d.line([v.xy(*at[:2]), v.xy(*at[2:])], 1, 7 if near else 3)
@@ -277,16 +274,14 @@ class ATC:
         return trail
 
     def _draw(self, d, v, p, t, blink=False, big=False):
-        """One plane as the beam found it at time t: an airplane, pointing where it's going, and its tail."""
+        """One plane as the beam found it at time t: a triangle, pointing where it's going, and its tail."""
         x, y = p["x"] + p["dx"] * t, p["y"] + p["dy"] * t
         d.line(self._tail(v, p, x, y), 1, 2 if v.mile == MILE and not big else 3)
-        s = 1.7 if big else 1.4 if v.mile != MILE else .95
+        s = 1.5 if big else 1.15 if v.mile != MILE else .8
         a = np.radians(p["track"])
-        shape = [(0, -11), (2, -4), (11, 3), (11, 6), (2, 3), (1.6, 8), (5, 11), (5, 13), (0, 11.5)]
-        at = lambda q, k: [(x + (u * k * np.cos(a) - w * k * np.sin(a)), y + (u * k * np.sin(a) + w * k * np.cos(a))) for u, w in q]
-        whole = shape + [(-u, w) for u, w in reversed(shape[1:-1])]
-        d.line([*at(whole, s), at(whole, s)[0]], 0, 5)
-        d.polygon(at(whole, s), int(not blink), 1)
+        shape = [(x + (u * s * np.cos(a) - w * s * np.sin(a)), y + (u * s * np.sin(a) + w * s * np.cos(a))) for u, w in ((0, -9), (6, 7), (-6, 7))]
+        d.line([*shape, *shape[:2]], 0, 4)                   # an edge, so two that cross stay two
+        d.polygon(shape, int(not blink), 1)
 
     def _scope(self, v, i, picked=None, age=0):
         """A view as it looks on frame i, with a box around a plane that's picked."""
@@ -310,7 +305,7 @@ class ATC:
         """The one we're talking about, larger, with a box that closes in on it. Returns where it is."""
         x, y = round(p["x"] + p["dx"] * t), round(p["y"] + p["dy"] * t)
         r = 24 + round(40 * max(1 - age * 4, 0))
-        d.rectangle((x - 20, y - 20, x + 20, y + 20), 0)
+        d.ellipse((x - 17, y - 17, x + 17, y + 17), 0)
         self._draw(d, v, p, t, age * 3 % 1 > .6, True)
         for a in (-1, 1):
             for b in (-1, 1):

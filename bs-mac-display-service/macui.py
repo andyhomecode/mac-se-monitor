@@ -6,24 +6,24 @@ import art
 import icons
 
 # The icons, in columns from the right. The first word is the scene each one opens.
-COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("gazette", art.NEWS, "Gazette"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"),
+COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("gazette", art.NEWS, "News"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"),
             ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("trash", art.original("trash"), "Trash")]]
 # The rest are in folders, which make the other columns, in the same order. Each opens a window of icons. In the list of apps, 12 fit.
 FOLDERS = {
     "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("radar", art.RADAR, "Radar"), ("alert", icons.ALERT, "Alerts"),
                 ("hurricanes", icons.HURRICANE, "Hurricanes"), ("aurora", icons.AURORA, "Aurora")],
-    "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("streets", icons.BARRICADE, "Streets"),
+    "New York": [("departures", icons.MTA, "MTA"), ("citibike", icons.BIKE, "Citi Bike"), ("streets", icons.BARRICADE, "Streets"),
                  ("oem", icons.SIREN, "OEM"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
     "Only in NY": [("tower", icons.TOWER, "Empire"), ("complaints", icons.PHONE, "311"), ("inspections", icons.DETECTIVE, "Inspector"), ("lifts", icons.LIFT, "Elevators"),
                          ("rats", icons.RAT, "Rat Patrol"), ("harbor", icons.PERISCOPE, "Harbor"), ("power", icons.BULB, "Power")],
     "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),
              ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
-    "Reading": [("news", art.as_icon(art.kermit()), "News"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
+    "Reading": [("news", art.as_icon(art.kermit()), "Modem"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
                 ("word", icons.BOOK, "Word"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
-    "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "Station"),
-              ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids")],
+    "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "ISS"),
+              ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("well", icons.WELL, "New Paltz")],
-    "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", art.SCOPE, "ATC"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Warning")],
+    "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning")],
     "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("lottery", icons.BALLS, "Lottery"),
                 ("casino", icons.DICE, "Casino"), ("arithmetic", icons.OWL, "Arithmetic")],
     "Japan": [("japan", icons.FUJI, "Tokyo"), ("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),

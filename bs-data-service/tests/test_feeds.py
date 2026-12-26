@@ -1,5 +1,6 @@
 """How each feed reads its source's replies. No network."""
 import datetime as dt
+import email.utils
 import gzip
 import io
 import json
@@ -1010,6 +1011,49 @@ class Others(unittest.TestCase):
         for name, f in all_feeds().items():
             self.assertRegex(name, "^[a-z0-9_]+$")
             self.assertTrue(f.title and f.source and f.keep > f.every, name) if name != "history" else None
+
+
+class Trouble(unittest.TestCase):
+    def test_a_headline_needs_a_place_and_something_military(self):
+        from feeds import flashpoints as f
+        for title, where in (("Finland accuses Russia of new airspace violation", "Finland"), ("US warship seen near Cuba after latest threat", "Cuba"), ("Russia resumes strikes across Ukraine", "Ukraine"),
+                             ("North Korea fires ballistic missile into the sea", "North Korea"), ("Chinese carrier Liaoning wraps patrol", "East China Sea"), ("Chinese warships circle Taiwan", "Taiwan"),
+                             ("India strikes targets in Pakistan", "Kashmir"), ("Iran seizes tanker, navy says", "Persian Gulf"), ("Kim Jong Un opens new ski resort in North Korea", None),
+                             ("Al Jazeera responds to Pakistan's closure of its bureau", None), ("As the US threatens Cuba, what are the possible scenarios?", None),
+                             ("5 of Ukraine's biggest military innovations", None), ("Missile hits a barn in Ohio", None)):
+            got = f.place(title)
+            self.assertEqual(got and got[0], where, title)
+
+    def test_each_place_once_with_its_best_story(self):
+        from feeds import flashpoints as f
+        now = 1_800_000_000
+        story = lambda title, hours: dict(title=title, words="", paper="BBC", time=now - hours * 3600)
+        got = f.pick([story("Troops patrol in Finland", 1), story("Missile shot down over Finland", 3), story("Navy exercise near Cuba", 2), story("Drone attack in Ukraine", 24 * 9)], now)
+        self.assertEqual([(s["place"], s["title"]) for s in got], [("Finland", "Missile shot down over Finland"), ("Cuba", "Navy exercise near Cuba")])
+
+    def test_one_paper_down_leaves_the_rest(self):
+        from feeds import flashpoints as f
+        stamp = email.utils.formatdate(time.time() - 600)
+        rss = f"<rss><channel><item><title>US warship seen near Cuba: What we know so far</title><description>A &lt;b&gt;ship&lt;/b&gt;.</description><pubDate>{stamp}</pubDate></item></channel></rss>".encode()
+        with mock.patch.object(f.net, "get", side_effect=[OSError("down"), b"not xml", rss, OSError(), OSError(), OSError()]):
+            got = f.Flashpoints().fetch(None)["spots"]
+        self.assertEqual([(s["place"], s["title"], s["words"], s["paper"]) for s in got], [("Cuba", "US warship seen near Cuba", "A ship.", "Kyiv Independent")])
+        with mock.patch.object(f.net, "get", side_effect=OSError("down")), self.assertRaises(OSError):
+            f.Flashpoints().fetch(None)
+
+    def test_what_is_wrong_with_our_lines(self):
+        from feeds import transit
+        now, say = 1_800_000_000, lambda s: dict(translation=[dict(language="en-html", text="<p>"), dict(language="en", text=s)])
+        alert = lambda lines, title, start, end, kind, **more: dict(alert=dict({"transit_realtime.mercury_alert": dict(alert_type=kind)}, active_period=[dict(start=now + start, **({"end": now + end} if end else {}))],
+                                                                     informed_entity=[dict(route_id=n) for n in lines] + more.pop("stops", []), header_text=say(title), **more))
+        ours, others = transit.service(dict(entity=[
+            alert(["F"], "No [F] later", 3600, 7200, "Planned - Reroute"),
+            alert(["F", "G"], "[F] skips [shuttle bus icon] here", -60, None, "Stops Skipped", stops=[dict(stop_id="F16N")], description_text=say("Take a [shuttle bus icon] shuttle bus.\n\n\n\nSorry.")),
+            alert(["A"], "[A] is slow", -60, 60, "Delays"), alert(["F"], "It's over", -600, -60, "Delays"), alert(["F"], "Next month", 30 * 86400, 31 * 86400, "Planned - Reroute"),
+            alert(["F", "Q"], "Holiday", -60, 60, "Sunday Schedule")]), now)
+        self.assertEqual([(s["title"], s["now"], s["here"], s["planned"], s["kind"]) for s in ours], [("[F] skips here", True, True, False, "Stops Skipped"), ("No [F] later", False, False, True, "Reroute")])
+        self.assertEqual(ours[0]["words"], "Take a shuttle bus.\n\nSorry.")
+        self.assertEqual(others, {"A", "F", "G"})
 
 
 if __name__ == "__main__":

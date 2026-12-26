@@ -1,5 +1,6 @@
-"""Leaving from around the corner: F trains at East Broadway, two buses, and Citi Bikes."""
+"""Leaving from around the corner: F trains at East Broadway, two buses, and Citi Bikes. And what's wrong with them."""
 import os
+import re
 import time
 
 import net
@@ -92,4 +93,54 @@ class CitiBike(Feed):
         return bikes(net.get_json(BIKES), self.places)
 
 
-FEEDS = [Subway(), Bus(), CitiBike()]
+ALERTS = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2F{}-alerts.json"
+LINES, HERE = {"F": "F", "M14A+": "M14A", "M14A": "M14A", "M9": "M9"}, "F16"   # what they call ours, and what the board does; and East Broadway
+SOON, WIDE = 7 * 86400, 12                                  # seconds ahead that planned work is worth knowing about. One for more lines than this is about a holiday, not a train
+
+
+def english(part):
+    """The plain words of something they say in several languages. Lines stay in brackets, as [F]; little pictures go."""
+    said = {t.get("language"): t["text"] for t in (part or {}).get("translation", ())}
+    out = re.sub(r"\[[^\]]* (?:icon|symbol)\] ?", "", said.get("en") or "").replace("\u00a0", " ")
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+", " ", out)).strip()
+
+
+def service(reply, now):
+    """(what's wrong with our lines, now or within days, what's on now first; the subway lines in trouble right now)"""
+    ours, others = [], set()
+    for e in reply["entity"]:
+        a = e.get("alert") or {}
+        extra = a.get("transit_realtime.mercury_alert") or {}
+        lines = {i["route_id"] for i in a.get("informed_entity", ()) if i.get("route_id")}
+        times = [(p.get("start") or 0, p.get("end")) for p in a.get("active_period", ())]
+        times = [(b, c) for b, c in times if not c or c > now]
+        title, kind = english(a.get("header_text")), extra.get("alert_type") or ""
+        if not lines or not times or not title or len(lines) > WIDE or "Schedule" in kind:
+            continue
+        begins, ends = min(times, key=lambda p: p[0])
+        on = begins <= now
+        if on:
+            others |= {n for n in lines if re.fullmatch(r"[A-Z\d]", n)}
+        mine = sorted({LINES[n] for n in lines & set(LINES)})
+        if mine and begins < now + SOON:
+            ours.append(dict(lines=mine, kind=kind.replace("Planned - ", ""), planned=kind.startswith("Planned"), title=title, words=english(a.get("description_text")), now=on,
+                             begins=begins or None, ends=ends, when=english(extra.get("human_readable_active_period")) or None,
+                             here=any(i.get("stop_id", "").startswith(HERE) for i in a["informed_entity"])))
+    return sorted(ours, key=lambda s: (not s["now"], not s["here"], s["begins"] or 0)), others
+
+
+class Service(Feed):
+    name, title, source = "service", "What's wrong with the F and our buses", "MTA"
+    every, keep, gap = 180, 1800, 60
+
+    def fetch(self, store, when=None):
+        now = time.time()
+        ours, others = service(net.get_json(ALERTS.format("subway"), 40), now)
+        try:
+            ours += service(net.get_json(ALERTS.format("bus"), 40), now)[0]
+        except (OSError, ValueError):                       # the trains matter more
+            pass
+        return dict(alerts=sorted(ours, key=lambda s: not s["now"])[:12], others=sorted(others - {"F"}))
+
+
+FEEDS = [Subway(), Bus(), CitiBike(), Service()]

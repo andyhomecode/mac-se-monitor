@@ -191,9 +191,6 @@ class Game:
         clock = play.get("clock") if play else self.w.get("clock")
         if self.sport != "baseball" and clock and not (self.final and not play):
             bulbs(f, clock, W // 2, y + 48, 3 if len(str(clock)) < 5 else 2, align=.5)
-        if g.get("pretend"):                                # on every picture, so nobody's fooled
-            with pen(f) as d:
-                d.rectangle((W // 2 - 50, y + h + 2, W // 2 + 50, y + h + 20), 0, 1); words(d, W // 2, y + h + 5, "SIMULATION", font(12), 1, .5)      # a little sign, hanging from it
 
     # -- the plays ----------------------------------------------------------------
 

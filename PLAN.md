@@ -87,11 +87,11 @@ eleven folders on the desktop, and a few are loose on it: the newspaper, the Not
 | Folder | Scenes |
 |---|---|
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora |
-| New York | What's useful: departures (subway, bus, Citi Bike), Citi Bike docks, closed streets, the city's Emergency Management, events around town, the bus to New Paltz |
+| New York | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the city's Emergency Management, events around town, the bus to New Paltz |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, inflation, the debt clock, the yen, gasoline, bitcoin, sports |
 | Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, philosophy, the museum, calendar |
-| Space | The moon, the Planetarium, Look Up, the Space Station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
+| Space | The moon, the Planetarium, Look Up, the ISS, launches, Deep Space Network with the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the sea, the iceberg, the New Paltz well |
 | Control Room | The War Room, air traffic control, the airport, the Apocalypse Early Warning System |
 | Woo Woo | Horoscope, star charts, Magic 8 Ball, Deep Thoughts, the lottery, the casino, arithmetic |
@@ -248,7 +248,7 @@ Each step uses only things already proven by the one before.
 
 ### The Apocalypse Early Warning System
 
-Built on 2026-12-25, after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Warning app in the Control Room folder
+Built on 2026-12-25, after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Early Warning app in the Control Room folder
 (`scenes/apocalypse.py`), and an alert. We count for ourselves, from the same adsb.fi files he uses, and keep only the counts.
 
 - **5 is the worst, and 1 is calm.** Our 5 is as far over the usual as the most unusual hour of the past year.

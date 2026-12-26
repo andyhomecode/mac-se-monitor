@@ -68,7 +68,7 @@ from scenes.quakes import Quakes
 from scenes.radar import Radar
 from scenes.rats import Rats
 from scenes.sea import Sea
-from scenes.sports import Pretend, Sports
+from scenes.sports import Sports
 from scenes.stereo import Stereo
 from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.streets import Streets
@@ -79,7 +79,6 @@ from scenes.savers2 import Fractals, GrandFinale, Life, LightSpeed
 from scenes.tower import Tower
 from scenes.trailways import Trailways
 from scenes.volcanoes import Volcanoes
-from scenes.voyagers import Voyagers
 from scenes.warroom import WarRoom
 from scenes.weather import Comfort, Weather
 from scenes.well import Well
@@ -98,7 +97,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "thoughts": Thoughts, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,
-          "sports": Sports, "pretend": Pretend, "museum": Museum, "calendar": Calendar, "voyagers": Voyagers, "asteroids": Asteroids,
+          "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
           "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
 SECONDS = {"moon": 8, "radar": 29, "plane": 11,
            "notice": 10, "toasters": 21, "stocks": 18}
@@ -142,9 +141,9 @@ def usually(scene):
 
 
 def grouped(names):
-    """[(folder, the scenes in it)], as on the desktop, whose own come first. One without an icon is at the end of the folder it's asked to be `with_`."""
+    """[(folder, the scenes in it)], as on the desktop, whose own come first."""
     place = {n: k for k, (n, *_) in enumerate(macui.ICONS)}
-    folder = lambda n: macui.folder_of(n if n in place else getattr(SCENES[n], "with_", n)) or "Desktop"
+    folder = lambda n: macui.folder_of(n) or "Desktop"
     ordered = sorted(names, key=lambda n: place.get(n, len(place)))
     folders = {f: [n for n in ordered if folder(n) == f] for f in ("Desktop", *macui.FOLDERS)}
     return [(f, inside) for f, inside in folders.items() if inside]

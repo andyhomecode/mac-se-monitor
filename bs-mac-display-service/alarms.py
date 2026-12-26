@@ -28,9 +28,9 @@ def serious(alert):
 
 
 def whole(text):
-    """All of a message, for its details: only without the links, and with its headings as words."""
-    text = re.sub(r"\*\s*([A-Z ]+)\.\.\.", lambda m: m[1].capitalize() + ": ", plain(text).split(" To view this message")[0])
-    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", text)).strip()
+    """All of a message, for its details: only without the links, and with its headings as words, each on a line of its own."""
+    text = re.sub(r"\*\s*([A-Z ]+)\.\.\.", lambda m: "\0" + m[1].capitalize() + ": ", plain(text).split(" To view this message")[0])
+    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", text)).replace(" \0", "\n").replace("\0", "").strip()
     return text if text[-1:] in ".!?)" or " " not in text else text.rsplit(" ", 1)[0].rstrip(",;:") + "..."      # it came cut short
 
 

@@ -1,4 +1,5 @@
 """Who NASA's Deep Space Network is talking to: a big dish, and whoever's on the line, with the signal going back and forth.
+Then the two Voyagers, which are farther than anything else anyone ever made (voyagers.py).
 
 Dishes are at Goldstone in the Mojave, near Canberra and near Madrid, so one of them can always see any part of the sky."""
 import numpy as np
@@ -9,9 +10,10 @@ import feeds
 import logos
 from paint import black, large, pattern, pen, shape, words
 from scenes.slides import Slides
+from scenes.voyagers import Voyagers
 from screen import H, W, font
 
-FPS, EACH, MOST = 15, 10, 6
+FPS, EACH, MOST = 15, 10, 4
 SITES = ("Goldstone", "Canberra", "Madrid")
 WHERE = {"Goldstone": "California", "Canberra": "Australia", "Madrid": "Spain"}
 GROUND = 248
@@ -27,12 +29,15 @@ def span(seconds):
 class DSN(Slides):
     name, fps = "dsn", FPS
     turns, short_for, extra_for = True, 20, 7
-    uses = needs = "deep_space_network",
+    uses = any_of = "deep_space_network", "voyagers"
     nothing = "nobody is calling from deep space right now."
-    box, enter, title, splash = None, "barn door", "Deep Space Network", staticmethod(logos.nasa)
+    box, enter, title, splash = None, "barn door", "Deep Space", staticmethod(logos.nasa)
 
     def __init__(self, sample=False, when=None):
-        d, _, _ = feeds.facts("deep_space_network", sample)
+        d = feeds.maybe("deep_space_network", sample) or dict(contacts=[])
+        far = feeds.maybe("voyagers", sample)
+        if not d["contacts"] and not far:
+            raise feeds.Nothing
         # One of each craft, favorites and faraway ones first
         rank = {c: n for n, c in enumerate("VGR1 VGR2 NHPC JNO M20 MSL JWST SPP LUCY PSYC EURC MRO".split())}
         seen, pick = set(), []
@@ -42,9 +47,8 @@ class DSN(Slides):
                 pick.append(c)
         self.calls = pick[:MOST]
         self.stills = [self._still(c) for c in self.calls]
-        self.lay_out([lambda t, k=k: self._call(k, t) for k in range(len(self.calls))])
-
-    EACH = EACH
+        self.far = Voyagers(sample) if far else None
+        self.lay_out([(lambda t, k=k: self._call(k, t), EACH) for k in range(len(self.calls))] + (self.far.slides if far else []))
 
     @staticmethod
     def _still(c):
@@ -129,7 +133,9 @@ class DSN(Slides):
         g[1:] |= g[:-1].copy()
 
     def more(self, n, age):
-        """The operator's screen: which dish, how far, and how fast it's coming in."""
+        """The operator's screen: which dish, how far, and how fast it's coming in. For a Voyager, how long a hello takes."""
+        if n >= len(self.calls):
+            return self.far.more(n - len(self.calls), age)
         c, f = self.calls[n], black()
         facts = [("Dish", c["dish"].replace("DSS", "")), ("Place", c["site"])]
         if c["km"]:

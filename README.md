@@ -84,15 +84,17 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
   [data service's README](bs-data-service/README.md)
 - Jets in the air worldwide: counted from [adsb.fi](https://adsb.fi/)'s files, with [tar1090-db](https://github.com/wiedehopf/tar1090-db)'s list of aircraft.
   The idea, and the level 5 alerts, are Kyle McDonald's [Apocalypse Early Warning System](https://ews.kylemcdonald.net/)
-- Aircraft carriers: [USNI News' Fleet Tracker](https://news.usni.org/category/fleet-tracker). DEFCON: a guess by [defconlevel.com](https://www.defconlevel.com/)
+- Aircraft carriers: [USNI News' Fleet Tracker](https://news.usni.org/category/fleet-tracker). DEFCON: a guess by [defconlevel.com](https://www.defconlevel.com/). Trouble spots: headlines by the BBC, Al Jazeera, the Kyiv
+  Independent, The War Zone, USNI News and Defense News
 - Air traffic: [adsb.fi](https://adsb.fi/), fed by volunteers. At most one question a second
 - Airport delays: the [FAA](https://nasstatus.faa.gov/)
 - Radar for Japan: the [Japan Meteorological Agency](https://www.jma.go.jp/bosai/nowc/); its map: [Natural Earth](https://www.naturalearthdata.com/)
 - ATC map: shoreline from the US Census Bureau, runways from [OurAirports](https://ourairports.com/data/)
-- World map: [Natural Earth](https://www.naturalearthdata.com/), public domain
+- World map, with its lakes: [Natural Earth](https://www.naturalearthdata.com/), public domain
 - Splash screens: the 1980s [USGS logo](https://commons.wikimedia.org/wiki/File:Usgs_Logo_Old.gif) and
   [NASA's worm](https://commons.wikimedia.org/wiki/File:NASA_Worm_logo_(black).svg), from Wikimedia Commons. This isn't a NASA or USGS
   project, and neither endorses it
+- The MTA's M of the 1980s, on its splash screen, is redrawn from a picture of it. The MTA has nothing to do with this
 - The [seal of New York City](https://commons.wikimedia.org/wiki/File:Seal_of_New_York_City_BW.svg), on 311's splash screen: public domain,
   from Wikimedia Commons. The city has nothing to do with this either
 - The Notice Board's card: the latest message on the same [ntfy.sh](https://ntfy.sh) topic as
@@ -116,7 +118,7 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - Icons: Susan Kare's originals, 1984, from the same disk, wherever there is one. The MacPaint document and the bomb are from
   posters of her icons. Kermit's frog is from [Mac Kermit](https://www.kermitproject.org/mac.html), Columbia University, off a
   screenshot. The rest were drawn for this project in their spirit.
-- Elevators: the MTA's [live feeds](https://www.mta.info/developers)
+- Elevators, and what's wrong with the F: the MTA's [live feeds](https://www.mta.info/developers)
 - The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
 - The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
 - Museum: [The Met's Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) pictures, CC0. Two are in `bs-mac-display-service/data/sample/`

@@ -22,3 +22,6 @@ fpga/build/
 
 # Scratch pictures
 temp/
+
+# Andy and Claude's list of things to do
+ANDY.txt
