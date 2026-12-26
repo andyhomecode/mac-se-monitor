@@ -249,6 +249,10 @@ class Notice(Slides):
             code = qr.picture(m["click"], w) if m["click"] else None
             if m["picture"]:
                 parts.append(self._photo(m["picture"], w - 4, (h if code is None else h - len(code) - 8) - 4))
+            elif code is not None and m["icon"]:            # it's over the code
+                some = clip.icon(m["icon"], 96, min(h - len(code) - 8, 96)) or (asked(m["icon"]) and (engraving(asked(m["icon"]), w - 20, h - len(code) - 8), None))
+                if some:
+                    parts.append(some[0] if some[1] is None else some[0] | ~some[1])
             parts = [p for p in (*parts, code) if p is not None]
             pic = None
             if parts:                                       # one over the other

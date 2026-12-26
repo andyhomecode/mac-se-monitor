@@ -1,7 +1,9 @@
 """The scenes on made-up data, and the show's choices. No network; needs the fonts (getfonts.py)."""
 import datetime as dt
+import io
 import json
 import os
+import random
 import sys
 import tempfile
 import threading
@@ -1591,6 +1593,31 @@ class Scenes(WithFolder):
         self.assertIs(s.plans, plans)                       # not seen yet
         s.begin()
         self.assertIsNot(s.plans, plans)
+
+    def test_a_picture_by_name_goes_over_the_code(self):
+        from scenes import notice
+        link = "https://example.com/"
+        with mock.patch("feeds.notices", return_value=self._notices(*(dict(click=link, icon=i) for i in (None, "moof", "engraved duck", "nonsense")))), mock.patch("feeds.moon", return_value=feeds.moon(sample=True)):
+            s = notice.Notice()
+        tall = [len(s._beside(n)[0][0]) for n in range(4)]
+        self.assertTrue(tall[1] > tall[0] + 40 and tall[2] > tall[0] + 40 and tall[3] == tall[0], tall)
+        self.assertLessEqual(max(tall), notice.BESIDE[3])
+
+    def test_the_page_of_pictures(self):
+        import clip, gallery
+        from scenes import notice
+        some = gallery.everything()
+        every = {n: names for part in some.values() for n, names in part.items()}
+        self.assertEqual(sum(map(len, some.values())), len(every))                      # no name means two of them
+        self.assertTrue(all(any(name in names for names in every.values()) for name in [*clip.CAIRO, *clip.OTHERS]))
+        self.assertEqual(len(list(some.values())[-1]), len(notice.engravings()))
+        self.assertIn('data-name="moof"', gallery.page())
+        self.assertNotIn('data-name="dogcow"', gallery.page())                          # it's the same one, and can be found by that
+        for name in random.sample(sorted(every), 12) + ["duck", "engraved duck"]:
+            self.assertLessEqual(max(Image.open(io.BytesIO(gallery.picture(name))).size), gallery.SIZE, name)
+            self.assertTrue(clip.icon(name) or notice.asked(name), name)                # a notice would get it too
+        self.assertNotEqual(gallery.picture("duck"), gallery.picture("engraved duck"))
+        self.assertIsNone(gallery.picture("../serve"))
 
     def test_a_code_is_shown_on_its_card(self):
         from scenes import notice

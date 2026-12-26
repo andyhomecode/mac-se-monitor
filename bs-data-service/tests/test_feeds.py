@@ -1283,6 +1283,7 @@ class Following(unittest.TestCase):
             post.flight(dict(date="2027-02-06", time="18:45", flight="ua 131", note="Bee Return"))
             os.environ["NTFY_TOPIC"] = "nor-this"
             post.notice(dict(title="Dinner", text="It\u2019s ready", icon="moof", priority="4", click=""))
+            post.notice(dict(text="Look", icon="https://example.com/a.jpg", click="https://example.com/"))
             for bad in (dict(date="2027-02-06", flight="nope"), dict(date="2026-02-06", flight="UA131"), dict(date="", flight="UA131")):
                 with self.assertRaises(post.Wrong):
                     post.flight(bad)
@@ -1290,6 +1291,7 @@ class Following(unittest.TestCase):
                 post.notice(dict(text="Look", click="javascript:alert(1)"))
         self.assertEqual(sent[0], ("https://ntfy.sh/", dict(topic="not-really", message="2027/02/06 18:45 ua131 Bee Return")))
         self.assertEqual({k: sent[1][1].get(k) for k in ("title", "message", "priority", "tags", "click")}, dict(title="Dinner", message="It\u2019s ready", priority=4, tags=["icon=moof"], click=None))
+        self.assertEqual({k: sent[2][1].get(k) for k in ("attach", "tags", "click")}, dict(attach="https://example.com/a.jpg", tags=None, click="https://example.com/"))
         page = post.page([dict(id="a", note="<b>", flight="UA 131", date="2027-02-06")]).decode()
         self.assertIn("&lt;b&gt;", page)
         self.assertNotIn("not-really", page)

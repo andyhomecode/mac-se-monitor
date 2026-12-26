@@ -24,7 +24,7 @@ It's on the board within half a minute. The same page, http://thinkcentre.local:
 | | the rest | Pops up once, if Alerts is set to "Info and up" (hold the right knob there) |
 | Link | `Click:` | A QR code beside the card, up to 270 letters. A click holds the card up close, with the code on it. When the notice pops up, the box goes back and forth between the words and the code, if it's up for 8 seconds or more |
 | Picture | `Attach:`, or a file | Beside the card, in black and white dots. A click fills the screen with it. Only JPEG, GIF (its first picture) and PNG, up to 15 MB |
-| Icon | the tag `icon=moof` | That picture beside the card. In an alert, it takes the place of the face with the "!" |
+| Icon | the tag `icon=moof` | That picture beside the card, over the QR code if there's a link. In an alert, it takes the place of the face with the "!" |
 | Font | the tag `font=London` | One of the first Mac's fonts, for the words on the card |
 
 Emoji in the message turn into the nearest picture in Cairo. Without a picture, a link or an icon, the card gets one of the engravings below.
@@ -34,6 +34,8 @@ Emoji in the message turn into the nearest picture in Cairo. Without a picture, 
 **The board by itself** is at `http://<the thinkcentre>:8343/noticeboard/`.
 
 ## Icons
+
+All of these, and the engravings, can be seen at `http://<the thinkcentre>:8343/pictures`. The posting page has a link to pick one from there.
 
 Capitals and spaces don't matter. By Susan Kare, from Cairo:
 `moof`, `clarus`, `dogcow`, `dog`, `ice cream`, `fish`, `leaf`, `pear`, `house`, `music`, `clef`, `die`, `dice`, `daisy`, `rose`, `cactus`, `up`, `film`, `right`, `pin`, `palm`, `eye`, `chair`, `bottle`, `cake`, `wine`, `moon`, `star`, `pineapple`, `boots`, `watch`, `left`, `bow`, `bulb`, `idea`, `sun`, `note`, `strawberry`, `grapes`, `tv`, `television`, `office`, `trolley`, `wave`, `waves`, `train`, `crab`, `pine`, `christmas tree`, `ankh`, `horus`, `knife`, `tower`, `skyscraper`, `envelope`, `mail`, `eagle`, `bird`, `hibiscus`, `flower`, `sunflower`, `down`, `coffee`, `tea`, `lizard`, `dinosaur`, `tree`, `suitcase`, `egg`, `breakfast`, `pencil`, `glasses`, `frog`, `ant`, `bug`, `turtle`, `key`, `planet`, `saturn`, `arrow`, `paintbrush`, `spray can`, `truck`, `face`, `baby`, `hand`, `point`, `anchor`, `firecracker`, `party`, `glove`, `mitten`, `shamrock`, `clover`, `cross`, `first aid`, `bandage`, `bell`, `match`, `fire`, `duck`, `lemon`, `ball`, `car`.

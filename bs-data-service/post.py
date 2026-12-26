@@ -21,7 +21,8 @@ h1 span{background:#fff;padding:0 .6em}form,.in{padding:1em}label{display:block;
 input,select,textarea{font:inherit;width:100%%;border:1px solid #000;border-radius:0;background:#fff;color:#000;padding:.35em;display:block}
 .two{display:flex;gap:1em}.two>*{flex:1;min-width:0}button{font:bold 16px Chicago,Geneva,Verdana,sans-serif;border:2px solid #000;border-radius:9px;background:#fff;color:#000;padding:.35em 1.4em}
 button:active{background:#000;color:#fff}small{display:block}.row{display:flex;justify-content:space-between;align-items:center;gap:1em;padding:.5em 0;border-bottom:1px dotted #000}.row form{padding:0}.row>span{min-width:0;overflow-wrap:anywhere}
-.row img{display:block;max-width:100%%;max-height:7em;margin:.3em 0;border:1px solid #000}.row+.all{padding:1em 0 0}.up{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:.5em}.up form{padding:0}button:disabled{color:#fff;-webkit-text-stroke:.5px #000}
+.row img{display:block;max-width:100%%;max-height:7em;margin:.3em 0;border:1px solid #000}.row+.all{padding:1em 0 0}form p{margin:0 0 1em}a{color:#000}dialog{padding:0;border:1px solid #000;box-shadow:2px 2px 0 #000;width:min(94vw,50em);height:86vh}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0006}
+iframe{border:0;flex:1;min-height:0}dialog form{padding:.7em 1em;border-top:1px solid #000;text-align:right}.up{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:.5em}.up form{padding:0}button:disabled{color:#fff;-webkit-text-stroke:.5px #000}
 </style>%s</html>"""
 FORMS = """%s<section><h1><span>Follow a Flight</span></h1><form method="post" action="/v1/flights">
 <div class="two"><label>Day it leaves<input type="date" name="date" required min="%s"></label><label>Time, if you know it<input type="time" name="time"></label></div>
@@ -30,9 +31,26 @@ FORMS = """%s<section><h1><span>Follow a Flight</span></h1><form method="post" a
 <section><h1><span>Notice Board</span></h1><form method="post" action="/v1/notices">
 <label>Title<input name="title" maxlength="100"></label><label>Message<textarea name="text" rows="4" required maxlength="4000"></textarea></label>
 <div class="two"><label>How loud<select name="priority"><option value="3">Usual<option value="4">Pops up<option value="5">Emergency</select></label><label>Typeface<select name="font"><option value="">New York%s</select></label></div>
-<div class="two"><label>Picture<input name="icon" maxlength="40" placeholder="moof" autocapitalize="none"></label><label>Link<input type="url" name="click" maxlength="270"></label></div>
+<div class="two"><div><label>Picture<input name="icon" maxlength="500" placeholder="moof" autocapitalize="none" autocomplete="off"></label></div><label>Link<input type="url" name="click" maxlength="270"></label></div>
+<p><a id="see" target="_blank" hidden>See all the pictures</a><small>Or the web address of a photo. A link gets a QR code, and there\u2019s room for a picture with it.</small></p>
 <button>Post</button></form><div class="in" id="notices">%s</div></section>
+<dialog><h1><span>Pictures</span></h1><iframe title="Pictures to pick from"></iframe><form method="dialog"><button>Cancel</button></form></dialog>
 <script>
+// The display has the pictures, and a page of them. It says which one was picked
+const box = document.querySelector("dialog"), frame = box.querySelector("iframe"), see = document.getElementById("see")
+see.href = "http://" + location.hostname + ":8343/pictures"
+see.hidden = false
+see.onclick = e => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return
+  e.preventDefault()
+  if (!frame.src) frame.src = see.href
+  box.showModal()
+}
+addEventListener("message", e => {
+  if (e.source !== frame.contentWindow || typeof (e.data || {}).picture !== "string") return
+  document.querySelector("[name=icon]").value = e.data.picture
+  box.close()
+})
 // The lists keep up by themselves, and what's half filled in stays as it is
 const look = async which => {
   try {
@@ -93,14 +111,17 @@ def flight(form, store=None):
 
 
 def notice(form, store=None):
-    """Put something on the Notice Board. form: title, text, priority, font, icon, click."""
+    """Put something on the Notice Board. form: title, text, priority, font, icon (a picture's name, or a photo's web address), click."""
     said = {k: (form.get(k) or "").strip() for k in ("title", "text", "priority", "font", "icon", "click")}
     if not said["text"]:
         raise Wrong("It has to say something.")
     if len(said["text"]) > LONG or said["click"] and not said["click"].lower().startswith(("http://", "https://")) or said["priority"] not in ("", "1", "2", "3", "4", "5"):
         raise Wrong("It\u2019s too long, or that isn\u2019t a web address.")
+    photo = said["icon"] if said["icon"].lower().startswith(("http://", "https://")) else ""
+    if photo:
+        said["icon"] = ""
     tags = [f"{k}={said[k][:40].replace(',', ' ')}" for k in ("icon", "font") if said[k]]
-    reply = _send(message.topic(), title=said["title"][:100], message=said["text"], priority=int(said["priority"] or 3), tags=tags, click=said["click"][:270])
+    reply = _send(message.topic(), title=said["title"][:100], message=said["text"], priority=int(said["priority"] or 3), tags=tags, click=said["click"][:270], attach=photo[:500])
     if store:
         _hold(message.hold, store, reply)
     return dict(posted=True)

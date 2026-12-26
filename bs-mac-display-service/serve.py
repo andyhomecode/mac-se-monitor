@@ -8,6 +8,7 @@
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
+  GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
                         are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet, mute and saver
@@ -36,6 +37,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
+import gallery
 from scenes.notice import Notice
 from screen import pack
 from show import BUTTONS, HOLDS, KEYS, SCENES, Show
@@ -259,12 +261,12 @@ def handler(screen):
             self.server.heard(self.connection)
             return good
 
-        def reply(self, code, body, kind="application/json"):
+        def reply(self, code, body, kind="application/json", keep="no-store"):
             body = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
             self.send_response(code)
             self.send_header("Content-Type", kind)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", keep)
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
@@ -276,6 +278,11 @@ def handler(screen):
                 self.reply(200, BOARD, "text/html; charset=utf-8")
             elif self.path.split("?")[0] == "/noticeboard/screen.png":
                 self.reply(200, png(board.picture()), "image/png")
+            elif self.path in ("/pictures", "/pictures/"):
+                self.reply(200, gallery.page(), "text/html; charset=utf-8", "no-cache")
+            elif self.path.startswith("/pictures/") and self.path.endswith(".png"):
+                body = gallery.picture(urllib.parse.unquote(self.path[10:-4]))
+                self.reply(200, body, "image/png", "max-age=86400") if body else self.reply(404, dict(error="no such picture"))
             elif self.path == "/healthz":
                 ok = time.time() - screen.beat < 60
                 self.reply(200 if ok else 503, dict(ok=ok))
