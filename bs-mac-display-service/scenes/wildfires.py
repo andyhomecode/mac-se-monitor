@@ -15,7 +15,7 @@ from scenes.slides import Slides
 from screen import H, W, bayer, font
 from world import Map, _states
 
-FPS, EACH, SOME = 12, 9, 4                                  # SOME: fires that get a map of their own
+FPS, EACH, SOME = 24, 9, 4                                  # SOME: fires that get a map of their own
 FOOT = 254                                                  # where the words under a map start
 MOVE = 1.8                                                  # seconds to close in
 MANHATTAN = 14590                                           # acres
@@ -94,10 +94,11 @@ class Wildfires(Slides):
         return self.maps[key]
 
     @staticmethod
-    def _tall(f, close=False):
-        return (16 if close else 12) + min(np.log10(max(f["acres"], 10)) - 1, 5) * (13 if close else 8)
+    def _tall(f, close=0):
+        """How high its flame is. close: from 0, the whole country, to 1, closed in."""
+        return 12 + 4 * close + min(np.log10(max(f["acres"], 10)) - 1, 5) * (8 + 5 * close)
 
-    def _fires(self, d, m, t, close=False, but=None):
+    def _fires(self, d, m, t, close=0, but=None):
         for k, f in enumerate(sorted(self.near if not close else self.fires, key=lambda f: f["lat"], reverse=True)):
             if f is not but and m.has(f["lon"], f["lat"]):
                 x, y = m.at(f["lon"], f["lat"])
@@ -124,7 +125,7 @@ class Wildfires(Slides):
         return q["lon"] - wide / 2, q["lon"] + wide / 2, q["lat"] - tall * .42, q["lat"] + tall * .58
 
     def _close(self, q, t):
-        go = round(min(t / MOVE, 1) * 14) / 14              # few enough steps to keep the maps
+        go = min(t / MOVE, 1)                               # a new map for every picture, or it stutters
         go = go * go * (3 - 2 * go)
         a, b = COUNTRY, self._box(q)
         if not (a[0] < q["lon"] < a[1] and a[2] < q["lat"] < a[3]):                              # Alaska's on another page of the atlas
@@ -135,8 +136,8 @@ class Wildfires(Slides):
         f = f.copy()
         x, y = m.at(q["lon"], q["lat"])
         with pen(f) as d:
-            self._fires(d, m, t, go > .5, q)
-            flame(d, x, y, self._tall(q) + (self._tall(q, True) * 1.25 - self._tall(q)) * go, t)
+            self._fires(d, m, t, go, q)
+            flame(d, x, y, self._tall(q) + (self._tall(q, 1) * 1.25 - self._tall(q)) * go, t)
             d.rectangle((0, FOOT, W, H), 0); d.line((0, FOOT, W, FOOT), 1, 3)
             place = STATES.get(q["state"], q["state"]).replace("_", " ")
             big = font(48, "New York", "bold")

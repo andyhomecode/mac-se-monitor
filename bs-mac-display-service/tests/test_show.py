@@ -795,6 +795,16 @@ class Scenes(WithFolder):
         s.maps.clear()
         self.assertTrue((s.pick(0, True, 12, 12) == s._where(0, 12)).all())
 
+    def test_wildfires_closes_in_evenly(self):
+        s = show.SCENES["wildfires"](sample=True)
+        q, wide, real = s.near[0], [], s._map
+        with mock.patch.object(s, "_map", side_effect=lambda *a: wide.append(a[1] - a[0]) or real(*a)):
+            for i in range(int(1.8 * s.fps) + 1):
+                s._close(q, i / s.fps)
+        steps = -np.diff(np.log(wide))
+        self.assertTrue((steps > 0).all())                  # it never holds still on the way
+        self.assertLess(np.abs(np.diff(steps)).max(), steps.max() / 4)                 # or lurches
+
     def test_wildfires_with_none_and_with_one_in_alaska(self):
         d = samples.ALL["wildfires"]()
         cold = dict(d["burning"][1], name="Tok", state="AK", lat=63.3, lon=-142.9, contained=None, cause=None)
