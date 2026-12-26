@@ -22,7 +22,7 @@ import gtfs
 import net
 import stereo
 import places
-from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
+from feeds import (air, airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
                    reading, sea, sonos, space, sports, squawks, streets, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
@@ -191,6 +191,26 @@ class Sea(unittest.TestCase):
         rows = "\n".join(f"2026 12 24 {h:02} {m} 1 1 {w}" for h, m, w in ((3, 10, "MM"), (2, 40, 3.0), (2, 10, 2.5), (1, 40, 2.0), (0, 10, 1.0)))
         found = sea.past("#YY MM DD hh mm WDIR WSPD WVHT\n#yr mo dy hr mn degT m/s m\n" + rows)
         self.assertEqual([w for _, w in found], [1.0, 2.0, 3.0])                       # oldest first, and none closer than an hour
+
+
+class AirQuality(unittest.TestCase):
+    def test_days_and_whats_usual(self):
+        asked = []
+
+        def reply(url, *a, **k):
+            asked.append(url)
+            if "start_date" in url:
+                return [dict(hourly=dict(time=["2025-12-24T01:00", "2025-12-24T02:00", "2025-12-25T01:00"], us_aqi=[10, 40, 60])) for _ in range(2)]
+            return [dict(current=dict(time="2026-12-26T13:00", us_aqi=45, us_aqi_pm2_5=45, us_aqi_ozone=11), hourly=dict(time=["2026-12-25T23:00", "2026-12-26T00:00", "2026-12-26T01:00", "2026-12-27T00:00"], us_aqi=[None, 40, 50, 102])) for _ in range(2)]
+        with tempfile.TemporaryDirectory() as folder, mock.patch("net.get_json", reply):
+            s, now = Store(folder), dt.datetime(2026, 12, 26, 18, tzinfo=UTC).timestamp()
+            d = air.Quality().fetch(s, now)
+            again = len(asked)
+            air.Quality().fetch(s, now)
+            self.assertEqual(len(asked), again + 1)         # what's usual is only asked for once a day
+        p = d["places"][1]
+        self.assertEqual((p["name"], p["aqi"], p["mostly"], p["usual"]), ("New Paltz", 45, "smoke and soot", dict(median=50, worst=60)))
+        self.assertEqual((p["days"], p["ahead"]), ([], [["2026-12-26", 50], ["2026-12-27", 102]]))
 
 
 class Icebergs(unittest.TestCase):

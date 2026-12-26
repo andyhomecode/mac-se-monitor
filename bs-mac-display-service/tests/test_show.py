@@ -790,6 +790,17 @@ class Scenes(WithFolder):
         s.maps.clear()
         self.assertTrue((s.pick(0, True, 12, 12) == s._where(0, 12)).all())
 
+    def test_the_worse_the_air_the_less_you_see(self):
+        s = show.SCENES["air"](sample=True)
+        for p in s.places:
+            seen = []
+            for aqi in (20, 90, 160, 350):
+                p["aqi"] = aqi
+                f = s._view(p, 1)[140:280, :380].astype(float)
+                across = f.reshape(10, 14, 38, 10).mean((1, 3))
+                seen.append(across.std())
+            self.assertEqual(seen, sorted(seen, reverse=True), p["name"])
+
     def test_the_well_beats_its_record(self):
         s = show.SCENES["well"](sample=True)
         for depth, wants in ((s.well["usual_ft"]["least"] - 1, {"Highest before", "Lowest ever"}), (s.well["usual_ft"]["mean"], {"Highest ever", "Lowest ever"}), (s.well["usual_ft"]["most"] + 1, {"Highest ever", "Lowest before"})):
@@ -1267,9 +1278,29 @@ class Scenes(WithFolder):
         shapes = {letter(s._sky(a, 0), 256).tobytes() for _, a in planetarium.WAYS}                     # N, E, S and W, each in the middle when we look that way
         self.assertEqual(len(shapes), 4)
         first = s.cards.index(("sky", 0))
-        for facing, right, left in ((0, 1, 3), (93, 2, 0), (170, 2, 1), (355, 0, 3)):                    # the knob goes on from where it's looking
-            s.facing = facing
-            self.assertEqual((s.turn(first, 1) - first, s.turn(first, -1) - first), (right, left), facing)
+        with mock.patch("scenes.planetarium.time.monotonic") as clock:
+            clock.return_value = 100.
+
+            def after(seconds):                             # which way it's looking, once it's had that long to get there
+                for _ in range(round(seconds * 10)):
+                    clock.return_value += .1
+                    s.pick(first, False, 0, 0)
+                return s.facing
+            for facing, way, to in ((0, 1, 18), (0, -1, 342), (93, 1, 108), (93, -1, 90), (355, 1, 0)):          # the knob goes on from where it's looking
+                s.aim, s.facing = None, facing
+                s.turn(first, way)
+                self.assertAlmostEqual((after(2) - to + 180) % 360, 180, places=2, msg=str(facing))
+            s.aim, s.facing = None, 0
+            seen = []
+            for n in range(20):                             # 20 clicks, a tenth of a second apart, and never a jump
+                s.turn(first, 1)
+                seen.append(after(.1))
+            self.assertLess(max((b - a) % 360 for a, b in zip(seen, seen[1:])), 19)
+            self.assertAlmostEqual((after(3) + 180) % 360, 180, places=2)                              # all the way round
+            self.assertAlmostEqual(s.aim, 360)
+            self.assertGreater(after(planetarium.REST), planetarium.TURN)                              # left alone, it goes on by itself
+            s.jump(s.cards.index(("home", 0)))
+            self.assertEqual((s._pick(first, 0, 0), s.facing)[1], 0)
         s.pick(first, False, 0, 0)
         self.assertEqual(s.hands, planetarium.SKY)
 

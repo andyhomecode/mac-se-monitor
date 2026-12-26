@@ -93,6 +93,7 @@ Weather and the sky:
 | `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`. `severity` and `urgency` are the official ones: what's worth interrupting for is up to each display |
 | `city_alerts` | 3 min | Notify NYC, in English only. `alerts`, which the city takes down after two hours: `headline`, `words`, `text` (the same with its line breaks), `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last 30 of a month, for looking back, with any the list dropped too soon taken from their website |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |
+| `air_quality` | 30 min | `places`, New York and New Paltz: `aqi`, `mostly` (what it's mostly made of), `usual` (the `median` and `worst` day at this time of year, from the last three), `days` (the worst of each, for 90) and `ahead` (today and three more) |
 | `tides` | 1 h | `tides`: `time`, `feet`, `kind` (`high`, `low`), from yesterday on; `water_f` or null |
 | `sun` | 10 min | `rises`, `sets`, `next_rises`, `daylight_s`, `change_s` (since yesterday), `season` (the next one), `micro_season` and `tokyo_micro_season`: `number`, `of`, `name` |
 | `south_pole`, `tokyo` | 30 min | `temperature_f` and so on; Tokyo's is in `_c`, with `sky`, `day` (is it light?) and three `days` |

@@ -22,6 +22,7 @@ import prefs
 import tour
 import transitions
 from screen import W, H
+from scenes.air import Air
 from scenes.alert import Alert, Popup
 from scenes.apocalypse import Apocalypse
 from scenes.arithmetic import Arithmetic
@@ -95,7 +96,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
-          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "astronauts": Astronauts, "sea": Sea, "iceberg": Iceberg, "well": Well,
+          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "astronauts": Astronauts, "air": Air, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "thoughts": Thoughts, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,

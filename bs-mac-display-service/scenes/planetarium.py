@@ -2,12 +2,14 @@
 about the planets and the stars.
 
 Everything's computed (sky.py), so it needs no feed. By hand, the first card is the contents: the knob picks a chapter and a press opens
-it. In a chapter the knob goes from card to card, and a press goes Home, except in the quiz, where it gives the answer, then the next question.
+it. In a chapter the knob goes from card to card (tonight's sky is
+one card, and the knob looks around it, five clicks from north to east), and a press goes Home, except in the quiz, where it gives the answer, then the next question.
 Holding it calls the flying saucer."""
 import datetime as dt
 import functools
 import json
 import os
+import time
 
 import numpy as np
 from PIL import Image
@@ -23,6 +25,7 @@ from screen import DATA, H, W, atkinson, font
 
 FPS = 15
 LOW = {"home": 230, "sky": 250, "orbit": 290, "quiz": 200, "answer": 200}      # how far down there's sky on each kind of card
+STEP, REST = 18, 12                                         # degrees the knob turns the sky, so 20 clicks go all the way round, and seconds until it turns by itself again
 COMPASS = 326                                              # how far down its letters are
 ROUND, TURN = 2, 5.5                                       # the sky holds still for so many seconds, and then goes all the way round at so many degrees a second
 SKY, ORBIT, QUIZ, PLANET, STAR = 68, 20, 14, 15, 11         # seconds each part of a visit lasts
@@ -183,6 +186,7 @@ class Planetarium:
         self.when, self.asked_for, self.answered = when, (None, None), None
         self.stills, self.orbits = {}, None
         self.facing, self.hands = 0, 30                     # which way the sky's looking, and how long a card chosen by hand stays
+        self.aim = None                                     # which way the knob has it looking, on past 360, or None if nobody's touched it
         rng = np.random.default_rng(4)
         v = rng.normal(size=(260, 3))
         self.far = v / np.linalg.norm(v, axis=1)[:, None]
@@ -410,7 +414,19 @@ class Planetarium:
 
     def _sky(self, begin, t):
         """The whole screen, turning all the way round to the right. This card hasn't got a strip: there's a compass instead."""
-        self.facing = toward = (begin + TURN * min(max(t - ROUND, 0), 360 / TURN)) % 360
+        return self._look((begin + TURN * min(max(t - ROUND, 0), 360 / TURN)) % 360)
+
+    def _around(self):
+        """Looking around by hand. It glides to where the knob says, and once that's been left alone for a while it goes on turning by itself."""
+        now = time.monotonic()
+        gone, self.last = min(now - self.last, .25), now
+        if now - self.touched > REST:
+            self.aim += TURN * gone
+        self.gaze += (self.aim - self.gaze) * (1 - np.exp(-7 * gone))
+        return self._look(self.gaze % 360)
+
+    def _look(self, toward):
+        self.facing = toward
         f, (at, later) = black(), self._clock()
         big, small = font(36, "New York"), font(24, "New York")
         self._heavens(f, toward, 34, 158, 4.4, H, corner=(max(big.getlength(at), small.getlength(later)) + 16, 72 if later else 46))
@@ -699,6 +715,7 @@ class Planetarium:
 
     def frame(self, i):
         (long, draw, (kind, _)), t, before = self._where(i)
+        self.aim = None
         f = draw(t)
         if before and t < .7:
             f = effect(before[1](before[0] - .05), f, t / .7, ("dissolve", "iris", "venetian", "wipe")[long % 4])
@@ -720,8 +737,13 @@ class Planetarium:
     def turn(self, n, way):
         """The next card in this chapter, or the one before. An answer is on its question's card."""
         inside = self._chapter(n)
-        if self.cards[n][0] == "sky":                       # it's been turning, so on from the way it's looking now
-            return inside[int(self.facing // 90 + 1 if way > 0 else -(-(self.facing - 10) // 90) - 1) % 4]
+        if self.cards[n][0] == "sky":                       # on from the way it's looking now
+            self.touched = time.monotonic()
+            if self.aim is None:
+                self.aim = self.gaze = self.facing
+                self.last = self.touched
+            self.aim = STEP * (np.floor(self.aim / STEP + 1e-6) + 1 if way > 0 else np.ceil(self.aim / STEP - 1e-6) - 1)
+            return inside[round(self.aim / 90) % 4]
         return inside[(inside.index(n - (self.cards[n][0] == "answer")) + way) % len(inside)]
 
     def held(self):
@@ -734,6 +756,7 @@ class Planetarium:
         return None if kind == "home" else ("sky", "orbit", "quiz", "planet", "star").index(kind)
 
     def jump(self, n):
+        self.aim = None
         kind, what = self.cards[n]
         if kind == "home":
             return self.cards.index((("sky", 0), ("orbit", None), ("quiz", 0), ("planet", "sun"), ("star", FACTS[0]))[what])
@@ -756,7 +779,7 @@ class Planetarium:
         if kind == "home":
             return self._home(what, t)
         if kind == "sky":
-            return self._sky(WAYS[what][1], age)
+            return self._sky(WAYS[what][1], age) if self.aim is None else self._around()
         if kind == "orbit":
             return self._orbit(what, age, page=page)
         if kind in ("quiz", "answer"):
