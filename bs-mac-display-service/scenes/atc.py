@@ -2,7 +2,7 @@
 
 First the whole region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn, and the scope zooms in. There it goes through the
 airliners on their way in or out, one at a time: whose it is, where from or where to, and how high. Only those under 10,000 feet, each with
-a short tail, the last few miles it really flew. An airport with nobody near it is left out, and late at night, when there's hardly anybody
+a tail, the last few miles it really flew. An airport with nobody near it is left out, and late at night, when there's hardly anybody
 under 10,000 feet, the ones higher up count too.
 
 The data service gives each plane's position, speed and heading. From there they fly straight on, and each one only moves when the beam
@@ -35,7 +35,7 @@ MILE, CLOSER = 5.6, 2.6                                     # pixels per nautica
 LEFT, EDGE = 12, 204                                        # where the words start, and the scope
 CX, CY, ROOM = (EDGE + W) // 2, H // 2, EDGE - 2 * 12
 LOW, FEW = 10000, 4                                         # feet. With fewer planes than this under it, the higher ones count too
-BEHIND, TRAIL = {False: 2.2, True: 2}, 40                   # miles of tail behind a plane, from afar and up close. TRAIL: seconds of one nobody's followed
+BEHIND, TRAIL = {False: 6.6, True: 6}, 120                   # miles of tail behind a plane, from afar and up close. TRAIL: seconds of one nobody's followed
 TURN = 5                                                    # seconds for the beam to go round
 TAIL = np.radians(50)                                       # how far the glow trails behind it
 TOUR = (("LGA", "LaGuardia"), ("JFK", "Kennedy"), ("EWR", "Newark"))

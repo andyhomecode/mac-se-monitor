@@ -5,6 +5,7 @@ import gzip
 import io
 import json
 import os
+import random
 import struct
 import sys
 import tempfile
@@ -484,8 +485,19 @@ class Reading(unittest.TestCase):
         self.assertEqual(names(2026, 12, 25), [("Christmas", 2026)])
         self.assertEqual((names(2026, 12, 26), names(2027, 1, 1), names(2027, 1, 2)), ([("New Year", 2027)], [("New Year", 2027)], []))
 
+    def test_everyone_in_the_ball(self):
+        got = wisdom.answer(random.Random(3))
+        names = [v["name"] for v in got["voices"]]
+        self.assertEqual((names[0], len(names), len(set(names))), ("The Original", len(names), len(names)))
+        self.assertGreater(len(names), 90)
+        self.assertIn(got["answer"], sum((got["voices"][0][t] for t in ("positive", "uncertain", "negative")), []))
+        for v in got["voices"]:
+            said = v["positive"] + v["uncertain"] + v["negative"]
+            self.assertTrue(v["positive"] and v["uncertain"] and v["negative"], v["name"])
+            self.assertEqual(len(said), len(set(said)), v["name"])
+            self.assertLess(max(map(len, said)), 100, v["name"])
+
     def test_sums_are_right(self):
-        import random
         for seed in range(60):
             for p in wisdom.problems(random.Random(seed)):
                 if p["kind"] == "prime":

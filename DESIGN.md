@@ -224,6 +224,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
 - **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop The tape going from one reel to the other is how far the song is; there's no other bar, only an arrow for those who never had a cassette.
+- **What can be chosen inside an app is behind its own knob, held** (`prefs.py`, `macui.settings`): a dialog box with pop-up menus, check boxes and Done. An app only has to list them in `settings()`. It's kept with the show's other settings, and the app starts over with it.
+- **The Magic 8 Ball has somebody in it:** 98 of them, and everybody takes turns unless one's picked. Their name is in the corner of the ball. An answer that's too long for 36 pt on the triangle comes closer until it fills the screen. What they say is in `bs-data-service/data/magic8.txt`, made for editing by hand.
   or loading box (`straight`). Holding the knob opens the catalog, the household's Sonos
   playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SONOS_ROOMS` in `settings.env`). Skips and pauses happen right away,
   but **starting something new in the house waits for a press** (`settle = None` in a scene): only going past it never does.

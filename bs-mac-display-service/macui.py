@@ -360,6 +360,90 @@ def _places(f, name, pins, was, to):
     return f
 
 
+def _checks(rows):
+    """How many columns the check boxes go in."""
+    return 1 if sum(hasattr(r, "group") for r in rows) < 5 else 2
+
+
+def settings(f, name, title, rows, at, held=False, to=0):
+    """A copy of a frame with a box over it for what can be chosen inside an app (prefs.py): its menus, then its check boxes, then Done.
+
+    at: which row the knob is on; the last is Done. held: that one's menu is open, with the knob at `to`."""
+    f, big = f.copy(), font(24)
+    menus, checks = [r for r in rows if not hasattr(r, "group")], [r for r in rows if hasattr(r, "group")]
+    across = _checks(rows)
+    down, deep = -(-len(checks) // across), 38 if len(checks) < 5 else 33
+    w, h = 456, 60 + len(menus) * 46 + down * deep + 48
+    x, y = (W - w) // 2, (H - h) // 2
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    alert(d, w, h, x, y)
+    d.text((x + 64, y + 14), title, 0, big)
+    d.line((x + 14, y + 52, x + w - 15, y + 52), 0)
+    places, top = [], y + 58
+    for r in menus:                                         # a pop-up menu, shut
+        left = x + 24 + int(big.getlength(r.words)) if r.words else x + 10
+        box = left, top, x + w - 14 - left, 38
+        places.append(box)
+        if r.words:
+            d.text((x + 18, top + 4), r.words, 0, big)
+        rx, ry, rw, rh = box
+        d.rectangle((rx + 5, ry + 5, rx + rw - 6, ry + rh - 6), 1, 0)
+        d.line((rx + 8, ry + rh - 5, rx + rw - 5, ry + rh - 5, rx + rw - 5, ry + 8), 0)
+        words = r.now(name)
+        while big.getlength(words) > rw - 46:
+            words = words[:-1]
+        d.text((rx + 14, ry + 4), words, 0, big)
+        d.polygon([(rx + rw - 28, ry + 16), (rx + rw - 14, ry + 16), (rx + rw - 21, ry + 23)], 0)
+        top += 46
+    wide = (w - 20) // across
+    for k, r in enumerate(checks):
+        rx, ry = x + 10 + k // down * wide, top + k % down * deep
+        places.append((rx, ry, wide if across > 1 else 48 + int(big.getlength(r.words)), deep))
+        check_box(d, rx + 10, ry + deep // 2 - 6, "", r.now(name))
+        d.text((rx + 32, ry + deep // 2 - 15), r.words, 0, big)
+    f[:] = np.asarray(im)
+    art.stamp(f, _icons().get(name, art.original("floppy")), x + 18, y + 13)
+    if at < len(rows):
+        rx, ry, rw, rh = places[at]
+        f[ry:ry + rh, rx:rx + rw] ^= True
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    button(d, x + w // 2 - 40, y + h - 36, 80, "Done", True, at == len(rows))
+    f[:] = np.asarray(im)
+    if held:
+        r, (rx, ry, rw, rh) = rows[at], places[at]
+        _menu_open(f, r.choices, r.choices.index(r.now(name)), to, rx + 5, ry, rw - 10)
+    return f
+
+
+def _menu_open(f, some, was, to, x, y, w):
+    """A pop-up menu, open, with the knob's place at the height the menu was, if there's room. The check mark is on the one that's chosen."""
+    deep, big, most = 30, font(24), 9
+    first = min(max(to - most // 2, 0), max(len(some) - most, 0))
+    rows = some[first:first + most]
+    h = len(rows) * deep + 4
+    y = min(max(y + 4 - (to - first) * deep, 8), H - h - 8)
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
+    d.line((x + 3, y + h, x + w, y + h, x + w, y + 3), 0)
+    for k, words in enumerate(rows, first):
+        top = y + 2 + (k - first) * deep
+        if k == was:
+            d.line((x + 9, top + 15, x + 13, top + 20, x + 21, top + 8), 0, 2)
+        while big.getlength(words) > w - 48:
+            words = words[:-1]
+        d.text((x + 30, top), words, 0, big)
+        _more_rows(d, x + w - 14, top + 15, k == first and first > 0, k == first + most - 1 and k + 1 < len(some))
+    f[:] = np.asarray(im)
+    row = y + 2 + (to - first) * deep
+    f[row:row + deep, x + 1:x + w - 1] ^= True
+
+
 def info(f, box, title, rows, picture=None):
     """A window of facts on a frame, like Get Info: rows of (what, the answer)."""
     x, y, w, h = box

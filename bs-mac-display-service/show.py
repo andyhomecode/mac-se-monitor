@@ -18,6 +18,7 @@ from alarms import critical
 import feeds
 import macui
 from mix import Mix
+import prefs
 import tour
 import transitions
 from screen import W, H
@@ -160,6 +161,7 @@ class Show:
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
+        self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
@@ -191,6 +193,7 @@ class Show:
                 self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
                 self.pins = list(dict.fromkeys(n for n in kept.get("pins") or [] if n in self.names))[:PINS]
                 self.hidden = {n for n in kept.get("hidden") or [] if n in SCENES}
+                prefs.load({n: some for n, some in (kept.get("prefs") or {}).items() if n in SCENES})
                 self.times = {n: t for n, t in (kept.get("times") or {}).items() if n in SCENES and t in (tour.SHORT, tour.LONG)}
             except FileNotFoundError:
                 pass
@@ -202,7 +205,7 @@ class Show:
             try:
                 with open(KEEP + ".new", "w") as f:
                     json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent, picks=self.mix.picks,
-                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times), f)
+                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
                 print(f"settings: {e}", flush=True)
@@ -409,7 +412,7 @@ class Show:
             self.rested = time.time()
         if self.change:                                     # no need to finish it
             self.start = self.rested
-        self.change = self.back = self.wheel = self.list = self.note = None
+        self.change = self.back = self.wheel = self.list = self.note = self.asking = None
 
     def wake(self):
         """Out of the screen saver, or on again. The show goes on from where it was."""
@@ -425,7 +428,7 @@ class Show:
         if long < NAP:
             self.start += long
             return
-        self.change = self.back = self.wheel = self.list = self.note = self.looking = None
+        self.change = self.back = self.wheel = self.list = self.note = self.looking = self.asking = None
         self.start = 0                                      # whatever's on has had its time
         if self.off or self.saver:
             return
@@ -510,6 +513,9 @@ class Show:
             if not way:
                 self.change = iter(())
             return
+        if self.asking and what in ("left", "right", "down"):
+            return self._choose(way)
+        self._chosen()
         if self.list or what in ("pageup", "pagedown", "up"):
             if not self.list:                               # the first touch only brings it up, always at the favorites
                 groups, (recent, at), folder = self._groups(), self._recent(), 0
@@ -538,7 +544,8 @@ class Show:
         elif not self.change:
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
-            if not way and getattr(self.scene, "resets", False):
+            if getattr(self.scene, "resets", False) and not (way and many):
+                getattr(self.scene, "begin", bool)()
                 self.wheel, self.i, self.start = None, 0, now
             elif not way and hasattr(self.scene, "jump") and many:
                 n = self.scene.jump(self.wheel["n"] if self.wheel else self._first_stop())
@@ -559,6 +566,44 @@ class Show:
                     w["moved"] = now - 9 if w["open"] else now      # its window's open already
                 else:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
+
+    # -- what can be chosen inside an app (prefs.py) ----------------------------------
+
+    def ask(self):
+        """Bring up the box. The knob goes from one row to the next, and a press changes it, or opens its menu. Done, or holding the knob, puts it away."""
+        self.asking = dict(rows=self.scene.settings(), at=0, held=False, to=0, new=False, when=time.time())
+
+    def _choose(self, way):
+        a, name = self.asking, self.scene.name
+        rows, a["when"] = a["rows"], time.time()
+        row = rows[a["at"]] if a["at"] < len(rows) else None
+        if way and a["held"]:
+            a["to"] = min(max(a["to"] + way, 0), len(row.choices) - 1)
+        elif way:
+            a["at"] = (a["at"] + way) % (len(rows) + 1)
+        elif row is None:
+            self._chosen()
+        elif isinstance(row, prefs.Menu):
+            if a["held"]:
+                prefs.put(name, row.key, row.choices[a["to"]])
+                a["new"] = True
+            else:
+                a["to"] = row.choices.index(row.now(name))
+            a["held"] = not a["held"]
+        elif row.now(name) and row.group and sum(r.now(name) for r in rows if getattr(r, "group", None) == row.group) == 1:
+            self.note = "It has to be at least one of them", time.time() + NOTE
+        else:
+            prefs.put(name, row.key, not row.now(name))
+            a["new"] = True
+
+    def _chosen(self):
+        """The box goes away. If something's changed, it's kept, and the app starts over with it."""
+        a, self.asking = self.asking, None
+        if a and a["new"]:
+            self._keep()
+            self.scene.chosen()
+            self._plan(self.scene, self.by_hand, True)
+            self.wheel, self.i, self.start = None, 0, time.time()
 
     def _open(self, name):
         """An app somebody picked."""
@@ -671,7 +716,7 @@ class Show:
     def back_out(self, what):
         """A knob held down. The one for apps brings up what's pinned, or puts it away; in the list of apps, options for the picked one. The inside one goes back a level: from what's
         open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything, but a scene
-        with a held() has its own idea."""
+        with settings() brings those up instead (prefs.py), and one with a held() has its own idea."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
@@ -682,9 +727,14 @@ class Show:
         elif what == "up-hold" and self.list and not self.list["popup"]:
             self.options()
         elif what == "up-hold":
+            self._chosen()
             self.pinned()
         elif self.list:
             self.list = None
+        elif what == "down-hold" and self.asking:
+            self._chosen()
+        elif what == "down-hold" and hasattr(self.scene, "settings"):
+            self.ask()
         elif what == "down-hold" and hasattr(self.scene, "held"):
             self.scene.held()
             self._linger(now)
@@ -712,6 +762,8 @@ class Show:
         now = time.time()
         if self.list and now - self.list["when"] > (HANDS if self.list["options"] else LIST):
             self.list = None
+        if self.asking and now - self.asking["when"] > HANDS:
+            self._chosen()
         w, long = self.wheel, getattr(self.scene, "open_for", HANDS)
         if w and w["open"] and now - w["when"] > long:      # close it, and wait a little before going on
             w.update(open=False, turned=False, moved=now, when=now - HANDS + 6)
@@ -722,7 +774,7 @@ class Show:
             w.update(open=True, turned=False, moved=now, when=now)
         if self.wheel and not self.wheel["open"] and now - self.wheel["when"] > getattr(self.scene, "hands", HANDS):
             self.wheel, self.i, self.start = None, 0, now
-        return bool(self.list or self.wheel)
+        return bool(self.list or self.wheel or self.asking)
 
     # -- the picture --------------------------------------------------------------
 
@@ -753,7 +805,7 @@ class Show:
         old, was, by_hand = self.scene, self._frame(0) if self.change else self.shown, bool(self.steps) and self.opened       # already changing: skip ahead
         self.resume = self.k if scene.name == "alert" and not self.steps and k != self.k else self.resume if k == self.k else None
         self.told |= getattr(scene, "urgent", set())
-        self.job, self.steps, self.i, self.wheel = None, 0, 0, None
+        self.job, self.steps, self.i, self.wheel, self.asking = None, 0, 0, None, None
         if k == self.k and scene is not old:                # the same scene with new data
             self._plan(scene, self.by_hand, True)
             self.scene, self.change, self.start = scene, None, time.time()
@@ -773,7 +825,7 @@ class Show:
             print(f"{self.scene.name}: stopped working", flush=True)
             traceback.print_exc()
             self.made.pop(self.scene.name, None)
-            self.change, self.start, self.wheel, self.list = None, time.time(), None, None
+            self.change, self.start, self.wheel, self.list, self.asking = None, time.time(), None, None, None
             if not self.steps:                              # or we're on our way out already
                 self.go(1)
             return self.shown, 1
@@ -840,6 +892,9 @@ class Show:
             f = macui.menu_lock(f)
         if self.muted:
             f = macui.menu_mute(f, bool(self.locked))
+        if self.asking:
+            a = self.asking
+            f = macui.settings(f, self.scene.name, called(self.scene.name), a["rows"], a["at"], a["held"], a["to"])
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names

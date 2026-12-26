@@ -19,6 +19,7 @@ import art
 import feeds
 import lessons
 import macui
+import prefs
 import paint
 import samples
 import show
@@ -1287,6 +1288,69 @@ class Scenes(WithFolder):
             self.assertEqual((kept["muted"], kept["recent"], [n for n, _ in kept["picks"]]), (True, ["moon", "numbers"], ["moon"]))
             self.assertEqual([n for n, _ in show.Show(["numbers", "moon"]).mix.picks], ["moon"])
 
+    def test_choices_inside_an_app(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")), mock.patch.dict(prefs.KEPT, clear=True):
+            self.put("magic8")
+            s = show.Show(["magic8", "numbers"])
+            s.change = None
+            s.press("down-hold")
+            rows = s.asking["rows"]
+            self.assertEqual([r.now("magic8") for r in rows], ["Everybody", True, True, True])
+            s.tick()
+            s.key("down")                                   # the menu opens, at who it is now
+            for _ in range(9):
+                s.key("right")                              # and stops at its end
+            s.tick()
+            s.key("down")
+            self.assertEqual((s.asking["held"], rows[0].now("magic8")), (False, "Midwestern Dad"))
+            for what in ("right", "down", "right", "down", "right", "down"):              # none of the three boxes, but the last one stays
+                s.key(what)
+            self.assertEqual([r.now("magic8") for r in rows[1:]], [False, False, True])
+            self.assertIn("at least one", s.note[0])
+            s.i = 50
+            s.key("right"); s.key("down")                   # Done
+            self.assertEqual((s.asking, s.i, s.scene.who, s.scene.said), (None, 0, "Midwestern Dad", "Don't touch the thermostat, and don't do that."))
+            prefs.KEPT.clear()
+            again = show.Show(["magic8", "numbers"])        # and it's all still there after a restart
+            self.assertEqual((again.scene.who, prefs.get("magic8", "positive")), ("Midwestern Dad", False))
+            again.change = None
+            again.press("down-hold"); again.press("down-hold")
+            self.assertIsNone(again.asking)                 # held again, it goes away
+            again.press("down-hold"); again.key("pagedown")
+            self.assertTrue(again.asking is None and again.list)              # the other knob is for the apps
+            again.list = None
+            again.press("down-hold")
+            again.asking["when"] -= 99
+            again.tick()
+            self.assertIsNone(again.asking)
+            prefs.load({"magic8": {"who": "Somebody who left", "positive": "yes"}, "moon": 3})                # a file somebody edited
+            self.assertEqual([r.now("magic8") for r in again.scene.settings()], ["Everybody", False, True, True])
+            many = [prefs.Menu("a", "Where", ["Here", "There"], "Here"), *(prefs.Check(str(k), "Sagittarius", group="g") for k in range(12))]
+            for at in range(14):
+                self.assertEqual(macui.settings(np.zeros((H, W), bool), "chart", "Star Chart", many, at, not at, 1).shape, (H, W))
+
+    def test_the_ball_is_shaken_by_the_knob(self):
+        with mock.patch.dict(prefs.KEPT, clear=True):
+            s = show.Show(["magic8", "numbers"], sample=True)
+            s.change = None
+            for key in ("right", "down", "left"):
+                was, s.i = (s.scene.who, s.scene.said), 90
+                s.key(key)
+                self.assertEqual((s.i, s.note), (0, None))
+                self.assertNotEqual((s.scene.who, s.scene.said), was)
+
+    def test_what_the_ball_says_is_large(self):
+        from scenes import magic8
+        self.assertEqual(magic8.spoken("Welp... *slaps knees* ...so / there"), [[("Welp...", False), ("slaps", True), ("knees", True), ("...so", False)], [("there", False)]])
+        self.assertEqual(magic8.spoken("*Poof.*"), [[("Poof.", True)]])
+        ball = show.SCENES["magic8"](sample=True)
+        for who, said in (("Haiku Poet", "A crow on the wire. / It has seen what you will do. / It shakes its black head."), ("Yiddish-Using New Yorker", "Yes."), ("Somebody Extraordinarilylonglynamed", "word " * 40), ("The Original", "W" * 60)):
+            ball.put(who, said)
+            for i in (0, 30, 50, 80, 95, 200):
+                self.assertEqual(ball.frame(i).shape, (H, W))
+        ball.put("Pirate", "Yes.")
+        self.assertIsNone(ball.near)                        # it's large enough where it is
+
     def test_pins_and_options(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
             s = show.Show(["numbers", "notice", "moon", "hiragana", "toasters"])
@@ -1747,7 +1811,7 @@ class Scenes(WithFolder):
     def test_tails_are_short(self):
         atc = show.SCENES["atc"](sample=True)
         long = lambda t: sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(t, t[1:]))
-        for v, miles in ((atc.region[0], 2.2), (atc.close[0], 2)):
+        for v, miles in ((atc.region[0], 6.6), (atc.close[0], 6)):
             path = [[atc.now - 600 + 60 * n, -73.9, 40.3 + n / 20, 8000] for n in range(11)]          # 3 miles a minute
             x, y = v.xy(-73.9, 40.8)
             p = dict(path=path, dx=0, dy=0)

@@ -150,7 +150,7 @@ The city, reading, and the rest:
 | `bets` | 15 min | `bets`, the busiest at Kalshi and at Polymarket, and there can be several about the same thing: `house`, `title`, `kind`, `one` (true: only one outcome can come true), `outcomes`: `name`, `pct` (the odds), `change` (points since yesterday, can be null), likeliest first, or closest to even if several can come true; `volume` so far (contracts at Kalshi, dollars at Polymarket) |
 | `lottery` | 2 h | New York's last drawings: `games`: `game`, `name`, `date`, `numbers` as drawn, `bonus` (the Powerball, say, or null) |
 | `inflation` | 1 day | `rate_pct` for the year to `month` of `year`, `year_ago_pct`, `rates`: [year, percent] since 1918, `times`: what prices are now against `then` (1987), `things`: `id`, `was`, `now`, `year`, `price` (false: what $100's worth costs now), `times`, `against` (the same, next to all prices) |
-| `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`; `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
+| `magic8`, `deep_thoughts`, `philosophy`, `arithmetic` | 10 min | `answer`, by the ball itself, and `voices`, everyone it could be: `name`, and lists of what they say, `positive`, `uncertain` and `negative` (from `data/magic8.txt`, made for editing); `words` and `who`; `problems`: `ask`, `answer`, `why`. No internet needed |
 
 A plane's `path` is a list of `[time, lat, lon, feet]` for the last hour and a half, with the middle of straight stretches left out.
 

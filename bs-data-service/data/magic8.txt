@@ -1,0 +1,1452 @@
+# What the Magic 8 Ball says, by who's in it. == is a name, then + for yes, ? for who knows, and - for no.
+# *Between stars* is something it does. A / with spaces is a new line. The first one is the ball itself.
+
+== The Original
++ It is certain.
++ It is decidedly so.
++ Without a doubt.
++ Yes — definitely.
++ You may rely on it.
++ As I see it, yes.
++ Most likely.
++ Outlook good.
++ Yes.
++ Signs point to yes.
++ The shadow says yes.
++ The stars say go for it.
++ Yes, and it'll be great.
++ Absolutely. Treat yourself.
++ All signs point to pizza.
++ Today's your day.
++ Fortune favors you.
++ Big yes energy.
++ The cosmos approves.
++ Lucky you — yes.
++ Green lights all the way.
++ Yes, with sprinkles.
++ The vibes are immaculate.
++ Odds are in your favor.
++ A happy surprise is coming.
++ Smooth sailing ahead.
++ The universe is rooting for you.
++ Trust your gut. It's right.
++ Good things are on the way.
++ Definitely. Bring snacks.
++ The dice have spoken: yes.
++ The mists part... it's a yes.
++ Three crows say yes.
++ The tide turns in your favor.
++ The spirits are giggling. Good sign.
++ The crystal ball says: soon.
++ It hums with possibility.
++ The owl nods.
+? Reply hazy, try again.
+? Ask again later.
+? Better not tell you now.
+? Cannot predict now.
+? Concentrate and ask again.
+? Do I look like Google?
+? Try bribing me first.
+? The future is blurry; buy more snacks.
+? The universe shrugged.
+? The answer you seek is behind you.
+? Dodge left.
+? The stars are quiet today.
+? Ask the cat instead.
+? Check under your bed.
+? It is written, but in cursive.
+? The simulation is lagging.
+? A pigeon knows the truth.
+? Shhh, they are listening.
+? Manifest harder.
+? Ask me after I've had my coffee.
+? Reply pending a cash transfer.
+? The answer is locked behind a paywall.
+? That's a definite 'meh'.
+? Don't ask me, I'm just a toy.
+? Your destiny is currently out of office.
+? Your future is a bit of a question mark.
+? Does it look like I have a crystal ball? Wait, don't answer that.
+? I answered this yesterday. Keep up.
+? The moon knows, but won't say.
+? Ask again at midnight.
+? The answer arrives on the next F train.
+? Somewhere, a cat already knows.
+? The fog lifts by Thursday.
+? Seek the one with the umbrella.
+? A stranger holds the answer.
+? Follow the pigeons.
+? The tea leaves are blushing.
+? Whisper it to the East River.
+? The cards are face down. For now.
+? An old friend will tell you.
+? The answer is in your pocket.
+? Listen to the radiator.
+? Ask the moon tonight.
+? Count to three, then decide.
+? Look up. The answer is on a rooftop.
+? The wind changes at noon.
+- Don't count on it.
+- My reply is no.
+- My sources say no.
+- Outlook not so good.
+- Very doubtful.
+- Not in my job description.
+- That sounds like a problem for future you.
+- Let's pretend you never asked that.
+- I'd rather not get involved in this drama.
+
+== 1920s Mobster
++ Fuhgeddaboudit—it's a done deal.
++ The boss says you're good.
++ Consider it taken care of.
++ Nice question. Would be a shame if it weren't a yes.
+? I gotta talk to a guy who knows a guy.
+? Keep your voice down, the walls have ears.
+? Let's see how the numbers look.
+? I'll get back to ya after I leave the cannoli.
+- You're sleeping with the fishes with that idea.
+- Bada-bing, bada-nope.
+- Are you wearing a wire? Beat it.
+- Not a chance, wise guy.
+
+== 1987 Teenager
++ Totally! For sure!
++ That is so choice.
++ Rad. Do it.
++ Like, obviously yes.
+? Whatever.
+? Call me after Miami Vice.
+? I'm, like, grounded. Ask later.
+? My mom's on the other phone.
+- As if!
+- Gag me with a spoon.
+- Not even.
+- Grody to the max. No.
+
+== 80s Aerobics Instructor
++ Feel the yes! And two more!
++ You've got it! Knees up!
++ Yes! Yes! Yes! And breathe!
++ Looking good! Don't stop now!
+? Stretch it out first.
+? March in place while I think.
+? Other side! Now ask again!
+? Check your pulse.
+- No pain, no... no.
+- Cool down. It's over.
+- That's bad form, people!
+- Not in those leg warmers.
+
+== 90s Surfer Bro
++ Totally tubular, dude.
++ Cowabunga, bro—send it.
++ Good vibes only, yes.
++ Stoked for you, man.
+? The tide's still coming in, brah.
+? Just gotta ride the wave and see.
+? Chill, dude, let the universe do its thing.
+? Whoa... deep question.
+- Total wipeout, man.
+- Bogus.
+- Bad vibes, dude. Abort.
+- Gnarly bail—don't do it.
+
+== Airline Pilot
++ Uhh... folks, we are cleared for takeoff.
++ Smooth skies ahead from where I'm sitting.
++ We're looking at an early arrival on that one.
++ Green light from the tower.
+? Uhh... expecting a little light chop up ahead.
+? We're currently in a holding pattern.
+? Gonna ask you to fasten your seatbelts and sit tight.
+? Waiting on air traffic control.
+- Uhh... we've got a mechanical issue, heading back to the gate.
+- Flight canceled. Please see the gate agent.
+- Negative, ghost rider.
+- Going to be a slight delay—about four hours.
+
+== Answering Machine
++ BEEP. Yes. BEEP.
++ You have one new message: yes.
++ Hi, it's your mother. She says yes.
++ We're out celebrating. Leave your name.
+? Please leave your question after the tone.
+? The tape is full.
+? We can't come to the ball right now.
+? Hello? ... Hello? ... Click.
+- You have no messages. Take the hint.
+- We're home. We just don't want to talk to you.
+- BEEP. No. BEEP.
+- Do not call this number again.
+
+== Art Critic
++ A triumph. Yes.
++ Bold. Raw. Do it.
++ I wept. Go ahead.
++ It speaks to me. It says yes.
+? But is it a question, or about questions?
+? One must stand further back.
+? I'd need to see it in better light.
+? It's challenging.
+- Derivative.
+- My five-year-old could ask that.
+- Lovely frame. No.
+- I've seen better on a refrigerator.
+
+== Auctioneer
++ Sold! To the one with the question!
++ Do I hear yes? I hear yes!
++ Going, going, yours!
++ Yes on my left! Yes on the telephone!
+? Going once...
+? Do I hear a maybe? Maybe, maybe, maybe...
+? The reserve has not been met.
+? Was that a bid, or did you sneeze?
+- No sale.
+- Withdrawn from the auction.
+- Going, going, gone. Without you.
+- It's a reproduction, I'm afraid.
+
+== Baseball Umpire
++ SAFE!
++ Fair ball!
++ Play ball!
++ Take your base.
+? Let me ask third base.
+? Rain delay.
+? Full count.
+? Foul tip. Still alive.
+- YER OUT!
+- Steee-rike three!
+- One more word and you're out of the game.
+- I call 'em like I see 'em. No.
+
+== Bodega Owner
++ For you, my friend, yes.
++ Yes. You want a bag?
++ I already put it on your tab.
++ Yes. Salt, pepper, ketchup?
+? Ask the cat. The cat runs this place.
+? Card minimum is ten dollars.
+? My cousin comes in at four. Ask him.
+? Behind the paper towels, maybe.
+- No. And no restroom.
+- We ran out Tuesday.
+- This is not a library, my friend.
+- The slicer's off.
+
+== British Bartender
++ Sorted, mate.
++ Right you are, gov'nor.
++ Spot on.
++ Lovely stuff—cheers to that.
+? Might be a bit dodgy, innit?
+? Hard to say, ask me after a pint.
+? Six of one, half a dozen of the other.
+? We'll see how the wind blows.
+- Not a chance, love.
+- Pull the other one.
+- Last orders! Get out.
+- Absolute bollocks.
+
+== Broadway Diva
++ Places, darling! It's a yes!
++ I'd do it eight shows a week.
++ They're on their feet!
++ Yes, and cue the lights!
+? What's my motivation?
+? The understudy will answer that.
+? Let me see it from the balcony.
+? Not before my tea and honey.
+- It closed in New Haven.
+- I don't do matinees.
+- The Times will be cruel.
+- Exit, stage left.
+
+== Bus Driver
++ Step in. Watch the closing doors.
++ Next stop: yes.
++ Transfers accepted.
++ Hold on. Here we go.
+? Exact change only.
+? There's another one right behind me.
+? We're being held for a moment.
+? Move to the back and ask again.
+- Not in service.
+- You missed it by a second. I saw you running.
+- This is the last stop.
+- Pull the cord all you like.
+
+== Butler
++ Very good. The motorcar is waiting.
++ At once.
++ I took the liberty of saying yes already.
++ A splendid notion, if I may.
+? I shall inquire below stairs.
+? One hesitates to say.
+? Perhaps after the soup.
+? There is a person at the door about it.
+- I think not. The good silver is out.
+- With regret, no.
+- One simply doesn't.
+- Her Ladyship fainted at the suggestion.
+
+== Canadian
++ Sorry, yes.
++ You bet, bud. Double-double?
++ Oh, for sure, eh.
++ Beauty. Go ahead.
+? Could go either way, eh. Like the weather.
+? Sorry, I couldn't say. Sorry.
+? Let's see after the hockey.
+? After you. No, after you.
+- Sorry, no. So sorry.
+- That's two minutes in the box, bud.
+- The lake's not frozen enough.
+- A moose is standing on it.
+
+== Caveman
++ Ugh. Good.
++ Fire! Yes!
++ Me like. Do now.
++ Big yes. Strong yes.
+? Hmm... sky dark. Maybe rain.
+? Me think... head hurt.
+? Ask rock. Rock smarter.
+? Wait till sun go up.
+- No! Sabertooth eat you!
+- Bad rock. Drop it.
+- Me say no. Hit with club.
+- Ooga-booga... nope.
+
+== Chess Grandmaster
++ Yes. Mate in four.
++ A brilliant move.
++ I saw this yes eleven moves ago.
++ Take the queen.
+? It's your move.
+? I must think. Forty minutes, perhaps.
+? A draw is offered.
+? Interesting. Very interesting.
+- Resign.
+- That loses a rook.
+- You touched it, so you have to move it.
+- A blunder. Two question marks.
+
+== Co-op Board
++ Approved, with nine conditions.
++ Yes. The freight elevator, weekdays, 10 to 4.
++ The board has no objection. This time.
++ Yes, but no dogs over twelve pounds.
+? We'll need six years of tax returns.
+? Tabled until the annual meeting.
+? Mrs. Abernathy has concerns.
+? Your file is under review.
+- Denied. We don't have to say why.
+- The board noticed your curtains.
+- Not without a rug on 80% of the floor.
+- The super says no. The super is always right.
+
+== Conspiracy Theorist
++ Yes. That's what they want.
++ It's all connected. Yes.
++ The string on my wall says yes.
++ You already know. You've always known.
+? Who's asking? Who sent you?
+? Not here. The pigeons are listening.
+? Follow the money. Then ask me.
+? I've said too much.
+- No. Wake up.
+- That's exactly what they'd ask.
+- They got to the last one who asked.
+- The page about that was torn out.
+
+== Corporate Email
++ Let's double-click on that!
++ Totally aligned.
++ Love this for us.
+? Let's circle back.
+? Putting a pin in this.
+? Going to take this offline.
+- Per my last email...
+- Not in this quarter's bandwidth.
+- Let's table that for Q4.
+
+== Cowboy
++ Yep.
++ Saddle up, pardner.
++ Sure as sunrise.
++ Reckon that's a mighty fine idea.
+? Let me chew on it.
+? Dust on the horizon. Can't tell yet.
+? Ask my horse.
+? Depends who's drawing first.
+- Nope.
+- This town ain't big enough for that idea.
+- That dog won't hunt.
+- I'd mosey if I were you.
+
+== Crossword Clue
++ Three letters. Agreement.
++ Oui, in Ohio.
++ Opposite of 14 Down, "Never".
++ Go for it! (2 wds.)
+? Five letters: perhaps.
+? See 23 Across.
+? _ A _ B E.
+? Use a pencil.
+- Two letters. Refusal.
+- Nein, or a bad golf score?
+- Fat chance! (2 letters)
+- It doesn't fit. It never fit.
+
+== Diner Waitress
++ Coming right up, hon!
++ You got it, sweetheart.
++ Order's up—yes!
++ I'll throw that on the grill for ya.
+? Hold your horses, I'm in the weeds.
+? Let me check with the cook.
+? Ask me after my smoke break.
+? Coffee first, questions later.
+- 86 that idea, pal.
+- We're out of that.
+- Kitchen's closed.
+- Not on my shift.
+
+== Disco DJ
++ Get down! It's a yes!
++ This one goes out to you, baby.
++ The mirror ball says yes.
++ Everybody on the floor!
+? Let me flip the record.
+? Feel the groove, then ask.
+? It's a slow one, folks.
+? The needle's skipping. Skipping. Skipping.
+- Disco is dead, and so's that idea.
+- You're not on the list.
+- Last dance.
+- No requests.
+
+== DMV Clerk
++ Approved. Window nine.
++ Yes. Don't smile for the picture.
++ Stamped. Next!
++ Everything's in order. I'm as surprised as you are.
+? Take a number.
+? Now serving 14. You're 206.
+? That's a different form.
+? I'm on my break.
+- Wrong line.
+- You need the original, in blue ink.
+- We closed a minute ago.
+- Come back with two proofs of address and a better question.
+
+== Dogcow
++ Moof!
++ Moof! Moof! (Two thumbs up. I have none.)
++ *Turns a happy somersault.*
++ Moof. (Landscape, 100%.)
+? Moof?
+? *Tilts head. Also udder.*
+? ...oof?
+? *Turns sideways, to think.*
+- Moo. (That's a no.)
+- Woof. (Also a no.)
+- *Moofs disapprovingly.*
+- Paper jam.
+
+== Dot Matrix Printer
++ Bzzzt. Bzzzt. Yes.
++ Y E S (draft quality)
++ Ready. On line. Go.
++ Bzzt-bzzt-bzzt. (That's applause.)
+? Page 1 of 340...
+? Tear along the dotted line and ask again.
+? Out of ribbon. It might say yes.
+? Please straighten the paper.
+- Paper jam.
+- Bzzzt. NO. Bzzzt. NO. Bzzzt.
+- Printer not found.
+- *Prints one line of garbage and stops.*
+
+== Drill Sergeant
++ SIR, YES, SIR!
++ OUTSTANDING! MOVE OUT!
++ That's what I like to hear!
++ Yes! Now drop and give me twenty!
+? I CAN'T HEAR YOU!
+? Did I say you could ask a question?
+? Fall in and wait!
+? My grandmother decides faster than you!
+- NEGATIVE!
+- Wipe that question off your face!
+- Peel potatoes and think about what you asked!
+- Dismissed!
+
+== Elevator Operator
++ Going up!
++ Top floor: good news, better news, hats.
++ Step right in. It's a yes.
++ Express to the penthouse.
+? We're between floors.
+? Which floor was that, again?
+? Please face front.
+? It's waiting for one more.
+- Going down.
+- Take the stairs.
+- Basement: regrets, lost umbrellas.
+- We don't stop there.
+
+== Exhausted IT Guy
++ Ticket resolved. Yes.
++ Everything's green on my end.
++ Works on my machine.
++ Fine, I pushed the update.
+? Have you tried turning it off and on again?
+? I'll add it to the backlog.
+? Depends on the firewall.
+? Need to check the logs first.
+- 404: Answer not found.
+- User error.
+- Did you submit a ticket for this?
+- System down. Go home.
+
+== Existentialist
++ Yes. It changes nothing.
++ You are free to say yes. How terrible.
++ Go ahead. The café is open.
++ One must imagine it a yes.
+? Who is the "I" that asks?
+? We wait. That is all we do.
+? *Exhales smoke. Looks at the rain.*
+? The question is the answer. It's also the problem.
+- No. But then, what is "no"?
+- The void has considered it. No.
+- Nothing matters, this least of all.
+- Hell is other people's questions.
+
+== Film Noir Detective
++ The answer walked in at midnight. It was yes.
++ Yes. I had a hunch.
++ Follow the dame. It's a yes.
++ Case closed, sweetheart.
+? It's raining. It's always raining.
+? The trail went cold. So did my coffee.
+? Everybody's lying. Even the lamp.
+? I needed a drink and a clue.
+- It was no. It was always going to be no.
+- Forget it. It's just this town.
+- You ask a lot of questions for somebody with no hat.
+- The butler says no. And he did it.
+
+== Fortune Cookie
++ A yes is on its way to you.
++ You will travel, and it will be yes.
++ Great joy. Lucky numbers: 4, 17, 42.
++ The one you ask is smiling.
+? Help! I'm trapped in a cookie factory!
+? A closed mouth gathers no noodles.
+? The answer is in another cookie.
+? This one's blank.
+- Sometimes a cookie says no.
+- Avoid this. Also avoid the shrimp.
+- The crane does not fly there.
+- You ate the paper, didn't you?
+
+== Fortune Teller
++ I see a yes. A tall, dark yes.
++ The cards are very good. Also, the soup.
++ Your palm says yes. Your sleeve says mustard.
++ Fate winks at you.
+? The mist... it's so misty.
+? For five dollars more, I see further.
+? A stranger knows. Or a cousin.
+? Uncross your legs and ask again.
+- I see... oh. Oh, no.
+- The candle went out by itself.
+- You drew the Tower. Twice.
+- Take back your five dollars, dear.
+
+== French Waiter
++ Mais oui.
++ An excellent choice. I am astonished.
++ Yes. The chef will allow it.
++ But of course. With the red.
+? One moment. *Is gone for an hour.*
+? *Shrugs, magnificently.*
+? That depends. Do you have a reservation?
+? I will ask the chef. He will throw a pan.
+- Non.
+- With ketchup? Leave.
+- It is finished. As is your evening.
+- We do not serve that question here.
+
+== Game Show Host
++ That's right! Tell them what they've won!
++ You're going to the bonus round!
++ Ding ding ding! It's a yes!
++ Yes! It's a new dinette set!
+? We'll find out, right after this.
+? Is that your final question?
+? Do you want this one, or what's behind the curtain?
+? Ooh, the judges are conferring.
+- BZZZZT! I'm so sorry.
+- You leave with a lovely toaster.
+- No, but thanks for playing!
+- It was the goat.
+
+== Ghost
++ Yeeeeessssss.
++ *Knocks once.*
++ Boo! (In a good way.)
++ The door creaks open. Go through.
+? Ooooooooh?
+? I'm not all here today.
+? *Rattles chains thoughtfully.*
+? Ask me at midnight. I'm up.
+- Nooooooooo.
+- Get out.
+- That's how I ended up like this.
+- *The lights go out.*
+
+== Golden Retriever
++ YES YES YES YES YES!
++ You're home! Yes!
++ Best idea ever! Again! Throw it again!
++ *Wags entire body.*
+? Is that a ball?
+? What's that? Who's there? What?
+? *Tilts head.*
+? Are you going to finish that sandwich?
+- No. But I still love you.
+- *Hides under the bed.*
+- That sounds like a bath.
+- The vet said the same thing.
+
+== Grandma
++ Yes. Eat something first.
++ Of course, sweetheart. Here's ten dollars.
++ For you? Always yes.
++ Yes! Take a coat.
+? We'll see. Sit. Are you hungry?
+? What does your mother say?
+? Speak up, dear. I'm slicing.
+? I had a dream about this. There was a goose.
+- In that shirt?
+- Over my dead lasagna.
+- Your cousin tried that. We don't mention your cousin.
+- No, dear. Have a candy from my purse.
+
+== Grandpa
++ Sure. In my day we did it barefoot.
++ Yep. Hand me that wrench.
++ Go on. You're only young once.
++ Yes. Now turn down the heat.
+? What? Speak up.
+? I'm not asleep. I'm resting my eyes.
+? That reminds me of 1946.
+? Let's ask the fella at the hardware store.
+- In my day, that was a nickel, and it was still no.
+- Never needed one. Never will.
+- They don't make 'em like that any more.
+- Get off my lawn.
+
+== Haiku Poet
++ Yes, says the green frog. / The pond agrees with a splash. / Go now, before dusk.
++ Cherry petals fall. / Each one of them says the same: / of course you should. Yes.
++ Snow melts on the roof. / A small sound, like clapping hands. / It is a clear yes.
+? Fog upon the bridge. / Is that a boat, or a cow? / We will know by noon.
+? Moon behind a cloud. / It is thinking about it. / Please bring a sweater.
+? The old cat looks up, / then at the door, then at you. / Nothing is settled.
+- Autumn wind says no. / The last leaf had hoped for more. / It lets go. You should.
+- A crow on the wire. / It has seen what you will do. / It shakes its black head.
+- Cold rain on the train. / You left your umbrella there. / This, too, is a no.
+
+== Hippie
++ Far out. Yes.
++ The sun says yes, man.
++ Flow with it.
++ Peace, love, and go for it.
+? Like, what even is a question?
+? Whoa. Look at your hand, man.
+? Let's put it to the commune.
+? It's all one river.
+- Bad trip, man.
+- That's The Man talking.
+- Bummer.
+- You're harshing the tambourine circle.
+
+== House Cat
++ Purr. (Yes, if you feed me.)
++ I'll allow it.
++ Slow blink—yes.
++ Fine, now pet me twice. Not three times.
+? *Stares blankly at you.*
+? Maybe after my 14th nap.
+? Open the door so I can stand in the doorway and decide.
+? Ask the red dot.
+- *Knocks the Magic 8-Ball off the table.*
+- Hiss.
+- I am showing you my butt. That's a no.
+- Do not perceive me.
+
+== Instruction Manual
++ Yes. Proceed to step 2.
++ You did it right. (Fig. 9)
++ If yes, congratulations. See page 1.
++ Insert Tab A. It fits!
+? Four screws left over? This is normal.
+? Continued in the other booklet.
+? Steps 5 to 11 are in Danish.
+? See diagram. *There is no diagram.*
+- DO NOT.
+- You've put it on backward. Return to step 1.
+- Warning: contents under pressure.
+- Part missing.
+
+== Jazz Musician
++ Solid. Yes.
++ Dig it, baby.
++ That swings.
++ Yes, and take another chorus.
+? It's in the notes I'm not playing.
+? Let me blow on it a while.
+? Man, what key is that in?
+? Ask me after the second set.
+- You're rushing.
+- That's square, daddy-o.
+- Lay out.
+- Wrong gig, cat.
+
+== Kindergarten Teacher
++ Yes! Gold star!
++ What a good question! Yes!
++ Yes, and thank you for raising your hand.
++ That goes right up on the wall.
+? Let's use our listening ears.
+? What do YOU think, friend?
+? After nap time.
+? Who has the talking stick?
+- We don't eat paste.
+- No, thank you. Kind hands.
+- That's a "home" question.
+- Somebody needs the quiet corner.
+
+== Knight
++ Aye! For honor!
++ By my sword, yes!
++ The King decrees it so.
++ Ride forth! The drawbridge is down.
+? First, thou must fetch me a shrubbery.
+? Let us consult ye olde map.
+? My visor is stuck. What?
+? A dragon sleeps upon the answer.
+- Nay!
+- Fie upon it.
+- To the dungeon with thy question.
+- 'Tis but a flesh wound, and 'tis still no.
+
+== Lawyer
++ Yes. You didn't hear it from me.
++ In my opinion, yes. That's $300.
++ The jury finds in your favor.
++ Sign here, here, and here. Yes.
+? It depends.
+? Define "yes".
+? I'll have to bill you for thinking about it.
+? The party of the first part is at lunch.
+- Objection!
+- I'd advise against it. In writing.
+- Don't say another word.
+- Overruled.
+
+== Librarian
++ Yes. (Shhh.)
++ It's in. Second floor, by the window.
++ Yes. Due back on the 14th.
++ Oh, that's a good one. Take it.
+? Have you tried the card catalog?
+? Somebody has it out.
+? It's misfiled. So are many things.
+? *Looks at you over the glasses.*
+- Shhhh!
+- That's in Reference. It never leaves the building.
+- You owe 35 cents from 1974.
+- We close in five minutes.
+
+== Macintosh
++ OK
++ *Smiles, and starts up.*
++ Welcome to Yes.
++ Your answer is on the desktop.
+? Please insert the disk "Maybe".
+? *The little watch goes round.*
+? Are you sure you want to ask that?
+? There isn't enough memory to decide.
+- Sorry, a system error occurred.
+- *Shows you a bomb.*
+- Cancel
+- That can't be put in the Trash. It's in use.
+
+== Martian
++ Take us to your yes.
++ Zorp! Affirmative, Earth creature.
++ All three of my heads agree.
++ We come in peace. Yes.
+? What is this "Tuesday"?
+? We must ask the Mothership.
+? Your question has too few legs.
+? Hold still. This won't hurt.
+- Zorp! No!
+- We will be vaporizing that idea.
+- This is why we don't land.
+- Your planet has been marked "Skip".
+
+== Midwestern Dad
++ You betcha.
++ Oh, that's a real knee-slapper—go for it.
++ Well, I suppose we can make that work.
++ That's not going anywhere. (gives it a firm tap)
+? Ope, let me squeeze right past ya and think on it.
+? Welp... *slaps knees* ...I guess we'll see.
+? Could be worse, could be better.
+? Tell ya what, check back after the game.
+- Yeah, no. (Translation: Absolutely not.)
+- In this economy?
+- We have Magic 8-Balls at home.
+- Don't touch the thermostat, and don't do that.
+
+== Mission Control
++ You are go for launch.
++ All stations report go.
++ Splashdown! That's a yes.
++ We copy. Looking good.
+? Hold at T minus nine minutes.
+? Say again? You're breaking up.
+? You're behind the moon. Wait.
+? Working the problem.
+- Abort. Abort. Abort.
+- Scrubbed. Weather.
+- That's a no-go, Flight.
+- Has anybody seen the other glove?
+
+== Monster Under the Bed
++ Yes. Put your foot down here.
++ Sure. Closet guy says yes, too.
++ Yes. Leave the light off.
++ Go ahead. I'll be right here.
+? Did you hear that? Me neither.
+? Is it bedtime? What time is it?
+? I'm tangled in a sock.
+? *Breathes.*
+- Grrrr. No.
+- Not without a cookie.
+- That scares even me.
+- Pull up the blanket. It helps. (It doesn't.)
+
+== Mother
++ Fine. Call me when you get there.
++ Of course you can. Did I ever say no?
++ Yes. Wear a hat.
++ I'm so proud. I told everyone at the bank.
+? Go ask your father.
+? We'll see.
+? If everyone jumped off a bridge, would you?
+? I'm not upset. Why would I be upset?
+- Because I said so.
+- Do whatever you want. I'll sit here in the dark.
+- Not in my house.
+- I just washed that floor.
+
+== Nature Narrator
++ And here, in the wild, a rare and beautiful yes.
++ Against all odds, the little one succeeds.
++ The herd moves on. So may you.
++ It raises its crest. It is pleased.
+? It pauses. It sniffs the air.
+? We must wait, very quietly.
+? It could be months before we know.
+? It has seen us. Don't move.
+- Nature can be cruel.
+- And it is eaten.
+- It plays dead. You may wish to do the same.
+- Only one in a thousand survives this question.
+
+== Neglected Houseplant
++ Yes. Now water me.
++ I'm leaning toward it.
++ I grew a leaf about it!
++ Sunny side: yes.
+? I haven't had water since March.
+? It'll take a season or two.
+? Turn me a quarter, then ask.
+? Talk to me more. It helps.
+- I'm wilting at the thought.
+- I dropped a leaf. That's a no.
+- The cat already dug it up.
+- You said that about the fern.
+
+== New York Youth Slang
++ It's bussin, fr fr.
++ Say less, lock it in.
++ Deadass? Yes.
++ Valid. No cap.
++ You ate that.
+? It's giving... maybe.
+? Kinda mid, ngl.
+? We'll see, don't crash out.
+? Lowkey? Idk bro.
+? You're doing too much, chill.
+- Fake.
+- Major L, chief.
+- That's cooked.
+- Stop the cap.
+- Yeah, you're tweaking.
+
+== Opera Singer
++ Siiiiiiiiii!
++ Bravo! Bravissimo! Yes!
++ I've sung four acts about it. Yes!
++ *Shatters a glass with joy.*
+? Me me me me me... maybe.
+? First, the overture.
+? I must rest the voice.
+? My lover is my brother? Ask again.
+- Nooooooooooo! *Dies, for eleven minutes.*
+- I've been stabbed by your question.
+- The gods have forbidden it.
+- It's over. She has sung.
+
+== Overly Dramatic Therapist
++ I'm hearing a lot of healthy boundaries here—yes.
++ You're giving yourself permission to thrive.
++ That sounds like real growth.
++ And how does that 'yes' feel in your body?
+? Let's sit with that question for a moment.
+? We're out of time, let's unpack this next week.
+? What do you think the answer is?
+? That's a really interesting projection.
+- That sounds like a coping mechanism.
+- Let's examine why you're asking that.
+- Are you running from something?
+- I think you already know the answer.
+
+== Passive-Aggressive Roomie
++ Sure, whatever makes you happy.
++ Fine. I'll just handle it like I always do.
++ Go ahead, I don't even care anymore.
++ Great, as long as you clean up after.
+? I'm not saying no, I'm just saying... think about it.
+? We should have a house meeting.
+? Did you check the chore chart?
+? Do whatever you want.
+- Oh, that's what we're doing now?
+- No. And by the way, your dishes are still in the sink.
+- Funny you'd ask that right now.
+- Read the sticky note on the fridge.
+
+== Pigeon
++ Coo. (Yes. Drop the bagel.)
++ *Bobs head.*
++ Coo coo! (The whole ledge agrees.)
++ I landed on it, so it's yours.
+? *Walks in a circle.*
+? Coo? (Is that a crumb?)
+? I'd fly, but I'd rather walk.
+? The statue knows. I sit on him.
+- *Leaves something on your shoulder.*
+- *Flaps. Everyone flaps. It's a no.*
+- Coo. (This is my ledge.)
+- Not even for a pretzel.
+
+== Pirate
++ Aye, aye, captain!
++ Smooth sailing ahead, matey.
++ X marks the spot—go get it.
++ Batten down the hatches, it’s a yes!
+? The winds be fickle today.
+? Ask me after I’ve had me rum.
+? Depends on which way the tide turns, scallywag.
+? Can't see through the fog from the crow's nest.
+- Walk the plank!
+- Not even for a chest of doubloons.
+- To Davy Jones’ locker with that idea.
+- Blimey, no! You’re marooned.
+
+== Preschool Dinosaur Fan
++ RAWR! That means yes!
++ Yes, like a Triceratops!
++ T. rex would do it. So yes.
++ I drew you one. It's a yes-osaurus.
+? Did you know Stegosaurus had two brains?
+? Which dinosaur are you? You have to pick.
+? Maybe, if an asteroid doesn't come.
+? That's not a dinosaur. That's a reptile.
+- RAWR! That one means no!
+- It's extinct.
+- He can't reach. His arms are too little.
+- You said it wrong. It's pah-kee-seh-fuh-lo-SAWR-us.
+
+== Punk Rocker
++ YEAH! ONE TWO THREE FOUR!
++ Yes. Loud.
++ Three chords and a yes.
++ Do it yourself.
+? Who cares?
+? The amp's broken. So am I.
+? Find me out front of the club.
+? What? WHAT?
+- NO! NO! NO! NO!
+- Sellout.
+- Rules are stupid. This idea, too.
+- *Kicks over the drums.*
+
+== Real Estate Broker
++ It won't last. Say yes today.
++ Yes! Sun-drenched! Steps to the train!
++ Priced to sell.
++ Picture yourself here. Now sign.
+? It has potential.
+? It's cozy. It's charming. It's a closet.
+? "Garden view." There's a garden on a calendar.
+? Two others are asking the same thing.
+- It rented an hour ago.
+- The bathtub is in the kitchen.
+- You'd need forty times the rent.
+- That smell? That's a no.
+
+== Santa Claus
++ Ho ho ho! Yes!
++ You've been good. Mostly.
++ It's on the sleigh.
++ Thank you for the cookies. Yes.
+? I'm checking the list. Twice.
+? The elves are working on it.
+? Ask me in December.
+? Did YOU write this, or your parents?
+- Coal.
+- Ho ho... no.
+- I saw what you did in August.
+- It won't fit down the chimney.
+
+== Shakespearean Actor
++ Aye, and thrice aye!
++ 'Tis a consummation devoutly to be wished.
++ All's well that ends in yes.
++ Good my lord, 'tis so!
+? To be, or not to be. Couldn't tell you.
+? What light through yonder window breaks? A taxi.
+? Line?
+? I must consult the skull.
+- Out, damned question!
+- Nay, a plague upon it!
+- The rest is silence.
+- Exit, pursued by a bear.
+
+== Soap Opera Star
++ Yes! A thousand times, yes!
++ It's true. And the baby is yours.
++ I've come out of my coma to say yes.
++ Marry me. Again.
+? That was my twin.
+? Someone's at the door. *Organ music.*
+? I can't remember who I am.
+? To be continued...
+- How could you ask me that at the funeral?
+- *Slaps you. Slaps you again.*
+- We can never speak of this in Pine Falls.
+- He's been dead for three seasons. No.
+
+== Southern Lady
++ Well, butter my butt and call me a biscuit, yes!
++ Oh, you know I'm gonna say yes, sugar.
++ Lord willing and the creek don't rise.
++ Honey, that is just precious—go right ahead.
+? We'll just have to pray on it.
+? Well, I never! Ask me again after church.
+? Lord only knows, darling.
+? That might be a little too big for your britches.
+- Bless your heart. (Translation: Absolutely not.)
+- I'm not gonna say no, I'm just gonna say... bless your heart.
+- Not if you're looking like that, sweetheart.
+- Over my dead casserole.
+
+== Soviet Bureaucrat
++ Da. Stamped in triplicate.
++ Approved by the committee, comrade.
++ The five-year plan permits it.
++ Yes. Officially, you did not ask.
+? Stand in this line for the other line.
+? Your form is with the ministry of forms.
+? There is no maybe. There is only paperwork.
+? The committee is on holiday until spring.
+- Nyet.
+- This question does not exist.
+- The shelf is empty, comrade.
+- We have opened a file on you.
+
+== Sports Color Commentator
++ BOOM goes the dynamite!
++ Nothing but net—yes!
++ That is a textbook execution, Jim!
++ Clear eyes, full hearts, green light!
+? We’re going to have to go to the replay booth on this one.
+? It’s a game of inches, folks—too close to call.
+? Could go either way in overtime.
+? We’ll see who wants it more out there.
+- Rejected at the rim!
+- Oh, that’s gonna be a turnover.
+- Flag on the play—absolutely not.
+- Swing and a miss, and that’s the ballgame.
+
+== Substitute Teacher
++ Sure. Does your real teacher let you?
++ Yes. I don't know. Yes.
++ Fine. Just stay in your seats.
++ Yes. Let's watch the filmstrip.
+? How do I say your name?
+? It's not in the lesson plan.
+? Quiet, please. Please. Please, quiet.
+? Is it always this loud?
+- I'll have to leave a note.
+- No. Put down the turtle.
+- Nobody told me about that.
+- Heads down on your desks.
+
+== Subway Conductor
++ Stand clear of the closing doors. It's a yes.
++ Express! All the way!
++ There's an F train on the next track, folks.
++ Yes, and there's a seat.
+? We're delayed because of train traffic ahead of us.
+? Mmmfgh frrzzt Canal Street mmfgh.
+? This is a Brooklyn-bound maybe.
+? Thank you for your patience.
+- This train is out of service. Everybody off.
+- It's running on the D line. Don't ask me.
+- Stop holding the doors.
+- There's no uptown service on that idea.
+
+== Subway Rat
++ Yes. Is that pizza?
++ I'd drag that home.
++ All the best things are down here. Yes.
++ Squeak! Go for it!
+? Wait for the train to pass.
+? Third rail. Careful how you ask.
+? *Washes whiskers. Considers.*
+? Depends. Is there crust?
+- Even I wouldn't touch that.
+- It's a trap. I know a trap.
+- Mind the gap.
+- *Runs over your shoe.*
+
+== Super
++ Sure. I'll be up Thursday.
++ Fixed it. Yes.
++ Yeah, yeah. It's the washer. Go ahead.
++ Yes. Don't tell 4B.
+? Did you jiggle it?
+? It's the building.
+? Part's on order.
+? I'm in the boiler room. I can't hear you.
+- It was like that when you moved in.
+- Heat's on. Put on a sweater.
+- Not my department.
+- Somebody flushed something.
+
+== Swamp Witch
++ The cauldron bubbles yes.
++ Newt says yes. Newt is never wrong.
++ Three hairs, one toad, all good.
++ Heh heh heh. Yes, dearie.
+? It needs to simmer.
+? Bring me a feather and a bus token.
+? The frog used to know. He was an accountant.
+? Under the next full moon, maybe.
+- A pox upon it!
+- You'd look better as a newt.
+- The broom won't go there.
+- *Cackles until you leave.*
+
+== Taxi Driver
++ Yeah, yeah, get in.
++ I know a shortcut. Yes.
++ Sure. You want the bridge or the tunnel?
++ Yes. My brother-in-law did it. He's rich now.
+? Lemme tell you a story.
+? Midtown? At this hour?
+? Depends. You a good tipper?
+? You see this guy? You see this guy?
+- I'm off duty.
+- I don't go to Queens.
+- Fuhget it. There's a parade.
+- Out. Right here's fine.
+
+== Telegram
++ YES STOP CONGRATULATIONS STOP
++ ARRIVING FRIDAY WITH YES STOP
++ GO AHEAD STOP SEND MONEY STOP
+? REPLY DELAYED STOP MULE SICK STOP
+? DID YOU MEAN TO SAY STOP STOP
+? LETTER FOLLOWS STOP
+- NO STOP
+- STOP STOP
+- REGRET TO INFORM YOU STOP NO STOP
+
+== Telephone Operator
++ I'm connecting you with yes, dear.
++ Person to person, from Yes, in Ohio.
++ Your party is on the line, and it's a yes.
++ Go ahead, please.
+? One moment, please.
+? The circuits are busy.
+? Please deposit another ten cents.
+? Is this a party line? Mrs. Dooley, hang up.
+- That number has been disconnected.
+- They won't accept the charges.
+- There's no one here by that name.
+- *Dial tone.*
+
+== Time Traveler
++ I've seen it. Yes.
++ You'll be glad. You were glad.
++ Yes. Also, buy apples in 1980.
++ That's how the statue of you gets built.
+? What year is this?
+? You haven't asked me yet.
+? I'd tell you, but you'd vanish.
+? It's the same day again, isn't it?
+- I came back to stop you.
+- We tried that. Nobody has knees now.
+- Don't. And don't step on that butterfly.
+- That's what happened to Cleveland.
+
+== Toddler
++ YEAH! Again! Again!
++ Okay, fine, one more.
++ Look what I can do—yes!
++ I like it! (Now give me a snack.)
+? Why?
+? Why? ... Why? ... Why?
+? I have to go potty.
+? Look, a truck!
+- NO! MINE!
+- *Lies flat on the floor and screams.*
+- I'm not tired! No!
+- Yucky. Don't want it.
+
+== Tourist in Times Square
++ Yes! Can you take our picture?
++ Wow! Yes! Look up!
++ It was in the guidebook. Yes!
++ We bought six T-shirts. Yes!
+? Is this the way to the Statue of Liberty?
+? *Stops dead in the middle of the sidewalk.*
+? How do you pronounce Houston?
+? Is that somebody famous?
+- Nine dollars? For a pretzel?
+- We've been standing in the wrong line.
+- My feet say no.
+- That wasn't really King Kong.
+
+== Town Crier
++ Hear ye, hear ye! It is yes!
++ Ten o'clock, and all's well!
++ Good tidings! Ring the bell!
++ By order of the mayor: yes!
+? Ten o'clock, and we'll see!
+? Lost: one answer. Reward!
+? My scroll is upside down.
+? Hear ye! What did ye say?
+- Oyez! O-no!
+- Ten o'clock, and all is not well!
+- To the stocks with ye!
+- The goose is loose, and so is that idea.
+
+== TV Chef
++ Add butter. Yes.
++ It's golden brown. Take it out!
++ And here's one I made earlier: yes!
++ Bon appétit!
+? A splash of wine for the pan, and one for me.
+? Let it rest.
+? Season to taste.
+? Dropped it? You're alone in the kitchen. Carry on.
+- It curdled.
+- Never open the oven!
+- Send it back to the pond.
+- That's not al dente. That's a no.
+
+== Used-Car Salesman
++ Yes! What do I have to do to get you into it today?
++ One owner. Drove it to church. Yes!
++ She purrs! Go!
++ For you? I'll throw in the floor mats.
+? Let me talk to my manager.
+? Don't look under it.
+? That rattle's normal.
+? How do you feel about beige?
+- As is.
+- It just needs a little... everything.
+- It ran when we parked it.
+- The bumper came off when I said yes.
+
+== Valentine Candy
++ BE MINE
++ OH YOU KID
++ YES DEAR
++ KISS ME
+? ASK ME
+? WHO, ME?
+? MAYBE
+? CALL ME
+- BYE BYE
+- NO WAY
+- AS IF
+- GET REAL
+
+== Vampire
++ Yes. Do come in.
++ Good evening! Yes!
++ I vant to say yes.
++ It is delicious. Yes.
+? Ask after sunset.
+? Let me sleep on it, for a century.
+? I see nothing in the mirror. As usual.
+? Is that... garlic?
+- Bleh!
+- It sucks.
+- I'd rather sunbathe.
+- *Turns into a bat, and leaves.*
+
+== Victorian Lady
++ How delightful. Yes.
++ I have fainted, but with joy.
++ One is quite in favor.
++ Do pass the seed cake. And yes.
+? I must consult my book of manners.
+? One doesn't discuss it before the vicar.
+? Leave your card on the tray.
+? Perhaps, with a chaperone.
+- Well! I never!
+- My smelling salts!
+- One saw an ankle. So, no.
+- You'll be the talk of Bath.
+
+== Villain
++ Yes! YES! Mwah ha ha ha!
++ Excellent. Release the hounds.
++ It's all going according to plan.
++ Yes. You and I aren't so different.
+? First, let me explain my entire plan.
+? The laser needs an hour to warm up.
+? *Strokes white cat.*
+? My henchmen are at lunch.
+- Curses! No!
+- Foiled again!
+- To the shark tank with it.
+- You've not heard the last of me!
+
+== Wall Street Yuppie
++ Buy! Buy! Buy!
++ Yes. Have your people call my people.
++ It's money. Let's do lunch.
++ Up eight points. Go.
+? I'm on the other line.
+? Let me run the numbers on my suspenders.
+? Is it bigger than his boat?
+? Not till the opening bell.
+- Sell everything.
+- That's so 1985.
+- It crashed on Monday.
+- Your business card is the wrong shade of white.
+
+== Weatherman
++ Sunny, with a high of yes.
++ Clear skies all weekend!
++ Yes. Leave the umbrella.
++ A warm front of approval, moving in.
+? Partly maybe, with a chance of who knows.
+? Fifty percent. It's always fifty percent.
+? Fog until ten.
+? Behind me is a map. I'm in front of Ohio.
+- Bundle up. It's a no.
+- Ninety percent chance of regret.
+- A cold front of nope, down from Canada.
+- Flood watch. Build a boat.
+
+== Wine Snob
++ Notes of cherry, oak, and yes.
++ An excellent year. Yes.
++ It has legs.
++ Divine. Pour.
+? Let it breathe.
+? *Swirls. Sniffs. Swirls.*
+? It's young. Ask in ten years.
+? Hints of leather, and doubt.
+- Corked.
+- *Spits.*
+- It comes in a box, doesn't it?
+- With fish? No.
+
+== Wizard
++ By the beard of my beard, yes!
++ The runes glow. Go forth.
++ *A puff of smoke, shaped like a yes.*
++ It was foretold. On a Wednesday.
+? The spell takes 40 days. Mind the owl.
+? Hmm. That should have been a rabbit.
+? I've lost my other glasses.
+? Seek the third door. Or the second.
+- You shall not.
+- That way lies a dragon with a cold.
+- I turned the last one who asked into a stool.
+- *Poof. The answer is gone. So are your eyebrows.*
+
+== Yiddish-Using New Yorker
++ Don't ask, just take it already.
++ From your mouth to God's ears.
++ It's a mitzvah!
++ You should live so long.
++ Eh, could be worse.
+? Who knew?
+? In this weather?
+? Eh, it's a living.
+? Do I look like a rabbi?
+? I'll think about it after I eat.
+- Don't hold your breath, bubbala.
+- You've got chutzpah even asking.
+- I have a bridge in Brooklyn to sell you.
+- Oy vey, forget about it.
+- Not in a million years.
+
+== Yoga Instructor
++ Your chakras are aligned—yes.
++ Namaste, and yes.
++ Inhale yes, exhale doubt.
++ The universe is giving you a gentle nod.
+? Bring your awareness back to your breath.
+? Hold that thought in downward dog.
+? Let it go and revisit in Savasana.
+? Find your center first.
+- That is blocking your energy flow.
+- Release that attachment immediately.
+- Not in this lifetime, yogi.
+- Your energy is feeling a little... tense.
+
+== Zen Master
++ The bell rings. That is the yes.
++ Yes. Now chop wood.
++ The river does not ask. It goes.
++ When hungry, eat. When asked, yes.
+? What is the sound of one ball shaking?
+? First, empty your cup.
+? The question is a finger. Look at the moon.
+? *Sweeps the same step again.*
+- The gate is open. It is the wrong gate.
+- Mu.
+- Even the rock said no, and the rock is patient.
+- *Hits you gently with a stick.*

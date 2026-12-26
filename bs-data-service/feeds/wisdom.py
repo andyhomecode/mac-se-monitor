@@ -12,6 +12,31 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data",
     WORDS = json.load(_f)
 
 
+TONES = {"+": "positive", "?": "uncertain", "-": "negative"}
+
+
+def voices(text):
+    """[dict(name, positive, uncertain, negative)] from data/magic8.txt, which says how it's written."""
+    out = []
+    for line in text.splitlines():
+        mark, _, said = line.partition(" ")
+        if mark == "==":
+            out.append(dict(name=said, positive=[], uncertain=[], negative=[]))
+        elif mark in TONES and said:
+            out[-1][TONES[mark]].append(said)
+    return out
+
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "magic8.txt")) as _f:
+    VOICES = voices(_f.read())
+
+
+def answer(pick):
+    """What the ball itself says, for a display that only wants that, and everyone else who could be in it."""
+    ball = VOICES[0]
+    return dict(answer=pick.choice([a for tone in TONES.values() for a in ball[tone]]), voices=VOICES)
+
+
 def problems(pick):
     """Eight sums. Times tables up to 12, adding and taking away up to 200, and spotting primes."""
     out = []
@@ -45,7 +70,7 @@ class Wisdom(Feed):
         return self.choose(random.Random(f"{self.name} {(when or time.time()) // self.every}"))
 
 
-FEEDS = [Wisdom("magic8", "Magic 8 Ball", lambda r: dict(answer=r.choice(WORDS["magic8"]))),
+FEEDS = [Wisdom("magic8", "Magic 8 Ball", answer),
          Wisdom("deep_thoughts", "Deep Thoughts", lambda r: dict(words=r.choice(WORDS["deep_thoughts"]), who="Jack Handey")),
          Wisdom("philosophy", "Philosophy", lambda r: r.choice(WORDS["philosophy"])),
          Wisdom("arithmetic", "Arithmetic", lambda r: dict(problems=problems(r)))]
