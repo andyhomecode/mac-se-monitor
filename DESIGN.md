@@ -32,17 +32,34 @@ Changing how something looks should only ever mean changing server code.
 
 The display service sleeps when nobody is: it draws nothing, and uses next to no CPU. There's one rule, and it's about HTTP, not about who's asking:
 
-- **Watching** is holding `/stream` open, or asking for `/screen.png` or `/screen.bin` at least every 30 seconds. A key press counts as a look, too.
+- **Watching** is holding `/stream.bin` or `/stream` open, or asking for `/screen.png` or `/screen.bin` at least every 30 seconds. A key press counts as a look, too.
 - **30 seconds after the last look** the show stops where it is. `/healthz` still says it's fine, and `/status.json` says `asleep`. Asking those isn't watching.
 - **The next look wakes it.** The first picture sent is always a new one. After more than a minute the show begins again from the desktop with a new scene;
   locked or paused, with the same app and its latest data. Critical alerts are looked for again at once.
-- **A picture that hasn't changed isn't sent over and over,** which was 62% of them (2026-12-26). It goes out once more after a tenth of a second, because Chrome only shows a picture
-  when the next one begins, and then every 5 seconds, to say the server's still there.
-  A device that's heard nothing for 15 should take the connection for lost, and make a new one.
-- **The web page** holds `/stream` only while it can be seen. In a hidden tab it hangs up.
+- **The web page** holds `/stream.bin` only while it can be seen. In a hidden tab it hangs up.
 - **A viewer that vanishes without a goodbye,** as the ESP32 will when the Mac is switched off, is given up on after about 20 seconds.
 
-The ESP32 should connect the same way: hold one stream open while it's on. Only what's in the stream will differ, raw pictures or clips instead of PNG.
+The ESP32 should connect the same way: hold one stream open while it's on.
+
+### The stream
+
+`GET /stream.bin` is for every device: the console, the Mac's ESP32, and the web page, so the page shows whether it works (Andy, 2026-12-26). It never ends. It's one message after another:
+
+| Bytes | |
+|---|---|
+| 1 | A letter, `K` or `C` |
+| 2 | How many bytes follow, high byte first |
+| that many | Packed with zlib. Unpacked it's always 21,888 bytes, laid out as in `/screen.bin`: rows top down, leftmost dot in the high bit, 1 for white |
+
+- **`K` is a whole picture.** The first message always is, and so is one every 30 seconds or so, in case a device has got a dot wrong. A new scene can come as one too, if that's shorter.
+- **`C` is what's changed:** a 1 for each dot to flip. XOR it with the picture you have.
+- **A length of 0** means nothing's changed. It comes when nothing else has for 5 seconds, to say the server's still there.
+- **After 15 seconds with nothing at all,** take the connection for lost and make a new one. Do the same for a letter that isn't one of those, or a picture of the wrong size.
+- **Do every message in order,** since each builds on the one before. If several have come, only the last needs to be shown.
+- **A slow device is no trouble.** Changes are always from the last picture sent to that device, so the server skips the ones it had no time for.
+
+`GET /stream` is the same show as PNGs, for anything else. A picture that stays up comes once more after a tenth of a second, because Chrome only shows one when the next begins,
+and then every 5 seconds.
 
 ## The numbers
 

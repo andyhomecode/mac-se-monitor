@@ -2621,6 +2621,68 @@ class Choices(WithFolder):
                 screen.wake.set()
                 server.shutdown(); server.server_close()
 
+    def test_only_what_changed(self):
+        import serve
+        rng = np.random.default_rng(1)
+
+        def take(message, had):                             # what a device does
+            letter, body = message[:1], message[3:]
+            self.assertEqual(int.from_bytes(message[1:3], "big"), len(body))
+            if not body:
+                return had
+            got = np.frombuffer(zlib.decompress(body), np.uint8)
+            self.assertEqual(len(got), 21888)
+            return got if letter == b"K" else got ^ had
+        frame, viewer, had, now, letters = rng.random((H, W)) < .5, serve.Changes(), None, 1000, ""
+        for step in range(400):
+            now += .1
+            if step % 100 < 40:                             # moving, and then still for 6 seconds
+                y, x = rng.integers(H - 40), rng.integers(W - 40)
+                frame[y:y + 40, x:x + 40] ^= True           # in place, as a scene might
+            message = viewer.next(frame, now)
+            if message:
+                letters += message[:1].decode() if len(message) > 3 else "."
+                had = take(message, had)
+            self.assertTrue((np.unpackbits(had).reshape(H, W) == frame).all(), step)
+        self.assertEqual(letters[0], "K")
+        self.assertEqual(letters.count("K"), 2)             # one to begin, and one after 30 seconds
+        self.assertEqual(letters.count("."), 4)
+        self.assertEqual(len(letters), 164)
+        self.assertEqual(serve.Changes().next(np.ones((H, W), bool), 0)[:1], b"K")
+        viewer = serve.Changes()
+        viewer.next(rng.random((H, W)) < .5, 0)
+        self.assertEqual(viewer.next(np.ones((H, W), bool), 1)[:1], b"K")              # shorter than the changes
+
+    def test_the_stream_of_changes(self):
+        import serve
+        s, drawn = show.Show(["numbers", "moon"], sample=True), set()
+        tick = s.tick
+
+        def draw():
+            f, wait = tick()
+            drawn.add(np.packbits(f, axis=1).tobytes())
+            return f, min(wait, .02)
+        s.tick = draw
+        screen = serve.Screen(s)
+        server = serve.Server(("127.0.0.1", 0), serve.handler(screen))
+        for run in (server.serve_forever, screen.run):
+            threading.Thread(target=run, daemon=True).start()
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/stream.bin", timeout=9) as r:
+                had = None
+                for k in range(40):
+                    letter, many = r.read(1), int.from_bytes(r.read(2), "big")
+                    if many:
+                        got = np.frombuffer(zlib.decompress(r.read(many)), np.uint8)
+                        had = got if letter == b"K" else got ^ had
+                    self.assertIn(had.tobytes(), drawn)     # exactly one that the show drew
+                    if k == 20:
+                        screen.press(lambda: s.go(1))
+        finally:
+            screen.stopping = True
+            screen.wake.set()
+            server.shutdown(); server.server_close()
+
     def test_after_a_long_sleep_it_begins_anew(self):
         def fresh():
             s = show.Show(["numbers", "hiragana"], skip=True)

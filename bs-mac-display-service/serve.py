@@ -8,6 +8,7 @@
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
   GET  /stream          every picture, one after another (multipart PNG). One that hasn't changed is sent once more, then
                         only every 5 seconds, to say it's still here: after 15 with nothing, take it for lost and connect again
+  GET  /stream.bin      the same as only what's changed, for the web page and the ESP32s. See Changes, and DESIGN.md
   GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
@@ -18,7 +19,7 @@
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
 or address.
 
-A viewer is whoever has /stream open, or keeps asking for /screen.png or /screen.bin. The web page counts while it can be
+A viewer is whoever has /stream or /stream.bin open, or keeps asking for /screen.png or /screen.bin. The web page counts while it can be
 seen: hidden, it hangs up. Half a minute after the last viewer the show stops where it is, and nothing is drawn. The next one
 wakes it, and if that's after more than a minute it begins with something new, not an old picture. Asking for /status.json
 or /healthz isn't watching."""
@@ -32,8 +33,10 @@ import sys
 import threading
 import time
 import urllib.parse
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -49,11 +52,12 @@ GONE = 20                                                   # seconds until a vi
 WAITING = 50                                                # most key presses the show hasn't got to yet
 TWICE = .1                                                  # seconds until a picture that hasn't changed is sent once more: Chrome only shows one when the next begins
 STILL = 5                                                   # seconds until a picture that hasn't changed is sent again, to say we're still here
+WHOLE = 30                                                  # seconds until /stream.bin sends a whole picture again, in case a viewer has got a dot wrong
 STREAMS = 8                                                 # most watchers at once
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
 body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center;font:15px Geneva,Verdana,sans-serif}
-img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
+canvas{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
 #pad{display:flex;flex-wrap:wrap;gap:1em 2em;align-items:center;justify-content:center;background:#e2ddc8;color:#222;border-radius:14px;padding:1em 1.6em;max-width:92vw;box-sizing:border-box}
 #pad label{display:grid;justify-items:center;gap:.4em}
 .dial{width:104px;height:104px;border-radius:50%;border:2px solid #222;background:#cfc9b2;padding:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative;transform:rotate(var(--turn,0deg))}
@@ -64,7 +68,7 @@ img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;
 #keys button{font:inherit;height:3.1em;padding:0 .3em;background:#f4f1e4;color:#222;border:2px solid #222;border-radius:8px;cursor:pointer}
 #keys [aria-pressed=true]{background:#222;color:#fff}
 button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
-<img alt="What the Mac SE is showing">
+<canvas width="512" height="342" role="img" aria-label="What the Mac SE is showing"></canvas>
 <div id="pad">
 <label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the apps, press to open one, hold for what's pinned, or in the list of apps, for the options of one"></button>Apps</label>
 <div id="keys">
@@ -143,12 +147,51 @@ async function look() {
     say("saver", s.saver)
   } catch { lost = true }                                   // the server's restarting, say
 }
-const picture = document.querySelector("img")
-function watch() {                                          // only while the page can be seen, so the server can sleep
-  if (document.hidden) picture.src = "data:,"
-  else { picture.src = "/stream?" + Date.now(); look() }     // a new address each time, or it may show the old one, which has ended
+// The picture comes just as it does for the ESP32s, so this shows whether that works. DESIGN.md has the format
+const picture = document.querySelector("canvas"), pen = picture.getContext("2d"), image = pen.createImageData(512, 342), dots = new Uint32Array(image.data.buffer)
+const unpack = async packed => new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer())
+function paint(bits) {
+  for (let i = 0; i < dots.length; i++) dots[i] = bits[i >> 3] & 128 >> (i & 7) ? 0xffffffff : 0xff000000
+  pen.putImageData(image, 0, 0)
+  picture.style.opacity = 1
 }
-picture.onerror = () => { if (!document.hidden) setTimeout(watch, 3000) }
+let caller = null                                          // the connection we have, to hang up
+async function watch() {                                    // only while the page can be seen, so the server can sleep
+  if (caller) caller.abort()
+  caller = null
+  if (document.hidden) return
+  look()
+  const mine = caller = new AbortController()
+  let timer, have = new Uint8Array(0), bits = null
+  const alive = () => { clearTimeout(timer); timer = setTimeout(() => mine.abort(), 15000) }     // it says something every 5 seconds
+  try {
+    alive()
+    const reader = (await fetch("/stream.bin", {signal: mine.signal, cache: "no-store"})).body.getReader()
+    for (;;) {
+      const {done, value} = await reader.read()
+      if (done) break
+      alive()
+      const more = new Uint8Array(have.length + value.length)
+      more.set(have); more.set(value, have.length); have = more
+      let news = false
+      while (have.length >= 3 && have.length >= 3 + (have[1] << 8 | have[2])) {
+        const kind = String.fromCharCode(have[0]), end = 3 + (have[1] << 8 | have[2])
+        if (end > 3) {
+          const got = await unpack(have.subarray(3, end))
+          if (got.length != 21888 || !(kind == "K" || kind == "C" && bits)) throw "not a picture"
+          if (kind == "C") for (let i = 0; i < got.length; i++) got[i] ^= bits[i]
+          bits = got; news = true
+        }
+        have = have.subarray(end)
+      }
+      if (news && caller == mine) paint(bits)              // only the latest, if there were several
+    }
+  } catch { }                                               // the server's gone, or it's nonsense: begin again
+  clearTimeout(timer); mine.abort()
+  if (caller != mine) return                               // we hung up, or there's a newer one
+  picture.style.opacity = .4
+  setTimeout(() => { if (caller == mine) watch() }, 3000)
+}
 document.addEventListener("visibilitychange", watch)
 addEventListener("pageshow", e => { if (e.persisted) watch() })
 watch(); setInterval(() => { if (!document.hidden) look() }, 1000)
@@ -246,6 +289,52 @@ def png(frame):
     return out.getvalue()
 
 
+class Pngs:
+    """What one viewer of /stream gets: a whole PNG for each picture that's new."""
+    kind = "multipart/x-mixed-replace; boundary=frame"
+
+    def __init__(self):
+        self.last, self.sent, self.wait = None, 0, 0
+
+    def next(self, frame, now):
+        dots = pack(frame)
+        if dots == self.last and now - self.sent < self.wait:
+            return b""
+        self.wait = STILL if dots == self.last else TWICE
+        self.last, self.sent, body = dots, now, png(frame)
+        return b"--frame\r\nContent-Type: image/png\r\nContent-Length: %d\r\n\r\n%s\r\n" % (len(body), body)
+
+
+class Changes:
+    """What one viewer of /stream.bin gets. Each message is a letter, a length in two bytes, high one first, and that many bytes, packed with zlib.
+    K is a whole picture, as in /screen.bin. C is the dots to flip in the last one, laid out the same way. With a length of 0, nothing's changed.
+
+    It's always against the last picture this viewer was sent, so one that's too slow for them all can miss some."""
+    kind = "application/octet-stream"
+
+    def __init__(self):
+        self.last, self.sent, self.whole = None, 0, 0
+
+    def next(self, frame, now):
+        dots = pack(frame)
+        same, due = dots == self.last, now - self.whole >= WHOLE
+        if same and now - self.sent < STILL:
+            return b""
+        letter, body = b"K", b""
+        if same and not due:
+            letter = b"C"
+        else:
+            body = zlib.compress(dots)
+            if self.last and not due:
+                flips = zlib.compress((np.frombuffer(dots, np.uint8) ^ np.frombuffer(self.last, np.uint8)).tobytes())
+                if len(flips) < len(body):                  # a new scene can be shorter whole
+                    letter, body = b"C", flips
+        self.last, self.sent = dots, now
+        if letter == b"K":
+            self.whole = now
+        return letter + len(body).to_bytes(2, "big") + body
+
+
 def handler(screen):
     show, board = screen.show, Board(screen.show.sample)
 
@@ -299,32 +388,31 @@ def handler(screen):
             elif self.path == "/screen.bin":
                 self.reply(200, pack(screen.after(-1)[0]), "application/octet-stream")
             elif self.path.split("?")[0] == "/stream" and self.command == "GET":
-                self.stream()
+                self.stream(Pngs())
+            elif self.path.split("?")[0] == "/stream.bin" and self.command == "GET":
+                self.stream(Changes())
             else:
                 self.reply(404, dict(error="nothing here"))
 
         do_HEAD = do_GET
 
-        def stream(self):
+        def stream(self, pictures):
             if screen.streams >= STREAMS:
                 return self.reply(503, dict(error="too many people watching"))
             screen.streams += 1
             try:
                 if hasattr(socket, "TCP_USER_TIMEOUT"):
                     self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, GONE * 1000)
+                self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)       # small ones go at once, too
                 self.send_response(200)
-                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.send_header("Content-Type", pictures.kind)
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                n, last, sent, wait = 0, None, 0, 0
+                n = 0
                 while not screen.stopping:
                     frame, n = screen.after(n)
-                    now, dots = time.monotonic(), frame.tobytes()
-                    if dots == last and now - sent < wait:
-                        continue
-                    wait = STILL if dots == last else TWICE
-                    last, sent, body = dots, now, png(frame)
-                    self.wfile.write(b"--frame\r\nContent-Type: image/png\r\nContent-Length: %d\r\n\r\n%s\r\n" % (len(body), body))
+                    if news := pictures.next(frame, time.monotonic()):
+                        self.wfile.write(news)
             except OSError:                                 # they left
                 pass
             finally:

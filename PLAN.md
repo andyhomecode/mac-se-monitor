@@ -357,8 +357,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 
 ## Open questions
 
-- What does the ESP32's stream carry, single pictures or clips? It connects as the web page does, by holding a stream open, which is also what keeps the server awake
-  ([Who's watching](DESIGN.md#whos-watching)). A key press has to get through at once.
+- Does the Mac's ESP32 need clips at all? There's a live stream now, of only what's changed ([The stream](DESIGN.md#the-stream)), and a key press gets through it at once.
+  Clips would ride out bad Wi-Fi better. Try the stream first, inside the Mac.
 - Can J12's 5 V supply both boards, including Wi-Fi peaks?
 - What should the ESP32 show when it has no clip at all? Andy's answer (2026-12-26), for when we get to it:
   - **While the server's coming up:** the Happy Mac, as if it's booting.
