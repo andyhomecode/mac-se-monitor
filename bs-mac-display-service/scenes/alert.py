@@ -29,9 +29,9 @@ from world import around
 FPS, EACH, MENU = 15, 13, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
 
-BOX_W, BOX_H, STEP = 470, 286, 7                            # an alert box, and how far each one is from the last
+BOX_W, BOX_H, STEP = 486, 300, 4                            # an alert box, and how far each one is from the last
 SHOW_H = 72                                                 # how tall the moving picture is
-ROWS, LINE = 3, 29                                          # of words under it. If there's more, the rest comes halfway through
+ROWS, LINE = 4, 28                                          # of words under it. If there's more, the rest comes halfway through
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
@@ -219,7 +219,8 @@ class Alert:
     uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying", "flashpoints"
     any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
-    box, title = (14, macui.MENU_H + 5, BOX_W, BOX_H), "Alarm Center"
+    each, ok, wide_ok = EACH, "OK", 62                      # each: seconds a box is up. What its button says, and how wide that is
+    box, title = (20, macui.MENU_H + 3, BOX_W, BOX_H), "Alarm Center"
 
     def __init__(self, sample=False, when=None):
         found = self.found = bulletins(sample)
@@ -251,14 +252,14 @@ class Alert:
 
     def _place(self, k):
         """Where a box goes. The worst is on top, up and to the left of the rest."""
-        x, y = W - BOX_W - 6 - (len(self.found) - 1) * STEP, MENU + 5
+        x, y = W - BOX_W - 6 - (len(self.found) - 1) * STEP, MENU + 3
         return x + k * STEP, y + k * STEP, BOX_W, BOX_H
 
     def _box(self, bulletin, k, of):
         """An alert box without its moving picture: (looks, the same with OK pressed, its OK button). There's a look for each few lines of words."""
         _, head, text, who, serious, more = bulletin
         x, y, w, h = self._place(k)
-        ok, joke, body = (x + w - 82, y + h - 34, 62), BUTTONS.get(self.kinds[k]), font(24, "New York")
+        ok, joke, body = (x + w - 20 - self.wide_ok, y + h - 34, self.wide_ok), BUTTONS.get(self.kinds[k]), font(24, "New York")
         letter = self.kinds[k] == "message"                 # one from a person is only the words, as large as they fit
         title = next((t for t, most in ((font(36), 1), (font(24), 2), (font(18, "New York", "bold"), 2)) if len(self._rows(head, t, w - 104)) <= most), font(12))
         parts, rest = [], plain(text)                       # a few lines at a time, from one sentence to the next if they're short enough
@@ -294,7 +295,7 @@ class Alert:
                             words(d, x + 18, y + h - 36, f"{k + 1} of {of}", body, 0)
                         if joke:
                             macui.button(d, ok[0] - 100, ok[1], 88, joke, False)
-                    macui.button(d, *ok, "OK", pressed=pressed)
+                    macui.button(d, *ok, self.ok, pressed=pressed)
         return up, down, ok
 
     @staticmethod
@@ -309,7 +310,7 @@ class Alert:
     def _draw(self, f, k, t, pressed=False, top=True):
         x, y, w, h = self._place(k)
         looks = self.boxes[k][pressed]
-        look = looks[int(t / (EACH / len(looks))) % len(looks)]
+        look = looks[int(t / (self.each / len(looks))) % len(looks)]
         f[y:y + h, x:x + w] = look[y:y + h, x:x + w]
         if not top:
             return
@@ -414,12 +415,23 @@ class Calm:
         return 0
 
 
-class Popup:
-    """One alert, over whatever's on. Plain on purpose: the face, a title, and the message as big as it fits."""
+class Popup(Alert):
+    """One alert, over whatever's on: the same box as in the Alarm Center, with its moving picture. A message from somebody is plain on purpose: the face, a title, and the words as big as they fit."""
 
     def __init__(self, bulletin):
         _, title, text, *rest = bulletin
+        more = rest[-1] if rest else {}
+        self.kind = more.get("kind") or (trouble(title) if rest else "message")
         self.loud = not rest or rest[-1].get("rank", alarms.EMERGENCY) == alarms.EMERGENCY
+        if self.kind != "message":
+            self.found, self.kinds, self.flying, self.each = [bulletin], [self.kind], feeds.maybe("flying"), alarms.stays()
+            self._place = lambda k: ((W - BOX_W) // 2, (H - BOX_H) // 2, BOX_W, BOX_H)
+            if self.loud:
+                self.ok, self.wide_ok = "Don\u2019t Panic", 108
+            self.box = self._place(0)
+            self.boxes = [self._box(bulletin, 0, 1)]
+            self.button = self.boxes[0][2][0] + 50, self.boxes[0][2][1] + 10
+            return
         w, wide = 456, 456 - 48
         rows = Alert._rows
         head = next((t for t, most in ((font(36), 1), (font(24), 2), (font(18, "New York", "bold"), 2)) if len(rows(title, t, w - 124)) <= most), font(12))
@@ -449,6 +461,10 @@ class Popup:
         for n in range(long):
             f = was.copy()
             f[y + 3:y + h + 2, x + 3:x + w + 2] = False      # a shadow, so it has an edge over white
-            f[y:y + h, x:x + w] = self.looks[long - 10 <= n < long - 3][y:y + h, x:x + w]
+            pressed = long - 10 <= n < long - 3
+            if self.kind == "message":
+                f[y:y + h, x:x + w] = self.looks[pressed][y:y + h, x:x + w]
+            else:
+                self._draw(f, 0, n / transitions.FPS, pressed)
             art.stamp(f, art.POINTER, *macui.glide((W - 40, 40), self.button, (n - long + 44) / 28))       # a second on its way, then a click
             yield f

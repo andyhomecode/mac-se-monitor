@@ -346,12 +346,36 @@ def MAZE(s, l):
         l(a, 0, 2)
 
 
-@draw
-def TOASTER(s, l):
-    s([(5, 12), (22, 12), (25, 15), (25, 28), (2, 28), (2, 15)])
-    s([(7, 12), (7, 6), (9, 4), (18, 4), (20, 6), (20, 12)])
-    l([(5, 14), (22, 14)], 0); l([(22, 18), (22, 22)], 0, 2)
-    s([(14, 20), (30, 6), (30, 13), (26, 14), (27, 18), (22, 18), (20, 23)])
+TOASTER = as_icon(_from_text("""\
+         XXXX
+       XX....X
+      X.......X
+     X........XXXXXX
+    X...............XX
+    X..........XXXX...XX
+   X......XXXXX.....X...X
+   X....XXX....XXXXXX.XXXXXXXXX
+   X..XXX...XXXX....XX........X
+  X..XXX..XXXX....XX..........X
+ X..XX..XXXX....XX...........X
+X.....XXXX.....X.............X
+X......XX.....X.............X
+XXX..........X...........XXXX
+X.XXX........X..........X..X
+X..XXXX.....X.........XX...X
+X.X.XX.X....X........X...XXX
+X.X.XX.X....X......XXXXXX..X
+X.X.XX.X....X......X.......X
+X.XXXX.X.....X....X.......XX
+X..XXX.X......XXXX.......XXX
+X...XX.X...............XXX.X
+X....X.X............XXXX..X
+XX...X.X.........XXXX...XX
+ XX..X.X......XXXX....XX
+  XX.X.X...XXXX.....XX
+   XXX.XXXXX.....XXX
+    XX......XXXXX
+     XXXXXXX""".split("\n")))        # the one that flies, half as large
 
 
 @draw

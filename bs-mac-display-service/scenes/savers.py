@@ -28,6 +28,8 @@ class NightLights(Saver):
     name, title = "nightlights", "Night Lights"
     loading = "Paying the electric bill\u2026", art.bigger(icons.CITY)
     NIGHT = 100                                             # seconds a city lasts
+    STARS, FLIGHTS = 260, ((16, 1), (52, -1), (78, 1))      # FLIGHTS: when a plane comes, and which way it goes
+    UFO, UFO_AT = 7, 34                                     # one city in so many has a visitor, this many seconds in
     LENS, EYE, HORIZON = 230, 34, 270                       # we're on a roof, this many meters up
 
     def __init__(self, sample=False, when=None):
@@ -100,7 +102,7 @@ class NightLights(Saver):
             hidden[:, 2:] |= mine[:, :-2]; hidden[:, :-2] |= mine[:, 2:]; hidden[:-3] |= mine[3:]            # a dark edge, so each one stands out
         w = np.concatenate(kept).astype(int)
         on, off = 3 + 42 * rng.random(len(w)) ** .8, 62 + 30 * rng.random(len(w)) ** .7
-        stars = np.column_stack([rng.integers(1, W - 2, 1500), rng.integers(1, 300, 1500), rng.random(1500) < .55])
+        stars = np.column_stack([rng.integers(1, W - 2, self.STARS), rng.integers(1, 300, self.STARS), rng.random(self.STARS) < .3])
         return stars[~hidden[stars[:, 1], stars[:, 0]]], w, on, off, beacons
 
     def frame(self, i):
@@ -128,10 +130,46 @@ class NightLights(Saver):
             for k, (x, y) in enumerate(beacons):
                 if (t + k * .4) % 1.6 < .5 and 1 < t < 94:
                     d.ellipse((x - 2, y - 2, x + 3, y + 3), 1)
-            far = t * 9 - 60                                # the late flight
-            if (t % 1) < .5:
-                d.rectangle((far, 34, far + 1, 35), 1); d.rectangle((far + 9, 34, far + 10, 35), 1)
+        for k, (start, way) in enumerate(self.FLIGHTS):
+            if 0 < t - start < 20:
+                self._plane(f, t - start, way, 40 + (int(n) * 37 + k * 61) % 130)
+        if n % self.UFO == self.UFO - 2 and 0 < t - self.UFO_AT < 11:
+            self._ufo(f, t - self.UFO_AT)
         return f
+
+    @staticmethod
+    def _plane(f, t, way, y):
+        """A jet with no lights on inside. It's darker than the night, and its lights blink."""
+        x = W / 2 - way * (W / 2 + 60) + way * t * 32
+        y -= t * 1.2
+        at = lambda *pts: [(x + way * a, y + b) for a, b in pts]
+        with pen(f) as d:
+            for pts in (((-34, -3), (24, -4), (34, 0), (28, 4), (-26, 4)), ((-36, -16), (-28, -16), (-18, -2), (-34, -2)), ((-4, 0), (10, 0), (-10, 15), (-17, 15)), ((-4, -2), (4, -2), (-9, -9), (-13, -9))):
+                d.polygon(at(*pts), 0)
+            spot = lambda a, b, r: d.ellipse((x + way * a - r, y + b - r, x + way * a + r, y + b + r), 1)
+            if t % 1.2 < .12 or .24 < t % 1.2 < .36:        # the strobe goes twice
+                spot(-14, 14, 3)
+            if t % 1.2 > .7:
+                spot(-32, -16, 1.5)
+            spot(33, 0, 1)
+
+    @staticmethod
+    def _ufo(f, t):
+        """It comes down out of the stars, has a look at the city from three places, and leaves the way they do."""
+        stops = [(-60, 20), (120, 70), (380, 46), (250, 110)]
+        k, q = divmod(min(t, 8.99) / 3, 1)
+        a, b = stops[int(k)], stops[int(k) + 1]
+        q = min(q * 2.2, 1); q = q * q * (3 - 2 * q)
+        away = max(t - 9, 0)
+        x, y = a[0] + (b[0] - a[0]) * q + 330 * away ** 2, a[1] + (b[1] - a[1]) * q + 2.5 * np.sin(t * 5) - 160 * away ** 2
+        if q == 1 and not away:                             # what's it looking for?
+            sway = 26 * np.sin(t * 3)
+            fill(f, shape([(x - 5, y + 6), (x + 5, y + 6), (x + sway + 34, y + 130), (x + sway - 34, y + 130)]) & ~f, .22)
+        with pen(f) as d:
+            d.ellipse((x - 11, y - 13, x + 11, y + 7), 0, 1); d.ellipse((x - 25, y - 4, x + 25, y + 7), 1, 0)
+            for j in range(5):
+                if (j + int(t * 8)) % 3:
+                    d.rectangle((x - 17 + j * 8, y + 1, x - 15 + j * 8, y + 3), 0)
 
 
 # -- the lines ---------------------------------------------------------------------

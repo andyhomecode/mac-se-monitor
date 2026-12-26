@@ -2417,6 +2417,24 @@ class Choices(WithFolder):
             x, y, w, h = Popup(("id", title, text)).box
             self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H, text)
 
+    def test_an_alert_pops_up_with_its_moving_picture(self):
+        from scenes import alert
+        for kind in ("jets", "quake", "trouble", None):
+            box = alert.Popup(("id", "Coastal Flood", "Water. " * 20, "us", False, dict(rank=alarms.NOTICE, kind=kind, at=(61, 27) if kind == "trouble" else None) if kind else dict(rank=alarms.NOTICE)))
+            frames = list(box.over(np.zeros((H, W), bool)))
+            x, y, w, h = box.box
+            picture = np.s_[y + 80:y + 79 + alert.SHOW_H, x + 13:x + w - 13]
+            self.assertFalse((frames[2][picture] == frames[40][picture]).all(), kind)
+
+    def test_the_city_has_a_visitor_now_and_then(self):
+        s = NightLights()
+        n = s.UFO - 2
+        with mock.patch.object(NightLights, "_ufo") as ufo:
+            for city in range(s.UFO):
+                s.frame(round((city * s.NIGHT + s.UFO_AT + 3) * s.fps))
+        self.assertEqual(ufo.call_count, 1)
+        self.assertEqual(s.frame(round((n * s.NIGHT + s.UFO_AT + 9.5) * s.fps)).shape, (H, W))
+
     def test_the_arrow_clicks_the_popups_button(self):
         from scenes import alert
         box = alert.Popup(("id", "Fire", "Get out"))

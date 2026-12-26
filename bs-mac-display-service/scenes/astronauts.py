@@ -1,21 +1,26 @@
-"""Who's in space right now: how many there are, the station they're on, and then everybody in it, with their flag on their sleeve.
+"""Who's in space right now: how many there are, the station they're on with its crew floating by, and then each of them, with their portrait.
+Somebody without one is in their suit.
 
-A click on somebody has their portrait and their story. The names are in Geneva, the nearest the Macintosh has to what NASA used in the 1970s."""
+A click on somebody has all of them in a list, by how long they've been up there. On a station, it's the station's story. The names are in Geneva, the nearest the Macintosh has to what NASA used in the 1970s."""
+import functools
 import time
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageOps
 
 import art
 import feeds
 import flags
 import logos
 from craft import Pencil
-from paint import black, large, paragraph, pattern, pen, shape, words, wrapped
+from paint import black, clause, large, paragraph, pattern, pen, sentences, words
 from scenes import reader
 from scenes.slides import Slides
-from screen import H, W, bayer, font
+from screen import H, W, atkinson, bayer, font
 
-FPS, EACH = 12, 7
+FPS, EACH = 12, 12
+FACTS = 5                                                     # seconds of the numbers, before a line about them
+PORTRAIT = 14, 14, 214, 314                                 # where it goes: left, top, how wide, how tall
 STATIONS = {"ISS": ("The Space Station", "It\u2019s as wide as a football field, and they\u2019ve kept somebody in it since November 2, 2000. It goes around the Earth 16 times a day, about 260 miles up. The first piece went up in 1998. It weighs 925,000 pounds, "
                     "and it has six bedrooms, two bathrooms, and a window with seven panes."),
             "Tiangong": ("Tiangong", "Its name means the Palace in the Sky. China put up the first piece in April 2021, and all three were there by the end of 2022. It has room for three people, and for six while one crew hands over to the next. It goes around the "
@@ -23,6 +28,12 @@ STATIONS = {"ISS": ("The Space Station", "It\u2019s as wide as a football field,
             "Tesla": ("Starman", "He\u2019s a dummy in a real spacesuit, at the wheel of a red sports car. They sent him up on February 6, 2018, because the biggest rocket there was needed something heavy to carry on its first trip. He\u2019s going around the sun, out past Mars and back, "
                       "about once every 557 days. The radio was playing David Bowie.")}
 NUMBERS = "no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"
+
+
+def names(p):
+    """(their own name, their family's). In China the family's is first."""
+    a, _, b = p["name"].partition(" ")
+    return (b, a) if p["country"] == "CN" else (a, b)
 
 
 def nth(n):
@@ -85,6 +96,47 @@ def roadster(d, x, y, s, t):
     p.poly((24, -20), (30, -40), (38, -40), (40, -20))
 
 
+@functools.lru_cache(200)
+def floater(country, tall, tilt, reach):
+    """Somebody small in a suit, seen whole, with their flag across the chest: (ink, mask). tilt: degrees. reach: 0 to 3, where their arms and legs are."""
+    big, fine = 260, 4
+    layers = []
+    for part in (0, 1):                                     # what they cover, and then what's white
+        im = Image.new("L", (big, big), 0)
+        d = ImageDraw.Draw(im)
+        grow = 0 if part else 9
+        def limb(pts, wide, on=255):
+            wide += 2 * grow
+            d.line(pts, on, wide, "curve")
+            for x, y in pts:
+                d.ellipse((x - wide / 2, y - wide / 2, x + wide / 2, y + wide / 2), on)
+        w = (0, 9, 16, 9)[reach]
+        d.rounded_rectangle((82 - grow, 74 - grow, 178 + grow, 160 + grow), 14, 255)
+        if part:
+            d.rounded_rectangle((88, 80, 172, 154), 10, 0)
+        limb([(110, 168), (100, 204), (98 - w, 236)], 30); limb([(150, 168), (162, 202), (156 + w, 236)], 30)
+        limb([(92, 100), (62, 112 - w), (40, 84 - 2 * w)], 26); limb([(168, 100), (200, 118 + w), (220, 98 + w)], 26)
+        d.rounded_rectangle((92 - grow, 84 - grow, 168 + grow, 180 + grow), 16, 255)
+        if part:                                            # seams
+            d.line((130, 170, 130, 184), 0, 7); d.line((92, 170, 168, 170), 0, 5)
+            d.ellipse((90, 18, 170, 98), 0)
+        d.ellipse((96 - grow, 24 - grow, 164 + grow, 92 + grow), 255)
+        if part:
+            d.ellipse((106, 38, 154, 82), 0); d.arc((111, 43, 149, 77), 190, 250, 255, 5)
+        size = round(tall * big / 220)
+        layers.append(np.asarray(im.rotate(tilt, Image.BICUBIC).resize((size, size), Image.BOX)) > 127)
+    ink, mask = layers[1], layers[0]
+    n = ink.shape[0]
+    fw, fh = max(round(tall * .3), 14), max(round(tall * .2), 10)                                # the flag stays level, or it'd be a smudge
+    a, c = np.radians(tilt), n / big
+    x, y = n / 2 - 4 * c * np.sin(a) - fw / 2, n / 2 - 2 * c * np.cos(a) - fh / 2
+    x, y = round(x), round(y)
+    small = np.asarray(Image.fromarray(flags.flag(country)).convert("L").resize((fw, fh), Image.BOX)) > 127
+    small = small.copy(); small[0] = small[-1] = small[:, 0] = small[:, -1] = False
+    ink = ink.copy(); ink[y:y + fh, x:x + fw] = small
+    return ink, mask
+
+
 DRAWN = {"ISS": (iss, 1.45), "Tiangong": (tiangong, 1.5), "Tesla": (roadster, 1.7)}
 
 
@@ -93,7 +145,7 @@ class Astronauts(Slides):
     uses = needs = "astronauts",
     nothing = "nobody\u2019s told us who\u2019s in space."
     box, enter, title, splash = None, "iris", "Astronauts", staticmethod(logos.nasa)
-    wipe = "wipe"
+    wipe, most = "wipe", 195
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("astronauts", sample)
@@ -108,14 +160,14 @@ class Astronauts(Slides):
         for craft in ("ISS", "Tiangong", ""):
             crew = [p for p in self.people if p["craft"] == craft]
             if craft and crew:
-                slides.append((lambda t, c=craft, n=len(crew): self._craft(c, n, t), 8)); self.what.append(craft)
+                slides.append((lambda t, c=craft, n=crew: self._craft(c, n, t), 9)); self.what.append(craft)
             for p in crew:
                 slides.append(lambda t, p=p: self._person(p, t)); self.what.append(p)
         if self.people:
             slides.insert(0, self._count); self.what.insert(0, None)
         if len(self.people) < len(d["people"]):
-            slides.append((lambda t: self._craft("Tesla", 0, t), 8)); self.what.append("Tesla")
-        self.short = 0, 1
+            slides.append((lambda t: self._craft("Tesla", [], t), 8)); self.what.append("Tesla")
+        self.short, self.faces = (0, 1), {}
         self.lay_out(slides, EACH)
 
     @staticmethod
@@ -150,8 +202,8 @@ class Astronauts(Slides):
             large(d, 256, 188, "person in space" if n == 1 else "people in space", 300, (36,), 1, .5, "Geneva", "bold")
         return f
 
-    def _craft(self, craft, n, t):
-        f = self.sky.copy()
+    def _craft(self, craft, crew, t):
+        f, n = self.sky.copy(), len(crew)
         with pen(f) as d:
             if craft == "Tesla":                            # a long way from home
                 d.ellipse((430, 30, 460, 60), 1); d.ellipse((440, 24, 474, 58), 0)
@@ -159,7 +211,16 @@ class Astronauts(Slides):
             self._limb(f, t, 196)
         with pen(f) as d:
             draw, s = DRAWN[craft]
-            draw(d, W // 2 + 8 * np.sin(t * .4), (150 if craft == "Tesla" else 118) + 3 * np.sin(t * .9), s, t)
+            if craft == "Tesla":
+                draw(d, W // 2 + 8 * np.sin(t * .4), 150 + 3 * np.sin(t * .9), s, t)
+            else:
+                draw(d, W // 2 + 8 * np.sin(t * .4), (66 if craft == "ISS" else 60) + 2 * np.sin(t * .9), s * (.62 if craft == "ISS" else .5), t)
+        tall = min(104, 620 // max(n, 1))
+        for k, p in enumerate(crew):                        # they're all out for a walk
+            pic = floater(p["country"], tall, round(4 * np.sin(t * .5 + k * 2.1)) * 5, int(t * 1.5 + k) % 4)
+            side = pic[0].shape[0]
+            art.stamp(f, pic, round(W * (k + .5) / n - side / 2 + 5 * np.sin(t * .6 + k)), round(186 - side / 2 + (9 if n < 5 else 14) * np.sin(k * 2.4 + t * .45)))
+        with pen(f) as d:
             d.rectangle((0, 252, W, H), 0); d.line((0, 252, W, 252), 1, 2)
             large(d, W // 2, 256, STATIONS[craft][0], W - 20, (48, 36), 1, .5, "Geneva", "bold")
             words(d, W // 2, 308, "A dummy in a car, since 2018" if craft == "Tesla" else f"{NUMBERS[n].capitalize() if n < 11 else n} {'person' if n == 1 else 'people'} aboard", font(24, "Geneva"), 1, .5)
@@ -207,9 +268,83 @@ class Astronauts(Slides):
                 d.rounded_rectangle((x, 66 + y, x + 14, 104 + y), 4, 1, 0, 2)
         return y
 
+    def _portrait(self, p):
+        """Their picture in dots, or None. Kept."""
+        if p["name"] not in self.faces:
+            ink = None
+            try:
+                im = p.get("picture") and feeds.picture(p["picture"])
+                if im:
+                    _, _, w, h = PORTRAIT
+                    im = ImageOps.autocontrast(ImageOps.fit(im.convert("L"), (w, h), Image.LANCZOS, centering=(.5, .12)), 1)
+                    ink = np.pad(atkinson(np.asarray(im) / 255.), 2, constant_values=True)
+            except (OSError, ValueError) as e:
+                print("astronauts:", e, flush=True)
+            self.faces[p["name"]] = ink
+        return self.faces[p["name"]]
+
     def _person(self, p, t):
-        f = self.sky.copy()
+        f, face = self.sky.copy(), self._portrait(p)
         f[:, 228:] = False
+        if face is None:
+            self._suited(f, p, t)
+        else:
+            x, y = PORTRAIT[0] - 2, PORTRAIT[1] - 2
+            f[y:y + face.shape[0], x:x + face.shape[1]] = face
+            fx, fy = x + 8, y + face.shape[0] - 50
+            f[fy - 3:fy + 43, fx - 3:fx + 63] = False; f[fy - 2:fy + 42, fx - 2:fx + 62] = True
+            f[fy:fy + 40, fx:fx + 60] = flags.flag(p["country"])
+        x, room = 240, W - 246
+        days = self._days(p)
+        with pen(f) as d:
+            first, _, last = p["name"].partition(" ")
+            large(d, x, 14, first, room, (36, 24), 1, 0, "Geneva", "bold" * (first == names(p)[1]))
+            large(d, x, 56, last, room, (36, 24), 1, 0, "Geneva", "bold" * (last == names(p)[1]))
+            d.line((x, 108, W - 12, 108), 1, 2)
+            g = font(24, "New York")
+            about = clause(sentences(p["about"] or "", 2, g, room - 6, 7), g, room - 6, 7)
+            if t % EACH > FACTS and about:
+                paragraph(d, x, 118, about, room - 6, 214, (24,))
+            else:
+                words(d, x, 118, str(days), font(72, "New York", "bold"))
+                words(d, x, 202, f"day{'s' * (days != 1)} up there", font(24, "Geneva"))
+                rows = [f"{nth(p['flights'])} trip"]
+                if p["spacewalks"]:
+                    rows.append(f"{p['spacewalks']} spacewalk{'s' * (p['spacewalks'] != 1)}")
+                for k, row in enumerate(rows):
+                    words(d, x, 250 + k * 36, row, font(24, "Geneva"))
+        return f
+
+    def _days(self, p):
+        return max(int((self.now - p["since"]) // 86400), 0)
+
+    def _list(self, who, t):
+        """Everybody, and a bar for how long they've been up there. The one that's on is picked."""
+        rows = sorted(self.people, key=lambda p: p["since"])
+        f, g = black(), font(24, "Geneva")
+        at = rows.index(who) if who else 0
+        most, step = max(self._days(rows[0]), 1), min(290 // len(rows), 40)
+        fit = max(290 // max(step, 27), 1)
+        step = max(step, 27)
+        first = min(max(at - fit // 2, 0), max(len(rows) - fit, 0))
+        rows = rows[first:first + fit]
+        name = lambda p: names(p)[1].split(" ")[-1]
+        left = 12 + max(int(g.getlength(name(p))) for p in rows) + 12
+        with pen(f) as d:
+            words(d, 256, 0, "Days in space", font(36, "Geneva", "bold"), 1, .5)
+            for k, p in enumerate(rows):
+                y, days = 48 + k * step, self._days(p)
+                on = p is who
+                if on:
+                    d.rectangle((4, y, W - 5, y + step - 2), 1)
+                mid = y + (step - 2) // 2
+                words(d, 12, mid - g.line // 2, name(p), g, int(not on))
+                wide = (W - 78 - left) * days / most * min(t / 1.2, 1)
+                d.rectangle((left, mid - 7, left + wide, mid + 7), int(not on))
+                words(d, left + wide + 8, mid - g.line // 2, str(round(days * min(t / 1.2, 1))), g, int(not on))
+        return f
+
+    def _suited(self, f, p, t):
         with pen(f) as d:
             y = self._suit(d, p["country"], t)
         gy, gx = np.mgrid[0:H, 0:W]                         # the Earth, in the visor
@@ -223,45 +358,11 @@ class Astronauts(Slides):
         fy, fx = 194 + y, 150
         f[fy - 2:fy + 42, fx - 2:fx + 62] = True
         f[fy:fy + 40, fx:fx + 60] = fl
-        x, room = 240, W - 246
-        days = int((self.now - p["since"]) // 86400)
-        with pen(f) as d:
-            first, _, last = p["name"].partition(" ")
-            large(d, x, 14, first, room, (36, 24), 1, 0, "Geneva")
-            large(d, x, 56, last, room, (36, 24), 1, 0, "Geneva", "bold")
-            d.line((x, 108, W - 12, 108), 1, 2)
-            words(d, x, 118, str(days), font(72, "New York", "bold"))
-            words(d, x, 202, f"day{'s' * (days != 1)} up there", font(24, "Geneva"))
-            rows = [f"{nth(p['flights'])} trip"]
-            if p["spacewalks"]:
-                rows.append(f"{p['spacewalks']} spacewalk{'s' * (p['spacewalks'] != 1)}")
-            for k, row in enumerate(rows):
-                words(d, x, 250 + k * 36, row, font(24, "Geneva"))
-        return f
 
     def more(self, n, age):
         what = self.what[n]
-        if what is None:                                    # everybody
-            what = "all"
-        key = what if isinstance(what, str) else what["name"]
-        if key not in self.pages:
-            if key == "all":
-                rows = [r for craft in ("ISS", "Tiangong", "") for r in ([f"{STATIONS[craft][0]}:" if craft else "Elsewhere:"] + [f"- {p['name']}, {p['nationality']}" for p in self.people if p["craft"] == craft] + [""])
-                        if any(p["craft"] == craft for p in self.people)]
-                self.pages[key] = reader.Page("Astronauts", "Who\u2019s Up There", "", rows)
-            elif key in STATIONS:
-                self.pages[key] = reader.Page("Astronauts", STATIONS[key][0], "", [STATIONS[key][1]])
-            else:
-                self.pages[key] = self._story(what)
-        return self.pages[key].at(age)
-
-    @staticmethod
-    def _story(p):
-        photo = None
-        try:
-            photo = p.get("picture") and feeds.picture(p["picture"])
-        except (OSError, ValueError) as e:
-            print("astronauts:", e, flush=True)
-        ever = f"{p['days_ever']:,} days in space, all told." if p["flights"] > 1 else ""
-        about = [f"{p['nationality']}{', ' + str(p['age']) if p['age'] else ''}. Went up on {p['came_on']}. {ever}".strip(), p["about"]]
-        return reader.Page("Astronauts", p["name"], "", [r for r in about if r], photo or None)
+        if not isinstance(what, str):                       # somebody, or everybody
+            return self._list(what, age)
+        if what not in self.pages:
+            self.pages[what] = reader.Page("Astronauts", STATIONS[what][0], "", [STATIONS[what][1]])
+        return self.pages[what].at(age)
