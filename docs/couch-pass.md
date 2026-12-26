@@ -1,0 +1,91 @@
+# The couch pass
+
+Every scene, made to be read from the couch: 10 feet from a 9-inch screen. Started December 26, 2026, on the branch `couch-pass`.
+
+**The rule:** capitals 24 dots or taller for what matters, 32 or more for the main fact, 18 at the least. One idea to a screen. The Mac's own parts stay their original
+size. No Balloon Help. It plays by itself; the inside knob goes through it; a click shows something extra.
+
+**Andy's examples of what works:** Inspector, War Room and Stereo for the full screen, and Citi Bike, Word and The Daily Macintosh for looking like an application.
+
+**To carry on:** take the next unticked one. Look with `couch.py` (`MAC_DATA=http://thinkcentre.local:8342`, `--more` for clicks), test with `tests/fast.py`, tick it here, commit. Don't push or deploy.
+
+## Too small or too busy: a new design
+
+- [x] **departures**: Redone. Three rows, with flaps that carry whole words. Gone: column headings, blank rows. Click: Citi Bikes at the corner.
+- [x] **dsn**: Redone. The dish, a bigger spacecraft, its name and one fact. Click: dish, distance, bits a second.
+- [x] **weather**: Redone. One fact a page: now, tonight, tomorrow, three days, sun, tide, far away. Click: the whole forecast, or the instruments.
+- [x] **atc**: Redone. One airport at a time, airliners under 10,000 feet, short tails. Gone: tags, old paths, range rings, replay, balloons, delay box (it's in the strip). Wheel: who it is. Click: details and the cockpit's printer.
+- [ ] **stocks** (and **yen** and **bitcoin**)
+- [ ] **iss**
+- [ ] **voyagers**
+- [ ] **quakes**
+- [ ] **well**
+- [ ] **calendar**
+- [ ] **horoscope**
+- [ ] **chart**
+- [ ] **aurora**
+- [ ] **iceberg**
+- [ ] **launch**
+- [ ] **asteroids**
+- [ ] **wikipedia**
+- [ ] **gazette**
+- [ ] **news**
+- [ ] **word**
+- [ ] **complaints**
+- [ ] **volcanoes**
+- [ ] **co2**
+- [ ] **japan**
+- [ ] **arithmetic**
+- [ ] **plane**
+- [ ] **alert**
+
+## The idea works: larger words, less of them
+
+- [ ] **hurricanes**
+- [ ] **debt**
+- [ ] **countdown**
+- [ ] **pretend**
+- [ ] **notice**
+- [ ] **stereo**
+- [ ] **radar**
+- [ ] **tower**
+- [ ] **lifts**
+- [ ] **magic8**
+- [ ] **harbor**
+- [ ] **thoughts**
+- [ ] **philosophy**
+- [ ] **museum**
+- [ ] **comfort**
+- [ ] **apocalypse**
+- [ ] **power**
+- [ ] **moon**
+- [ ] **inflation**
+- [ ] **citibike**
+- [ ] **subway**
+- [ ] **oldpaper**
+
+## Probably fine: check it, and fix what's small
+
+- [ ] **sea**
+- [ ] **trailways**
+- [ ] **casino**
+- [ ] **inspections**
+- [ ] **sports**
+- [ ] **warroom**
+- [ ] **planetarium**
+- [ ] **ransom**
+- [ ] **numbers**
+- [ ] **hiragana**
+- [ ] **vocabulary**
+- [ ] **sayit**
+- [ ] **phrases**
+- [ ] **toasters**
+- [ ] **nightlights**
+- [ ] **mirrorlines**
+- [ ] **happymac**
+- [ ] **wiremaze**
+- [ ] **life**
+- [ ] **fractals**
+- [ ] **lightspeed**
+- [ ] **grandfinale**
+

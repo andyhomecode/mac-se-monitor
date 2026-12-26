@@ -1,6 +1,7 @@
 """Shortcuts for drawing on a frame: pens, words, MacPaint's patterns."""
 import contextlib
 import functools
+import re
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -93,7 +94,7 @@ def ago(t, now):
     return "just now"
 
 
-def large(d, x, y, text, width, sizes=(72, 48, 36, 24, 18), ink=1, align=0, name="New York", style=""):
+def large(d, x, y, text, width, sizes=(72, 48, 36, 24), ink=1, align=0, name="New York", style=""):
     """One line, as large as fits: this is seen from across a room. Returns how tall its line is."""
     f = next((font(s, name, style) for s in sizes if font(s, name, style).getlength(plain(str(text))) <= width), font(sizes[-1], name, style))
     text = plain(str(text))
@@ -105,7 +106,7 @@ def large(d, x, y, text, width, sizes=(72, 48, 36, 24, 18), ink=1, align=0, name
     return f.line
 
 
-def paragraph(d, x, y, text, width, height, sizes=(36, 24, 18, 14), ink=1, align=0, name="New York"):
+def paragraph(d, x, y, text, width, height, sizes=(36, 24), ink=1, align=0, name="New York"):
     """Several lines, as large as they fit in a box. Returns where they end."""
     for s in sizes:
         f = font(s, name)
@@ -123,3 +124,32 @@ def halo(f, g, wide=3):
         fat = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
     f[fat] = False
     f[g] = True
+
+
+_SHORT = {"mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "no", "inc", "gen", "sen", "gov", "rep", "lt", "col", "sgt", "capt", "c", "ca", "co", "mt"}
+
+
+def sentences(text, most, f=None, width=0, rows=0):
+    """The first sentence or two of something long, in its own words: up to most of them, or as many as fit in rows of a font. Always at least one."""
+    text, ends = plain(text), []
+    for m in re.finditer(r"""[.!?]["'\u201d\u2019)]*(?=\s+["'\u201c\u2018(]?[A-Z0-9])""", text):
+        word = text[:m.start()].split()[-1:] or [""]
+        word = word[0].strip("(\"'\u201c\u2018").lower()
+        if m.group()[0] == "." and (word in _SHORT or re.fullmatch(r"[a-z]([.][a-z])*", word)):
+            continue                                        # an initial, or U.S., or Dr.
+        ends.append(m.end())
+    ends.append(len(text))
+    best = ends[0]
+    for e in ends[1:most]:
+        if f and len(wrapped(text[:e], f, width)) > rows:
+            break
+        best = e
+    return text[:best].strip()
+
+
+def wrapped(text, f, width):
+    """A paragraph's lines."""
+    return wrap(_RULER, plain(text), f, width, 99)
+
+
+_RULER = ImageDraw.Draw(Image.new("1", (1, 1)))

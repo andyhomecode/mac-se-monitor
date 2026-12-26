@@ -11,7 +11,6 @@ from unittest import mock
 from zoneinfo import ZoneInfo
 
 import numpy as np
-import paint
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import alarms
@@ -19,6 +18,7 @@ import art
 import feeds
 import lessons
 import macui
+import paint
 import samples
 import show
 import sky
@@ -43,6 +43,12 @@ def wait(s, done, most=20):
             return True
         time.sleep(.002)
     return False
+
+
+def part(things):
+    """All of them. But fast.py runs the long tests in several processes, and says which share is this one's: "2/6" is the third of six."""
+    k, many = map(int, os.environ.get("TEST_PART", "0/1").split("/"))
+    return list(things)[k::many]
 
 
 class WithFolder(unittest.TestCase):
@@ -70,7 +76,7 @@ class WithFolder(unittest.TestCase):
 
 class Scenes(WithFolder):
     def test_all_draw_with_made_up_data(self):
-        for name, kind in show.SCENES.items():
+        for name, kind in part(show.SCENES.items()):
             with self.subTest(name):
                 s = kind(sample=True)
                 self.assertGreater(s.frames, 0)
@@ -79,7 +85,7 @@ class Scenes(WithFolder):
                     self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
 
     def test_all_draw_with_no_data_at_all(self):
-        for name, kind in show.SCENES.items():
+        for name, kind in part(show.SCENES.items()):
             with self.subTest(name):
                 try:
                     kind().frame(0)
@@ -114,7 +120,7 @@ class Scenes(WithFolder):
                 self.assertLess(n, 12)
 
     def test_every_way_in_and_out(self):
-        for name, kind in show.SCENES.items():
+        for name, kind in part(show.SCENES.items()):
             with self.subTest(name):
                 s = kind(sample=True)
                 self.assertTrue(s.box or s.title)
@@ -128,12 +134,17 @@ class Scenes(WithFolder):
             self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H, tip)
         self.assertIsNone(macui.balloon(f, (256, 171), "No", "room", avoid=(0, 0, W, H)))
 
-    def test_radar_explains_a_plane(self):
+    def test_the_scope_is_only_airliners_near_an_airport(self):
         atc = show.SCENES["atc"](sample=True)
-        v = atc.close[0]
-        self.assertIn("LaGuardia to Atlanta", v.helps[0][2])
-        with_, without = atc.frame(v.help_at + 30), atc._scope(v, v.help_at + 30)
-        self.assertGreater(with_.sum(), without.sum() + 2000)
+        self.assertTrue(atc.close)
+        for v in (*atc.close, *atc.region):
+            self.assertTrue(all(p["alt"] < 10000 and not p["vfr"] for p in v.planes))
+        d = samples.traffic()
+        for p in d["planes"]:
+            p["alt"] = p["altitude_ft"] = 35000
+        with mock.patch("samples.traffic", return_value=d):
+            high = show.SCENES["atc"](sample=True)
+        self.assertGreater(high.stops(), 1)                  # late at night, those will do
 
     def test_horoscope_goes_on_from_last_time(self):
         for name in ("horoscope",):
@@ -235,7 +246,7 @@ class Scenes(WithFolder):
 
     def test_every_page_by_wheel(self):
         """Everything that can be picked draws, on its way and open, and no two in a row are alike."""
-        for name, kind in show.SCENES.items():
+        for name, kind in part(show.SCENES.items()):
             if name in ("alert", "atc", "calendar") or not hasattr(kind, "pick"):
                 continue
             with self.subTest(name):
@@ -392,7 +403,8 @@ class Scenes(WithFolder):
         atc = show.SCENES["atc"](sample=True)
         atc.stops()
         n = next(k for k, p in enumerate(atc.hand.planes) if p["name"] == "DAL2140")
-        private = next(k for k, p in enumerate(atc.hand.planes) if p["name"][1].isdigit())
+        private = (n + 1) % len(atc.hand.planes)
+        atc.hand.planes[private]["name"] = "N5382F"
         before = atc.pick(n, True, 2, 2)
         self.assertFalse(atc.printers)                      # turning past one doesn't ask
         atc.pick(n, True, 3.1, 3)
@@ -801,7 +813,7 @@ class Scenes(WithFolder):
         self.assertEqual((s.saver["scene"].name, s.list, s.recent), (show.SAVERS[0], None, []))
 
     def test_screen_savers_draw_for_ten_minutes(self):
-        for name in show.SAVERS:
+        for name in part(show.SAVERS):
             with self.subTest(name):
                 s = show.SCENES[name]()
                 lit = [s.frame(i).mean() for i in range(0, s.frames, 37)]
@@ -1309,36 +1321,21 @@ class Scenes(WithFolder):
             if now and soon:
                 self.assertGreater((soon[0] - now[0]) * now[1][2], 0)
 
-    def test_radar_shows_paths(self):
-        now = int(time.time())
-        d = samples.traffic()
-        d["planes"][0]["path"] = [[now - 300, 40.9, -74.2, 5000], [now - 60, 40.8, -74.1, 3000]]
-        d["past"] = [dict(name="OLD1", path=[[now - 3000, 40.5, -74.5, 8000], [now - 2000, 40.9, -73.5, 2000]])]
-        self.put("traffic", d)
-        long, short = show.SCENES["atc"](), show.SCENES["atc"](sample=True)
-        self.assertEqual(len(long.tracks), 2)
-        self.assertGreater(long.seconds, short.seconds)      # there's a replay at the end
-        self.assertGreater(long.frame(long.frames - 1).sum(), 0)
-
-    def test_radar_replay_trails_are_ten_miles(self):
-        now = int(time.time())
-        d = samples.traffic()
-        for p in d["planes"]:
-            p["path"] = []
-        d["past"] = [dict(name="OLD1", path=[[now - 3000 + 60 * n, 40.3 + n / 20, -73.9, 8000] for n in range(16)])]     # 3 miles a minute
-        self.put("traffic", d)
+    def test_a_quiet_airport_is_left_out(self):
+        self.put("traffic", dict(samples.traffic(), planes=[]))
         atc = show.SCENES["atc"]()
-        long = lambda t: sum(np.hypot(a[0] - b[0], a[1] - b[1]) for trail in [atc._trail(atc.tracks[0], t)] for a, b in zip(trail, trail[1:])) / atc.lapse.mile
-        self.assertEqual(long(now - 3000), 0)
-        self.assertAlmostEqual(long(now - 2910), 4.5, 3)     # hasn't flown ten miles yet
-        self.assertAlmostEqual(long(now - 2415), 10, 3)
-        self.assertAlmostEqual(long(now - 2100), 10, 3)
-        # Once it's gone, so is its trail: only the clock changes.
-        start = atc.frames - 15 * 15
-        a, b = (atc.frame(start + k)[60:] for k in (150, 200))
-        self.assertTrue((a == b).all())
-        self.assertFalse((a == atc.frame(start + 40)[60:]).all())
+        self.assertEqual((atc.tour, atc.stops()), ([], 0))
+        self.assertTrue(atc.frame(atc.frames - 1).any())
 
+    def test_tails_are_short(self):
+        atc = show.SCENES["atc"](sample=True)
+        long = lambda t: sum(np.hypot(a[0] - b[0], a[1] - b[1]) for a, b in zip(t, t[1:]))
+        for v, miles in ((atc.region[0], 4), (atc.close[0], 2.5)):
+            path = [[atc.now - 600 + 60 * n, -73.9, 40.3 + n / 20, 8000] for n in range(11)]          # 3 miles a minute
+            x, y = v.xy(-73.9, 40.8)
+            p = dict(path=path, dx=0, dy=0)
+            self.assertAlmostEqual(long(atc._tail(v, p, x, y)) / v.mile, miles, 2)
+            self.assertEqual(atc._tail(v, dict(path=[], dx=0, dy=0), x, y), [(x, y), (x, y)])
 
 class Feeds(WithFolder):
     def test_messages(self):

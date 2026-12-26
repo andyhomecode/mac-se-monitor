@@ -126,9 +126,14 @@ Long, unshielded wires ruined the HDMI signals, so:
 
 ### Look
 
-- **It's seen from about 8 feet away,** on a 9-inch screen. At that distance letters 10 dots tall are the smallest anyone can read. So what
-  matters is 24 point or larger, one idea to a screen, with thick lines and big pictures. `paint.large()` and `paint.paragraph()` pick the
-  largest type that fits. Smaller than 18 is only for what nobody needs to read. Scenes from before December 24, 2026, weren't all made to this rule.
+- **It's seen from the couch, about 10 feet away,** on a 9-inch screen: 3.4 degrees wide. Letters 13 dots tall are the smallest anyone can read there. So
+  capitals are at least 24 dots tall for what matters (New York or Chicago 36), 32 or more for the main fact (48, 72, 96), and never under 18 (24 point) for the rest.
+  What doesn't fit is cut, or takes its turn. `couch.py` shows a scene as it looks from there. `docs/couch-pass.md` says what each scene gave up for this, in December 2026.
+- **It plays by itself, as art.** Most people only look, so what's interesting, useful or fun comes to them, one thing at a time. The inside knob goes on, or back,
+  through the same things, and **a click shows something extra** about the one that's up. `scenes/slides.py` does all of that.
+- **The Mac's own parts stay as they were:** menu bars, title bars, buttons, scroll bars and icons on the desktop are their original size and design, never enlarged. They're
+  scenery, so nothing that matters is only there. What's inside a window can be any size, as in any application. An icon or a Cairo picture used as a picture can be any size too.
+- **No Balloon Help.** It can only ever be too small.
 
 - `bs-mac-display-service/macui.py` has the shared Mac parts: gray desktop, menu bar, windows, title and
   scroll bars, alert box, buttons, check boxes, rounded screen corners. Use them so the
@@ -151,16 +156,10 @@ Long, unshielded wires ruined the HDMI signals, so:
   a HyperCard stack, a cassette deck. Anything with a place gets a map (`world.py`).
 - Full-screen scenes arrive with HyperCard-style effects: iris, barn door, wipe, blinds, checkerboard. They leave as if
   someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
-- **ATC is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. Up close it's
-  only airliners using that airport, going by the route on file for the flight number; no route on file means it's shown.
-  The lines are paths really flown, solid for the last five minutes and dotted before. Up close, faint dots show where
-  everyone else has been, which draws the approaches. It ends with the last hour and a half in 14 seconds, with a clock:
-  only the coast, the airports, and ten miles of trail behind each plane, because every path at once was a tangle.
+- **ATC is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. One airport to a screen, and only airliners
+  under 10,000 feet, on their way in or out, as airplanes with short tails. No tags, no old paths and no replay: it was a tangle. The knob picks one and says who it is, and a click has its details.
 - **Pick an airliner and the cockpit's printer starts** (`cockpit.py`): a second after its details open, a strip of paper comes up beside them
   with what the plane and its pilots have told the ground, in plain words. Five messages at most, with time to read each one.
-- **Balloon Help points things out** (`macui.explain`): the arrow goes over, and a System 7 speech balloon says what it is. It's
-  1991, not 1984, but too good to leave out. So far: a couple of planes at each airport, the iceberg's last sighting,
-  New York on the space station's map, 1984 on the CO2 chart, Voyager's golden record, and the power plants. One or two a scene, no more.
 - **Warning is an application** (`scenes/apocalypse.py`), so any page says where you are: a palette of tools on the left with the current one picked, a window on the right,
   the level in bombs, and scroll bars that mean it. The graphs scroll from two weeks ago up to now, and the map from America to Asia.
 - **So is Citi Bike** (`scenes/citibike.py`): the station's window, a pair of eyes, and a window that turns through the stations nearby. The rider and the

@@ -285,9 +285,9 @@ VHF antenna at a window, and the AIS-catcher program on the thinkcentre. The Eas
 Andy likes it, but there are so many trains that it's hard to see (December 24, 2026). To be decided later. Some ways: one line at a time with the rest
 only outlined, only the trains near home, or a closer view that moves along.
 
-### Make the older scenes readable from 8 feet
+### Make every scene readable from the couch
 
-The rule came on 2026-12-24, after most of them. Go through them, largest offenders first: 311, Departures, Deep Space, Weather, the calendar's details.
+Under way on the branch `couch-pass`. The rule, and how each scene is doing: [docs/couch-pass.md](docs/couch-pass.md).
 
 ### The speaker
 
