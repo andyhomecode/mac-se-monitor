@@ -126,6 +126,29 @@ def halo(f, g, wide=3):
     f[g] = True
 
 
+def turn_page(a, b, k, spine, edge, top, bottom):
+    """A leaf turning, k (0 to 1) of the way from picture a to b. It's fixed at spine and reaches to edge.
+
+    What's to the left of the spine changes only when the leaf comes down on it: a book. With nothing there, it's a stapled paper."""
+    f, wide = b.copy(), edge - spine
+    book = spine - wide >= 0
+    c = 1 - 2 * k if book else 1 - k                         # how wide the leaf looks, 1 flat on the right to -1 flat on the left
+    if book:
+        f[top:bottom, spine - wide:spine] = a[top:bottom, spine - wide:spine]
+    long = round(abs(c) * wide)
+    if long < 2:
+        return f
+    if c > 0:
+        at = np.arange(long) * wide // long + spine
+        f[top:bottom, spine:spine + long] = a[top:bottom, at]
+        f[top:bottom, spine + long:spine + long + 3] = False
+    else:
+        at = spine - wide + np.arange(long) * wide // long
+        f[top:bottom, spine - long:spine] = b[top:bottom, at]
+        f[top:bottom, max(spine - long - 3, 0):spine - long] = False
+    return f
+
+
 _SHORT = {"mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "no", "inc", "gen", "sen", "gov", "rep", "lt", "col", "sgt", "capt", "c", "ca", "co", "mt"}
 
 
@@ -138,13 +161,26 @@ def sentences(text, most, f=None, width=0, rows=0):
         if m.group()[0] == "." and (word in _SHORT or re.fullmatch(r"[a-z]([.][a-z])*", word)):
             continue                                        # an initial, or U.S., or Dr.
         ends.append(m.end())
-    ends.append(len(text))
+    if not ends or re.search(r"""[.!?\u2026]["')\u201d\u2019]*$""", text):
+        ends.append(len(text))                              # otherwise it was cut off in the middle of the last one
     best = ends[0]
     for e in ends[1:most]:
         if f and len(wrapped(text[:e], f, width)) > rows:
             break
         best = e
     return text[:best].strip()
+
+
+def clause(text, f, width, rows):
+    """A sentence too long for its place stops at the last comma that fits, if that keeps most of it. Otherwise it's left as it is."""
+    if len(wrapped(text, f, width)) <= rows:
+        return text
+    for m in reversed(list(re.finditer(r"[,;:] ", text))):
+        if m.start() < 40:
+            break
+        if len(wrapped(text[:m.start()] + ".", f, width)) <= rows:
+            return text[:m.start()] + "."
+    return text
 
 
 def wrapped(text, f, width):

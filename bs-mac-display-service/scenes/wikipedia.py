@@ -1,5 +1,8 @@
-"""What everybody looked up on Wikipedia yesterday, counted down from ten in a HyperCard stack, with the pages' own pictures."""
+"""What everybody looked up on Wikipedia yesterday, counted down from ten in a HyperCard stack, with the pages' own pictures.
+
+Each card has the picture, the title and what it is, in a few words. A click fills the screen with the picture and says how many looked."""
 import datetime as dt
+import re
 
 import numpy as np
 from PIL import Image, ImageOps
@@ -8,12 +11,17 @@ import art
 import feeds
 import icons
 import macui
-from paint import black, fill, lines, pen, shape, words
+from paint import black, fill, large, lines, pen, sentences, words, wrapped
 from screen import H, W, atkinson, font
 
-FPS, EACH, TURN, LAST = 15, 4, 8, 9
-PIC = 24, 46, 196, 232                                      # where a card's picture goes
+FPS, EACH, TURN, LAST = 15, 5, 8, 9
+PIC = 22, 42, 216, 236                                      # where a card's picture goes
 EFFECTS = "wipe", "barn door", "checkerboard", "iris"
+
+
+def short(title):
+    """"King (2026 film)" is King."""
+    return re.sub(r" \(.*\)$", "", title)
 
 
 class Wikipedia:
@@ -66,20 +74,22 @@ class Wikipedia:
         with pen(f) as d:
             d.rectangle((px + 2, py + 2, px + pw + 3, py + ph + 3), 0); d.rectangle((px - 2, py - 2, px + pw + 1, py + ph + 1), 1, 0)
         f[py:py + ph, px:px + pw] = pic
-        left, wide = x + w + 16, 478 - x - w - 16
+        left, wide = x + w + 12, 480 - x - w - 12
+        name = short(title)
         with pen(f) as d:
-            big = font(72, "New York")
-            words(d, left, 32, str(n), big, 0)
-            words(d, 476, 52, f"{views:,}", font(18, "New York", "bold"), 0, 1); words(d, 476, 72, "people looked", font(9, "Geneva"), 0, 1)
-            d.line((left, 98, 476, 98), 0)
-            size = next((s for s in (36, 24, 18) if self._tall(title, s, wide) <= 2 and max(font(s, "New York").getlength(w_) for w_ in title.split()) <= wide), 18)
-            yy = lines(d, left, 102, wide, title, font(size, "New York"), 0, 3) + 3
-            if page.get("about") and page["about"] != title:
-                yy = lines(d, left, yy, wide, page["about"], font(12), 0, 2, 15) + 4
-            step = 13
-            room = max((280 - yy) // step, 0)
-            if page.get("words") and room > 1:
-                lines(d, left, yy, wide, page["words"], font(10, "Geneva"), 0, room, step)
+            words(d, left, 26, str(n), font(72, "New York", "bold"), 0)
+            about, small = page.get("about") or "", font(24, "New York")
+            about = "" if about == title else about
+            for size in (48, 36, 24):                       # as large as leaves room for what it is
+                big = font(size, "New York")
+                rows = wrapped(name, big, wide)
+                yy = 104 + len(rows) * big.line + 6
+                room = (286 - yy) // small.line
+                if max(map(big.getlength, rows)) <= wide and len(wrapped(about, small, wide)) <= room:
+                    break
+            yy = lines(d, left, 104, wide, name, big, 0, 4) + 6
+            if about and room > 0:
+                lines(d, left, yy, wide, about, small, 0, room)
         return f
 
     @staticmethod
@@ -93,24 +103,13 @@ class Wikipedia:
         g = g.resize((max(int(g.width * k), 1), max(int(g.height * k), 1)), Image.LANCZOS)
         return atkinson((np.asarray(g, float) / 255) ** .85),
 
-    def _tall(self, title, size, wide):
-        im = shape([(0, 0), (1, 1)])
-        with pen(im) as d:
-            f = font(size, "New York")
-            return max((lines(d, 0, 0, wide, title, f, 0, 9)) // f.line, 1)
-
     def _list(self, pages):
         f = self._paper(f"Card {len(pages) + 1} of {len(pages) + 1}")
         with pen(f) as d:
-            for k, (n, title, views, _) in enumerate(pages):
-                y = 38 + k * 25
-                words(d, 52, y, f"{n}.", font(18, "New York"), 0, 1)
-                kind = font(18, "New York", "bold" if n == 1 else "")
-                while kind.getlength(title) > 310 and " " in title:
-                    title = title.rsplit(" ", 1)[0].rstrip(",:") + "\u2026" if "\u2026" not in title else title[:-1].rsplit(" ", 1)[0] + "\u2026"
-                right = words(d, 62, y, title, kind, 0)
-                left = words(d, 472, y + 3, f"{views:,}", font(12), 0, 1) - int(font(12).getlength(f"{views:,}"))
-                d.point([(x, y + 15) for x in range(right + 8, left - 6, 4)], 0)
+            for k, (n, title, _, _) in enumerate(pages[:5]):
+                y = 38 + k * 49
+                words(d, 62, y, str(n), font(36, "New York", "bold"), 0, 1)
+                large(d, 78, y + 6 * (font(36, "New York").getlength(short(title)) > 400), short(title), 400, (36, 24), 0)
         return f
 
     def frame(self, i):
@@ -150,14 +149,19 @@ class Wikipedia:
                 pic = self._photo(feeds.picture(page["picture"]), W, H)[0] if page.get("picture") else None
             except OSError:
                 pic = None
-            if pic is None:                                 # no picture: all there is to say about it
+            if pic is None:                                 # no picture: the start of what there is to say about it
                 with pen(full) as d:
-                    y = lines(d, 24, 20, W - 48, page["title"], font(36, "New York"), 1, 2)
-                    lines(d, 24, y + 8, W - 48, page.get("words") or page.get("about") or "", font(14, "New York"), 1, (H - y - 20) // 18, 18)
+                    y = lines(d, 14, 10, W - 28, short(page["title"]), font(48, "New York", "bold"), 1, 2) + 8
+                    say, big = page.get("words") or page.get("about") or "", font(24, "New York")
+                    room = (H - y) // big.line
+                    lines(d, 14, y, W - 28, sentences(say, 3, big, W - 28, room), big, 1, room)
             else:
                 ph, pw = pic.shape
-                full[(H - ph) // 2:(H - ph) // 2 + ph, (W - pw) // 2:(W - pw) // 2 + pw] = pic
-                macui.caption(full, page["title"], 12, H - 18)
+                full[max((H - 44 - ph) // 2, 0):max((H - 44 - ph) // 2, 0) + ph, (W - pw) // 2:(W - pw) // 2 + pw] = pic
+                full[H - 44:] = False
+                with pen(full) as d:
+                    d.line((0, H - 44, W, H - 44), 1, 2)
+                    words(d, W / 2, H - 38, f"{page['views']:,} people looked", font(24, "New York"), 1, .5)
             self.large[n] = full
         import transitions
         return transitions.effect("iris", f, self.large[n], age / .5) if age < .5 else self.large[n].copy()

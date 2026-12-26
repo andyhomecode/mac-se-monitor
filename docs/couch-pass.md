@@ -27,8 +27,8 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **iceberg**: Redone as three pictures: how much is under water, how many Manhattans, where it's drifted. Gone: square miles, sighting counts, balloon. Click: how long it'd take to walk around it.
 - [x] **launch**: Redone. A bigger rocket and press-site clock, a page for each of the next four, and one goes up if its time comes while it's on. Gone: the list and company names. Click: what it's carrying and a map.
 - [x] **asteroids**: Redone. Score-sized distance, bigger ship and rocks, then what it's as big as. Gone: small print, tags. Click: high scores (day, speed, moons away).
-- [ ] **wikipedia**
-- [ ] **gazette**
+- [x] **wikipedia**: Redone, still a stack of cards. Bigger picture, number and name, what it is in a few words, then the top five. Click: the picture fills the screen, with how many looked.
+- [x] **gazette**: Redone, still in its window. A story to a page, and the pages turn: the front page, today in history, then the news. Gone: columns, small print. Click on a news page: the start of the story.
 - [ ] **news**
 - [ ] **word**
 - [ ] **complaints**

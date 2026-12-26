@@ -1,16 +1,16 @@
-"""Two front pages: today in history, then today's news. London for the masthead, New York for the news, Geneva for the small print.
+"""The Daily Macintosh, a story to a page: today in history, then today's news. London for the masthead, New York for the news.
 
-The history is Wikipedia's hand-picked stories for the date. The news is NPR's, led by the first story that has a photo."""
+The pages turn by themselves. The history is Wikipedia's hand-picked stories for the date. The news is NPR's, and a click on a story reads the start of it."""
 import unicodedata
 import numpy as np
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageOps
 from screen import W, H, atkinson, font
-import art
 import feeds
 import macui
 
-PICTURE = 160, 176                                          # the most room it gets
-EACH = 16                                                   # seconds for each page
+EACH, TURN = 8, .6                                          # seconds for each page, and to turn it
+HISTORY, NEWS = 3, 5                                        # pages of each, at most, counting the front page
+SHORT = 170                                                 # letters: the longest story from history that fits a page
 FIRST_ISSUE = 1983                                          # so 1984 is volume 1
 
 
@@ -53,124 +53,141 @@ class Gazette:
     name, fps = "gazette", 15
     uses, needs = ("history", "news"), ("history",)
     box = 6, 24, W - 14, H - 30
+    paged, settle = True, None
 
     def __init__(self, sample=False, when=None):
         day, stories = feeds.on_this_day(when, sample)
-        stories = [dict(s, text=plain(s["text"]), title=plain(s["title"])) for s in stories]
-        self.pages = [self._page(day, "Today in History", dict(stories[0], title=f"{stories[0]['year']}: {stories[0]['title']}", caption=stories[0]["title"]),
-                                 [dict(s, title=str(s["year"])) for s in sorted(stories[1:], key=lambda s: -s["year"])])]
+        stories = [dict(s, text=plain(s["text"])) for s in stories]
+        rest = sorted([s for s in stories[1:] if len(s["text"]) <= SHORT][:HISTORY - 1], key=lambda s: -s["year"])
         news = [] if when else self._news(sample)
-        if news:
-            self.pages.append(self._page(day, "Today\u2019s News", news[0], news[1:], "Late City Edition"))
+        many = 1 + len(rest) + len(news)
+        self.pages = [self._front(day, stories[0])]
+        self.pages += [self._page("Today in History", n, many, str(s["year"]), s["text"], s["picture"]) for n, s in enumerate(rest, 2)]
+        self.first_news, self.news = len(self.pages), news
+        self.pages += [self._page("Today\u2019s News", n, many, "", s["title"], s["picture"]) for n, s in enumerate(news, len(self.pages) + 1)]
+        self.read = {}
         self.frames = self.fps * EACH * len(self.pages)
         self.seconds = EACH * len(self.pages)
 
     @staticmethod
     def _news(sample):
-        """Today's stories, the first one with a photo first."""
+        """Today's stories, with their photos."""
         out = []
-        for s in (feeds.maybe("news", sample) or {}).get("stories") or ():
+        for s in ((feeds.maybe("news", sample) or {}).get("stories") or ())[:NEWS]:
             pic = None
-            if s["picture"] and not any(o["picture"] for o in out):
+            if s["picture"]:
                 try:
                     pic = feeds.picture(s["picture"])
                     pic.load()
                 except OSError as e:
                     print("gazette:", e, flush=True)
-            out.append(dict(title=plain(s["title"]), text=plain(s["words"]), picture=pic, caption="Photo: " + plain(s["credit"]) if pic and s["credit"] else "NPR"))
-        return sorted(out, key=lambda s: s["picture"] is None)
+            out.append(dict(title=plain(s["title"]), text=plain(s["words"]), picture=pic))
+        return out
 
-    def _page(self, day, title, lead, briefs, price="Price: 128K"):
+    # -- the pages --------------------------------------------------------------
+
+    def _window(self, title):
+        """An empty page: (the frame, left, right, top, bottom) with a margin."""
         f = macui.desktop(("File", "Edit", "Search", "Format", "Font", "Style"), open="gazette")
         inside = macui.window(f, *self.box, title)
-        im = Image.fromarray(f)
-        self.d = d = ImageDraw.Draw(im)
-        d.fontmode = "1"
-        left, right = inside[1].start + 10, inside[1].stop - 10
-        top, foot = inside[0].start, inside[0].stop - 6
-        name = font(36, "London")
-        d.text(((left + right - int(d.textlength("The Daily Macintosh", name))) // 2, top + 2), "The Daily Macintosh", 0, name)
+        self.inside = inside
+        return f, inside[1].start + 10, inside[1].stop - 10, inside[0].start, inside[0].stop - 6
+
+    def _front(self, day, s):
+        """The front page: the masthead, and the best story from this day in history."""
+        from paint import clause, paragraph, pen, sentences, words
+        f, left, right, top, foot = self._window("The Daily Macintosh")
+        with pen(f) as d:
+            words(d, (left + right) / 2, top + 1, "The Daily Macintosh", font(36, "London"), 0, .5)
+            d.line((left, top + 48, right, top + 48), 0, 2)
+            words(d, left, top + 51, f"{day:%A, %B} {day.day}", font(24, "New York"), 0)
+            words(d, right, top + 51, f"Vol. {roman(day.year - FIRST_ISSUE)}", font(24, "New York"), 0, 1)
+            d.line((left, top + 82, right, top + 82), 0, 2)
+        y = top + 90
+        beside = self._place(f, s["picture"], left, y, foot)
+        with pen(f) as d:
+            words(d, beside, y - 6, f"In {s['year']}", font(48, "New York", "bold"), 0)
+            small = font(24, "New York")
+            text = clause(sentences(s["text"], 1), small, right - beside, (foot - y - 48) // small.line)
+            paragraph(d, beside, y + 50, text, right - beside, foot - y - 48, (36, 24), 0)
+        return f
+
+    def _page(self, section, n, many, head, text, picture):
+        """An inside page: a year or a headline, as large as it fits, and its picture."""
+        from paint import paragraph, pen, sentences, words
+        f, left, right, top, foot = self._window("The Daily Macintosh")
+        with pen(f) as d:
+            words(d, left, top + 2, section, font(24, "New York", "bold"), 0)
+            words(d, right, top + 2, f"Page {n}", font(24, "New York"), 0, 1)
+            d.line((left, top + 34, right, top + 34), 0, 2)
         y = top + 44
-        small = font(9, "Geneva")
-        d.line((left, y, right, y), 0)
-        d.line((left, y + 14, right, y + 14), 0)
-        d.line((left, y + 16, right, y + 16), 0)
-        date = f"{day:%A, %B} {day.day}, {day.year}"
-        d.text((left + 2, y + 2), f"Vol. {roman(day.year - FIRST_ISSUE)}, No. {day.timetuple().tm_yday}", 0, small)
-        d.text(((left + right - int(d.textlength(date, small))) // 2, y + 2), date, 0, small)
-        d.text((right - 2 - int(d.textlength(price, small)), y + 2), price, 0, small)
-        y += 24
-        split = left + 316
-        d.line((split, y, split, foot), 0)
-        self._lead(im, lead, left, y, split - 10 - left, foot)
-        self._briefs(briefs, split + 9, y, right - split - 9, foot)
-        return np.array(im)
+        beside = self._place(f, picture, left, y, foot)
+        with pen(f) as d:
+            if head:
+                words(d, beside, y - 8, head, font(72, "New York", "bold"), 0)
+                y += 78
+                text = sentences(text, 1)
+            paragraph(d, beside, y, text, right - beside, foot - y, (48, 36, 24), 0)
+        return f
 
-    def _lead(self, im, s, x, y, w, foot):
-        d = self.d
-        big = font(24, "New York", "bold")
-        head = s["title"]
-        if len(wrap(d, head, big, w, 9)) > (1 if len(head) < 45 else 2):
-            big = font(18, "New York", "bold")
-        for line in wrap(d, head, big, w, 3):
-            d.text((x, y - 3), line, 0, big)
-            y += big.line - 2
-        y += 4
-        pic = self._picture(s["picture"], min(PICTURE[1], foot - y - 14))
-        pw, ph = pic.size
-        im.paste(pic, (x + 1, y + 1))
-        d.rectangle((x, y, x + pw + 1, y + ph + 1), None, 0)
-        caption = wrap(d, s["caption"], font(9, "Geneva"), pw, 1)[0]
-        d.text((x, y + ph + 4), caption, 0, font(9, "Geneva"))
-        beside = x + pw + 12
-        for size in (14, 12):                               # the bigger type if it all fits
-            body = font(size, "New York")
-            if len(wrap(d, s["text"], body, x + w - beside, 99)) * body.line <= ph + 16:
-                break
-        n = (ph + 16) // body.line                          # lines that fit next to the picture
-        lines = wrap(d, s["text"], body, x + w - beside, 99)
-        for k, line in enumerate(lines[:n]):
-            d.text((beside, y - 2 + k * body.line), line, 0, body)
-        rest, y = " ".join(lines[n:]), y + max(ph + 20, 0)
-        for line in wrap(d, rest, body, w, (foot - y) // body.line):
-            d.text((x, y), line, 0, body)
-            y += body.line
+    def _place(self, f, picture, x, y, foot):
+        """Put a picture at the left. Returns where there's room beside it."""
+        pic = self._picture(picture, 200, foot - y - 4)
+        if pic is None:
+            return x
+        ph, pw = pic.shape
+        f[y:y + ph + 4, x:x + pw + 4] = False
+        f[y + 2:y + ph + 2, x + 2:x + pw + 2] = pic
+        return x + pw + 18
 
-    def _picture(self, im, tall):
+    @staticmethod
+    def _picture(im, wide, tall):
         if not im:
-            ink = np.pad(art.TINY_MAC[0] | ~art.TINY_MAC[1], 3, constant_values=True)
-            return Image.fromarray(ink.repeat(5, 0).repeat(5, 1))
+            return None
         im = im.convert("RGBA")
         paper = Image.new("RGBA", im.size, "white")
         paper.alpha_composite(im)
         g = ImageOps.autocontrast(paper.convert("L"), 1)
-        k = min(PICTURE[0] / g.width, tall / g.height)
+        if g.width > g.height:                              # a wide one loses its sides, so it isn't a strip
+            keep = min(g.width, round(g.height * max(wide / tall, .95)))
+            g = g.crop(((g.width - keep) // 2, 0, (g.width - keep) // 2 + keep, g.height))
+        k = min(wide / g.width, tall / g.height)
         g = g.resize((max(round(g.width * k), 1), max(round(g.height * k), 1)), Image.LANCZOS)
         a = np.asarray(g, float) / 255
-        return Image.fromarray(atkinson(a ** .8))           # a little lighter: the tube is small
+        return atkinson(a ** .8)                            # a little lighter: the tube is small
 
-    def _briefs(self, stories, x, y, w, foot):
-        d = self.d
-        body = font(10, "New York")
-        head = font(14, "New York", "bold") if all(len(s["title"]) < 9 for s in stories) else font(12, "New York", "bold")
-        for s in stories:
-            title, words = wrap(d, s["title"], head, w, 5), wrap(d, s["text"], body, w, 99 if len(s["title"]) < 9 else 4)
-            deep = len(title) * (head.line - 3)
-            if y + deep + len(words) * body.line > foot:
-                if len(words) < 3 or y + deep + 2 * body.line > foot or len(s["title"]) < 9:
-                    continue                                # no room: try a shorter one
-                words = wrap(d, s["text"], body, w, min((foot - y - deep) // body.line, 4))
-            for line in title:
-                d.text((x, y - 3), line, 0, head)
-                y += head.line - 3
-            for line in words:
-                d.text((x, y), line, 0, body)
-                y += body.line
-            y += 7
+    def _story(self, n):
+        """The start of a news story, in its own words."""
+        from paint import paragraph, pen, sentences
+        s = self.news[n]
+        f, left, right, top, foot = self._window("Today\u2019s News")
+        with pen(f) as d:
+            big = font(36, "New York")
+            text = sentences(s["text"] or s["title"], 3, big, right - left, (foot - top - 8) // big.line)
+            paragraph(d, left, top + 8, text, right - left, foot - top - 8, (36, 24), 0)
+        return f
 
     def frame(self, i):
-        import transitions                                  # it borrows wrap() from here
+        from paint import turn_page
         k, n = divmod(i, self.fps * EACH)
-        if k and n < 10:                                    # turn the page
-            return transitions.effect("barn door", self.pages[k - 1], self.pages[k], (n + 1) / 10)
-        return self.pages[k]
+        go = (n + 1) / (self.fps * TURN)
+        if k and go < 1:
+            y, x = self.inside
+            return turn_page(self.pages[k - 1], self.pages[k], go, x.start, x.stop, y.start, y.stop)
+        return self.pages[k].copy()
+
+    # -- by hand ----------------------------------------------------------------
+
+    def stops(self):
+        return len(self.pages)
+
+    def first_stop(self, i):
+        return i // (self.fps * EACH)
+
+    def pick(self, n, opened, t, age):
+        """A page, or the story that's on it."""
+        if not opened or n < self.first_news:
+            return self.pages[n].copy()
+        if n not in self.read:
+            self.read[n] = self._story(n - self.first_news)
+        return self.read[n].copy()
