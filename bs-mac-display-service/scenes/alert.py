@@ -1,11 +1,10 @@
-"""The Alarm Center: a stack of alert boxes, with the Mac that has something to say and a moving picture of the trouble.
+"""The Alarm Center: a stack of alert boxes as large as the screen, each with a moving picture of the trouble and what to know about it.
 For bad weather, the city's emergencies, airplanes in trouble nearby, and storms on the sun big enough to see from here.
 If there's nothing of the kind, it stays away. The boxes all pop up at once, and the arrow clicks through them.
 
 There are three sorts. A critical one pops up over whatever's on, right away, even if that's locked: see Popup, and show.py.
 A serious one, such as a flood advisory, makes this scene the next one. The rest, such as a flood watch, wait for its turn.
 Which is which, and what counts at all, is in alarms.py."""
-import datetime as dt
 import re
 import time
 
@@ -13,11 +12,10 @@ import numpy as np
 
 import art
 import feeds
-import icons
 import macui
 import transitions
 import wx
-from paint import black, fill, lines, pattern, pen, plain, shape, words
+from paint import ago, black, clause, fill, large, lines, pen, plain, sentences, shape, words
 from alarms import bulletins
 from screen import H, W, font
 
@@ -25,15 +23,13 @@ FPS, EACH, MENU = 15, 13, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
 
 POPUP = 4                                                   # seconds a critical alert stays up
-CENTER = 4, 24, 118, 312
-BOX_W, BOX_H, STEP = 358, 288, 7                            # an alert box, and how far each one is from the last
-SHOW_H = 86                                                 # how tall the moving picture is
+BOX_W, BOX_H, STEP = 470, 286, 7                            # an alert box, and how far each one is from the last
+SHOW_H = 72                                                 # how tall the moving picture is
+ROWS, LINE = 3, 29                                          # of words under it. If there's more, the rest comes halfway through
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
 BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", jets="Pack a Bag")
-SOURCES = (("ntfy", "Messages", art.as_icon(art.cairo("S"))), ("National Weather Service", "Weather", icons.WEATHER), ("Notify NYC", "City Hall", art.as_icon(art.cairo("E"))),
-           ("USGS", "Japan", icons.QUAKE), ("Air Traffic", "Airplanes", art.JET), ("Space Weather", "The Sun", icons.AURORA))
 
 
 def trouble(headline):
@@ -43,7 +39,7 @@ def trouble(headline):
 
 def largest(text, wide, deep):
     """The biggest type a message fits in: (font, from line to line, how many lines of it there are)."""
-    for f, step in ((font(24), 30), (font(18, "New York", "bold"), 23), (font(14, "New York", "bold"), 18), (font(12), 16)):
+    for f, step in ((font(48), 58), (font(36), 44), (font(24), 30), (font(18, "New York", "bold"), 23), (font(14, "New York", "bold"), 18), (font(12), 16)):
         many = len(Alert._rows(text, f, wide))
         if many * step <= deep and max(map(f.getlength, plain(text).split()), default=0) <= wide:
             break
@@ -178,7 +174,7 @@ class Alert:
     uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "flying"
     any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
-    box, title = CENTER, "Alarm Center"
+    box, title = (14, macui.MENU_H + 5, BOX_W, BOX_H), "Alarm Center"
 
     def __init__(self, sample=False, when=None):
         found = self.found = bulletins(sample)
@@ -188,31 +184,14 @@ class Alert:
         self.now = time.time()
         self.flying = feeds.maybe("flying", sample)
         self.kinds = [b[5].get("kind") or trouble(b[1]) for b in found]
-        self.desks = [self._center(k) for k in range(len(found) + 1)]
+        self.desk = macui.desktop(("File", "Edit", "Alarm", "Panic"), open="alert", folder=None)
         self.boxes = [self._box(b, k, len(found)) for k, b in enumerate(found)]
+        self.details = {}
         self.opening = POP * len(found) + 6
         self.frames = self.opening + FPS * (EACH * len(found) + BYE)
         self.seconds = self.frames / FPS
 
     # -- the still parts --------------------------------------------------------
-
-    def _center(self, read):
-        """The desktop, with who's been calling. read: how many of the boxes have been clicked away."""
-        f = macui.desktop(("File", "Edit", "Alarm", "Panic"), open="alert", folder=None)
-        inside = macui.window(f, *CENTER, "Alarm Center")
-        f[inside] = pattern(1.)[inside]
-        x, y, w, h = CENTER
-        waiting = [b[3] for b in self.found[read:]]
-        for k, (who, name, pic) in enumerate(SOURCES):
-            yy, n = y + 22 + k * 48, waiting.count(who)
-            art.stamp(f, pic, x + 10, yy)
-            with pen(f) as d:
-                if n:                                       # a flag with how many
-                    d.rounded_rectangle((x + 54, yy + 6, x + 106, yy + 26), 6, 0); words(d, x + 80, yy + 9, f"{n} new", font(12), 1, .5)
-                else:
-                    d.line((x + 66, yy + 16, x + 72, yy + 23, x + 86, yy + 7), 0, 3)
-                words(d, x + 10, yy + 32, name, font(9, "Geneva", "bold"), 0)
-        return f
 
     def _place(self, k):
         """Where a box goes. The worst is on top, up and to the left of the rest."""
@@ -220,44 +199,47 @@ class Alert:
         return x + k * STEP, y + k * STEP, BOX_W, BOX_H
 
     def _box(self, bulletin, k, of):
-        """An alert box without its moving picture: (how it looks, with OK pressed, its OK button)"""
+        """An alert box without its moving picture: (looks, the same with OK pressed, its OK button). There's a look for each few lines of words."""
         _, head, text, who, serious, more = bulletin
         x, y, w, h = self._place(k)
-        chicago, small = font(12), font(9, "Geneva")
-        title = next((t for t in (font(24), font(18, "New York", "bold"), chicago) if len(self._rows(head, t, w - 104)) <= (1 if t.line > 25 else 2)), chicago)
-        ok, joke = (x + w - 82, y + h - 34, 62), BUTTONS.get(self.kinds[k])
-        looks, letter = [], self.kinds[k] == "message"      # one from a person is only the words, as large as they fit
-        for pressed in (False, True):
-            f = black()
-            looks.append(f)
-            with pen(f) as d:
-                macui.alert(d, w, h, x, y)
-                rows = self._rows(head, title, w - 104)
-                yy = lines(d, x + 90, y + (24 if len(rows) == 1 else 14), w - 104, head, title, 0, 2, 22)
-                words(d, x + 90, max(yy + 2, y + 54), who + (f"  \u2022  {k + 1} of {of}" if of > 1 else ""), small, 0)
-                if letter:
-                    body, step, _ = largest(text, w - 48, 150)
-                    lines(d, x + 24, y + 92, w - 48, text, body, 0, 150 // step, step)
+        ok, joke, body = (x + w - 82, y + h - 34, 62), BUTTONS.get(self.kinds[k]), font(24, "New York")
+        letter = self.kinds[k] == "message"                 # one from a person is only the words, as large as they fit
+        title = next((t for t, most in ((font(36), 1), (font(24), 2), (font(18, "New York", "bold"), 2)) if len(self._rows(head, t, w - 104)) <= most), font(12))
+        parts, rest = [], plain(text)                       # a few lines at a time, from one sentence to the next if they're short enough
+        while rest and len(parts) < 2:
+            part = sentences(rest, 4, body, w - 36, ROWS)
+            rows = self._rows(part, body, w - 36)
+            if len(rows) > ROWS and not parts:               # one long sentence takes both turns
+                rows = self._rows(clause(part, body, w - 36, 2 * ROWS), body, w - 36)
+                parts = [rows[:ROWS], rows[ROWS:2 * ROWS]]
+            elif len(rows) <= ROWS:
+                parts.append(rows)
+            else:
+                break
+            rest = rest[len(part):].strip()
+        up, down = [], []
+        for part in [None] if letter else parts or [[]]:
+            for looks, pressed in ((up, False), (down, True)):
+                f = black()
+                looks.append(f)
+                with pen(f) as d:
+                    macui.alert(d, w, h, x, y)
+                    rows = self._rows(head, title, w - 104)[:2]
+                    for m, row in enumerate(rows):
+                        words(d, x + 90, y + (22 if title.line > 40 else 30 if len(rows) == 1 else 12) + m * min(title.line, 30), row, title, 0)
+                    if letter:
+                        size, step, _ = largest(text, w - 48, 150)
+                        lines(d, x + 24, y + 92, w - 48, text, size, 0, 150 // step, step)
+                    else:
+                        d.rectangle((x + 11, y + 78, x + w - 12, y + 79 + SHOW_H + 1), None, 0)
+                        for m, row in enumerate(part):
+                            words(d, x + 18, y + 82 + SHOW_H + m * LINE, row, body, 0)
+                        if of > 1:
+                            words(d, x + 18, y + h - 36, f"{k + 1} of {of}", body, 0)
+                        if joke:
+                            macui.button(d, ok[0] - 100, ok[1], 88, joke, False)
                     macui.button(d, *ok, "OK", pressed=pressed)
-                    continue
-                d.rectangle((x + 11, y + 82, x + w - 12, y + 83 + SHOW_H + 1), None, 0)
-                kind = font(12, "Geneva") if len(self._rows(text, font(12, "Geneva"), w - 28)) <= 4 else small
-                step = 15 if kind.line > 13 else 12
-                lines(d, x + 14, y + 90 + SHOW_H, w - 28, text, kind, 0, 60 // step + (step == 12), step)
-                y0 = y + h - 34
-                words(d, x + 14, y0 - 5, "How bad", small, 0)      # five little boxes
-                for n in range(5):
-                    d.rectangle((x + 14 + n * 13, y0 + 8, x + 24 + n * 13, y0 + 18), int(n >= more.get("level", 3)), 0)
-                if more.get("until") and more["until"] > self.now:
-                    left, sent = more["until"] - self.now, more.get("sent") or self.now
-                    hours = left / 3600
-                    words(d, x + 90, y0 - 5, f"{hours:.0f} hours to go" if hours >= 1.5 else f"{left / 60:.0f} minutes to go", small, 0)
-                    d.rectangle((x + 90, y0 + 8, x + 170, y0 + 18), 1, 0)
-                    self.bar = getattr(self, "bar", {}); self.bar[k] = x + 91, y0 + 9, min(max((self.now - sent) / max(more["until"] - sent, 1), 0), 1)
-                if joke:
-                    macui.button(d, ok[0] - 100, ok[1], 88, joke, False)
-                macui.button(d, *ok, "OK", pressed=pressed)
-        return *looks, ok
+        return up, down, ok
 
     @staticmethod
     def _rows(text, f, width):
@@ -270,25 +252,20 @@ class Alert:
 
     def _draw(self, f, k, t, pressed=False, top=True):
         x, y, w, h = self._place(k)
-        look = self.boxes[k][pressed]
+        looks = self.boxes[k][pressed]
+        look = looks[int(t / (EACH / len(looks))) % len(looks)]
         f[y:y + h, x:x + w] = look[y:y + h, x:x + w]
         if not top:
             return
-        if self.kinds[k] == "message":
-            art.stamp(f, art.bigger(art.original("note")), x + 14, y + 12)
-            return
-        jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 else 0 # it really wants to tell you
-        art.stamp(f, art.bigger(art.original("note")), x + 14, y + 12 + jump)
-        f[y + 83:y + 83 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.flying)
-        if k in getattr(self, "bar", {}):                    # the barber's pole
-            bx, by, done = self.bar[k]
-            gy, gx = np.mgrid[0:9, 0:max(round(79 * done), 4)]
-            f[by:by + 9, bx:bx + gx.shape[1]] = (gx + gy - int(t * 12)) % 8 < 4
+        jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 and self.kinds[k] != "message" else 0                  # it really wants to tell you
+        art.stamp(f, art.bigger(art.original("note")), x + 14, y + 10 + jump)
+        if self.kinds[k] != "message":
+            f[y + 79:y + 79 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.flying)
 
     def frame(self, i):
         i, many = i % self.frames, len(self.boxes)
         if i < self.opening:                                 # they pop up one after another, the worst last, and the menu bar blinks
-            f = self.desks[0].copy()
+            f = self.desk.copy()
             for n in range(many):
                 k, age = many - 1 - n, i - 4 - n * POP
                 if age >= 5:
@@ -301,7 +278,7 @@ class Alert:
                 f[:MENU] ^= True
             return f
         k, n = divmod(i - self.opening, EACH * FPS)
-        f = self.desks[min(k, many)].copy()
+        f = self.desk.copy()
         if k >= many:                                        # all quiet
             return f
         for m in range(many - 1, k - 1, -1):
@@ -314,36 +291,70 @@ class Alert:
 
     # -- by hand ----------------------------------------------------------------
 
+    paged, settle = True, None
+
     def stops(self):
         return len(self.found)
 
+    def first_stop(self, i):
+        return min(max(i - self.opening, 0) // (EACH * FPS), len(self.found) - 1)
+
     def pick(self, n, opened, t, age):
-        """One of the alerts on top, and its details if it's open."""
-        f = self.desks[n].copy()
+        """One of the alerts on top. Opened: how bad it is and how long it has to go, then everything it says."""
+        f = self.desk.copy()
         for m in range(len(self.found) - 1, n - 1, -1):
-            self._draw(f, m, age if not opened else t, False, m == n)
+            self._draw(f, m, age if not opened else 3, False, m == n)
         if not opened:
             return f
-        _, head, text, who, _, more = self.found[n]
-        box = 34, 34, 444, 296
+        box = 6, 24, W - 14, H - 32
         if age < .3:
             macui.opening(f, self._place(n), box, age / .3)
             return f
-        clock = lambda s: f"{dt.datetime.fromtimestamp(s):%a %b %-d, %-I:%M %p}"
-        rows = [("From", who)] + [(what, clock(more[key])) for what, key in (("Sent", "sent"), ("Until", "until")) if more.get(key)]
-        if self.kinds[n] != "message":
-            rows.append(("How bad", f"{more.get('level', 3)} out of 5"))
-        macui.info(f, box, "Details", [("What", head)] + rows, art.original("note"))
-        x, y, w, h = box
-        top = y + 34 + (len(rows) + 1) * 17
+        if n not in self.details:
+            self.details[n] = self._details(self.found[n], self.kinds[n], box)
+        pages, long = self.details[n], 9
+        return pages[int((age - .3) // long) % len(pages)].copy()
+
+    def _details(self, bulletin, kind, box):
+        """Windows full of the facts, one after another."""
+        _, head, text, who, _, more = bulletin
+        pages, body, (x, y, w, h) = [], font(24, "New York"), box
+        rows = []
+        if kind != "message":
+            rows.append(("How bad", more.get("level", 3)))
+        if more.get("until") and more["until"] > self.now:
+            hours = (more["until"] - self.now) / 3600
+            rows.append(("Still to go", f"{hours:.0f} hours" if hours >= 1.5 else f"{hours * 60:.0f} minutes"))
+        if more.get("sent"):
+            rows.append(("Sent", ago(more["sent"], self.now)))
+        rows.append(("From", who))
+        f = macui.desktop(("File", "Edit", "Alarm", "Panic"), open="alert", folder=None)
+        macui.window(f, *box, head)
+        blank = f.copy()
         with pen(f) as d:
-            d.line((x + 12, top, x + w - 14, top), 0)
-            text = more.get("whole") or text
-            for type, step in ((font(12), 16), (font(12, "Geneva"), 15), (font(9, "Geneva"), 11)):
-                if len(self._rows(text, type, w - 32)) * step <= y + h - top - 14:
-                    break
-            lines(d, x + 16, top + 8, w - 32, text, type, 0, (y + h - top - 14) // step, step)
-        return f
+            for k, (what, answer) in enumerate(rows):
+                yy = y + 30 + k * 64
+                words(d, x + 16, yy, what, body, 0)
+                if what == "How bad":                       # five boxes, checked off
+                    for m in range(5):
+                        d.rectangle((x + 180 + m * 46, yy - 2, x + 214 + m * 46, yy + 32), int(m >= answer), 0, 3)
+                else:
+                    large(d, x + 180, yy - 8, answer, w - 196, (36, 24, 18), 0, style="bold")
+        pages.append(f)
+        every, most = self._rows(more.get("whole") or text, body, w - 36), (h - 34) // LINE
+        yy = y + 34 + len(rows) * 64
+        if len(every) * LINE <= y + h - yy - 8:             # there's room for it all on the first one
+            with pen(f) as d:
+                for m, row in enumerate(every):
+                    words(d, x + 18, yy + m * LINE, row, body, 0)
+            return pages
+        for k in range(0, len(every), most):
+            f = blank.copy()
+            with pen(f) as d:
+                for m, row in enumerate(every[k:k + most]):
+                    words(d, x + 18, y + 26 + m * LINE, row, body, 0)
+            pages.append(f)
+        return pages
 
 
 class Popup:
@@ -353,7 +364,7 @@ class Popup:
         _, title, text, *_ = bulletin
         w, wide = 456, 456 - 48
         rows = Alert._rows
-        head = next((t for t in (font(24), font(18, "New York", "bold")) if len(rows(title, t, w - 124)) <= 2), font(12))
+        head = next((t for t, most in ((font(36), 1), (font(24), 2), (font(18, "New York", "bold"), 2)) if len(rows(title, t, w - 124)) <= most), font(12))
         body, step, deep = largest(text, wide, 170)
         many = min(len(rows(title, head, w - 124)), 2)
         most = 170 // step
@@ -365,7 +376,7 @@ class Popup:
             f = black()
             with pen(f) as d:
                 macui.alert(d, w, h, x, y)
-                lines(d, x + 104, y + (38 if many == 1 else 22), w - 124, title, head, 0, 2, 27)
+                lines(d, x + 104, y + ((30 if head.line > 40 else 38) if many == 1 else 22), w - 124, title, head, 0, 2, 27)
                 lines(d, x + 24, y + 98, wide, text, body, 0, most, step)
                 macui.button(d, x + w - 146, y + h - 40, 122, "Don\u2019t Panic", pressed=pressed)
             art.stamp(f, art.bigger(art.original("note")), x + 22, y + 20)

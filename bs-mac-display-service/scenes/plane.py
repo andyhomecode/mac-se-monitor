@@ -1,4 +1,4 @@
-"""The airliner on approach to LGA flies past, then a dialog says who it is, until it clicks OK."""
+"""The airliner on approach to LGA flies past, then a dialog says where it's from, and another how high it is."""
 import datetime as dt
 import numpy as np
 from PIL import Image, ImageDraw
@@ -10,6 +10,8 @@ import sky
 import transitions
 
 JW, JH = 236, 92
+EMPIRE = 1454                                               # feet, with the antenna
+BOX_W, BOX_H = 448, 226
 
 
 def jet():
@@ -44,7 +46,7 @@ def jet():
 
 
 class Plane:
-    name, fps, frames = "plane", 30, 30 * 11
+    name, fps, frames, seconds = "plane", 30, 30 * 19, 19
     box, enter, title = None, "venetian blinds", "Airport"
     loading = "Looking out the window\u2026", art.bigger(art.JET)
     uses = needs = "plane",
@@ -55,7 +57,10 @@ class Plane:
         self.p = feeds.plane(sample)
         self.ink, self.mask = jet()
         self.sky, self.city = self._sky(when or dt.datetime.now().astimezone()), self._city()
-        self.boxes, self.box_at = self._dialog()
+        self.boxes = [self._dialog(self._who()), self._dialog(self._how_high())]
+        self.box_at = (W - BOX_W) // 2, 48
+        self.opens = (W + 20 + JW) // self.SPEED - 20       # once the jet's gone by
+        self.next = (self.opens + self.frames) // 2
 
     def _sky(self, now):
         """Looking north from New York at the stars really up there now, day or night."""
@@ -91,28 +96,47 @@ class Plane:
         ink[H - 150:H - 126, 470] = mask[H - 150:H - 126, 470] = True
         return ink, mask
 
-    def _dialog(self):
-        im, d = canvas()
+    def _who(self):
         p = self.p
-        flight = p["flight"]
-        if flight[:3].isalpha():
-            flight = flight[:3] + " " + flight[3:]
-        where = p["city"] or p["origin"]
-        lines = [" ".join(filter(None, (p["airline"], p["type"]))) or "Somebody",
-                 f"from {where}" if where else "from who knows where",
-                 f"{p['alt']:,} feet over Brooklyn"]
-        w = int(max([d.textlength(flight, font(24))] + [d.textlength(s, font(12)) for s in lines])) + 100
-        w, h = max(w, 270), 140
+        return p["city"] or p["origin"] or "Who knows?", [" ".join(filter(None, (p["airline"], p["type"]))) or "Somebody", f"{p['alt']:,} feet over Brooklyn"], "Now arriving from"
+
+    def _how_high(self):
+        p, many = self.p, self.p["alt"] / EMPIRE
+        flight = p["flight"][:3] + " " + p["flight"][3:] if p["flight"][:3].isalpha() else p["flight"]
+        say = f"{many:.0f}" if many >= 1.5 else "One" if many > .9 else "Half an"
+        return f"{p['alt']:,} feet", ["is as high as", f"{say} Empire State Building{'s' * (many >= 1.5)}"], flight
+
+    def _dialog(self, what):
+        """An alert box about it, with its button up and pressed. what: (the main thing, lines under it, a line over it)"""
+        from paint import large, words
+        main, under, over = what
+        w, h = BOX_W, BOX_H
+        im, d = canvas()
         macui.alert(d, w, h)
         ink, mask = art.JET
-        im.paste(Image.fromarray(ink | ~mask), (22, 20))
-        d.text((72, 14), flight, 0, font(24))
-        for k, s in enumerate(lines):
-            d.text((72, 46 + k * 18), s, 0, font(12))
+        big = (ink | ~mask).repeat(2, 0).repeat(2, 1)
+        im.paste(Image.fromarray(big), (22, 24))
+        words(d, 100, 20, over, font(24), 0)
+        large(d, 100, 50, main, w - 116, (48, 36, 24), 0, name="Chicago")
+        for k, line in enumerate(under):
+            large(d, 24, 112 + k * 32, line, w - 44, (24, 18, 12), 0, name="Chicago")
         up, down = im.copy(), im
         macui.button(ImageDraw.Draw(up), w - 86, h - 36, 62, "OK")
         macui.button(d, w - 86, h - 36, 62, "OK", pressed=True)
-        return [bits(q)[:h, :w] for q in (up, down)], ((W - w) // 2, 84)
+        return [bits(q)[:h, :w] for q in (up, down)]
+
+    # -- by hand: the two dialogs --------------------------------------------------
+
+    paged = flat = True
+
+    def stops(self):
+        return 2
+
+    def first_stop(self, i):
+        return int(i >= self.next)
+
+    def pick(self, n, opened, t, age):
+        return self.frame((self.opens + 9, self.next)[n])
 
     def frame(self, i):
         f = self.sky.copy()
@@ -121,10 +145,10 @@ class Plane:
         f = np.where(mask[:, s:s + W], ink[:, s:s + W], f)
         self._blit(f, W + 20 - i * self.SPEED, 72 + i // 8, i)
         # dialog zooms open once the jet's gone by, the way Finder windows did
-        open_at = (W + 20 + JW) // self.SPEED - 20
         click, shut = self.frames - 20, self.frames - 13
-        k = (i - open_at) / 8 if i < shut else 1 - (i - shut) / 8
-        b, (x, y) = self.boxes[i >= click], self.box_at
+        k = (i - self.opens) / 8 if i < shut else 1 - (i - shut) / 8
+        second = i >= self.next
+        b, (x, y) = self.boxes[second][i >= click or self.next - 7 <= i < self.next], self.box_at
         if k >= 1 and i < shut:
             f[y:y + b.shape[0], x:x + b.shape[1]] = b
         elif 0 < k <= 1:

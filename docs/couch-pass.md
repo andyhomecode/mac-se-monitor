@@ -34,10 +34,10 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **complaints**: Redone. One big slip at a time: the complaint, whose fault, how many calls. Gone: to, date, time, most check boxes. Click: the slip turns over: how often, and when last.
 - [x] **volcanoes**: Redone. The mountain fills the screen, with its name and one phrase. Gone: color-code chart, elevation. Click: where it is.
 - [x] **co2**: Deleted, with its data feed and icon, at Andy's request.
-- [ ] **japan**
-- [ ] **arithmetic**
-- [ ] **plane**
-- [ ] **alert**
+- [x] **japan**: Redone. The print fills the screen, with a title box: time and temperature, the tiny season, the next holiday, then the last two earthquakes on the map. Fahrenheit now. Gone: the list of earthquakes. Click: tomorrow, or how deep it was.
+- [x] **arithmetic**: Redone. One sum fills the blackboard, with 5 seconds to work it out. Gone: the list of finished ones. By hand it waits, and a click gives the answer.
+- [x] **plane**: The fly-by is unchanged. The dialog says where it's from, three times the size. Then a second one: how high it is in Empire State Buildings.
+- [x] **alert**: Redone. One box as large as the screen, with a sentence or two. Gone: the Alarm Center window and small gauges. Click: how bad, how long, all the words. The pop-up's words are larger; when it comes up is unchanged.
 
 ## The idea works: larger words, less of them
 

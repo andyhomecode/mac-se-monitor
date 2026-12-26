@@ -1,6 +1,6 @@
-"""Tokyo as a woodblock print: the weather there now, the hour, and which of Japan's 72 tiny seasons it is.
+"""Tokyo as a woodblock print: the hour and the weather there now, which of Japan's 72 tiny seasons it is, and the next holiday.
 
-Then the latest earthquakes nearby, on a map."""
+Then the latest earthquakes nearby, one at a time, on a map. A click has tomorrow's weather, or how deep the earthquake was."""
 import datetime as dt
 
 import numpy as np
@@ -9,129 +9,166 @@ import art
 import feeds
 import icons
 import wx
-from paint import ago, black, fill, lines, pattern, pen, shape, words
+from paint import ago, black, fill, large, lines, paragraph, pattern, pen, shape, words
+from scenes.slides import Slides
 from screen import H, W, bayer, font
 from world import Map
 
-FPS, EACH = 12, 15
+FPS = 12
 JST = dt.timezone(dt.timedelta(hours=9))
+TITLE = 284, 18, 210, 214                                   # the box a print has its title in
+SHAKES = 2                                                  # earthquakes, by themselves. By hand it's the same ones
 
 
-class Japan:
-    name, fps, seconds = "japan", FPS, EACH * 2
-    frames = FPS * EACH * 2
+def fahrenheit(c):
+    return round(c * 1.8 + 32)
+
+
+class Japan(Slides):
+    name, fps, EACH = "japan", FPS, 8
     uses, needs = ("tokyo", "sun", "tokyo_quakes", "holidays"), ("tokyo",)
     box, enter, title = None, "iris", "Tokyo"
     loading = "Now arriving in Tokyo\u2026", art.bigger(icons.FUJI)
 
     def __init__(self, sample=False, when=None):
-        d, _, _ = feeds.facts("tokyo", sample)
-        self.d, self.now = d, dt.datetime.now(JST)
-        self.sky = wx.kind(d["sky"])
-        season = (feeds.maybe("sun", sample) or {}).get("tokyo_micro_season")
-        self.print = self._print(season, feeds.maybe("holidays", sample))
-        quakes = (feeds.maybe("tokyo_quakes", sample) or {}).get("quakes")
-        self.map = self._quakes(quakes) if quakes else None
-        if self.map is None:
-            self.frames = FPS * EACH
+        self.d, _, _ = feeds.facts("tokyo", sample)
+        self.now = dt.datetime.now(JST)
+        self.sky = wx.kind(self.d["sky"])
+        self.print = self._print()
+        self.season = (feeds.maybe("sun", sample) or {}).get("tokyo_micro_season")
+        days = (feeds.maybe("holidays", sample) or {}).get("holidays", ())
+        self.holiday = next((h for h in days if h["country"] == "JP" and h["date"] >= str(self.now.date())), None)
+        self.quakes = (feeds.maybe("tokyo_quakes", sample) or {}).get("quakes", ())[:SHAKES]
+        slides = [self._weather] + [self._season] * bool(self.season) + [self._holiday] * bool(self.holiday)
+        self.prints = len(slides)
+        if self.quakes:
+            self.map = Map((0, 0, 330, H), 134.5, 145.5, 31, 41.2, rings=feeds.japan_land())
+            self.land = black()
+            self.land[self.map.land] = pattern(.35)[self.map.land]
+            self.land[self.map.coast] = True
+            slides += [lambda age, n=n: self._quake(n, age) for n in range(len(self.quakes))]
+        self.lay_out(slides)
 
-    def _print(self, season, holidays):
+    # -- the print ---------------------------------------------------------------
+
+    def _print(self):
+        """Mount Fuji over the bay, with a gate standing in the water."""
         f = black()
         gy, gx = np.mgrid[0:H, 0:W]
         day = self.d["day"]
         sky = np.clip((gy - 20) / 330 + (.12 if day else -.1), 0, .8)               # Hiroshige's band of color, dark at the top
-        where = (gx > 10) & (gx < 350) & (gy > 10) & (gy < 332)
+        where = (gx > 8) & (gx < W - 9) & (gy > 8) & (gy < H - 9)
         f[where] = bayer(sky, 8)[where]
-        sun = (gx - 268) ** 2 + (gy - 84) ** 2 < 34 ** 2
+        sun = (gx - 226) ** 2 + (gy - 62) ** 2 < 34 ** 2
         f[sun & where] = True
         if not day:
-            f[(((gx - 284) ** 2 + (gy - 76) ** 2) < 30 ** 2) & sun] = bayer(sky, 8)[(((gx - 284) ** 2 + (gy - 76) ** 2) < 30 ** 2) & sun]
-        x = np.arange(10, 351, 4)
-        fuji = 232 - 132 * np.exp(-np.abs((x - 150) / 92.) ** 1.25)
-        fuji = np.maximum(fuji, 108 + 2 * np.sin(x / 3))
-        hill = shape([(10, 262), *zip(x.tolist(), fuji.tolist()), (350, 262)]) & where
+            gone = (((gx - 242) ** 2 + (gy - 54) ** 2) < 30 ** 2) & sun
+            f[gone] = bayer(sky, 8)[gone]
+        x = np.arange(8, W - 7, 4)
+        fuji = 240 - 140 * np.exp(-np.abs((x - 150) / 108.) ** 1.2)
+        fuji = np.maximum(fuji, 110 + 2 * np.sin(x / 3))
+        hill = shape([(8, 262), *zip(x.tolist(), fuji.tolist()), (W - 8, 262)]) & where
         fill(f, hill, .12, 1)
-        snow = hill & (gy < 146 + 9 * np.sin(gx / 7.) + 5 * np.sin(gx / 2.7))
-        f[snow] = True
-        f[(gy > 236) & (gy < 332) & where] = False                                  # the bay
-        with pen(f) as d:                                   # a red gate, standing in the water
-            for a, b in ((46, 58), (114, 126)):
-                d.polygon([(a + 2, 214), (b - 2, 214), (b + 1, 296), (a - 1, 296)], 1, 0)
-            d.polygon([(22, 190), (86, 197), (150, 190), (146, 206), (86, 208), (26, 206)], 1, 0)
-            d.rectangle((34, 220, 138, 229), 1, 0); d.rectangle((80, 208, 92, 220), 1, 0)
-            d.rectangle((10, 10, 350, 332), None, 1); d.rectangle((6, 6, 354, 336), None, 1)
-            d.rectangle((362, 6, W - 7, 336), None, 1); d.rectangle((365, 9, W - 10, 333), None, 1)
-            small, mid = font(9, "Geneva"), font(12)
-            cx = 434
-            words(d, cx, 14, "Tokyo", font(24, "New York", "bold"), 1, .5); words(d, cx, 44, f"{self.now:%A %-I:%M %p}", small, 1, .5)
-            words(d, cx, 56, f"{self.d['temperature_c']}\u00b0", font(48, "New York"), 1, .5)
-            words(d, cx, 108, f"{round(self.d['temperature_c'] * 1.8 + 32)}\u00b0F, {self.d['sky'].lower()}", small, 1, .5)
-            y = 126
-            for q in self.d["days"][1:3]:
-                d_ = dt.date.fromisoformat(q["date"])
-                words(d, 374, y, f"{d_:%a}", mid); words(d, W - 18, y, f"{q['low_c']} to {q['high_c']}\u00b0", mid, 1, 1); y += 15
-                words(d, 374, y, q["sky"], small); y += 14
-            d.line((372, y + 3, W - 17, y + 3), 1)
-            if season:
-                words(d, cx, y + 9, f"Season {season['number']} of {season['of']}", small, 1, .5)
-                y = lines(d, cx, y + 24, 128, season["name"], font(14, "New York", "bold"), most=4, step=17, align=.5)
-            mine = next((h for h in (holidays or dict(holidays=[]))["holidays"] if h["country"] == "JP" and h["date"] >= str(self.now.date())), None)
-            if mine and y < 296:
-                left = (dt.date.fromisoformat(mine["date"]) - self.now.date()).days
-                d.line((372, 296, W - 17, 296), 1)
-                lines(d, cx, 300, 126, f"{mine['name']}{' is today' if not left else f' in {left} days'}", small, most=2, step=12, align=.5)
+        f[hill & (gy < 150 + 9 * np.sin(gx / 7.) + 5 * np.sin(gx / 2.7))] = True    # snow
+        f[(gy > 240) & where] = False                                               # the bay
+        x, y, w, h = TITLE
+        with pen(f) as d:
+            for a, b in ((50, 64), (128, 142)):
+                d.polygon([(a + 2, 212), (b - 2, 212), (b + 1, 306), (a - 1, 306)], 1, 0)
+            d.polygon([(20, 184), (96, 192), (172, 184), (167, 203), (96, 206), (25, 203)], 1, 0)
+            d.rectangle((34, 220, 158, 231), 1, 0); d.rectangle((89, 206, 103, 220), 1, 0)
+            d.rectangle((8, 8, W - 9, H - 9), None, 1, 2); d.rectangle((3, 3, W - 4, H - 4), None, 1)
+            d.rectangle((x - 4, y - 4, x + w + 3, y + h + 3), 0, 1); d.rectangle((x, y, x + w - 1, y + h - 1), 0, 1, 2)
         return f
 
-    def _quakes(self, quakes):
-        self.last = quakes[:8]
-        m = Map((0, 0, 330, H), 134.5, 145.5, 31, 41.2, rings=feeds.japan_land())
-        f = black()
-        f[m.land] = pattern(.35)[m.land]; f[m.coast] = True
-        self.spots = [m.at(q["lon"], q["lat"]) for q in self.last]
-        now = dt.datetime.now().timestamp()
+    def _scene(self, t, write):
+        """The print with the sea moving, and write(d, middle, left, top, width) has the title box."""
+        f = self.print.copy()
+        gx = np.arange(12, W - 12)
+        for n in range(6):                                  # waves, in rows
+            y = np.rint(252 + n * 14 + 3 * np.sin(gx / 11 + t * (1.4 - n * .12) + n * 2)).astype(int)
+            on = (gx + n * 17 + int(t * 6)) % 46 < 30
+            on &= ~(((gx > 47) & (gx < 67)) | ((gx > 125) & (gx < 145))) | (y > 304)
+            for thick in (0, 1):
+                f[y[on] + thick, gx[on]] = True
+        x, y, w, h = TITLE
+        if self.sky in ("rain", "storm", "snow", "ice"):
+            wet, snow = np.zeros((H, W), bool), self.sky == "snow"
+            with pen(wet) as d:
+                for n in range(80):
+                    a, b = (n * 53 + (5 * np.sin(t + n) if snow else 0)) % 484 + 16, (n * 97 + t * (34 if snow else 240)) % 300 + 14
+                    d.line((a, b, a + 2, b) if snow else (a, b, a - 3, b + 14), 1, 2)
+            wet[y - 4:y + h + 4, x - 4:x + w + 4] = False
+            f[12:H - 12, 12:W - 12] ^= wet[12:H - 12, 12:W - 12]
         with pen(f) as d:
-            tx, ty = m.at(139.69, 35.69)
-            d.rectangle((tx - 3, ty - 3, tx + 3, ty + 3), 0, 1); d.rectangle((tx - 1, ty - 1, tx + 1, ty + 1), 1)
-            d.rectangle((tx - 52, ty - 22, tx - 8, ty - 7), 0); words(d, tx - 48, ty - 21, "Tokyo")
-            d.rectangle((330, 0, W, H), 0); d.line((330, 0, 330, H), 1); d.line((332, 0, 332, H), 1)
-            words(d, 344, 10, "Shaking near Tokyo", font(12))
-            for n, q in enumerate(self.last[:6]):
-                y = 34 + n * 50
-                words(d, 344, y, f"{q['magnitude']:.1f}", font(24, "New York", "bold"))
-                for k, line in enumerate((q["place"].split(" of ")[-1].split(",")[0], ago(q["time"], now), f"{q['miles']} miles away")):
-                    words(d, 386, y + k * 12, line, font(9, "Geneva"))
-            for (x, y), q in reversed(list(zip(self.spots, self.last))):
-                r = (q["magnitude"] - 3) * 4
-                if x < 326:
-                    d.ellipse((x - r, y - r, x + r, y + r), None, 1); d.ellipse((x - 2, y - 2, x + 2, y + 2), 1)
+            write(d, x + w / 2, x + 10, y + 6, w - 20)
         return f
 
-    def frame(self, i):
-        t = i / FPS
-        if i < FPS * EACH:
-            f = self.print.copy()
-            gx = np.arange(12, 349)
-            for n in range(6):                              # waves, in rows
-                y = np.rint(246 + n * 15 + 3 * np.sin(gx / 11 + t * (1.4 - n * .12) + n * 2)).astype(int)
-                on = (gx + n * 17 + int(t * 6)) % 46 < 30
-                on &= ~(((gx > 44) & (gx < 60)) | ((gx > 112) & (gx < 128))) | (y > 294)
-                f[y[on], gx[on]] = True
-            if self.sky in ("rain", "storm", "snow", "ice"):
-                wet = np.zeros((H, W), bool)
-                with pen(wet) as d:
-                    for n in range(70):
-                        x, y = (n * 53 + (0 if self.sky != "snow" else 5 * np.sin(t + n))) % 330 + 16, (n * 97 + t * (240 if self.sky != "snow" else 34)) % 300 + 14
-                        d.line((x, y, x - 3, y + 14) if self.sky != "snow" else (x, y, x + 1, y), 1)
-                f[12:330, 12:348] ^= wet[12:330, 12:348]
-            return f
-        f = self.map.copy()
-        n = (i - FPS * EACH) // (FPS * 2) % min(len(self.last), 6)
-        x, y = self.spots[n]
+    def _weather(self, t):
+        def write(d, cx, x, y, w):
+            now = dt.datetime.now(JST)
+            words(d, cx, y - 2, "Tokyo", font(48, "New York", "bold"), 1, .5)
+            words(d, cx, y + 50, f"{now:%-I:%M %p}", font(36, "New York"), 1, .5)
+            words(d, cx + 6, y + 84, f"{fahrenheit(self.d['temperature_c'])}\u00b0", font(72, "New York", "bold"), 1, .5)
+            large(d, cx, y + 168, self.d["sky"], w, (24, 18), 1, .5)
+        return self._scene(t, write)
+
+    def _season(self, t):
+        def write(d, cx, x, y, w):
+            words(d, cx, y, "It\u2019s time for", font(24, "New York"), 1, .5)
+            say = self.season["name"]
+            for size in (36, 24):
+                f = font(size, "New York", "bold")
+                tall = lines(d, cx, 400, w, say, f, most=9, align=.5) - 400
+                if tall <= 126 and max(map(f.getlength, say.split())) <= w:
+                    break
+            lines(d, cx, y + 34 + (126 - min(tall, 126)) // 2, w, say, f, most=126 // f.line, align=.5)
+            words(d, cx, y + 168, f"Season {self.season['number']} of {self.season['of']}", font(24, "New York"), 1, .5)
+        return self._scene(t, write)
+
+    def _holiday(self, t):
+        def write(d, cx, x, y, w):
+            left = (dt.date.fromisoformat(self.holiday["date"]) - self.now.date()).days
+            when = "Today" if not left else "Tomorrow" if left == 1 else f"In {left} days"
+            large(d, cx, y, when, w, (48, 36), 1, .5, style="bold")
+            paragraph(d, cx, y + 66, self.holiday["name"], w, 126, (36, 24), 1, .5)
+        return self._scene(t, write)
+
+    # -- the earthquakes ----------------------------------------------------------
+
+    def _quake(self, n, t, more=False):
+        q, f = self.quakes[n], self.land.copy()
+        (x, y), (tx, ty) = self.map.at(q["lon"], q["lat"]), self.map.at(139.69, 35.69)
         with pen(f) as d:
-            for ring in (0, 14):
-                r = (i * 1.6 + ring) % 28
-                if x + r < 328:
-                    d.ellipse((x - r, y - r, x + r, y + r), None, 1)
-            if i // 4 % 2:
-                d.rectangle((336, 34 + n * 50, 340, 34 + n * 50 + 34), 1)
+            d.rectangle((tx - 5, ty - 5, tx + 5, ty + 5), 0, 1); d.rectangle((tx - 2, ty - 2, tx + 2, ty + 2), 1)
+            d.rectangle((tx - 86, ty - 32, tx - 8, ty - 4), 0); words(d, tx - 12, ty - 33, "Tokyo", font(24, "New York", "bold"), 1, 1)
+            for ring in range(3):                           # it shakes
+                r = (t * 26 + ring * 20) % 60
+                d.ellipse((x - r, y - r, x + r, y + r), None, 1, 3 if r < 40 else 1)
+            d.ellipse((x - 7, y - 7, x + 7, y + 7), 1, 0)
+            d.rectangle((328, 0, W, H), 0); d.line((330, 0, 330, H), 1, 2)
+            if more:
+                words(d, 344, 12, f"{q['miles']}", font(72, "New York", "bold")); paragraph(d, 346, 84, "miles from Tokyo", 160, 60, (24,))
+                words(d, 344, 176, f"{q['depth_mi']}", font(72, "New York", "bold")); paragraph(d, 346, 248, "miles under the ground", 160, 60, (24,))
+            else:
+                words(d, 344, 8, "Earthquake", font(24, "New York"))
+                words(d, 342, 40, f"{q['magnitude']:.1f}", font(72, "New York", "bold"))
+                place = q["place"].split(" of ")[-1].split(",")[0]
+                yy = paragraph(d, 344, 146, f"near {place}", 162, 90, (36, 24))
+                paragraph(d, 344, max(yy + 10, 246), ago(q["time"], dt.datetime.now().timestamp()).replace("1 day ago", "yesterday"), 162, 60, (24,))
         return f
+
+    def more(self, n, age):
+        """Tomorrow's weather, or how far away an earthquake was, and how deep."""
+        if n >= self.prints:
+            return self._quake(n - self.prints, age, True)
+        day = next((q for q in self.d["days"] if q["date"] > str(self.now.date())), None)
+        if n or not day:
+            return None
+
+        def write(d, cx, x, y, w):
+            words(d, cx, y, "Tomorrow", font(36, "New York", "bold"), 1, .5)
+            words(d, cx + 6, y + 38, f"{fahrenheit(day['high_c'])}\u00b0", font(72, "New York", "bold"), 1, .5)
+            words(d, cx, y + 114, f"down to {fahrenheit(day['low_c'])}\u00b0", font(24, "New York"), 1, .5)
+            lines(d, cx, y + 146, w, day["sky"], font(24, "New York"), most=2, align=.5)
+        return self._scene(age, write)
