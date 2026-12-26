@@ -480,7 +480,7 @@ class Show:
         A scene that can do that has stops(), how many things there are, and pick(which, is it open?, seconds since the
         wheel was first used, seconds since the last press), the picture. It can say where to begin, with first_stop(frame).
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
-        open_for: how many seconds an open one stays open. settle: how many the wheel rests before one opens, or None to
+        open_for: how many seconds an open one stays open. hands: how many one that isn't stays after the last key. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
         resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
@@ -618,7 +618,7 @@ class Show:
         settle = None if getattr(self.scene, "flat", False) else getattr(self.scene, "settle", SETTLE)
         if w and w["turned"] and not w["open"] and not self.list and settle is not None and now - w["moved"] >= settle:
             w.update(open=True, turned=False, moved=now, when=now)
-        if self.wheel and not self.wheel["open"] and now - self.wheel["when"] > HANDS:
+        if self.wheel and not self.wheel["open"] and now - self.wheel["when"] > getattr(self.scene, "hands", HANDS):
             self.wheel, self.i, self.start = None, 0, now
         return bool(self.list or self.wheel)
 

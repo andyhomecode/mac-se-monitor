@@ -23,7 +23,9 @@ from screen import DATA, H, W, atkinson, font
 
 FPS = 15
 LOW = {"home": 230, "sky": 250, "orbit": 290, "quiz": 200, "answer": 200}      # how far down there's sky on each kind of card
-SKY, ORBIT, QUIZ, PLANET, STAR = 17, 20, 14, 15, 11         # seconds each part of a visit lasts
+COMPASS = 326                                              # how far down its letters are
+ROUND, TURN = 2, 5.5                                       # the sky holds still for so many seconds, and then goes all the way round at so many degrees a second
+SKY, ORBIT, QUIZ, PLANET, STAR = 68, 20, 14, 15, 11         # seconds each part of a visit lasts
 LAP = SKY + ORBIT + QUIZ + PLANET + STAR
 ASK, PAGE = 8, 7.5                                          # seconds to think, and until a planet's card says something else
 STRIP = 304                                                 # where the strip along the bottom starts. The rest is all picture: it's dark in here, and there's no menu bar
@@ -179,6 +181,7 @@ class Planetarium:
     def __init__(self, sample=False, when=None):
         self.when, self.asked_for, self.answered = when, (None, None), None
         self.stills, self.orbits = {}, None
+        self.facing, self.hands = 0, 30                     # which way the sky's looking, and how long a card chosen by hand stays
         rng = np.random.default_rng(4)
         v = rng.normal(size=(260, 3))
         self.far = v / np.linalg.norm(v, axis=1)[:, None]
@@ -242,18 +245,17 @@ class Planetarium:
             ink, mask = art.bigger(pic)
             art.stamp(f, (ink == mine, mask), x - ink.shape[1] // 2, 146 - ink.shape[0] // 2)
             if mine:
-                with pen(f) as d:                           # HyperCard's hand
-                    y = 197 + 3 * (int(t * 3) % 2)
-                    d.line((x, y - 1, x, y + 20), 1, 6); d.rounded_rectangle((x - 10, y + 17, x + 13, y + 35), 5, 1)
-                    for a in (3, 8):
-                        d.line((x + a, y + 17, x + a, y + 25), 0)
+                with pen(f) as d:
+                    y = 199 + 4 * (int(t * 2) % 2)
+                    d.polygon([(x, y), (x - 18, y + 27), (x + 18, y + 27)], 1)
         with pen(f) as d:
             words(d, 256, 252, CHAPTERS[pick], font(36, "New York"), 1, .5)
         strip(f, "Turn to choose, press to open", home=False)
         return f
 
-    def _heavens(self, f, toward, up, cy, scale, foot, faintest=4.6, only=None, names=True):
-        """The sky on the card, from the top down to foot. only: one constellation to show, rather than all of them. A function
+    def _heavens(self, f, toward, up, cy, scale, foot, faintest=4.6, only=None, names=True, corner=None):
+        """The sky on the card, from the top down to foot. only: one constellation to show, rather than all of them. corner: how much
+        room to leave at the top left, on the card that's all sky: that has the ecliptic, too, and a compass under the horizon. A function
         that says where a place in the sky is on the card comes back."""
         now = self._tonight()
         t = now["t"]
@@ -262,6 +264,12 @@ class Planetarium:
         ra, dec, mag = sky.STARS[sky.STARS[:, 2] <= faintest].T
         x, y, ok = at(ra, dec)
         sky.draw(g, x[ok], y[ok], mag[ok] - 1.1)     # larger than life: they're seen from across a room
+        if corner:                                          # the way the sun goes, and the moon and the planets near it
+            along, tilt = np.radians(np.arange(0, 360, 2)[:, None] + (0, .3, .6, .9)).ravel(), np.radians(23.439)          # in dashes: the constellations have dots
+            x, y, ok = at(np.degrees(np.arctan2(np.sin(along) * np.cos(tilt), np.cos(along))), np.degrees(np.arcsin(np.sin(along) * np.sin(tilt))))
+            x, y = np.rint(x[ok]).astype(int), np.rint(y[ok]).astype(int)
+            ok = (x >= 0) & (x < W) & (y >= 0) & (y < H)
+            g[y[ok], x[ok]] = True
         labels = []
         with pen(g) as d:
             for key, c in figures().items():
@@ -278,13 +286,14 @@ class Planetarium:
                 if ok[0] and names:
                     labels.append((c["rank"], c["name"], x[0], y[0], 24))
         f[:foot] = g[:foot]
-        taken = []
+        taken = [(0, 0, *corner)] if corner else []
+        low = 270 if corner else foot - 24                  # names stay above this
 
         def write(name, x, y, size, always=False):
             face = font(size, "New York")
             w, h = face.getlength(name) + 8, face.line
             box = x - w / 2, y - h / 2, x + w / 2, y + h / 2
-            if not always and (box[0] < 4 or box[2] > W - 4 or box[1] < 3 or box[3] > foot - 24):
+            if not always and (box[0] < 4 or box[2] > W - 4 or box[1] < 3 or box[3] > low):
                 return
             if any(box[0] < b[2] and b[0] < box[2] and box[1] < b[3] and b[1] < box[3] for b in taken):
                 return
@@ -293,21 +302,23 @@ class Planetarium:
             with pen(h) as d:
                 words(d, x, box[1], name, face, 1, .5)
             halo(f, h, 2)
+        seen = []
         for name, (ra, dec) in now["bodies"].items():       # the planets, and the moon as it is
             x, y, ok = at(np.array([ra]), np.array([dec]))
-            x, y = float(x[0]), float(y[0])
+            x, y, r = float(x[0]), float(y[0]), 11 if name == "moon" else 4
             if ok[0] and -20 < x < W + 20 and 4 < y < foot - 4:
-                r = 11 if name == "moon" else 4
+                seen.append((name, x, y, r))
                 fill(f, shape([(x - r - 3, y - r - 3), (x + r + 3, y + r + 3)], "ellipse"), 0)
                 f[shape([(x - r, y - r), (x + r, y + r)], "ellipse")] = True
                 if name == "moon":
                     self._shade_moon(f, x, y, r, now)
-                if names:
-                    taken.append((x - r - 4, y - r - 4, x + r + 4, y + r + 4))
-                    write(name.capitalize(), x, y + r + 20 if y + r + 44 < foot else y - r - 20, 24)
+        if names:
+            taken += [(x - r - 4, y - r - 4, x + r + 4, y + r + 4) for _, x, y, r in seen]
+            for name, x, y, r in seen:
+                write(name.capitalize(), x, y + r + 20 if y + r + 34 < low else y - r - 20, 24)
         for _, name, x, y, size in sorted(labels, key=lambda q: (q[0], q[1])):
             write(name, x, y, size)
-        az = np.arange(-75, 76, 3)                          # the roofs of the neighborhood
+        az = np.arange(-75, 79, 3) - toward % 3             # the roofs of the neighborhood
         rng = np.random.default_rng(12)
         roofs = rng.integers(2, 6, 120) * rng.choice((1, 1, 1, 2), 120)
         a = np.radians(az)
@@ -317,11 +328,24 @@ class Planetarium:
         hx, hy = W / 2 + k * np.sin(a), cy + k * c0 * np.sin(u)
         line = []
         for k in range(len(az) - 1):
-            r = roofs[int((toward + az[k]) // 3) % 120]
+            r = roofs[round((toward + az[k]) / 3) % 120]
             line += [(hx[k], hy[k] - r), (hx[k + 1], hy[k + 1] - r)]
         ground = shape([(line[0][0], H), *line, (line[-1][0], H)])
         ground[foot:] = False
-        fill(f, ground, 0, 1)
+        fill(f, ground, 0)
+        with pen(f) as d:
+            d.line([p for p in line if p[1] < foot], 1)
+            if corner:
+                for a in range(0, 360, 15):
+                    off = (a - toward + 180) % 360 - 180
+                    if abs(off) > 62:
+                        continue
+                    z = np.radians(off)
+                    x = W / 2 + 2 / (1 + np.cos(z) * np.cos(u)) * np.degrees(1) * scale * np.sin(z)
+                    if a % 90:
+                        d.line((x, COMPASS - 3, x, COMPASS + 3), 1, 2)
+                    else:
+                        words(d, x, COMPASS - font(36, "New York", "bold").line // 2, "NESW"[a // 90], font(36, "New York", "bold"), 1, .5)
         return at
 
     @staticmethod
@@ -338,16 +362,23 @@ class Planetarium:
         dark = gx < np.cos(e) * np.sqrt(np.clip(1 - gy * gy, 0, 1))
         f[inside & dark & ((np.add(u, v) % 3 > 0) | (gx * gx + gy * gy < .75))] = False
 
-    def _when(self):
+    def _clock(self):
+        """(when the sky's like this, whether that's now or later on)"""
         now = self._tonight()
-        t = self._now().astimezone().tzinfo
-        return "now" if now["live"] else "tonight at " + now["t"].astimezone(t).strftime("%-I:%M")
+        t = (self._now() if now["live"] else now["t"]).astimezone(self._now().astimezone().tzinfo)
+        return t.strftime("%-I:%M %p" if t.minute else "%-I %p"), "" if now["live"] else "tonight"
 
-    def _sky(self, toward, t, page=None):
-        f = black()
-        card(f)
-        self._heavens(f, toward, 34, 150, 4.4, STRIP)
-        strip(f, f"Looking {way(toward % 360)}, {self._when()}", page, page is not None)
+    def _sky(self, begin, t):
+        """The whole screen, turning all the way round to the right. This card hasn't got a strip: there's a compass instead."""
+        self.facing = toward = (begin + TURN * min(max(t - ROUND, 0), 360 / TURN)) % 360
+        f, (at, later) = black(), self._clock()
+        big, small = font(36, "New York"), font(24, "New York")
+        self._heavens(f, toward, 34, 158, 4.4, H, corner=(max(big.getlength(at), small.getlength(later)) + 16, 72 if later else 46))
+        g = black()
+        with pen(g) as d:
+            words(d, 10, 2, at, big)
+            words(d, 10, 42, later, small)
+        halo(f, g, 3)
         return f
 
     # -- the solar system ------------------------------------------------------------
@@ -615,7 +646,7 @@ class Planetarium:
         questions, planets = [0, 5, 2, 7, 4, 1, 6, 3], tuple(PLANETS)
         q, p, s = questions[lap % 8], planets[(lap * 3 + 6) % len(planets)], FACTS[lap % len(FACTS)]
         begin = WAYS[(lap + 1) % 4][1]
-        return ((SKY, lambda t: self._sky(begin + 5.5 * max(t - 2, 0), t), ("sky", (lap + 1) % 4)), (ORBIT, lambda t: self._orbit(None, t, True), ("orbit", None)),
+        return ((SKY, lambda t: self._sky(begin, t), ("sky", (lap + 1) % 4)), (ORBIT, lambda t: self._orbit(None, t, True), ("orbit", None)),
                 (QUIZ, lambda t: self._ask(q, t, t >= ASK), ("quiz", q)), (PLANET, lambda t: self._planet(p, t), ("planet", p)), (STAR, lambda t: self._star(s, t), ("star", s)))
 
     def _where(self, i):
@@ -649,6 +680,8 @@ class Planetarium:
     def turn(self, n, way):
         """The next card in this chapter, or the one before. An answer is on its question's card."""
         inside = self._chapter(n)
+        if self.cards[n][0] == "sky":                       # it's been turning, so on from the way it's looking now
+            return inside[int(self.facing // 90 + 1 if way > 0 else -(-(self.facing - 10) // 90) - 1) % 4]
         return inside[(inside.index(n - (self.cards[n][0] == "answer")) + way) % len(inside)]
 
     def held(self):
@@ -679,10 +712,11 @@ class Planetarium:
         inside = self._chapter(n)
         page = f"{inside.index(n - (kind == 'answer')) + 1} of {len(inside)}"
         self.answered = n if kind == "quiz" and age >= ASK else None
+        self.hands = SKY if kind == "sky" else 30
         if kind == "home":
             return self._home(what, t)
         if kind == "sky":
-            return self._sky(WAYS[what][1], age, page)
+            return self._sky(WAYS[what][1], age)
         if kind == "orbit":
             return self._orbit(what, age, page=page)
         if kind in ("quiz", "answer"):

@@ -1090,6 +1090,24 @@ class Scenes(WithFolder):
             self.assertTrue((abs(a[near, 2] - mag) < .6).any(), name)
             self.assertIn(group, planetarium.figures())
 
+    def test_the_sky_goes_all_the_way_round(self):
+        s = Planetarium(when=dt.datetime(2026, 12, 26, 14, 5, tzinfo=ZONE))
+        self.assertEqual(s._clock(), ("9 PM", "tonight"))
+        self.assertEqual(Planetarium(when=dt.datetime(2026, 12, 26, 22, 7, tzinfo=ZONE))._clock(), ("10:07 PM", ""))
+        faced = [(s._sky(90, t), s.facing)[1] for t in (0, planetarium.ROUND, 20, 40, planetarium.SKY - 1)]
+        self.assertEqual(faced[:2], [90, 90])
+        self.assertEqual(faced[2], 90 + 18 * planetarium.TURN)
+        self.assertGreater(planetarium.SKY, planetarium.ROUND + 360 / planetarium.TURN)                 # there's time for all of it
+        letter = lambda f, x: f[planetarium.COMPASS - 12:planetarium.COMPASS + 14, x - 16:x + 16]
+        shapes = {letter(s._sky(a, 0), 256).tobytes() for _, a in planetarium.WAYS}                     # N, E, S and W, each in the middle when we look that way
+        self.assertEqual(len(shapes), 4)
+        first = s.cards.index(("sky", 0))
+        for facing, right, left in ((0, 1, 3), (93, 2, 0), (170, 2, 1), (355, 0, 3)):                    # the knob goes on from where it's looking
+            s.facing = facing
+            self.assertEqual((s.turn(first, 1) - first, s.turn(first, -1) - first), (right, left), facing)
+        s.pick(first, False, 0, 0)
+        self.assertEqual(s.hands, planetarium.SKY)
+
     def test_the_planetariums_chapters(self):
         """A press opens a chapter, the knob stays in it, and a press there goes back to the contents."""
         s = show.Show(["planetarium", "moon"], sample=True)
@@ -1155,8 +1173,16 @@ class Scenes(WithFolder):
             v.call()
             self.assertTrue(v.over(sky_, "planet", 1, 0) is not sky_ and v.now)       # called, it comes to any card
         self.assertFalse(sky_.any())                         # it draws on a copy
-        stones = lambda t: (visitors.build(f := sky_.copy(), t), f[170:297, 270:480].sum())[1]
-        self.assertTrue(stones(2) < stones(5) < stones(8) < stones(13) and stones(15.45) < stones(13) / 5)
+        site = lambda t: (visitors.build(f := sky_.copy(), t), f[:297, 252:493])[1]
+        stones = lambda t: site(t).sum()
+        self.assertTrue(stones(2) < stones(5) < stones(8) < stones(10.3) and stones(21.95) < stones(18) / 5)
+        done = site(10.3)[157:]                              # all there, before they sign it: straight sides, two alike, up to a point
+        wide = done.sum(1).astype(int)
+        self.assertEqual((set(np.diff(wide[:110])), wide[0], wide[-1]), ({0, 2}, 1, 239))                                     # lower down there's a ray gun next to it
+        self.assertLess((done ^ done[:, ::-1]).sum(), 300)
+        signed = site(18)[157:]
+        self.assertTrue((done & ~signed).sum() > 800 and not (signed & ~done)[20:].any())                                      # cut into the stone, and only there
+        self.assertLess((signed ^ signed[:, ::-1]).sum(), 500)
         self.assertGreater(planetarium.SKY, max(visitors.LASTS.values()) + 1)          # or it could never come by itself
         ground = lambda t: (visitors.abduct(f := sky_.copy(), t), f[240:].any())[1]
         self.assertEqual([bool(ground(t)) for t in (1, 2, 3.5, 5, 6.6, 8.5)], [False, True, True, True, False, False])            # it hops in, and it's gone

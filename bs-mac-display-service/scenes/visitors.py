@@ -1,5 +1,5 @@
 """What goes by the Planetarium now and then: a shooting star, and about every five minutes a flying saucer. One saucer in ten has come for the dogcow, and
-one in twenty lands and builds a pyramid. One can also be called.
+one in twenty lands, builds a pyramid and signs it. One can also be called.
 
 The time that counts is time on the screen, however many visits that takes."""
 import random
@@ -13,7 +13,7 @@ from screen import H, W, font
 
 STAR_EVERY, STAR_LASTS = (20, 50), .9                       # seconds from one to the next
 SAUCER_EVERY = 260, 340
-LASTS = dict(look=8, take=8.6, build=15.5)                  # what a saucer can come for, and how long that takes
+LASTS = dict(look=8, take=8.6, build=22)                  # what a saucer can come for, and how long that takes
 DECK = ["build"] + ["take"] * 2 + ["look"] * 17             # out of every twenty
 HOVER, GROUND = 104, 297                                    # how high it stops, and where the dogcow stands
 
@@ -100,32 +100,68 @@ def alien(d, x, y, t, busy):
     d.line((x - 4, y - 15, x - 13, y - 15 - lift), 1, 2); d.line((x + 4, y - 15, x + 13, y - 15 - lift), 1, 2)
 
 
-ROWS, STONE = 9, (22, 13)                                   # the pyramid's, and how big one is
+ROWS, STONE = 10, (24, 14)                                  # the pyramid's, and how big one is. Half a stone in for each row makes its sides as steep as Khufu's
+
+
+def ankh(x, y):
+    """The lines of one, standing at x, y, in the order they're cut. The loop is somebody's head, and that has eyes."""
+    a = np.linspace(np.pi / 2, np.pi * 2.5, 33)             # from the chin, all the way round
+    down = np.sin(a)                                        # wide at the top, with a pointed chin
+    wide = 21 * np.cos(a) * np.where(down > 0, 1 - .45 * down, 1)
+    head = list(zip(x + wide, y - 68 + np.where(down > 0, 27, 19) * down))
+    eye = lambda s: [(x + s * 13, y - 73), (x + s * 5, y - 64)]
+    return [([(x, y), (x, y - 42)], 7), ([(x - 27, y - 37), (x + 27, y - 37)], 7), (head, 5), (eye(-1), 7), (eye(1), 7)]
+
+
+def cut(lines, k):
+    """The first part of some lines, k from 0 to 1, as [(points, how wide)], and where that ends."""
+    long = [np.hypot(*np.diff(np.array(p), axis=0).T) for p, _ in lines]
+    left, out = k * sum(map(np.sum, long)), []
+    for (points, wide), steps in zip(lines, long):
+        some = [points[0]]
+        for a, b, step in zip(points, points[1:], steps):
+            if left <= 0:
+                break
+            q = min(left / step, 1)
+            some.append((a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q))
+            left -= step
+        if len(some) > 1:
+            out.append((some, wide))
+    return out, out[-1][0][-1] if out else lines[0][0][0]
 
 
 def build(f, t):
-    """It lands, two of them get out and put up a pyramid, and off they go. t: 0 to LASTS."""
-    land, first, last, aboard = 2.2, 3.4, 9.6, 12.2
-    ship, middle, (w, h) = 104, 372, STONE
-    spots = [(middle + (k - (n - 1) / 2) * w, GROUND - r * h) for r, n in enumerate(range(ROWS, 0, -1)) for k in range(n)]
-    g = black()
-    with pen(g) as d:
-        for k, (x, y) in enumerate(spots):
-            q = (t - first - (last - first) * k / len(spots)) / .8                   # each one floats over from the ship
-            if q > 0:
+    """It lands, two of them get out, put up a pyramid and sign it with a laser, and off they go. t: 0 to LASTS."""
+    land, first, last, smooth, aim, signed, aboard, gone = 2.2, 3.4, 8.8, 9.7, 10.4, 15.4, 18.4, 20.8
+    ship, middle, (w, h) = 84, 372, STONE
+    top, sides = GROUND - ROWS * h, [(middle - ROWS * w / 2, GROUND), (middle, GROUND - ROWS * h), (middle + ROWS * w / 2, GROUND)]
+    stones = [(n, k, middle + (k - (n - 1) / 2) * w, GROUND - r * h) for r, n in enumerate(range(ROWS, 0, -1)) for k in range(n)]
+    g, here = black(), black()
+    with pen(g) as d, pen(here) as m:
+        for i, (n, k, x, y) in enumerate(stones):
+            q = (t - first - (last - first) * i / len(stones)) / .8                  # each one floats over from the ship
+            if 0 < q and t < smooth + .5:
                 q = ease(q)
                 a, b = ship + 40 + (x - ship - 40) * q, GROUND - 60 + (y - GROUND + 60) * q - 90 * np.sin(np.pi * q) * (1 - q * .4)
-                d.rectangle((a - w / 2, b - h, a + w / 2 - 1, b - 1), 1); d.rectangle((a - w / 2 + 1, b - h + 1, a + w / 2 - 2, b - 2), 1, 0)
-        if last + 1 < t < 13.6:                             # a job well done
+                block = [(a - w / 2, b), (a - w / 2 + (w / 2 if k == 0 else 0), b - h), (a + w / 2 - (w / 2 if k == n - 1 else 0), b - h), (a + w / 2, b)]        # the ones at the ends are cut to the slope
+                m.polygon(block, 1, 1); d.polygon(block, 1, 0)
+        if t > smooth:                                      # polished, from the top down, as the real ones were
+            far = min((t - smooth) / .5, 1)
+            level = top + (GROUND - top) * far
+            half = ROWS * w / 2 * far
+            m.polygon([(middle - half, level), (middle, top), (middle + half, level)], 1, 1); d.polygon([(middle - half, level), (middle, top), (middle + half, level)], 1, 1)
+        if signed + .2 < t < aboard:                        # a job well done
             for k in range(7):
                 a = np.pi * (1 + k / 6)
-                d.line((middle + 14 * np.cos(a), GROUND - ROWS * h + 14 * np.sin(a), middle + 26 * np.cos(a), GROUND - ROWS * h + 26 * np.sin(a)), 1, 2)
-    if t > 14.6:                                            # it was never there
-        g &= np.random.default_rng(2).random((H, W)) < (LASTS["build"] - t) / .9
+                d.line((middle + 14 * np.cos(a), top + 14 * np.sin(a), middle + 26 * np.cos(a), top + 26 * np.sin(a)), 1, 2)
+        done, tip = cut(ankh(middle, GROUND - 12), (t - aim) / (signed - aim)) if t > aim else ([], None)
+        for points, wide in done:
+            d.line(points, 0, wide, joint="curve")
+    if t > gone:                                            # it was never there
+        g &= np.random.default_rng(2).random((H, W)) < (LASTS["build"] - t) / (LASTS["build"] - gone)
         f[g] = True
     else:
-        solid = shape([(middle - ROWS * w / 2, GROUND), (middle, GROUND - ROWS * h), (middle + ROWS * w / 2, GROUND)]) if t > last + .8 else g
-        f[solid] = False
+        f[here] = False
         f[g] = True
     up = max(t - aboard - .3, 0)
     y = GROUND - 34 - (GROUND + 60) * (1 - ease(t / land)) - 300 * up ** 2
@@ -135,18 +171,43 @@ def build(f, t):
                 d.line((ship + a * 30, y + 14, ship + a * 44, GROUND), 1, 3); d.line((ship + a * 37, GROUND, ship + a * 51, GROUND), 1, 3)
             d.line((ship + 10, y + 16, ship + 24, GROUND), 1, 2); d.line((ship - 2, y + 18, ship + 12, GROUND), 1, 2)
     saucer(f, ship + 5 * np.sin(t * 2.6) * (t < 1.6), y, t)
-    out, back = ease((t - land - .2) / 1), ease((t - last - 1.6) / 1)
+    out, back = ease((t - land - .2) / 1), ease((t - signed - 1.8) / 1)
     if land + .2 < t < aboard:
         with pen(f) as d:
-            for far in (86, 132):
-                alien(d, ship + 18 + far * (out - back), GROUND, t, first < t < last + .8)
-        for a, b, text in ((5, 7, "Left a bit."), (last + .3, last + 1.7, "Perfect.")):
+            for far in (78, 122):
+                alien(d, ship + 18 + far * (out - back), GROUND, t, first < t < last + .8 or signed < t < signed + 1.6)
+        if smooth < t < signed + .2:
+            zap(f, ship + 18 + 122, tip, t)
+        for a, b, text in ((5, 7, "Left a bit."), (signed + .3, signed + 1.7, "Perfect.")):
             if a < t < b:
                 with pen(f) as d:
                     face = font(24, "New York", "bold")
                     wide = face.getlength(text) / 2 + 14
-                    d.rounded_rectangle((210 - wide, 168, 210 + wide, 208), 12, 1); d.polygon([(196, 206), (212, 206), (208, 238)], 1)
-                    words(d, 210, 188 - face.line // 2, text, face, 0, .5)
+                    d.rounded_rectangle((184 - wide, 168, 184 + wide, 208), 12, 1); d.polygon([(172, 206), (188, 206), (184, 238)], 1)
+                    words(d, 184, 188 - face.line // 2, text, face, 0, .5)
+
+
+def zap(f, x, tip, t):
+    """The one at x has a ray gun. tip: where it's cutting, or None if it isn't yet."""
+    a, b = x + 13, GROUND - 22                              # its hand
+    with pen(f) as d:
+        d.line((x + 4, GROUND - 15, a, b + 3), 1, 2)
+        d.line((a, b + 5, a + 2, b - 1), 1, 4)
+        d.rectangle((a - 3, b - 5, a + 11, b), 1); d.line((a + 11, b - 3, a + 17, b - 3), 1, 2)
+        for k in (0, 4):                                    # its rings
+            d.line((a + 12 + k, b - 6, a + 12 + k, b), 1)
+    if tip is None:
+        return
+    beam = black()
+    with pen(beam) as d:                                    # white over the sky, and black over the stone
+        d.line((a + 18, b - 3, *tip), 1, 1 + 2 * (int(t * 15) % 2))
+    f ^= beam
+    rng = np.random.default_rng(int(t * 15))
+    with pen(f) as d:
+        d.ellipse((tip[0] - 4, tip[1] - 4, tip[0] + 4, tip[1] + 4), 1, 0)
+        for angle, long in zip(rng.uniform(0, 2 * np.pi, 7), rng.uniform(9, 18, 7)):
+            c, s = np.cos(angle), np.sin(angle)
+            d.line((tip[0] + 6 * c, tip[1] + 6 * s, tip[0] + long * c, tip[1] + long * s), 0, 2)
 
 
 def shooting_star(f, t, seed, low):
