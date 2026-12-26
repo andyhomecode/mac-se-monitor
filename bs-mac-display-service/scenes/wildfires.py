@@ -56,12 +56,13 @@ class Wildfires(Slides):
 
     # -- Smokey -----------------------------------------------------------------
 
-    def _bear(self, f, t):
-        art.stamp(f, smokey.bear(t % 4.3 > 4.1), 0, 4)
+    @staticmethod
+    def _bear(f):
+        art.stamp(f, smokey.bear(), -2, 46)
 
     def _sign(self, t):
         f = black()
-        self._bear(f, t)
+        self._bear(f)
         with pen(f) as d:
             for x in (278, 456):                            # its posts
                 d.rectangle((x, 250, x + 16, H), 1)
@@ -198,7 +199,7 @@ class Wildfires(Slides):
 
     def _who(self, t):
         f = black()
-        self._bear(f, t)
+        self._bear(f)
         part = self.year["by_people"]
         with pen(f) as d:
             words(d, 375, 14, "Only you can", font(36, "New York"), 1, .5); words(d, 375, 56, "prevent them", font(36, "New York"), 1, .5)

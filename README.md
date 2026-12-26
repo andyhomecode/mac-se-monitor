@@ -130,6 +130,8 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
   [Michelangelo's David](https://commons.wikimedia.org/wiki/File:Michelangelo%27s_David_2015.jpg) by Livioandronico2013,
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), cropped and made gray, and so is our version, `accademia.png`. The mobile and the cubist head are our own
 - Restaurant inspections: NYC Health, on [NYC Open Data](https://data.cityofnewyork.us/Health/DOHMH-New-York-City-Restaurant-Inspection-Results/43nn-pn8j)
+- Smokey Bear: the U.S. Forest Service's, made into dots by `bs-mac-display-service/getsmokey.py`. He isn't in the public domain: the law ([18 U.S.C. 711](https://www.law.cornell.edu/uscode/text/18/711))
+  keeps anyone from making money with him without permission. This project doesn't make any, and the Forest Service has nothing to do with it
 - Engraved hands, public domain, from Wikimedia Commons:
   [hand with card](https://commons.wikimedia.org/wiki/File:Hand_with_Card_(Franklin_Type_Foundry).png), Franklin Type Foundry, 1889;
   [pointing hand](https://commons.wikimedia.org/wiki/File:Right_Index_1_from_Cincinnati_Type_Foundry_1882.png), Cincinnati Type Foundry, 1882

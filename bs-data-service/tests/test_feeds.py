@@ -1294,6 +1294,20 @@ class Following(unittest.TestCase):
         self.assertIn("&lt;b&gt;", page)
         self.assertNotIn("not-really", page)
 
+    def test_taking_them_down(self):
+        up = [dict(id=n, title="", text="<i>" + n, priority=4, sent=1801915200, click=None, picture=None, icon=None) for n in ("a", "b", "c")]
+        page = post.page([], posted=up).decode()
+        self.assertEqual((page.count('action="/v1/message/delete/'), page.count("Delete All"), page.count("<i>")), (3, 1, 0))
+        self.assertIn('name="ids" value="a,b,c"', page)
+        self.assertNotIn("Delete All", post.page([], posted=up[:1]).decode())
+        self.assertIn("nothing on the board", post.page([]).decode())
+        gone = []
+        self.assertEqual((post.clear(up, gone.append), gone), (dict(gone=3), ["a", "b", "c"]))
+        gone.clear()
+        self.assertEqual((post.clear(up, gone.append, "a,c,not-ours"), gone), (dict(gone=2), ["a", "c"]))                  # not one that came since
+        with self.assertRaisesRegex(OSError, "1 gone"):
+            post.clear(up, mock.Mock(side_effect=[None, OSError("down")]))
+
 
 class Trouble(unittest.TestCase):
     def test_a_headline_needs_a_place_and_something_military(self):

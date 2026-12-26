@@ -139,6 +139,16 @@ class Service(unittest.TestCase):
             code, body = ask("/v1/flights", data=b"date=2027-02-06&flight=UA131&note=Bee+Return")
             self.assertEqual((code, json.loads(body)), (200, dict(date="2027-02-06", flight="UA131", note="Bee Return")))
             self.assertEqual(follow.call_count, 1)
+        self.store.write("feeds/message.json", dict(data=dict(notices=[dict(id=n, title=n, text="", priority=3, sent=1, until=time.time() + 99) for n in ("one", "two")])))
+        self.assertIn(b"two", ask("/post")[1])
+        with mock.patch("web.throw_away") as away:
+            self.assertEqual(json.loads(ask("/v1/notices/clear", data=b"ids=two")[1]), dict(gone=1))
+            self.assertEqual(json.loads(ask("/v1/notices/clear", data=b"")[1]), dict(gone=2))
+            self.assertEqual([c.args[1] for c in away.call_args_list], ["two", "one", "two"])
+            away.side_effect, away.return_value = None, dict(gone="one")
+            self.assertEqual(ask("/v1/message/delete/one", data=b"")[0], 200)
+            away.side_effect = KeyError
+            self.assertEqual(ask("/v1/message/delete/nine", data=b"")[0], 404)
         self.store.cache("routes", dict(private=1))
         for bad in ("/v1/../cache/routes.json", "/cache/routes.json", "/v1/feeds/../../cache/routes.json", "/v1/", "/v1/feeds/",
                     "/v1//etc/passwd", "/v1/feeds/%2e%2e/x.json"):

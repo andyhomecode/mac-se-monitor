@@ -11,10 +11,11 @@
   POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
   POST /v1/message/delete/<id>    throw away a message, here and at ntfy
-  GET  /post                      a page to post a notice or a flight from
+  GET  /post                      a page to post a notice or a flight from, and to see what's up and take it down
   POST /v1/notices                put a notice on the board: title, text, priority, icon, font, click, as a form or as JSON
   POST /v1/flights                follow a flight: date, time, flight, note
   POST /v1/flights/delete/<id>    stop following one
+  POST /v1/notices/clear          throw away every notice, or with ids, those. /v1/flights/clear does the same for flights
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
@@ -45,7 +46,7 @@ table{border-collapse:collapse}td,th{border-bottom:1px solid #000;padding:.4em 1
 <p><a href="/post">Post a notice, or follow a flight</a></p><p><a href="/v1/status.json">The same, as JSON</a></p></html>"""
 
 
-TOLD = dict(flight="Following it.", notice="Posted. It\u2019s on the board within half a minute.", dropped="Dropped.")
+TOLD = dict(flight="Following it.", notice="Posted. It\u2019s on the board within half a minute.", dropped="Dropped.", deleted="Deleted.", cleared="All gone.")
 FORM = 40_000                                               # bytes in a form, at most
 
 
@@ -77,6 +78,8 @@ def unix(words):
 
 
 def handler(runner):
+    have = lambda feed, what: (runner.store.read(f"feeds/{feed}.json") or {}).get("data", {}).get(what, [])
+
     class Handler(BaseHTTPRequestHandler):
         timeout = 15                                        # seconds, for a caller that goes quiet
         server_version, sys_version = "MacSE", ""
@@ -162,22 +165,9 @@ def handler(runner):
                 runner.run("sonos")                         # so the display hears about the new song right away
             self.reply(200, done)
 
-        def gone(self, name):
-            try:
-                done = throw_away(runner.store, name)
-            except KeyError:
-                return self.reply(404, dict(error="there's no such message"))
-            except (OSError, ValueError) as e:
-                print("message: can't delete one,", net.clean(e), flush=True)
-                return self.reply(502, dict(error=net.clean(e)))
-            if "message" in runner.jobs:
-                runner.run("message")
-            self.reply(200, done)
-
         @staticmethod
         def form(told=""):
-            following = (runner.store.read("feeds/tracker.json") or {}).get("data", {}).get("flights", [])
-            return post.page(following, told)
+            return post.page(have("tracker", "flights"), told, [n for n in have("message", "notices") if time.time() < n["until"]])
 
         def said(self):
             """What was filled in: {name: words}."""
@@ -194,14 +184,14 @@ def handler(runner):
             person = "text/html" in (self.headers.get("Accept") or "")
             try:
                 code, done = 200, do()
-            except KeyError:
+            except KeyError:                                # it isn't one of ours
                 code, done = 404, dict(error="There\u2019s no such thing here.")
             except post.Wrong as e:
                 code, done = 400, dict(error=str(e))
             except (OSError, ValueError, AttributeError) as e:
                 print(f"{feed}: can't post,", net.clean(e), flush=True)
                 code, done = 502, dict(error="That didn\u2019t work: " + net.clean(e))
-            if code == 200 and feed in runner.jobs:
+            if code in (200, 502) and feed in runner.jobs:  # some may have worked
                 runner.run(feed)                            # so it's on the display right away
             if not person:
                 return self.reply(code, done)
@@ -226,7 +216,11 @@ def handler(runner):
                 return self.music(stereo.skip, int(skip[1]))
             note = re.fullmatch(rf"/{VERSION}/message/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
             if note:
-                return self.gone(note[1])
+                return self.send("message", "deleted", lambda: throw_away(runner.store, note[1]))
+            every = re.fullmatch(rf"/{VERSION}/(notices|flights)/clear", self.path)
+            if every:
+                feed, away = dict(notices=("message", throw_away), flights=("tracker", drop))[every[1]]
+                return self.send(feed, "cleared", lambda: post.clear(have(feed, every[1]), lambda name: away(runner.store, name), self.said().get("ids", "")))
             if self.path == f"/{VERSION}/flights":
                 return self.send("tracker", "flight", lambda: post.flight(self.said()))
             if self.path == f"/{VERSION}/notices":
