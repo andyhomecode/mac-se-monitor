@@ -13,13 +13,13 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 
 - [x] **departures**: Redone. Three rows, with flaps that carry whole words. Gone: column headings, blank rows. Click: Citi Bikes at the corner.
 - [x] **dsn**: Redone. The dish, a bigger spacecraft, its name and one fact. Click: dish, distance, bits a second.
-- [x] **weather**: Redone. One fact a page: now, tonight, tomorrow, three days, sun, tide, far away. Click: the whole forecast, or the instruments.
+- [x] **weather**: Redone. One fact a page: now, tonight, tomorrow, three days, the chance of rain, sun, daylight, tide, far away. Click: the whole forecast, or the instruments.
 - [x] **atc**: Redone twice. Lettered like War Room, with the words beside the scope: how many are near each airport, then each airport up close and its planes one at a time. Airliners under 10,000 feet, or higher ones when there are fewer than four. Gone: old paths, replay, tags on the scope, balloons. Wheel: who it is. Click: details and the cockpit's printer.
 - [x] **stocks**: Redone, with **yen** and **bitcoin**. Name, price, how far it's come, and the shape. Gone: axes, highs and lows, cents. Click: the next market.
 - [x] **iss**: Redone. A bigger map and station, and one large fact at a time: what's under it, how far, day or night. Click: Mission Control's numbers.
 - [x] **voyagers**: Redone. The odometer, how long a hello takes, and a ruler. Gone: launch dates, small labels, balloon. Click: the golden record plays.
 - [x] **quakes**: Redone. The map jolts, and the magnitude is huge. Beside the map the ground is cut open, to scale, to show how far down it was. The made-up seismograph is gone.
-- [x] **well**: Redone as two pictures: the well, then the river. Gone: tick marks, graph, staff, times. Click: three months of the well, or the river filling an Olympic pool.
+- [x] **well**: Redone as three pictures: the well, the river, then three months of the river. Gone: tick marks, graph, staff, times. Click: three months of the well, or the river filling an Olympic pool.
 - [x] **calendar**: Redone, still in its window. Today, a readable month, each coming holiday, the next season. Gone: the reminder box, menu play, side windows, balloon. Click: next month, what a holiday is about, all the seasons.
 - [x] **horoscope**: Redone. The constellation fills the screen, then the first sentence or two. Click: all of it, a page at a time.
 - [x] **chart**: Redone, still in its window. One planet at a time, then the couple and a full-width Love-O-Meter. Gone: the busy wheel, small list, balloon. Click: every planet, or the couple's angles.

@@ -1,6 +1,6 @@
 """Local on the 8s: the forecast the way cable showed it in 1988, crawl and all, and large enough to read from the couch.
 
-Right now, tonight and tomorrow, three days, the sun, the tide, and far away places. A click has the numbers behind each."""
+Right now, tonight and tomorrow, three days, the chance of rain, the sun, how long the day is, the tide, and far away places. A click has the numbers behind each."""
 import datetime as dt
 
 import numpy as np
@@ -8,7 +8,7 @@ import numpy as np
 import art
 import feeds
 import wx
-from paint import bayer, black, fill, large, lines, paragraph, pen, sentences, words, wrapped
+from paint import bayer, black, fill, large, lines, paragraph, pattern, pen, sentences, shape, words, wrapped
 from alarms import serious
 from places import compass
 from scenes.gazette import plain
@@ -54,7 +54,7 @@ class Weather(Slides):
         tokyo, pole = get("tokyo"), get("south_pole")
         pages = [(self._now(), None)]                       # (its picture and what moves on it, what a click shows)
         pages += [(self._period(p), p) for p in self.periods[:2]]
-        pages += [(p, None) for p in (self._days(), self._sun(), self._tides(), self._travel(tokyo, pole)) if p]
+        pages += [(p, None) for p in (self._days(), self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(tokyo, pole)) if p]
         self.pages, self.about = [p for p, _ in pages], [a for _, a in pages]
         self.lay_out([lambda t, n=n: self._show(n, t) for n in range(len(pages))], EACH)
         alerts = sorted((get("weather_alerts") or dict(alerts=[]))["alerts"], key=lambda a: not serious(a))
@@ -116,6 +116,63 @@ class Weather(Slides):
                     d.line((x - 85, 72, x - 85, 296), 1, 2)
             moving.append((x, 158, wx.kind(p["sky"]), 1.2, True))
         return (f, moving) if days else None
+
+    def _rain(self):
+        """How likely it is to rain, or snow, for the next three days and nights: the first time it's likely, and a rain gauge for each."""
+        some = [p for p in self.periods if p.get("rain_pct") is not None][:6]
+        if len(some) < 4:
+            return None
+        snow = lambda p: wx.kind(p["sky"]) in ("snow", "ice")
+        wet = next((p for p in some if p["rain_pct"] >= 50), None) or max(some, key=lambda p: p["rain_pct"])
+        dry = wet["rain_pct"] < 20
+        wet_parts = []
+        f = self._page("Will It Snow?" if snow(wet) and not dry else "Will It Rain?")
+        with pen(f) as d:
+            if dry:
+                words(d, 14, 72, "No.", font(72, "New York", BOLD))
+                last = dt.datetime.fromtimestamp(some[-1]["starts"])
+                large(d, W - 14, 92, f"Dry through {last:%A}", 330, (36, 24), align=1)
+            else:
+                words(d, 14, 64, f"{wet['rain_pct']}%", font(84, "New York"))
+                large(d, W - 14, 92, wet["name"], 290, (48, 36, 24), align=1)
+            wide = (W - 28) // len(some)
+            for k, p in enumerate(some):
+                x0, x1, top, low = 14 + k * wide + 10, 14 + (k + 1) * wide - 10, 168, 262
+                y = low - (low - top) * p["rain_pct"] / 100
+                if low - y >= 2:
+                    wet_parts.append(shape((x0 + 2, int(y) + 2, x1 - 2, low - 2), "rectangle"))
+                    d.line((x0, y, x1, y), 1, 4)
+                d.line((x0, top, x0, low, x1, low, x1, top), 1, 3)
+                at = dt.datetime.fromtimestamp(p["starts"])
+                words(d, (x0 + x1) / 2, 268, f"{at:%a}" if p["day"] else "night", font(24, "New York"), 1, .5)
+        for part in wet_parts:
+            f[part] = ~pattern("waves")[part]
+        return f, []
+
+    def _daylight(self):
+        """A whole day as a strip, the light part white, with a line for now."""
+        if not self.sun or not self.sun.get("daylight_s"):
+            return None
+        s = self.sun
+        f = self._page("Daylight")
+        hours, minutes = divmod(round(s["daylight_s"] / 60), 60)
+        noon = dt.datetime.fromtimestamp((s["rises"] + s["sets"]) / 2)
+        first = noon.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        there = lambda t: int(np.clip((t - first) / 86400, 0, 1) * W)
+        up, down, now = there(s["rises"]), there(s["sets"]), there(self.time)
+        rng = np.random.default_rng(7)
+        with pen(f) as d:
+            large(d, W // 2, 70, f"{hours} hours {minutes} min", W - 24, (72, 60, 48), align=.5)
+            for x, y in zip(rng.integers(0, W, 60), rng.integers(164, 252, 60)):
+                d.rectangle((int(x), int(y), int(x) + 1, int(y) + 1), 1)
+            d.rectangle((up, 158, down, 256), 1)
+            d.line((0, 158, W, 158), 1, 2); d.line((0, 256, W, 256), 1, 2)
+            light = up <= now <= down
+            d.line((now, 150, now, 264), 1, 7); d.line((now, 150, now, 264), 0, 3) if light else None
+            change = s["change_s"]
+            more = f"{round(abs(change) / 60)} minutes" if abs(change) >= 90 else f"{abs(change)} second{'s' * (abs(change) != 1)}"
+            words(d, W // 2, 268, f"{more} {'longer' if change > 0 else 'shorter'} than yesterday" if change else "As long as yesterday", font(24, "New York"), 1, .5)
+        return f, []
 
     def _sun(self):
         """It goes over in an arc, from when it's up to when it's down."""

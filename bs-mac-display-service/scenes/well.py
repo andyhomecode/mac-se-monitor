@@ -1,7 +1,7 @@
 """How the water is doing in New Paltz: down the college's well, and in the Wallkill River.
 
 The well is cut open, to scale, so the water is where it really is. A click on the well shows three months of it; on the river,
-how long it would take to fill a swimming pool."""
+how long it would take to fill a swimming pool. Then the river's own three months."""
 import datetime as dt
 
 import numpy as np
@@ -39,7 +39,7 @@ class Well(Slides):
         self.still = self._ground()
         if self.river:
             self.bank = self._bank()
-        self.lay_out([self._well] + [self._flow] * bool(self.river), EACH)
+        self.lay_out([self._well] + [self._flow] * bool(self.river) + [self._season] * bool(self.river and len(self.river.get("days_cfs") or []) > 20), EACH)
 
     # -- the well ---------------------------------------------------------------
 
@@ -156,10 +156,38 @@ class Well(Slides):
             art.stamp(f, art.cairo('"', 2, night=True), 372 - int(jump * 70), int(level + 6 - 150 * jump * (1.2 - jump)))
         return f
 
+    def _season(self, t):
+        """Three months of the river, drawn from the left. The dashes are the usual flow for the date."""
+        f, r, long = black(), self.river, 3
+        past = [(dt.date.fromisoformat(day), flow) for day, flow in r["days_cfs"] if flow is not None]
+        if r["flow_cfs"]:
+            past.append((dt.date.fromtimestamp(self.time), r["flow_cfs"]))
+        flows = np.array([flow for _, flow in past])
+        most, low = max(flows.max(), 1), 290
+        there = lambda flow: low - flow / most * 172
+        x, y = np.linspace(0, W, len(flows)), there(flows)
+        under = shape([(0, low), *zip(x.tolist(), y.tolist()), (W, low)])
+        f[under] = ~pattern("waves")[under]
+        with pen(f) as d:
+            d.line(list(zip(x.tolist(), y.tolist())), 1, 5, "curve")
+        f[low:] = f[:low, min(int(W * t / long), W):] = False
+        top = int(flows.argmax())
+        with pen(f) as d:
+            words(d, 14, 6, "The Wallkill", font(36, "New York"))
+            words(d, 14, 48, "The most in 3 months!" if top == len(flows) - 1 else f"Most water: {past[top][0]:%B} {past[top][0].day}", font(36, "New York", "bold"))
+            usual = r["usual_cfs"] and r["usual_cfs"]["mean"]
+            if usual and 24 < usual / most * 172:
+                for a in range(0, W, 24):
+                    d.line((a, there(usual), a + 12, there(usual)), 0, 5); d.line((a + 1, there(usual), a + 11, there(usual)), 1, 3)
+                d.rectangle((8, there(usual) - 32, 82, there(usual) - 5), 0); words(d, 14, there(usual) - 34, "usual", font(24, "New York"))
+            d.line((0, low, W, low), 1, 2)
+            words(d, 12, 300, f"{past[0][0]:%B}", font(24, "New York")); words(d, W - 12, 300, "today", font(24, "New York"), 1, 1)
+        return f
+
     # -- a click ----------------------------------------------------------------
 
     def more(self, n, age):
-        return self._months() if n == 0 else self._pool(age)
+        return self._months() if n == 0 else self._pool(age) if n == 1 else None
 
     def _months(self):
         """Three months of the well, water at the bottom."""
