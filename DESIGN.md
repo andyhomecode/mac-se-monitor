@@ -179,10 +179,12 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **So is Citi Bike** (`scenes/citibike.py`): the station's window, a pair of eyes, and a window that turns through the stations nearby. The rider and the
   dogcow belong to the desktop, not to a window: out along the bottom, home along the top of a window and over whatever's there, in black with a white edge. The
   eyes follow them. Kare's dogcow looks to the left, so he's turned round to go right: **whoever moves faces the way they're going**.
-- **Weather** (`scenes/weather.py`, "Local 8s" on the desktop) is the whole forecast in one app, with Comfort and the radar in it as they are on their own. Its map (`scenes/fronts.py`) is the National Forecast Chart for the
+- **Weather** (`scenes/weather.py`, "Local 8s" on the desktop) is the whole forecast in one app, with Comfort and the radar in it. It opens with a Happy Mac under an umbrella (`logos.weather`) until the sun comes out, and
+  the same umbrella is its icon: ours, in Kare's manner, as she never drew one. Its map (`scenes/fronts.py`) is the National Forecast Chart for the
   Northeast. Everything on it is one of four textures that fall, and a click says which is which. In the chart's data, a front's teeth are on the left of the way it's drawn.
-- **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is black. The dew point can't be above the
-  temperature, so the corner that leaves has the answer in it, large. Dots show the last day, and the knob goes back through it.
+- **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is white. The dew point can't be above the
+  temperature, so the corner that leaves has the answer in it, large. Dots show the last day. It's one of Weather's pages, and the app called Comfort is the Weather app
+  with only that page (`class Comfort(Weather)`), so there's one drawing, one title bar, one crawl and one opening.
 - **Inflation draws prices as sizes** (`scenes/inflation.py`): each thing stands next to itself in 1987, this Mac's year, as large as its price is next to everything else's.
   So college towers, a car is half a car, and a television is a speck. The pump really blows up the balloon.
 - **Gasoline is what you'd see at the station** (`scenes/gas.py`): the sign with its 9/10, and a pump with numbers on wheels. The arrows and the chart come after.

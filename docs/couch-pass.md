@@ -55,7 +55,7 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **thoughts**: All of it at 24 points bold, scrolling a little slower.
 - [x] **philosophy**: Two columns fewer, so words of 24 to 48 points. A long one takes more than one slab.
 - [x] **museum**: Already right. Unchanged.
-- [x] **comfort**: Already right. Later, its wheel was dropped, and it's in **weather**, too, with the radar and a map of the fronts.
+- [x] **comfort**: Already right. Later, its wheel was dropped, and it's a page of **weather**, too, with the radar and a map of the fronts. Then both became one: full screen, white on black, under the Weather app's title and over its crawl.
 - [x] **apocalypse**: Already right. Unchanged.
 - [x] **power**: Bigger words in the box, and one before it: how many hair dryers that is. (It said 7,321. It's 7.3 million.) The knob goes through them.
 - [x] **moon**: Bigger words, in the corners. The knob has the next full moon and where to look.

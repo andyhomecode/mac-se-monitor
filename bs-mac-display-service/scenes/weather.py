@@ -8,11 +8,12 @@ import numpy as np
 
 import art
 import feeds
+import logos
 import wx
 from paint import bayer, black, fill, large, lines, paragraph, pattern, pen, sentences, shape, words, wrapped
 from alarms import serious
 from places import compass
-from scenes.comfort import Comfort
+from scenes import comfort
 from scenes.fronts import Fronts, key
 from scenes.gazette import plain
 from scenes.radar import Radar
@@ -24,21 +25,6 @@ CRAWL_Y = 306
 BOLD = "bold"
 
 
-def channel_logo(t):
-    """The box in the corner, big. The sun comes up behind it."""
-    f = np.zeros((190, 300), bool)
-    big = black()
-    rise = min(t / .8, 1)
-    x, y = 150, 150 - 70 * rise
-    wx._sun(big, x, y, 46, t * 2)
-    big[110:] = False
-    with pen(big) as d:
-        d.rounded_rectangle((52, 78, 248, 182), 10, 1, 0, 3)
-        words(d, 150, 106, "Weather", font(36, "Geneva", "bold"), 0, .5)
-    f[:] = big[:190, :300]
-    return f, np.ones_like(f)
-
-
 def clock(t, zone=None):
     return f"{dt.datetime.fromtimestamp(t, zone).astimezone(zone):%-I:%M %p}"
 
@@ -46,22 +32,18 @@ def clock(t, zone=None):
 class Weather(Slides):
     name, fps = "weather", FPS
     uses, needs = ("weather", "weather_alerts", "weather_map", "radar_newyork", "radar_us", "radar_japan", "air", "tides", "sun", "tokyo", "south_pole"), ("weather",)
-    box, enter, title, splash = None, "wipe", "Local 8s", staticmethod(channel_logo)
+    box, enter, title, splash, splash_for = None, "wipe", "Local 8s", staticmethod(logos.weather), 2.4
 
     def __init__(self, sample=False, when=None):
+        self.sample = sample
         w, self.time, _ = feeds.facts("weather", sample)
         get = lambda n: feeds.maybe(n, sample)
         self.sun, self.air, self.tide = get("sun"), get("air"), get("tides")
-        self.now, self.periods = w["now"], w["forecast"]
+        self.now, self.periods, self.recent = w["now"], w["forecast"], w.get("recent") or []
         self.day = not self.sun or self.sun["rises"] < self.time < self.sun["sets"]
-        tokyo, pole = get("tokyo"), get("south_pole")
-        still = lambda page, about=None, long=EACH: [(self._still(*page), about, long)] if page else []         # (how it looks after so many seconds, what a click shows, how long it's up)
-        pages = still(self._now()) + self._comfort(sample) + self._radar(sample)
-        for p in self.periods[:2]:
-            pages += still(self._period(p), p)
-        pages += self._maps(get("weather_map"))
-        for page in (self._days(), self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(tokyo, pole)):
-            pages += still(page)
+        pages = self._pages(get)
+        if not pages:
+            raise feeds.Nothing
         self.pages, self.about = [p for p, _, _ in pages], [a for _, a, _ in pages]
         self.from_top = np.cumsum([0] + [long for _, _, long in pages]).tolist()                       # when each comes on, for the crawl to go on through
         self.lay_out([(lambda t, n=n: self._show(n, t), long) for n, (_, _, long) in enumerate(pages)])
@@ -69,6 +51,17 @@ class Weather(Slides):
         text = "     \u2022     ".join(a["headline"] for a in alerts) or \
             f"{w['place']} at {clock(self.time)}     \u2022     " + "     \u2022     ".join(f"{p['name']}: {p['sky']}, {p['temperature_f']}\u00b0" for p in w["forecast"][:6])
         self.crawl = font(24).picture(plain(text))
+
+    def _pages(self, get):
+        """Everything it goes through, each (how it looks after so many seconds, what a click shows, how long it's up)."""
+        still = lambda page, about=None: [(self._still(*page), about, EACH)] if page else []
+        pages = still(self._now()) + self._comfort() + self._radar()
+        for p in self.periods[:2]:
+            pages += still(self._period(p), p)
+        pages += self._maps(get("weather_map"))
+        for page in (self._days(), self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(get("tokyo"), get("south_pole"))):
+            pages += still(page)
+        return pages
 
     @staticmethod
     def _page(title):
@@ -97,19 +90,18 @@ class Weather(Slides):
             return g
         return look, False
 
-    @staticmethod
-    def _comfort(sample):
-        """The graph from Comfort, as it is there."""
-        try:
-            return [((Comfort(sample).look, True), None, 10)]
-        except feeds.Nothing:
+    def _comfort(self):
+        """Is it nice out?"""
+        if self.now.get("dew_point_f") is None:
             return []
+        times = [self.now, *[r for r in self.recent if self.time - r["time"] > 1800][::-1]]             # the latest first
+        still = comfort.page(self._page("Comfort"), self.now)
+        return [((lambda t: comfort.look(still, times, t), False), None, 10)]
 
-    @staticmethod
-    def _radar(sample):
+    def _radar(self):
         """The maps from Radar, as they are there: each twice through."""
         try:
-            radar = Radar(sample)
+            radar = Radar(self.sample)
         except feeds.Nothing:
             return []
         look = lambda n: lambda t: radar.pick(n, False, t, t)
@@ -334,3 +326,14 @@ class Weather(Slides):
                 for k, (what, value) in enumerate([r for r in rows if r[1]][:5]):
                     words(d, 14, 72 + k * 46, what, font(24, "New York")); words(d, W - 14, 64 + k * 46, value, font(36, "New York"), 1, 1)
         return self._crawl(f, self.from_top[n] + age)
+
+
+class Comfort(Weather):
+    """That one page, as an app of its own."""
+    name, title = "comfort", "Comfort"
+    uses = needs = "weather",
+    nothing = "the thermometer has nothing to say."
+    splash = staticmethod(lambda t: logos.weather(t, "Comfort"))
+
+    def _pages(self, get):
+        return self._comfort()

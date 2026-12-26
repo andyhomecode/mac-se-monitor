@@ -248,7 +248,7 @@ class Scenes(WithFolder):
                 continue
             with self.subTest(name):
                 s = kind(sample=True)
-                self.assertGreater(s.stops(), 1)
+                self.assertGreater(s.stops(), name != "comfort")     # that has the one page
                 if hasattr(s, "first_stop"):
                     self.assertIn(s.first_stop(s.frames - 1), range(s.stops()))
                 last = None
@@ -851,18 +851,32 @@ class Scenes(WithFolder):
         for now in (dict(temperature_f=-15, dew_point_f=-30), dict(temperature_f=112, dew_point_f=84)):       # off the graph
             self.put("weather", dict(w, now=dict(w["now"], **now), recent=[]))
             scene = show.SCENES["comfort"]()
-            self.assertEqual((scene.frame(90).shape, hasattr(scene, "stops")), ((H, W), False))                 # the knob does nothing here
+            self.assertEqual((scene.frame(90).shape, scene.stops()), ((H, W), 1))                               # there's nowhere for the knob to go
         self.put("weather", dict(w, now=dict(w["now"], dew_point_f=None)))
         with self.assertRaises(feeds.Nothing):
             show.SCENES["comfort"]()
 
+    def test_comfort_is_a_page_of_the_weather(self):
+        whole, page = show.SCENES["weather"](sample=True), show.SCENES["comfort"](sample=True)
+        for t in (.2, 1., 5.):                              # the same, but for how far the crawl has got
+            self.assertTrue((whole.slides[1](t)[:300] == page.slides[0](t)[:300]).all())
+
+    def test_the_weathers_opening(self):
+        import logos
+        for name in ("weather", "comfort"):
+            scene = show.SCENES[name]
+            shots = [scene.splash(k / 10) for k in range(int(scene.splash_for * 10))]
+            self.assertEqual({(ink.shape, mask.all()) for ink, mask in shots}, {((252, 372), True)})
+        self.assertFalse((logos.weather(1)[0] == logos.weather(1, "Comfort")[0]).all())
+        after = logos.weather(logos.CLEARS + .8)[0]         # dry, and the clouds are gone
+        self.assertTrue(after[:180, 330:].all())
+
     def test_the_knob_in_comfort(self):
         s = show.Show(["comfort"], sample=True)
         s.change = None
-        for what in ("right", "down", "left"):
+        for what, opened in (("right", False), ("right", False), ("down", True), ("down", False), ("left", False)):                # only a click has more to show
             s.key(what)
-            self.assertEqual(s.tick()[0].shape, (H, W))
-        self.assertIsNone(s.wheel)
+            self.assertEqual((s.tick()[0].shape, s.wheel["n"], s.wheel["open"]), ((H, W), 0, opened))
 
     def test_the_weather_has_everything(self):
         s = show.SCENES["weather"](sample=True)

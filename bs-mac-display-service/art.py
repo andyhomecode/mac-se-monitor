@@ -259,6 +259,23 @@ def as_icon(pic):
     return ink | (fat & ~mask), fat
 
 
+def umbrella(w, h, panels=5):
+    """An umbrella's top, seen from the side, every other panel black. Ours: there's none in Cairo."""
+    y, x = np.mgrid[:h, :w]
+    across, up = (x - (w - 1) / 2) / (w / 2), (h - 1 - y) / (h - 1)
+    ribs = np.sin(np.linspace(-np.pi / 2, np.pi / 2, panels + 1))               # where they meet the rim
+    wide = np.sqrt(np.clip(1 - up * up, 1e-9, 1))           # they come together at the top
+    s = np.clip(across / wide, -.9999, .9999)
+    n = np.clip(np.searchsorted(ribs, s) - 1, 0, panels - 1)
+    left, right = ribs[n], ribs[n + 1]
+    sag = (1 - ((s - left) / (right - left) * 2 - 1) ** 2) * .16 * np.sqrt((right - left) * 2)
+    mask = (across ** 2 + (up * .98) ** 2 < 1) & (up > sag)
+    p = np.pad(mask, 1)
+    inside = p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
+    seams = np.any([abs(across - r * wide) * w / 2 < max(w / 90, .6) for r in ribs[1:-1]], axis=0)
+    return mask & inside & (n % 2 == 1) & ~seams, mask
+
+
 def stamp(f, pic, x, y):
     """Put a picture on a frame, clipped at the edges."""
     ink, mask = pic

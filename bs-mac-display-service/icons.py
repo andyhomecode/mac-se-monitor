@@ -1,10 +1,10 @@
-"""Desktop icons for the scenes in folders. The sun, television, light bulb, flash of stars and fir tree are Kare's, from Cairo.
+"""Desktop icons for the scenes in folders. The television, light bulb, flash of stars and fir tree are Kare's, from Cairo.
 The rest are ours: neither Cairo nor the 1984 disk had a satellite dish."""
 import os
 
 import numpy as np
 
-from art import _draw, _from_text, as_icon, cairo
+from art import _draw, _from_text, as_icon, cairo, umbrella
 from screen import DATA
 
 
@@ -230,7 +230,17 @@ def TAPE(s, l):
     s([(8, 26), (10, 21), (21, 21), (23, 26)])
 
 
-WEATHER, ALERT, BULB = as_icon(cairo("@")), as_icon(cairo("D")), as_icon(cairo("?"))
+def _umbrella():
+    ink, mask = np.zeros((31, 31), bool), np.zeros((31, 31), bool)
+    ink[2:18], mask[2:18] = umbrella(31, 16)
+    handle = [(y, 15) for y in (0, 1, *range(17, 28))] + [(28, 16), (29, 17), (29, 18), (28, 19), (27, 19)]
+    rain = [(y + k, x - k // 2) for y, x in ((20, 5), (24, 10), (20, 24), (25, 27)) for k in range(4)]
+    for y, x in handle + rain:
+        ink[y, x], mask[y, x] = False, True
+    return as_icon((ink, mask))
+
+
+WEATHER, ALERT, BULB = _umbrella(), as_icon(cairo("D")), as_icon(cairo("?"))
 CHAIR, TOWER = as_icon(cairo("3")), as_icon(cairo("R"))
 
 

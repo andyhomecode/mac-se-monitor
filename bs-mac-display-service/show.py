@@ -30,7 +30,6 @@ from scenes.aurora import Aurora
 from scenes.calendar import Calendar
 from scenes.chart import Chart
 from scenes.citibike import CitiBike
-from scenes.comfort import Comfort
 from scenes.complaints import Complaints
 from scenes.countdown import Countdown
 from scenes.debt import Debt
@@ -83,7 +82,7 @@ from scenes.trailways import Trailways
 from scenes.volcanoes import Volcanoes
 from scenes.voyagers import Voyagers
 from scenes.warroom import WarRoom
-from scenes.weather import Weather
+from scenes.weather import Comfort, Weather
 from scenes.well import Well
 from scenes.wikipedia import Wikipedia
 from scenes.word import Word
