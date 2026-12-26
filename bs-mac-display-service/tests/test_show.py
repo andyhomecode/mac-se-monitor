@@ -799,7 +799,7 @@ class Scenes(WithFolder):
         from scenes import corner
         self.put("corner")
         shots = np.repeat(corner.made_up(3)[:, :, None], 3, 2)
-        shots = np.stack([np.pad(shots, ((corner.CUT, 0), (0, 0), (0, 0)))] * 36)
+        shots = np.stack([shots] * 36)
         names, asked = ["a", "b", "c", "d"], []
         with mock.patch.object(corner, "camera", corner.Camera()), mock.patch.object(feeds, "can_ask", return_value=True), \
                 mock.patch.object(feeds, "corner_pieces", side_effect=lambda: names), mock.patch.object(feeds, "corner_piece", side_effect=lambda n: asked.append(n) or shots), \
@@ -810,7 +810,10 @@ class Scenes(WithFolder):
                 s.frame(0); time.sleep(.01)
             self.assertIsNotNone(corner.camera.shot)
             self.assertEqual(asked, ["c", "d"])             # only the latest, to begin with
-            self.assertTrue((s.frame(0)[corner.TOP:corner.FOOT] != s._window[corner.TOP:corner.FOOT]).any())
+            x, y, w, h = corner.VIDEO
+            f = s.frame(0)[y + h - 241:y + h - 1, x + 1:x + w - 1]
+            self.assertEqual(f.shape, (240, 432))            # all of it, and inside its frame
+            self.assertTrue((f == corner.camera.looks[432, 240][1]).all())
             end = time.time() + 5
             while corner.camera.thread.is_alive() and time.time() < end:
                 time.sleep(.02)
@@ -821,11 +824,33 @@ class Scenes(WithFolder):
                 f = s.frame(0)                              # snow
                 self.assertEqual(f.shape, (H, W)); self.assertEqual(len(asked), many)
 
+    def test_the_corner_with_only_the_video(self):
+        with mock.patch.dict(prefs.KEPT, clear=True):
+            s = show.Show(["corner", "numbers"], sample=True)
+            s.change = None
+            self.assertEqual((s.scene.stops(), s.scene.flat, bool(s.scene.box)), (3, False, True))
+            s.press("down-hold")
+            self.assertEqual([r.now("corner") for r in s.asking["rows"]], [False])
+            s.tick()
+            for what in ("down", "right", "down"):          # check it, then Done
+                s.key(what)
+            self.assertEqual((s.asking, s.scene.stops(), s.scene.flat, s.scene.box), (None, 1, True, None))
+            for i in (0, 100, s.scene.frames - 1):
+                f = s.scene.frame(i)
+                self.assertTrue(f[60:280].any()); self.assertFalse(f[:29].any())                       # as wide as the screen, with nothing over it
+            other = show.SCENES["numbers"](sample=True)
+            for a, b in ((s.scene, other), (other, s.scene)):
+                self.assertEqual(list(transitions.change(a, a.frame(0), b, b.frame(0)))[-1].shape, (H, W))
+            for time in tour.TIMES:
+                self.assertEqual((tour.plan(s.scene, time, s.scene.seconds)[0] or s.scene).frame(5).shape, (H, W))
+            s.press("down-hold"); s.key("down"); s.key("right"); s.key("down")
+            self.assertEqual((s.scene.stops(), s.scene.flat), (3, False))
+
     def test_the_corner_holds_still(self):
         from scenes import corner
         rng, c, street, last, changed = np.random.default_rng(2), corner.Camera(), corner._street(), None, []
         for n in range(40):                                 # a camera at night: the same street, with noise
-            f = c.develop(np.clip(street + rng.normal(0, 3, street.shape), 0, 255).astype(np.uint8), n, 509, 252)
+            f = c.develop(np.clip(street + rng.normal(0, 3, street.shape), 0, 255).astype(np.uint8), n, 432, 240)
             if n > 20:
                 changed.append((f != last).mean())
             last = f

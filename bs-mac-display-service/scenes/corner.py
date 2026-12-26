@@ -1,7 +1,8 @@
 """Clinton & Grand, as a Macintosh application: the corner live, from a neighbor's camera, and who turns there where they mustn't.
 
 The camera and the counts are Traffi's, by SKC Future Industries, who ask for credit, so it's on the screen. The boxes round the cars are theirs too: a crossed one
-is an illegal turn. The video's fetched only while this is on. A click makes it fill the screen, and on the figures it shows more of them."""
+is an illegal turn. The video's fetched only while this is on. A click makes it as wide as the screen, and on the figures it shows more of them. Holding the knob
+brings up a check box for only the video, that wide, and nothing else."""
 import collections
 import datetime as dt
 import functools
@@ -15,14 +16,16 @@ import art
 import feeds
 import icons
 import macui
+import prefs
 from paint import large, pen, words
 from scenes.slides import Slides
 from screen import H, W, bayer, font
 
 FPS = 12                                                    # as the data service sends it
-BOX = 0, 20, W - 1, H - 21                                  # the window
-TOP, FOOT = 39, 291                                         # where the picture in it is
-CUT = 22                                                    # rows at the top of the camera's picture that have its own small print
+WIDE, TALL = 432, 240                                       # the camera's picture. All of it is shown, a dot for a dot
+VIDEO = (W - WIDE - 2) // 2, 22, WIDE + 2, TALL + 20        # its window
+SIGN = 38, 288, 436, 50                                     # and the figures under it
+BOX = 0, 20, W - 1, H - 21                                  # the window of the other pages
 QUIET = 5                                                   # seconds after the last look that we stop fetching
 HELD = 8                                                    # seconds a picture may stand still before we say it's gone
 FULL = 100                                                  # pictures waiting, above which it plays a little faster
@@ -52,7 +55,7 @@ class Camera:
             try:
                 names = feeds.corner_pieces()
                 for name in names[names.index(last) + 1:] if last in names else names[-2:]:
-                    shots = gray(feeds.corner_piece(name)[:, CUT:])
+                    shots = gray(feeds.corner_piece(name))
                     with self.lock:
                         if len(self.reel) > 2 * FULL:       # nobody's been taking them
                             self.reel.clear()
@@ -94,10 +97,8 @@ class Camera:
         was, dots, held, levels = self.looks.get((w, h), (None, None, None, None))
         if was == number:
             return dots
-        tall, wide = shot.shape
-        k = min(wide / w, tall / h)                         # as much of it as has the right shape
-        left, top = (wide - w * k) / 2, (tall - h * k) / 2
-        im = Image.fromarray(shot).resize((w, h), Image.Resampling.BICUBIC, (left, top, left + w * k, top + h * k)).filter(ImageFilter.UnsharpMask(2, 150, 2))
+        im = Image.fromarray(shot)
+        im = (im if im.size == (w, h) else im.resize((w, h), Image.Resampling.BICUBIC)).filter(ImageFilter.UnsharpMask(2, 150, 2))
         a = np.asarray(im, np.float32)
         now = np.array([*np.percentile(a[::4, ::4], (3, 50, 98.5))])                      # black, the middle, white: night and day are very different
         levels = now if levels is None or was is None or number - was > 3 * FPS else levels + (now - levels) * .05
@@ -117,7 +118,7 @@ camera = Camera()                                           # one for every copy
 @functools.lru_cache(None)
 def _street():
     """The corner made up, for when there's no camera: two streets and their crosswalks."""
-    y, x = np.mgrid[:240 - CUT, :432].astype(np.float32)
+    y, x = np.mgrid[:TALL, :WIDE].astype(np.float32)
     a, b = x * .45 + y, y - x * .5                          # along one street, and along the other
     f = np.full(y.shape, 60, np.float32)
     grand, clinton = np.abs(b + 5) < 62, np.abs(a - 205) < 62
@@ -170,7 +171,7 @@ def clock(hour):
 class Corner(Slides):
     name, fps = "corner", FPS
     uses = needs = "corner",
-    box, enter, title = BOX, "wipe", "Clinton & Grand"
+    box, enter, title = VIDEO, "wipe", "Clinton & Grand"
     loading = "Looking out of the window\u2026", art.bigger(icons.NO_TURN)
     short_for = 14
     MENUS = "File", "Edit", "Stop", "Go", "Honk"
@@ -180,7 +181,19 @@ class Corner(Slides):
         self.sample, self.own = sample, Camera() if sample else camera
         if not sample:
             self.own.ask()                                  # so it's there when we come on
-        self.lay_out([(self._live, 26), (self._alert, 8), (self._hours, 9)])
+        self.begin()
+
+    def settings(self):
+        return [prefs.Check("full", "Full Screen Video Only", False)]
+
+    def begin(self):
+        """In the way that somebody wants it."""
+        only = self.settings()[0].now(self.name)
+        self.lay_out([(self._full, 30)] if only else [(self._live, 26), (self._alert, 8), (self._hours, 9)])
+        self.flat, self.box = only, None if only else VIDEO
+        self.__dict__.pop("_extras", None)                  # what tour.py found out about it, before
+
+    chosen = begin
 
     # -- the camera ---------------------------------------------------------------
 
@@ -201,19 +214,23 @@ class Corner(Slides):
 
     @functools.cached_property
     def _window(self):
-        f = macui.desktop(self.MENUS, open="corner")
-        macui.window(f, *BOX, self.title + ", from Traffi")
-        art.stamp(f, sign(42), 10, FOOT + 4)
+        f, (x, y, w, h) = macui.desktop(self.MENUS), SIGN
+        f[macui.MENU_H:] = np.indices((H - macui.MENU_H, W)).sum(0) % 2 == 0           # only crumbs of the icons would show
+        macui.round_corners(f)
+        macui.window(f, *VIDEO, self.title + ", from Traffi")
         with pen(f) as d:
-            d.line((0, FOOT, W - 2, FOOT), 0)
+            d.line((x + 2, y + h, x + w, y + h, x + w, y + 2), 0)
+            d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
+        art.stamp(f, sign(42), x + 6, y + 4)
         return f
 
     def _live(self, t):
-        f, n = self._window.copy(), self.d["illegal"]
-        f[TOP:FOOT, 1:W - 2] = self._picture(W - 3, FOOT - TOP, t)
+        f, n, self.box = self._window.copy(), self.d["illegal"], VIDEO                 # box: whose close box is clicked when we go
+        x, y = VIDEO[0] + 1, VIDEO[1] + macui.TITLE_H
+        f[y:y + TALL, x:x + WIDE] = self._picture(WIDE, TALL, t)
         says = f"{n:,} illegal turn{'s' * (n != 1)}", "in the last 24 hours", self._share()
         with pen(f) as d:
-            large(d, 66, FOOT + 5, says[int(t / 5) % 3], W - 80, (36, 24), 0, style="bold")
+            large(d, SIGN[0] + 60, SIGN[1] + 5, says[int(t / 5) % 3], SIGN[2] - 70, (36, 24), 0, style="bold")
         return f
 
     def _share(self):
@@ -239,7 +256,7 @@ class Corner(Slides):
 
     def _hours(self, t):
         """A car for every illegal turn, piled up by the hour."""
-        f = macui.desktop(self.MENUS, open="corner")
+        f, self.box = macui.desktop(self.MENUS, open="corner"), BOX
         hours, ground = self.d["hours"], H - 32
         most = max([q["illegal"] for q in hours] or [0])
         each = max(int(np.ceil(most / 25)), 1)              # as many as there's room for
@@ -265,7 +282,14 @@ class Corner(Slides):
     # -- a click ------------------------------------------------------------------
 
     def more(self, n, age):
-        return (lambda: self._picture(W, H, age), lambda: self._month(), lambda: self._week())[n]()
+        return (lambda: self._full(age), lambda: self._month(), lambda: self._week())[n]()
+
+    def _full(self, t):
+        """All of the camera's picture, as wide as the screen."""
+        f, h = np.zeros((H, W), bool), round(W * TALL / WIDE)
+        f[(H - h) // 2:(H - h) // 2 + h] = self._picture(W, h, t)
+        macui.caption(f, "Traffi, by SKC Future Industries", 8, H - 21)
+        return f
 
     def _month(self):
         f, turns = macui.desktop(self.MENUS, open="corner"), self.d["month"]["turns"]
