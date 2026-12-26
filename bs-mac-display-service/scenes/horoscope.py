@@ -1,4 +1,5 @@
-"""Today's horoscope for every sign, next to its real stars. The three signs in this house go first, and each visit has the next three."""
+"""Today's horoscope for every sign: its real stars, then what they say. The three signs in this house go first, and each visit has
+the next three. A click gives all of what they say."""
 import csv
 import os
 
@@ -8,11 +9,12 @@ import art
 import feeds
 import glyphs
 import icons
-from paint import black, lines, pen, words
+from paint import black, large, paragraph, pen, sentences, words, wrapped
 from screen import DATA, H, W, font
 
-FPS, EACH, VISIT = 12, 22, 3                                 # VISIT: signs at a time
-VIEW = 14, 46, 226, 284                                     # where the stars go
+FPS, STARS, READ, VISIT = 12, 8, 12, 3                       # seconds for the stars and for the words, and signs at a time
+EACH = STARS + READ
+VIEW = 0, 0, W, 250                                         # where the stars go
 SIGNS = {                                                   # dates, stars (ra, dec) by letter, and the lines between them
     "virgo": ("Aug 23 \u2013 Sep 22", "a 201.30 -11.16 g 190.42 -1.45 n 184.98 -.67 b 177.67 1.76 v 176.46 6.53 d 193.90 3.40 e 195.54 10.96 z 203.67 -.60 "
               "q 197.49 -5.54 i 214.00 -6.00 t 210.41 1.54 l 221.56 1.89 m 220.77 -5.66 k 213.22 -10.27", "vbngde gqakim dztl", "Spica a"),
@@ -58,10 +60,11 @@ class Horoscope:
         """It's about to be shown: carry on with the signs after the last ones."""
         Horoscope.first = (Horoscope.first + VISIT) % len(self.signs)
 
-    def _page(self, sign, text):
+    def _page(self, sign):
+        """The sky around it, and where its lines go."""
         f = black()
         x0, y0, w, h = VIEW
-        dates, stars, joins, star = SIGNS.get(sign, ("", "", "", ""))
+        dates, stars, joins, _ = SIGNS.get(sign, ("", "", "", ""))
         p = stars.split()
         spots = {p[k]: (float(p[k + 1]), float(p[k + 2])) for k in range(0, len(p), 3)}
         c = np.mean(list(spots.values()), 0) if spots else np.array([80., 20.])
@@ -71,50 +74,56 @@ class Horoscope:
             return -((np.asarray(ra) - c[0] + 180) % 360 - 180) * lean, -(np.asarray(dec) - c[1])
         xy = np.array([flat(*v) for v in spots.values()]) if spots else np.array([[-15, -15], [15, 15]])
         mid, size = (xy.min(0) + xy.max(0)) / 2, np.ptp(xy, 0)
-        zoom = min((w - 40) / size[0], (h - 70) / size[1])
+        zoom = min((w - 80) / size[0], (h - 44) / size[1])
 
         def at(ra, dec):
             x, y = flat(ra, dec)
             return x0 + w / 2 + (x - mid[0]) * zoom, y0 + h / 2 + (y - mid[1]) * zoom
         sx, sy = at(self.sky[:, 0], self.sky[:, 1])
-        seen = [(x, y, m) for x, y, m in zip(sx, sy, self.sky[:, 2]) if x0 < x < x0 + w and y0 < y < y0 + h]
         with pen(f) as d:
-            for x, y, m in seen:
-                r = 0 if m > 4 else 1 if m > 3 else 2
-                d.ellipse((x - r, y - r, x + r, y + r), 1)
-            big = font(36 if font(36, "New York").getlength(sign.title()) < 188 else 24, "New York")
-            words(d, 310, 42 if big.line > 34 else 48, sign.title(), big)
-            words(d, 310, 82, dates, font(12))
+            for x, y, m in zip(sx, sy, self.sky[:, 2]):
+                if x0 < x < x0 + w and y0 < y < y0 + h and m < 4.8:
+                    r = 0 if m > 4 else 1 if m > 3 else 2
+                    d.ellipse((x - r, y - r, x + r, y + r), 1)
+            d.rectangle((0, y0 + h, W, H), 0)
+            large(d, 78, 254, sign.title(), 225, (72, 60, 48, 36), style="bold")
+            words(d, W - 10, 302, dates.replace(" \u2013 ", "\u2013"), font(24, "New York"), 1, 1)
             if sign in glyphs.SHAPES:
-                glyphs.draw(d, sign, 279, 70, 21, 1, 3)
-            d.line((256, 102, 498, 102), 1)
-            for name, step in ((font(14, "New York"), 17), (font(12, "New York"), 15), (font(10, "New York"), 13)):
-                blank = black()
-                with pen(blank) as q:
-                    rows = lines(q, 0, 0, 242, text, name, 1, 99, step) // step
-                if rows * step <= 222:
-                    break
-            lines(d, 256, 110, 242, text, name, 1, 222 // step, step)
-            for k, g in enumerate(glyphs.SIGNS):             # all twelve, and which one this is
-                x = 5 + round(k * 41.9)
-                if g == sign:
-                    d.rounded_rectangle((x + 4, 1, x + 37, 28), 6, 1)
-                glyphs.draw(d, g, x + 20, 15, 9, int(g != sign), 2)
-            d.line((0, 32, W, 32), 1)
-        order = [[at(*spots[s]) for s in run] for run in joins.split()]
-        label = (star.split()[0].replace(",", " "), at(*spots[star.split()[1]])) if star else None
-        return f, order, [at(*v) for v in spots.values()], label
+                glyphs.draw(d, sign, 38, 296, 26, 1, 5)
+        return f, [[at(*spots[s]) for s in run] for run in joins.split()], [at(*v) for v in spots.values()]
 
     def frame(self, i):
         k, into = divmod(i, FPS * EACH)
-        return self._draw(self.signs[(max(self.first, 0) + k) % len(self.signs)], into)
+        return self._draw(self.signs[(max(self.first, 0) + k) % len(self.signs)], into / FPS)
 
-    def _draw(self, sign, into):
+    def _draw(self, sign, t):
+        return self._stars(sign, t) if t < STARS else self._says(sign)
+
+    def _says(self, sign, reading=None):
+        """The first of what they say, or all of it, a page at a time, for how long it's been read."""
+        f, text = black(), self.words[sign]
+        with pen(f) as d:
+            if sign in glyphs.SHAPES:
+                glyphs.draw(d, sign, 36, 34, 22, 1, 5)
+            words(d, 74, 2, sign.title(), font(48, "New York", "bold"))
+            d.line((0, 68, W, 68), 1, 3)
+            if reading is not None:
+                small, most = font(24, "New York"), (H - 80) // font(24, "New York").line
+                rows = wrapped(text, small, W - 24)
+                pages = -(-len(rows) // most)
+                page, most = int(reading / READ) % pages, -(-len(rows) // pages)
+                for k, row in enumerate(rows[page * most:(page + 1) * most]):
+                    words(d, 12, 78 + k * small.line, row, small)
+            else:
+                paragraph(d, 14, 82, sentences(text, 2, font(36, "New York"), W - 28, 5), W - 28, H - 84, (48, 36, 24))
+        return f
+
+    def _stars(self, sign, t):
         if sign not in self.pages:
-            self.pages[sign] = self._page(sign, self.words[sign])
-        f, runs, stars, label = self.pages[sign]
+            self.pages[sign] = self._page(sign)
+        f, runs, stars = self.pages[sign]
         f = f.copy()
-        go = max(into / FPS - .8, 0) * 90                    # the lines draw themselves, this many dots so far
+        go = max(t - .8, 0) * 170                           # the lines draw themselves, this many dots so far
         with pen(f) as d:
             for run in runs:
                 left = go
@@ -123,20 +132,16 @@ class Horoscope:
                     q = min(left / long, 1)
                     if q <= 0:
                         break
-                    n = int(long * q / 4)
-                    d.point([(ax + (bx - ax) * j * 4 / long, ay + (by - ay) * j * 4 / long) for j in range(n)], 1)
-                    d.point([(ax + (bx - ax) * j * 4 / long + 1, ay + (by - ay) * j * 4 / long) for j in range(n)], 1)
+                    d.line((ax, ay, ax + (bx - ax) * q, ay + (by - ay) * q), 1, 3)
                     left -= long
             for n, (x, y) in enumerate(stars):
-                r = 3 if (into // 5 + n * 3) % 11 else 5
-                d.line((x - r, y, x + r, y), 1); d.line((x, y - r, x, y + r), 1); d.rectangle((x - 1, y - 1, x + 1, y + 1), 1)
-            if label and into > FPS * 4:
-                words(d, min(max(label[1][0], 54), 196), min(label[1][1] + 9, 328), label[0], font(9, "Geneva"), 1, .5)
+                r = 8 if (int(t * 2.4) + n * 3) % 11 else 12
+                d.polygon([(x, y - r), (x + 2, y - 2), (x + r, y), (x + 2, y + 2), (x, y + r), (x - 2, y + 2), (x - r, y), (x - 2, y - 2)], 1)
         return f
 
-    # -- by hand: all twelve, in the order they are along the top -----------------
+    # -- by hand: all twelve, in order --------------------------------------------
 
-    paged = flat = True
+    paged, settle = True, None
 
     def _round(self):
         return [s for s in glyphs.SIGNS if s in self.words]
@@ -148,4 +153,5 @@ class Horoscope:
         return self._round().index(self.signs[(max(self.first, 0) + i // (FPS * EACH)) % len(self.signs)])
 
     def pick(self, n, opened, t, age):
-        return self._draw(self._round()[n], int(age * FPS))
+        sign = self._round()[n]
+        return self._says(sign, age) if opened else self._draw(sign, age if age < 3 else age + STARS - 3)      # sooner to the words

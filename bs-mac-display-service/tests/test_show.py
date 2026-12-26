@@ -274,6 +274,10 @@ class Scenes(WithFolder):
         s.key("right")
         self.assertEqual(s.wheel["n"], (here + 1) % 12)
         s.key("down")
+        self.assertTrue(s.wheel["open"])                     # all of what it says
+        s.key("down")
+        s.scene.flat = True                                  # one with nothing more to show
+        s.key("down")
         self.assertEqual((s.note[0], s.wheel["open"]), ("That\u2019s all there is", False))
 
     def test_an_airplanes_window_closes_itself(self):
