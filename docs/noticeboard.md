@@ -18,8 +18,9 @@ It's on the board within half a minute.
 |---|---|---|
 | Title | `Title:` | The heading on the card. Without one, there isn't any |
 | Message | the text | On the card, as large as it fits. If it's too long, a click of the right knob shows all of it |
-| Priority | `Priority: 4` or `high` | It comes before the others, and its card has a frame that blinks |
-| | `Priority: 5` or `urgent` | The same, and it pops up over whatever's on the screen, for an hour |
+| Priority | `Priority: 4` or `high` | It comes before the others, its card has a frame that blinks, and it pops up once over whatever's on the screen |
+| | `Priority: 5` or `urgent` | The same, but it's an emergency: it comes back every two minutes for an hour |
+| | the rest | Pops up once, if Alerts is set to "Info and up" (hold the right knob there) |
 | Link | `Click:` | A QR code beside the card, up to 270 letters. A click makes it larger |
 | Picture | `Attach:`, or a file | Beside the card, in black and white dots. A click fills the screen with it. Only JPEG, GIF (its first picture) and PNG, up to 15 MB |
 | Icon | the tag `icon=moof` | That picture beside the card. In an alert, it takes the place of the face with the "!" |

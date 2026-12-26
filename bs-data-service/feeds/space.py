@@ -1,6 +1,7 @@
 """Things in space: the space station, launches, asteroids, fireballs, the northern lights, the Voyagers,
 and who NASA's Deep Space Network is talking to."""
 import datetime as dt
+import hashlib
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -10,6 +11,7 @@ from feeds import Feed
 from places import unix
 
 STATION = "https://api.wheretheiss.at/v1/satellites/25544/positions?timestamps="
+PEOPLE = "https://ll.thespacedevs.com/2.3.0/astronauts/?in_space=true&limit=40&mode=detailed"
 LAUNCHES = "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=5&mode=normal"
 DISHES = "https://eyes.nasa.gov/dsn/data/dsn.xml"
 ROCKS = "https://ssd-api.jpl.nasa.gov/cad.api?dist-max=0.05&date-min=now&date-max=%2B7&sort=dist&limit=6"
@@ -63,6 +65,55 @@ class Launches(Feed):
 
     def empty(self, data):
         return all(r["time"] < time.time() - 3600 for r in data["launches"])
+
+
+def crew(people):
+    """[(somebody who's up there, their picture's web address or None)], by craft, and then who's been up the longest. It also lists a dummy in a car, and a dog."""
+    out = []
+    for a in people:
+        trip = max(a["flights"], key=lambda f: f["net"], default=None)
+        if not trip:
+            continue
+        programs = " ".join(p["name"] for p in trip.get("program") or [])
+        craft = "ISS" if "International Space Station" in programs else "Tiangong" if "Tiangong" in programs or "Shenzhou" in programs else ""
+        came = trip["name"].partition(" | ")[2] or trip["name"]
+        if a["name"] == "Starman":
+            craft = "Tesla"
+        if a["name"] == "Laika":                            # she isn't, any more
+            continue
+        country = (a.get("nationality") or [{}])[0]
+        days = re.match(r"P(?:(\d+)D)?", a.get("time_in_space") or "P")
+        out.append((dict(name=a["name"], craft=craft, came_on=re.sub(r"\s*\(.*?\)", "", came), since=unix(trip["net"]), country=country.get("alpha_2_code") or "", nationality=country.get("nationality_name") or "",
+                         agency=(a["agency"] or {}).get("abbrev") or "", age=a.get("age"), flights=a.get("flights_count") or 1, spacewalks=a.get("spacewalks_count") or 0, days_ever=int(days[1] or 0),
+                         about=re.sub(r"\s+", " ", a.get("bio") or "").strip()[:1500], picture=None), (a.get("image") or {}).get("thumbnail_url")))
+    order = {"ISS": 0, "Tiangong": 1, "": 2, "Tesla": 3}
+    return sorted(out, key=lambda x: (order[x[0]["craft"]], x[0]["since"], x[0]["name"]))
+
+
+class Astronauts(Feed):
+    """Everybody in space. open-notify.org has a list, too, but it stopped in 2024."""
+    name, title, source = "astronauts", "People in space", "The Space Devs"
+    every, keep = 12 * 3600, 4 * 86400
+
+    def fetch(self, store, when=None):
+        found = crew(net.get_json(PEOPLE, 60)["results"])
+        for person, address in found:
+            if not address:
+                continue
+            name = f"pictures/astronauts/{hashlib.sha1(address.encode()).hexdigest()[:12]}"
+            kept = next((name + end for end in (".jpg", ".png") if store.has_picture(name + end)), None)
+            try:
+                if not kept:
+                    body = net.get(address)
+                    end = ".jpg" if body[:2] == b"\xff\xd8" else ".png" if body.startswith(b"\x89PNG") else None
+                    kept = end and store.picture(name + end, body)
+            except OSError as e:                            # nice to have
+                print("astronauts: no picture,", net.clean(e), flush=True)
+            person["picture"] = kept
+        return dict(people=[p for p, _ in found])
+
+    def empty(self, data):
+        return not data["people"]
 
 
 def dishes(xml):
@@ -163,4 +214,4 @@ class Voyagers(Feed):
         return dict(as_of=dt.datetime.combine(day, dt.time(), dt.timezone.utc).timestamp(), craft=out)
 
 
-FEEDS = [ISS(), Launches(), DSN(), Asteroids(), Fireballs(), Aurora(), Voyagers()]
+FEEDS = [ISS(), Astronauts(), Launches(), DSN(), Asteroids(), Fireballs(), Aurora(), Voyagers()]

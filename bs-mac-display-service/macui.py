@@ -20,7 +20,7 @@ FOLDERS = {
              ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
     "Reading": [("news", art.as_icon(art.kermit()), "Modem"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
                 ("word", icons.BOOK, "Word"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
-    "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "ISS"),
+    "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "ISS"), ("astronauts", icons.HELMET, "Astronauts"),
               ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("well", icons.WELL, "New Paltz")],
     "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning")],
@@ -262,6 +262,30 @@ def _nth(n):
     return f"{n}{'th' if n % 100 in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
+def _slider(d, ry, time, about):
+    """The slider of an options box, at Short, Medium or Long, and what that means."""
+    for k, (cx, words) in enumerate(zip(NOTCHES, ("Short", "Medium", "Long"))):
+        d.text((cx - int(font(24).getlength(words)) // 2, ry + 2), words, 0, font(24))
+        d.line((cx, ry + 34, cx, ry + 40), 0)               # a notch
+    left, right = NOTCHES[0], NOTCHES[2]
+    top = ry + 43                                           # the Control Panel's own volume control, lying down
+    d.rounded_rectangle((left - 14, top, right + 14, top + 12), 6, 1, 0)
+    d.rounded_rectangle((left - 12, top + 2, right + 12, top + 10), 4, 1, 0)
+    for px in range(left - 10, right + 11):
+        for py in range(top + 3, top + 10):
+            if (px + py) % 2:
+                d.point((px, py), 0)
+    kx = NOTCHES[time]
+    d.rounded_rectangle((kx - 5, top - 5, kx + 5, top + 17), 2, 1, 0)
+    d.line((kx - 3, top - 4, kx - 3, top + 16), 0); d.line((kx + 3, top - 4, kx + 3, top + 16), 0)
+    d.text((NOTCHES[1] - int(font(18, "New York").getlength(about)) // 2, ry + 72), about, 0, font(18, "New York"))
+
+
+def _hare_and_tortoise(f, ry):
+    for (ink, mask), cx in ((art.bigger(art.RABBIT, 3), NOTCHES[0]), (art.bigger(art.TORTOISE, 3), NOTCHES[2])):
+        art.stamp(f, (ink, mask), cx - ink.shape[1] // 2, ry + 100 - ink.shape[0])
+
+
 def options(f, name, title, pins, hidden, time, at, held=None, to=0, can=OPTIONS, about=""):
     """A copy of a frame with the box over it that says how the show treats an app.
 
@@ -292,27 +316,11 @@ def options(f, name, title, pins, hidden, time, at, held=None, to=0, can=OPTIONS
     d.text((rx + 18, ry + 4), _nth(place + 1) if place is not None else "", 0, big)
     d.polygon([(rx + rw - 32, ry + 16), (rx + rw - 18, ry + 16), (rx + rw - 25, ry + 23)], 0)
 
-    _, ry, _, _ = rows["time"]
-    for k, (cx, words) in enumerate(zip(NOTCHES, ("Short", "Medium", "Long"))):
-        d.text((cx - int(big.getlength(words)) // 2, ry + 2), words, 0, big)
-        d.line((cx, ry + 34, cx, ry + 40), 0)               # a notch
-    left, right = NOTCHES[0], NOTCHES[2]
-    top = ry + 43                                           # the Control Panel's own volume control, lying down
-    d.rounded_rectangle((left - 14, top, right + 14, top + 12), 6, 1, 0)
-    d.rounded_rectangle((left - 12, top + 2, right + 12, top + 10), 4, 1, 0)
-    for px in range(left - 10, right + 11):
-        for py in range(top + 3, top + 10):
-            if (px + py) % 2:
-                d.point((px, py), 0)
-    kx = NOTCHES[time]
-    d.rounded_rectangle((kx - 5, top - 5, kx + 5, top + 17), 2, 1, 0)
-    d.line((kx - 3, top - 4, kx - 3, top + 16), 0); d.line((kx + 3, top - 4, kx + 3, top + 16), 0)
-    d.text((NOTCHES[1] - int(small.getlength(about)) // 2, ry + 72), about, 0, small)
+    _slider(d, rows["time"][1], time, about)
     f[:] = np.asarray(im)
     icon = _icons().get(name, art.original("floppy"))
     art.stamp(f, icon, x + 18, y + 13)
-    for (ink, mask), cx in ((art.bigger(art.RABBIT, 3), left), (art.bigger(art.TORTOISE, 3), right)):
-        art.stamp(f, (ink, mask), cx - ink.shape[1] // 2, ry + 100 - ink.shape[0])
+    _hare_and_tortoise(f, rows["time"][1])
 
     for what in OPTIONS[:-1]:                               # what there's no use picking is gray, and what the knob is on is black
         rx, ry, rw, rh = rows[what]
@@ -370,10 +378,11 @@ def settings(f, name, title, rows, at, held=False, to=0):
 
     at: which row the knob is on; the last is Done. held: that one's menu is open, with the knob at `to`."""
     f, big = f.copy(), font(24)
-    menus, checks = [r for r in rows if not hasattr(r, "group")], [r for r in rows if hasattr(r, "group")]
+    checks, slides = [r for r in rows if hasattr(r, "group")], [r for r in rows if hasattr(r, "about")]
+    menus = [r for r in rows if r not in checks and r not in slides]
     across = _checks(rows)
     down, deep = -(-len(checks) // across), 38 if len(checks) < 5 else 33
-    w, h = 456, 60 + len(menus) * 46 + down * deep + 48
+    w, h = 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + 48
     x, y = (W - w) // 2, (H - h) // 2
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
@@ -397,6 +406,11 @@ def settings(f, name, title, rows, at, held=False, to=0):
         d.text((rx + 14, ry + 4), words, 0, big)
         d.polygon([(rx + rw - 28, ry + 16), (rx + rw - 14, ry + 16), (rx + rw - 21, ry + 23)], 0)
         top += 46
+    for r in slides:
+        places.append((x + 10, top, w - 20, 104))
+        n = r.choices.index(r.now(name))
+        _slider(d, top, n, r.about[n])
+        top += 110
     wide = (w - 20) // across
     for k, r in enumerate(checks):
         rx, ry = x + 10 + k // down * wide, top + k % down * deep
@@ -405,15 +419,23 @@ def settings(f, name, title, rows, at, held=False, to=0):
         d.text((rx + 32, ry + deep // 2 - 15), r.words, 0, big)
     f[:] = np.asarray(im)
     art.stamp(f, _icons().get(name, art.original("floppy")), x + 18, y + 13)
+    for r, (_, ry, _, _) in zip(rows, places):
+        if r in slides:
+            _hare_and_tortoise(f, ry)
+    moving = held and rows[at] in slides
     if at < len(rows):
         rx, ry, rw, rh = places[at]
-        f[ry:ry + rh, rx:rx + rw] ^= True
+        part = f[ry:ry + rh, rx:rx + rw]
+        if moving:                                          # the knob's moving it: a frame round it
+            part[:2] = part[-2:] = part[:, :2] = part[:, -2:] = False
+        else:
+            part ^= True
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
     button(d, x + w // 2 - 40, y + h - 36, 80, "Done", True, at == len(rows))
     f[:] = np.asarray(im)
-    if held:
+    if held and not moving:
         r, (rx, ry, rw, rh) = rows[at], places[at]
         _menu_open(f, r.choices, r.choices.index(r.now(name)), to, rx + 5, ry, rw - 10)
     return f

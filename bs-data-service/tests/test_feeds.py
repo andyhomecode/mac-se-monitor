@@ -257,6 +257,26 @@ class Message(unittest.TestCase):
     def test_nothing(self):
         self.assertEqual(message.pick(""), dict(urgent=None, latest=None))
 
+    def test_the_station_overhead(self):
+        from feeds import passes
+        o = passes.elements("1 25544U 98067A   26359.70258256  .00006352  00000+0  11918-3 0  9998", "2 25544  51.6324  72.1812 0006646 167.1757 192.9402 15.49996160601442")
+        self.assertAlmostEqual(o["epoch"], 1798217503, delta=2)
+        self.assertAlmostEqual(o["a"], 6796, delta=6)
+        found = passes.passes(o, passes.PLACES["New York"], 1798365000)
+        self.assertEqual([p["degrees"] for p in found], [36, 88][:len(found)])
+        self.assertAlmostEqual(found[0]["starts"], 1798369586, delta=30)              # 6:06 AM on December 27, as wheretheiss.at has it within a second or so
+        for p in found:
+            self.assertTrue(p["starts"] <= p["peaks"] <= p["ends"] and p["ends"] - p["starts"] < 480)
+
+    def test_who_is_in_space(self):
+        from feeds import space
+        person = lambda name, program, net="2026-10-01T15:10:06Z", **more: dict(dict(name=name, agency=dict(abbrev="NASA"), nationality=[dict(alpha_2_code="US", nationality_name="American")], time_in_space="P256DT12H", age=38, bio="Hi.\n\nThere.",
+                                                                                 flights=[dict(net="2022-04-27T07:52:55Z", name="Falcon 9 | Crew-4"), dict(net=net, name="Falcon 9 Block 5 | Crew-13", program=[dict(name=program)])], image=None), **more)
+        found = [p for p, _ in space.crew([person("Starman", ""), person("Laika", ""), person("Wu", "Tiangong space station"), person("Late", "International Space Station", "2026-11-01T00:00:00Z"), person("Early", "International Space Station"),
+                                           person("Nobody", "", flights=[])])]
+        self.assertEqual([(p["name"], p["craft"]) for p in found], [("Early", "ISS"), ("Late", "ISS"), ("Wu", "Tiangong"), ("Starman", "Tesla")])
+        self.assertEqual((found[0]["came_on"], found[0]["days_ever"], found[0]["about"]), ("Crew-13", 256, "Hi. There."))
+
     def test_the_board(self):
         now, png = time.time(), io.BytesIO()
         Image.new("RGBA", (900, 700), (255, 0, 0, 0)).save(png, "PNG")

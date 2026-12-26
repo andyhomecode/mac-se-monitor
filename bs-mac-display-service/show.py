@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
-from alarms import critical
+from alarms import EMERGENCY, popping
 import feeds
 import macui
 from mix import Mix
@@ -26,6 +26,7 @@ from scenes.alert import Alert, Popup
 from scenes.apocalypse import Apocalypse
 from scenes.arithmetic import Arithmetic
 from scenes.around import Around
+from scenes.astronauts import Astronauts
 from scenes.asteroids import Asteroids
 from scenes.atc import ATC
 from scenes.aurora import Aurora
@@ -94,7 +95,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
-          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "sea": Sea, "iceberg": Iceberg, "well": Well,
+          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "astronauts": Astronauts, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "thoughts": Thoughts, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,
@@ -107,8 +108,8 @@ NOTE = 1.5                                                  # seconds a note, su
 MORNING = 4                                                 # the hour that alerts come back on, if they were off
 KEEP = os.environ.get("MAC_KEEP", "")                       # a file for what must outlive a restart. Empty: nothing does
 LOCK = 3600                                                 # seconds a lock lasts
-LOOK = 4                                                    # seconds between looks for something critical
-NAG, NAG_FOR = 120, 3600                                    # a critical alert pops up this often, for this long, while it lasts
+LOOK = 4                                                    # seconds between looks for something to pop up
+NAG, NAG_FOR = 120, 3600                                    # an emergency pops up this often, for this long, while it lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
@@ -157,7 +158,7 @@ class Show:
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
-        self.popped = {}                                    # {critical alert: (when it first popped up, when it last did)}
+        self.popped = {}                                    # {alert: (when it first popped up, when it last did)}
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
@@ -196,6 +197,8 @@ class Show:
                 self.hidden = {n for n in kept.get("hidden") or [] if n in SCENES}
                 prefs.load({n: some for n, some in (kept.get("prefs") or {}).items() if n in SCENES})
                 self.times = {n: t for n, t in (kept.get("times") or {}).items() if n in SCENES and t in (tour.SHORT, tour.LONG)}
+                self.popped = {str(n): (float(a), float(b)) for n, (a, b) in (kept.get("popped") or {}).items()}
+                self.told |= set(self.popped)
             except FileNotFoundError:
                 pass
             except (OSError, ValueError, TypeError, AttributeError) as e:
@@ -206,7 +209,7 @@ class Show:
             try:
                 with open(KEEP + ".new", "w") as f:
                     json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent, picks=self.mix.picks,
-                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT), f)
+                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT, popped=self.popped), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
                 print(f"settings: {e}", flush=True)
@@ -224,7 +227,7 @@ class Show:
         """The scenes that could be shown right now."""
         state = feeds.status()
         return [name for name in self.names
-                if self._has_something(name, state, True) and self.made.get(name, (True,))[0] is not None]
+                if hasattr(SCENES[name], "calm") or self._has_something(name, state, True) and self.made.get(name, (True,))[0] is not None]
 
     def _make(self, name):
         try:
@@ -293,6 +296,8 @@ class Show:
     def _only(self, k):
         """Like _find(), but this scene, or else (None, why not)."""
         scene = self._ready(self.names[k], True)
+        if not scene and hasattr(SCENES[self.names[k]], "calm"):                # it has something to show even so, for somebody who asks
+            scene = SCENES[self.names[k]].calm()
         return (k, scene) if scene else (None, self._excuse(self.names[k]))
 
     def _excuse(self, name):
@@ -325,16 +330,18 @@ class Show:
         scene = self._ready(name, True)
         return (k, scene) if scene else self._find(k, 1)
 
-    def _due(self, alert):
-        """Is it time for this critical alert to pop up, for the first time or again?"""
+    def _due(self, alert, rank):
+        """Is it time for this alert to pop up, for the first time or, if it's an emergency, again?"""
         if alert not in self.popped:
             return True
+        if rank < EMERGENCY:
+            return False
         first, last = self.popped[alert]
         since = time.time() - first                         # counted from the first time, so it doesn't drift
         return since < NAG_FOR and since // NAG > (last - first) // NAG
 
     def _interrupt(self):
-        """If something critical has come up, put a box about it over this scene, even a locked or paused one."""
+        """If something has come up that pops up, put a box about it over this scene, even a locked or paused one."""
         if self.sample or self.quiet or "alert" not in self.names:
             self.looking = None
             return
@@ -342,20 +349,22 @@ class Show:
             try:
                 found = self.looking.result()
             except Exception:                               # a strange answer mustn't stop the show
-                print("alert: can't look for critical ones", flush=True)
+                print("alert: can't look for any", flush=True)
                 traceback.print_exc()
                 found = []
             self.looking = None
-            found = [b for b in found if self._due(b[0])]
+            found = [b for b in found if self._due(b[0], b[5]["rank"])]
             if found and not self.steps:
                 name, now = found[0][0], time.time()        # one at a time. The next look finds the next one
                 self.told.add(name)
+                self.popped = {n: when for n, when in self.popped.items() if now - when[0] < 2 * 86400}
                 self.popped[name] = self.popped.get(name, (now,))[0], now
+                self._keep()
                 self.back = now, self.start
                 self.change = Popup(found[0]).over(self.shown)
         elif not self.looking and time.time() - self.looked > LOOK:
             self.looked = time.time()
-            self.looking = self.lookout.submit(critical)
+            self.looking = self.lookout.submit(popping)
 
     # -- keys -------------------------------------------------------------------
 
@@ -605,12 +614,19 @@ class Show:
         a, name = self.asking, self.scene.name
         rows, a["when"] = a["rows"], time.time()
         row = rows[a["at"]] if a["at"] < len(rows) else None
-        if way and a["held"]:
+        if way and a["held"] and isinstance(row, prefs.Slide):
+            n = row.choices.index(row.now(name))
+            to = min(max(n + way, 0), len(row.choices) - 1)
+            prefs.put(name, row.key, row.choices[to])
+            a["new"] = a["new"] or to != n
+        elif way and a["held"]:
             a["to"] = min(max(a["to"] + way, 0), len(row.choices) - 1)
         elif way:
             a["at"] = (a["at"] + way) % (len(rows) + 1)
         elif row is None:
             self._chosen()
+        elif isinstance(row, prefs.Slide):
+            a["held"] = not a["held"]
         elif isinstance(row, prefs.Menu):
             if a["held"]:
                 prefs.put(name, row.key, row.choices[a["to"]])

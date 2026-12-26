@@ -1,6 +1,7 @@
 """Mission Control's big map: where the space station is right now, its track, and night falling over the world.
 
-What's under it, how far off that is, and what it's like up there take turns below. A click has Mission Control's own numbers."""
+What's under it, how far off that is, and what it's like up there take turns below, and when it can next be seen from here. A click has Mission Control's own numbers."""
+import datetime as dt
 import time
 
 import numpy as np
@@ -57,7 +58,7 @@ def between(path, t):
 class ISS(Slides):
     name, fps = "iss", FPS
     extras = -1,                                            # it's the same for all three
-    uses = needs = "iss",
+    uses, needs = ("iss", "iss_passes"), ("iss",)
     box, enter, title, splash = None, "barn door", "ISS", staticmethod(logos.nasa)
 
     def __init__(self, sample=False, when=None):
@@ -86,7 +87,8 @@ class ISS(Slides):
             d.ellipse((hx - 8, hy - 8, hx + 8, hy + 8), 0, 1, 2); d.ellipse((hx - 3, hy - 3, hx + 3, hy + 3), 1)
             d.rectangle((0, MAP[3], W, H), 0); d.line((0, MAP[3], W, MAP[3]), 1, 2)
         self.still = f
-        self.lay_out([lambda t, n=n: self._look(n, t) for n in range(3)], EACH)
+        self.next = min((dict(p, place=place["name"]) for place in (feeds.maybe("iss_passes", sample) or {}).get("places", ()) for p in place["passes"] if p["starts"] > time.time()), key=lambda p: p["starts"], default=None)
+        self.lay_out([lambda t, n=n: self._look(n, t) for n in range(3 + bool(self.next))], EACH)
 
     def _where(self, n, t):
         lat, lon, high, sunlit = between(self.path, self.now + n * EACH + t)
@@ -110,8 +112,11 @@ class ISS(Slides):
             self._station(d, round(x), round(y))
             d.rectangle((0, MAP[3], W, H), 0); d.line((0, MAP[3], W, MAP[3]), 1, 2)
             up = away < SEEN
+            at = dt.datetime.fromtimestamp(self.next["starts"]) if self.next else dt.datetime.now()
+            day = ("Today", "Tomorrow")[(at.date() - dt.date.today()).days] if (at.date() - dt.date.today()).days < 2 else f"{at:%A}"
             first, then = ((under(lat, lon), "The space station, now"), (f"{away:,.0f} miles away", "Go outside and wave!" if up else "Below our horizon"),
-                           (f"{'Day' if sunlit else 'Night'} on board", "for 45 minutes at a time"))[n]
+                           (f"{'Day' if sunlit else 'Night'} on board", "for 45 minutes at a time"),
+                           (f"{day}, {at:%-I:%M %p}", f"See it from {self.next['place'] if self.next else 'here'}"))[n]
             large(d, W // 2, 250, first, W - 20, (48, 36), align=.5, style="bold")
             if n != 1 or not up or t % 1 < .7:
                 large(d, W // 2, 306, then, W - 20, (24,), align=.5)

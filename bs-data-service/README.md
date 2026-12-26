@@ -103,6 +103,8 @@ Space and the Earth:
 | Feed | Looks every | `data` |
 |---|---|---|
 | `iss` | 20 min | `path`: a point every 5 minutes, from 50 minutes ago to 2.4 hours ahead: `time`, `lat`, `lon`, `altitude_mi`, `speed_mph`, `sunlit` |
+| `iss_passes` | 6 h | When it can be seen going over in the next two days: `places`: `name`, `lat`, `lon`, `passes`: `starts`, `peaks`, `ends`, `degrees` (how high it gets), `from_deg`, `to_deg`, `top_deg` |
+| `astronauts` | 12 h | `people` in space, by craft: `name`, `craft` (`ISS`, `Tiangong`, `Tesla` for the dummy, or empty), `came_on`, `since`, `country` (two letters), `nationality`, `agency`, `age`, `flights`, `spacewalks`, `days_ever`, `about`, `picture` |
 | `launches` | 1 h | `launches`: `rocket`, `mission`, `company`, `time`, `precision`, `status`, `pad`, `place`, `lat`, `lon` |
 | `deep_space_network` | 2 min | `contacts`: `dish`, `site`, `craft`, `code`, `up`, `down`, `band`, `rate_bps`, `round_trip_s`, `km` (null if they don't say) |
 | `voyagers` | 12 h | `craft`: `name`, `launched`, `au`, `miles`, `light_s`, `miles_a_second` (away from the Earth, which moves too) |

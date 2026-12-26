@@ -25,11 +25,15 @@ class Page:
 
     @staticmethod
     def _photo(im, wide):
-        """In dots, as wide as the paper and no taller than leaves room for a headline."""
-        tall = min(round(im.height * (wide - 4) / im.width), 212)
-        im = ImageOps.fit(im.convert("L"), (wide - 4, tall), Image.LANCZOS)
-        im = ImageOps.autocontrast(im, 1)
-        return np.pad(np.pad(atkinson(np.asarray(im) / 255.), 1), ((10, 0), (1, 1)), constant_values=True)
+        """In dots: across the paper, and no taller than leaves room for a headline. A portrait is all there instead, as tall as the window."""
+        if im.height > .8 * im.width:
+            tall = PAPER[3] - macui.TITLE_H - 22
+            im = ImageOps.contain(im.convert("L"), (wide - 4, tall), Image.LANCZOS)
+        else:
+            im = ImageOps.fit(im.convert("L"), (wide - 4, min(round(im.height * (wide - 4) / im.width), 212)), Image.LANCZOS)
+        ink = np.pad(atkinson(np.asarray(ImageOps.autocontrast(im, 1)) / 255.), 1)
+        left = (wide - ink.shape[1]) // 2
+        return np.pad(ink, ((10, 0), (left, wide - ink.shape[1] - left)), constant_values=True)
 
     @staticmethod
     def _set(width, rows):

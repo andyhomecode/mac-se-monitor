@@ -2,14 +2,17 @@
 For bad weather, the city's emergencies, airplanes in trouble nearby, and storms on the sun big enough to see from here.
 If there's nothing of the kind, it stays away. The boxes all pop up at once, and the arrow clicks through them.
 
-There are three sorts. A critical one pops up over whatever's on, right away, even if that's locked: see Popup, and show.py.
-A serious one, such as a flood advisory, makes this scene the next one. The rest, such as a flood watch, wait for its turn.
-Which is which, and what counts at all, is in alarms.py."""
+An alert is Info, Notice or Emergency. Those that somebody wants to hear about pop up over whatever's on, right away, even if that's locked: see Popup,
+and show.py. Holding the right knob here is how to say which, and for how long. A serious one also makes this scene the next one, and the rest wait
+for its turn. Which is which, and what counts at all, is in alarms.py.
+
+It's there with no alerts, too, for somebody who opens it: see Calm."""
 import re
 import time
 
 import numpy as np
 
+import alarms
 import art
 import clip
 import feeds
@@ -24,14 +27,13 @@ from screen import H, W, font
 FPS, EACH, MENU = 15, 13, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
 
-POPUP = 4                                                   # seconds a critical alert stays up
 BOX_W, BOX_H, STEP = 470, 286, 7                            # an alert box, and how far each one is from the last
 SHOW_H = 72                                                 # how tall the moving picture is
 ROWS, LINE = 3, 29                                          # of words under it. If there's more, the rest comes halfway through
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
-BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", jets="Pack a Bag")
+BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag")
 
 
 def trouble(headline):
@@ -135,6 +137,23 @@ def show_trouble(kind, w, h, t, flying=None):
                 d.arc((x + 32 - r, y + 26 - r, x + 32 + r, y + 26 + r), 210, 330, 1, 2)
         ink, mask = art.JET
         art.stamp(f, art.bigger((mask & ~ink, mask)), x, y - 8)
+    elif kind == "station":                                 # going over, from one side to the other
+        with pen(f) as d:
+            for a, b in np.random.default_rng(16).random((60, 2)):
+                d.point((a * w, b * (h - 20)), 1)
+            track = lambda q: (w * q, h - 14 - (h - 26) * np.sin(np.pi * q))
+            go = t / 9 % 1.15
+            for k in range(0, 60, 2):
+                if k / 60 < go:
+                    d.line((*track(k / 60), *track((k + 1) / 60)), 1)
+            x, y = track(min(go, 1))
+            d.ellipse((x - 4, y - 4, x + 4, y + 4), 1)
+            for a in range(4):
+                b = a * np.pi / 2
+                far = 9 + 3 * np.sin(t * 7)
+                d.line((x + 6 * np.cos(b), y + 6 * np.sin(b), x + far * np.cos(b), y + far * np.sin(b)), 1)
+            for x, y, wide in ((0, 12, 40), (44, 20, 22), (70, 9, 50), (124, 26, 14), (142, 13, 44), (190, 18, 30), (224, 32, 16), (244, 14, 52), (300, 21, 26), (330, 10, 60), (394, 24, 20), (418, 15, 60)):
+                d.rectangle((x, h - y, x + wide, h), 0, 1)
     elif kind == "sun":
         fill(f, shape((-60, 10, 80, 150), "ellipse"), 1.)
         with pen(f) as d:
@@ -179,7 +198,7 @@ def show_trouble(kind, w, h, t, flying=None):
 class Alert:
     name, fps, seconds = "alert", FPS, 26
     short_for = 30
-    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "flying"
+    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying"
     any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
     box, title = (14, macui.MENU_H + 5, BOX_W, BOX_H), "Alarm Center"
@@ -198,6 +217,17 @@ class Alert:
         self.opening = POP * len(found) + 6
         self.frames = self.opening + FPS * (EACH * len(found) + BYE)
         self.seconds = self.frames / FPS
+
+    @staticmethod
+    def settings():
+        return alarms.settings()
+
+    def chosen(self):
+        """It's about what pops up from now on, so nothing here is any different."""
+
+    @staticmethod
+    def calm():
+        return Calm()
 
     # -- the still parts --------------------------------------------------------
 
@@ -326,7 +356,7 @@ class Alert:
         """Everything about it, on one long page that goes up by itself."""
         _, head, text, who, _, more = bulletin
         facts = []
-        if kind != "message":
+        if kind not in ("message", "station"):
             facts.append(f"How bad: {('barely', 'a little', 'bad', 'very bad', 'the worst')[min(max(more.get('level', 3), 1), 5) - 1]}, {more.get('level', 3)} out of 5")
         if more.get("until") and more["until"] > self.now:
             hours = (more["until"] - self.now) / 3600
@@ -336,11 +366,42 @@ class Alert:
         return reader.Page("Alarm Center", head, under, [*facts, *[""] * bool(facts), *said])
 
 
+class Calm:
+    """The Alarm Center on a good day, for somebody who's come to look: a happy Mac, and what it would speak up for."""
+    name, fps, seconds, frames, stays, urgent = "alert", FPS, 30, FPS * 30, True, frozenset()
+    box, title = (28, 44, 456, 262), "Alarm Center"
+    settings = staticmethod(alarms.settings)
+
+    def __init__(self):
+        self.desk = macui.desktop(("File", "Edit", "Alarm", "Panic"), open="alert", folder=None)
+        self.chosen()
+
+    def chosen(self):
+        self.page = f = self.desk.copy()
+        x, y, w, h = self.box
+        rank, _ = alarms.settings()
+        with pen(f) as d:
+            macui.alert(d, w, h, x, y)
+            words(d, x + 112, y + 22, "No emergencies", font(36, "New York"), 0); words(d, x + 112, y + 66, "Everything is fine.", font(24, "New York"), 0)
+            d.line((x + 14, y + 112, x + w - 15, y + 112), 0)
+            words(d, x + 24, y + 124, f"Pops up: {rank.now(self.name)}", font(24), 0); words(d, x + 24, y + 158, f"For {alarms.stays()} seconds", font(24), 0)
+            words(d, x + 24, y + 204, "Hold the right knob to change that", font(18, "New York"), 0)
+
+    def frame(self, i):
+        f, (x, y, w, h) = self.page.copy(), self.box
+        art.stamp(f, art.bigger(art.happy_mac(), 2), x + 26, y + 20 + round(2 * np.sin(i / 9)))
+        return f
+
+    def stops(self):
+        return 0
+
+
 class Popup:
-    """One critical alert, over whatever's on. Plain on purpose: the face, a title, and the message as big as it fits."""
+    """One alert, over whatever's on. Plain on purpose: the face, a title, and the message as big as it fits."""
 
     def __init__(self, bulletin):
         _, title, text, *rest = bulletin
+        self.loud = not rest or rest[-1].get("rank", alarms.EMERGENCY) == alarms.EMERGENCY
         w, wide = 456, 456 - 48
         rows = Alert._rows
         head = next((t for t, most in ((font(36), 1), (font(24), 2), (font(18, "New York", "bold"), 2)) if len(rows(title, t, w - 124)) <= most), font(12))
@@ -357,16 +418,16 @@ class Popup:
                 macui.alert(d, w, h, x, y)
                 lines(d, x + 104, y + ((30 if head.line > 40 else 38) if many == 1 else 22), w - 124, title, head, 0, 2, 27)
                 lines(d, x + 24, y + 98, wide, text, body, 0, most, step)
-                macui.button(d, x + w - 146, y + h - 40, 122, "Don\u2019t Panic", pressed=pressed)
+                macui.button(d, x + w - 146, y + h - 40, 122, "Don\u2019t Panic" if self.loud else "OK", pressed=pressed)
             art.stamp(f, face(rest[-1] if rest else {}), x + 22, y + 20)
             self.looks.append(f)
 
     def over(self, was):
-        """Every frame, at transitions.FPS: the screen blinks twice, slowly, to wake a dark room up. Then the box, till the arrow comes over and clicks its button."""
+        """Every frame, at transitions.FPS: for an emergency the screen blinks twice, slowly, to wake a dark room up. Then the box, till the arrow comes over and clicks its button."""
         x, y, w, h = self.box
-        for n in range(24):
+        for n in range(24 * self.loud):
             yield ~was if n // 6 % 2 == 0 else was
-        long = transitions.FPS * POPUP
+        long = transitions.FPS * alarms.stays()
         for n in range(long):
             f = was.copy()
             f[y + 3:y + h + 2, x + 3:x + w + 2] = False      # a shadow, so it has an edge over white

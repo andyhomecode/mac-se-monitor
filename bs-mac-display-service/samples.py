@@ -35,6 +35,12 @@ def message():
         one(3, 20000, "The cat is on the roof again", title="Clarus", icon="moof", priority=4, font="San Francisco")])
 
 
+def iss_passes():
+    now = int(time.time())
+    one = lambda **k: dict(dict(starts=now + 7200, peaks=now + 7320, ends=now + 7500, degrees=62, from_deg=306, to_deg=128, top_deg=218), **k)
+    return dict(places=[dict(name="New York", lat=40.7168, lon=-73.9861, passes=[one()]), dict(name="New Paltz", lat=41.7476, lon=-74.0868, passes=[one(degrees=70)])])
+
+
 def history():
     return dict(date=f"{dt.date.today():%Y-%m-%d}", stories=[dict(
         year=1984, title="Macintosh", picture=None,
@@ -201,5 +207,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, iss_passes, history, traffic, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

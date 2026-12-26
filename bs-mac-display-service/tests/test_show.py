@@ -57,6 +57,10 @@ def part(things):
     return list(things)[k::many]
 
 
+def emergencies(short=False, rank=alarms.EMERGENCY):
+    return [(b[1], b[3]) if short else b for b in alarms.bulletins() if b[5]["rank"] >= rank]
+
+
 class WithFolder(unittest.TestCase):
     """The data service's folder, with only what a test puts there."""
 
@@ -325,10 +329,10 @@ class Scenes(WithFolder):
         now = int(time.time())
         warn = lambda age: dict(latest=dict(time=now - age, title="emergency level 5!", words="1,924 airborne (+335 above expected)", link=""))
         self.put("flying"); self.put("early_warning", warn(9000))
-        self.assertFalse([b for b in alarms.critical() if b[5].get("kind") == "jets"])                # old news
+        self.assertFalse([b for b in emergencies() if b[5].get("kind") == "jets"])                # old news
         self.assertRaises(feeds.Nothing, alert.Alert)
         self.put("early_warning", warn(600))
-        found, = alarms.critical()
+        found, = emergencies()
         self.assertIn("1,924", found[2])
         s = alert.Alert()
         self.assertEqual(s.pick(0, False, 9, 5).shape, (H, W))
@@ -337,7 +341,7 @@ class Scenes(WithFolder):
         self.put("early_warning", warn(9000))                # our own count can say so, too
         made_up = samples.flying()
         self.put("flying", dict(made_up, business=dict(made_up["business"], now=2031, over=687, level=5)))
-        mine, = alarms.critical()
+        mine, = emergencies()
         self.assertIn("2,031 business jets are in the air worldwide, 687 more", mine[2])
         self.assertEqual(mine[0], found[0])                  # one alert a day for the jets, whoever says it
 
@@ -1329,7 +1333,7 @@ class Scenes(WithFolder):
         self.assertEqual((trailways.soon(5), trailways.soon(65), trailways.soon(900)), ("in 5 min", "in 1 h 05", ""))
 
     def test_holding_a_knob_goes_back(self):
-        s = show.Show(["alert", "stocks", "moon"], sample=True)
+        s = show.Show(["launch", "stocks", "moon"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         s.press("up")
         s.press("down-hold")                                 # puts the apps away
@@ -2029,7 +2033,7 @@ class Choices(WithFolder):
         self.assertEqual(s.names[s._next(0)[0]], "notice")
         self.put("aurora", dict(samples.ALL["aurora"](), kp=5))
         self.assertNotIn("alert", [s.names[s._next(k)[0]] for k in range(3)])       # it's up, but nothing to interrupt for
-        self.assertNotIn("alert", s.available())
+        self.assertIn("alert", s.available())               # but somebody can open it
         self.assertIn("no emergency", s._excuse("alert"))
         self.put("squawks")
         at, scene = s._next(0)
@@ -2039,37 +2043,83 @@ class Choices(WithFolder):
         s._switch(1, s._ready("notice"))
         self.assertEqual(s.names[s._next(1)[0]], "numbers")
 
-    def _critical(self):
-        import alarms
-        return [(b[1], b[3]) for b in alarms.critical()]
-
-    def test_what_is_critical(self):
+    def test_what_is_an_emergency(self):
         now = int(time.time())
         quake = lambda mag, tsunami=False, ago=600, lat=36, lon=141: dict(magnitude=mag, place="Honshu", time=now - ago, lat=lat, lon=lon, depth_mi=9, tsunami=tsunami)
         for quakes, many in (([quake(5.1)], 0), ([quake(5.6)], 1), ([quake(4.8, True)], 1), ([quake(7, ago=8 * 3600)], 0)):
             self.put("tokyo_quakes", dict(quakes=quakes))
-            self.assertEqual(len(self._critical()), many, quakes)
+            self.assertEqual(len(emergencies(True)), many, quakes)
         for quakes, many in (([quake(6)], 0), ([quake(6.6)], 1), ([quake(8, lat=-31, lon=58)], 0)):
             self.put("quakes", dict(quakes=quakes))
-            self.assertEqual(len(self._critical()), many, quakes)
+            self.assertEqual(len(emergencies(True)), many, quakes)
         self.put("tokyo_quakes", dict(quakes=[quake(7.1)]))
         self.put("quakes", dict(quakes=[dict(quake(7), time=now - 600)]))
-        self.assertEqual(self._critical(), [("Earthquake in Japan", "USGS")])       # the same one, in both
+        self.assertEqual(emergencies(True), [("Earthquake in Japan", "USGS")])       # the same one, in both
         self.put("tokyo_quakes", dict(quakes=[])); self.put("quakes", dict(quakes=[]))
         city = lambda head, **more: dict(dict(headline=head, words="Stay away.", severity="Extreme", urgency="Immediate", category="Safety", sent=now), **more)
         self.put("city_alerts", dict(alerts=[city("Mass Transit Disruption", category="Transport"), city("Flood Advisory", severity="Moderate"), city("Subway Service Restored"),
                                              city("Building Collapse")]))
-        self.assertEqual(self._critical(), [("Building Collapse", "Notify NYC")])
+        self.assertEqual(emergencies(True), [("Building Collapse", "Notify NYC")])
         self.put("city_alerts", dict(alerts=[]))
         self.put("message", dict(latest=None, urgent=dict(title="", text="Call home", sent=now, until=now + 60)))
-        self.assertEqual(self._critical(), [("Urgent", "ntfy")])
+        self.assertEqual(emergencies(True), [("Urgent", "ntfy")])
         self.put("message", dict(latest=dict(title="", text="Lunch", sent=now, until=now + 60), urgent=None))
-        self.assertEqual(self._critical(), [])
+        self.assertEqual(emergencies(True), [])
 
-    def test_a_critical_alert_pops_up_over_a_locked_scene(self):
+    def test_the_station_is_announced(self):
+        now = dt.datetime(2026, 12, 26, 18, 0).timestamp()
+        one = lambda away, **k: dict(dict(starts=now + away, peaks=now + away + 120, ends=now + away + 300, degrees=36, from_deg=330, to_deg=97), **k)
+        places = lambda away, more=(): [dict(name="New York", passes=[*more, one(away)]), dict(name="New Paltz", passes=[one(away + 10, degrees=88)])]
+        self.assertEqual(alarms.flyovers(places(90000), now), [])                       # not yet
+        (a, head, words, *_, more), = alarms.flyovers(places(43200), now)
+        self.assertEqual((head, more["rank"]), ("Space Station, Tomorrow", alarms.INFO))
+        self.assertTrue("northwest at 6:00 AM tomorrow, from New York or New Paltz" in words and "straight up" in words, words)
+        (b, head, _, _, first, _), = alarms.flyovers(places(600), now)
+        self.assertEqual((head, first, a == b), ("Space Station, Soon", True, False))
+        self.assertEqual(alarms.flyovers(places(-60), now)[0][1], "Space Station, Now")
+        self.assertEqual(alarms.flyovers([dict(name="New York", passes=[one(-900)])], now), [])
+        self.assertEqual(alarms.flyovers([], now), [])
+
+    def test_flags(self):
+        import flags
+        seen = {flags.flag(c).tobytes() for c in (*flags.ACROSS, *flags.DOWN, *flags.NORDIC, "US", "CN", "CA", "JP", "GB", "IN", "CH", "TR", "IL", "KR", "BR", "??")}
+        self.assertGreater(len(seen), 30)
+        self.assertEqual(flags.flag("US").shape, (40, 60))
+
+    def test_which_alerts_pop_up(self):
+        """Holding the right knob in Alerts says which, and for how long, even with nothing wrong."""
+        now = int(time.time())
+        s = show.Show(["numbers", "alert"], skip=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        self.assertIn("alert", s.available())
+        s._open("alert")
+        self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change))
+        self.assertEqual([r.now("alert") for r in s.scene.settings()], ["Notice and up", "Medium"])
+        self.assertEqual(s.names[s._next(0)[0]], "numbers")                             # it doesn't come round by itself
+        s.press("down-hold")
+        s.press("right"); s.press("down"); s.press("right"); s.press("right"); s.tick()         # the slider, as far as it goes
+        self.assertEqual((alarms.stays(), s.asking["held"]), (20, True))
+        s.press("down"); s.press("left"); s.press("down"); s.press("left"); s.tick(); s.press("down")
+        self.assertEqual(prefs.get("alert", "rank"), "Info and up")
+        s.press("down-hold")
+        self.assertIsNone(s.asking)
+        s.tick()
+        note = lambda n, priority: dict(id=n, title="", text=n, priority=priority, sent=now, until=now + 9000, icon=None, font=None, click=None, picture=None)
+        self.put("message", dict(urgent=dict(title="", text="Fire", sent=now, until=now + 9000), latest=None, notices=[note("a", 2), note("b", 4), note("c", 5), dict(note("d", 4), sent=now - 7200)]))
+        self.put("squawks", dict(planes=[dict(flight="N1", type="Cessna", squawk="7600", miles=3, bearing_deg=90, altitude_ft=900)]))
+        for choice, want in (("Info and up", ["Fire", "b", "N1", "a"]), ("Notice and up", ["Fire", "b"]), ("Emergency only", ["Fire"])):
+            prefs.put("alert", "rank", choice)
+            self.assertEqual([next(w for w in ("Fire", "N1", "a", "b") if b[2].startswith(w)) for b in alarms.popping()], want)
+        self.assertEqual((s._due("b", alarms.NOTICE), s._due("c", alarms.EMERGENCY)), (True, True))
+        s.popped = dict(b=(now - 130, now - 130), c=(now - 130, now - 130))
+        self.assertEqual((s._due("b", alarms.NOTICE), s._due("c", alarms.EMERGENCY)), (False, True))               # only an emergency comes back
+        for rank, blinks in ((alarms.NOTICE, 0), (alarms.EMERGENCY, 24)):
+            self.assertEqual(len(list(alert.Popup(("x", "Hello", "You", "ntfy", False, dict(rank=rank))).over(np.zeros((H, W), bool)))), blinks + alarms.stays() * transitions.FPS)
+
+    def test_an_emergency_pops_up_over_a_locked_scene(self):
         from scenes import alert
         self.put("moon")
-        with mock.patch.object(show, "LOOK", 0), mock.patch.object(alert, "POPUP", 3):
+        with mock.patch.object(show, "LOOK", 0), mock.patch.object(alarms, "STAYS", (3, 3, 3)):
             s = show.Show(["numbers", "moon", "alert"], skip=True)
             self.assertTrue(wait(s, lambda: not s.change))
             s.lock()
@@ -2243,7 +2293,7 @@ class Choices(WithFolder):
             self.assertTrue(s.off or s.saver)
             s.tick()
 
-    def test_a_critical_alert_comes_back_for_an_hour(self):
+    def test_an_emergency_comes_back_for_an_hour(self):
         now = int(time.time())
         s = show.Show(["numbers", "alert"], skip=True)
         self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 9000)))
@@ -2260,7 +2310,7 @@ class Choices(WithFolder):
                     shown.append(t - now)
         self.assertEqual(shown, list(range(0, 3600, 120)))
         self.put("message", dict(latest=None, urgent=None))
-        self.assertEqual(self._critical(), [])              # deleted, so that's the end of it
+        self.assertEqual(emergencies(True), [])              # deleted, so that's the end of it
 
     def test_popup_holds_any_message(self):
         from scenes.alert import Popup
@@ -2272,7 +2322,7 @@ class Choices(WithFolder):
         from scenes import alert
         box = alert.Popup(("id", "Fire", "Get out"))
         frames = list(box.over(np.zeros((H, W), bool)))[24:]
-        self.assertEqual(len(frames), alert.POPUP * transitions.FPS)
+        self.assertEqual(len(frames), alarms.stays() * transitions.FPS)
         x, y = box.button
         near = np.s_[y - 6:y + 6, x - 40:x - 4]              # the button, left of the arrow
         self.assertGreater(frames[0][near].mean(), .5)

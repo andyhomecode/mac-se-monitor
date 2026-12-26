@@ -1,22 +1,37 @@
-"""What's worth interrupting for, and how it's put. All the rules are here: the feeds only pass on what the weather service, the city and the rest
+"""What's worth interrupting for, how much, and how it's put. All the rules are here: the feeds only pass on what the weather service, the city and the rest
 said, with their own words for how bad it is. scenes/alert.py draws it, and show.py decides when it comes up.
 
-The rules come from andysbullshitdisplay, where these same things interrupt."""
+Everything has a rank. Holding the right knob in Alerts picks which ranks pop up over whatever's on, and for how long (scenes/alert.py).
+
+  Emergency  somebody may have to do something now. The screen blinks, and it comes back every two minutes for an hour
+             an urgent message; a big earthquake near Tokyo, or a tsunami; weather or a city alert that's extreme, or severe and happening; a hijacking nearby; the jets are up
+  Notice     worth looking up for, once
+             other severe weather and city alerts; an earthquake of 5 or more near Tokyo; another airplane emergency nearby; an aurora; a message with high priority
+  Info       nice to know, once
+             lesser weather advisories; smaller earthquakes near Tokyo; an airplane that's lost its radio; any other message;
+             the space station going over New York or New Paltz where it can be seen, from the day before"""
 import datetime as dt
 import re
 import time
 
 import feeds
+import prefs
 from paint import ago, plain
 from places import compass
 
+INFO, NOTICE, EMERGENCY = RANKS = 1, 2, 3
+CALLED = "Info", "Notice", "Emergency"
+EVERY = {INFO: "Info and up", NOTICE: "Notice and up", EMERGENCY: "Emergency only"}
+STAYS = 4, 8, 20                                            # seconds a box stays up: Short, Medium, Long
+FRESH = 3600                                                # seconds that a message to the Notice Board can still pop up
 MOST = 4                                                    # alerts at once
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel|vulnerable", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 JETS_FOR = 2 * 3600                                         # seconds that a warning about the jets is news
 JAPAN = 24, 46, 122, 149                                    # south, north, west, east
-# Magnitudes: worth a mention, and critical, within 300 km of Tokyo and then anywhere in Japan
-QUAKES = (("tokyo_quakes", 4.5, 5.5), ("quakes", 6.5, 6.5))
+# Magnitudes: worth a mention, a notice, and an emergency, within 300 km of Tokyo and then anywhere in Japan
+QUAKES = (("tokyo_quakes", 4.5, 5., 5.5), ("quakes", 6.5, 6.5, 6.5))
+WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
 LEVELS = dict(Minor=1, Moderate=2, Severe=4, Extreme=5)
 
 
@@ -25,6 +40,14 @@ def serious(alert):
     severity, urgency = alert.get("severity"), alert.get("urgency")
     low = severity == "Minor" or (severity == "Moderate" and urgency != "Immediate")
     return not low and urgency not in ("Future", "Past")
+
+
+def official(alert):
+    """The rank of an alert from the weather service or the city."""
+    severity, urgency = alert.get("severity"), alert.get("urgency")
+    if not serious(alert) or severity == "Moderate":
+        return INFO
+    return EMERGENCY if severity == "Extreme" or severity == "Severe" and urgency == "Immediate" else NOTICE
 
 
 def whole(text):
@@ -45,17 +68,34 @@ def tidy(text):
     return short[:short.rfind(". ") + 1] or text if len(text) > 300 else text
 
 
+def flyovers(places, now):
+    """The next time the space station can be seen from here: once from the day before, and again from a quarter of an hour before."""
+    every = sorted(({**p, "place": place["name"]} for place in places for p in place["passes"] if p["ends"] > now), key=lambda p: p["starts"])
+    if not every or every[0]["starts"] - now > 86400:
+        return []
+    first = every[0]
+    same = [p for p in every if abs(p["starts"] - first["starts"]) < 600]                 # from both places at once, mostly
+    best, soon = max(same, key=lambda p: p["degrees"]), first["starts"] - now < 900
+    at, day = dt.datetime.fromtimestamp(best["starts"]), (dt.date.fromtimestamp(best["starts"]) - dt.date.fromtimestamp(now)).days
+    when = "Now" if now > first["starts"] else "Soon" if soon else ("Tonight" if at.hour > 15 else "This Morning") if not day else "Tomorrow"
+    high = "straight up" if best["degrees"] > 75 else "more than halfway up" if best["degrees"] > 50 else "halfway up" if best["degrees"] > 40 else "a third of the way up"
+    long = max(round((best["ends"] - best["starts"]) / 60), 1)
+    words = (f"Look {WAYS[round(best['from_deg'] / 45) % 8]} at {at:%-I:%M %p}{' tomorrow' if when == 'Tomorrow' else ''}, from {' or '.join(dict.fromkeys(p['place'] for p in same))}. "
+             f"It\u2019s the brightest thing up there, and it doesn\u2019t blink. It gets {high}, and it\u2019s gone in the {WAYS[round(best['to_deg'] / 45) % 8]} after {long} minute{'s' * (long != 1)}.")
+    return [(f"station{round(first['starts'] / 1800)}{'soon' * soon}", f"Space Station, {when}", words, "wheretheiss.at", soon, dict(level=1, rank=INFO, kind="station", until=best["ends"]))]
+
+
 def bulletins(sample=False):
     """[(id, headline, words, from whom, is it serious?, more)], the worst first.
 
-    more: level, 1 to 5; critical, if it can't wait; and perhaps sent, until and kind, which picks the picture."""
+    more: rank; level, how bad it is, 1 to 5; and perhaps sent, until and kind, which picks the picture."""
     out, now = [], time.time()
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
         out.append((f"message{m['sent']}", plain(m["title"]) or "Urgent", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
-                    dict(level=5, critical=True, kind="message", sent=m.get("sent"), whole=plain(m["text"]), icon=m.get("icon"))))
+                    dict(level=5, rank=EMERGENCY, kind="message", sent=m.get("sent"), whole=plain(m["text"]), icon=m.get("icon"))))
     seen = set()
-    for feed, enough, major in QUAKES:
+    for feed, enough, some, major in QUAKES:
         for q in (feeds.maybe(feed, sample) or {}).get("quakes", ()):
             south, north, west, east = JAPAN
             name = f"quake{round(q['time'] / 900)}{q['lat']:.0f}"                         # its magnitude gets revised, and so does its time, a little
@@ -66,35 +106,57 @@ def bulletins(sample=False):
             big = bool(q["magnitude"] >= major or q["tsunami"])
             miles_ = f", {q['miles']} miles from Tokyo" if q.get("miles") else ""
             out.append((name, "Tsunami, Japan" if q["tsunami"] else "Earthquake in Japan", f"Magnitude {q['magnitude']:.1f}, {q['place']}{miles_}. {ago(q['time'], now).capitalize()}, {q['depth_mi']} miles down."
-                        + (" There may be a tsunami." if q["tsunami"] else ""), "USGS", big, dict(level=min(max(round(q["magnitude"]) - 3, 2), 5), critical=big and now - q["time"] < 6 * 3600)))
+                        + (" There may be a tsunami." if q["tsunami"] else ""), "USGS", big, dict(level=min(max(round(q["magnitude"]) - 3, 2), 5),
+                                                                                                                     rank=INFO if now - q["time"] > 6 * 3600 else EMERGENCY if big else NOTICE if q["magnitude"] >= some else INFO)))
     w, ours = (feeds.maybe("early_warning", sample) or {}).get("latest"), feeds.maybe("flying", sample) or {}
     jets = ours.get("business") or {}
     if w and now - w["time"] < JETS_FOR:                    # what the jets are doing, and not that it's the end: it's been wrong before
         said = f"Business jets worldwide: {w['words']}." if w["words"] else "Far more business jets than usual are in the air."
         out.append((f"jets{dt.date.fromtimestamp(w['time'])}", "The Jets Are Up", f"{said} Kyle McDonald\u2019s early warning says 5 out of 5. It may only be a holiday.", "Air Traffic", True,
-                    dict(level=5, critical=True, kind="jets", sent=w["time"])))
+                    dict(level=5, rank=EMERGENCY, kind="jets", sent=w["time"])))
     elif jets.get("level") == 5:                            # our own count, which is what Early Warning shows. Once a day, however long it lasts
         more = f", {jets['over']:,.0f} more than usual" if jets.get("over") else ""
         out.append((f"jets{dt.date.today()}", "The Jets Are Up", f"{jets['now']:,} business jets are in the air worldwide{more}. That\u2019s 5 out of 5, the most in a year. It may only be a holiday.", "Air Traffic", True,
-                    dict(level=5, critical=True, kind="jets")))
+                    dict(level=5, rank=EMERGENCY, kind="jets")))
     for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
         what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
         out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),
                     f"{what or 'An airplane'} is squawking {p['squawk']}, {p['miles']:.0f} miles {compass(p['bearing_deg'])} of here"
-                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, dict(level=5 if p["squawk"] == "7500" else 4, critical=True)))
+                    + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, *{"7500": (dict(level=5, rank=EMERGENCY),), "7600": (dict(level=2, rank=INFO),)}.get(p["squawk"], (dict(level=4, rank=NOTICE),))))
     for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
         out.append((f"{a['event']}{a['until']}", a["event"], tidy(a["words"]), "National Weather Service", serious(a),
-                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), critical=serious(a) and a.get("severity") != "Moderate")))
+                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), rank=official(a))))
     for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
         if serious(a) and a.get("category") != "Health" and not NOT_NEWS.search(a["headline"]):
             out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]),
-                                                                                                critical=a.get("severity") != "Moderate" and a.get("category") != "Transport")))
+                                                                                                rank=min(official(a), NOTICE if a.get("category") == "Transport" else EMERGENCY))))
     sun = feeds.maybe("aurora", sample)
     if sun and sun["kp"] >= 7:
-        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5), critical=True)))
-    return sorted(out, key=lambda b: (not b[5].get("critical"), not b[4]))[:MOST]
+        out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5), rank=NOTICE)))
+    out += flyovers((feeds.maybe("iss_passes", sample) or {}).get("places", ()), now)
+    return sorted(out, key=lambda b: (-b[5]["rank"], not b[4]))[:MOST]
 
 
-def critical():
-    """The critical ones, the worst first."""
-    return [b for b in bulletins() if b[5].get("critical")]
+def posted():
+    """What's just been put on the Notice Board, in the same form. The urgent one is in bulletins()."""
+    now = time.time()
+    return [(f"notice{n['id']}", plain(n["title"]) or "Notice", plain(n["text"])[:300] or "It\u2019s on the Notice Board.", "ntfy", False,
+             dict(level=2, rank=NOTICE if n["priority"] == 4 else INFO, kind="message", sent=n["sent"], icon=n.get("icon"))) for n in feeds.notices() if n["priority"] < 5 and now - n["sent"] < FRESH]
+
+
+def settings():
+    """What can be chosen for all of it, with the right knob held down in Alerts."""
+    return [prefs.Menu("rank", "Pop up", [EVERY[r] for r in RANKS], EVERY[NOTICE]),
+            prefs.Slide("time", "", ("Short", "Medium", "Long"), "Medium", [f"{n} seconds" for n in STAYS])]
+
+
+def popping():
+    """The ones that are to pop up, the worst first."""
+    least = next(r for r in RANKS if EVERY[r] == settings()[0].now("alert"))
+    return sorted((b for b in bulletins() + posted() if b[5]["rank"] >= least), key=lambda b: -b[5]["rank"])
+
+
+def stays():
+    """Seconds that one stays up."""
+    slide = settings()[1]
+    return STAYS[slide.choices.index(slide.now("alert"))]

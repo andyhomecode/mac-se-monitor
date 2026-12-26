@@ -214,7 +214,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   There's no going into folders and no Back: that took too many steps (Andy, December 26, 2026). Anywhere else, holding the knob brings up what's pinned, as a list (`macui.pick_list`).
 - **Each app has options** (`macui.options`, Andy, December 26, 2026), for the knob held down on it in the picker. All of them are kept in the settings file.
   - **Pin** puts it in the Pinned folder, up to 12 of them, and beside it a pop-up menu says where. The menu shows everything pinned in the order it would be, and the check mark is where this app was.
-  - **Hide** keeps it from coming on by itself. It can still be picked. A critical alert still pops up, and a new emergency still brings Alerts on, even if that's hidden.
+  - **Hide** keeps it from coming on by itself. It can still be picked. Alerts still pop up, and a new emergency still brings Alerts on, even if that's hidden.
   - **Time to Show** is how long it's on when it comes on by itself. Opened by hand it's always Long. The slider is the volume control from Apple's 1984 Control Panel, lying down, and the rabbit and the tortoise are the ones from its keyboard speed.
 - **Short, Medium and Long aren't only times** (`tour.py`): each app has its own three lengths, and shows what's worth it in each. Medium is the app as it is. Short, 10 to 30 seconds, is what matters most: today's
   temperature and the days ahead, the top two stories, the DEFCON. Where nothing matters most, such as odd news or Japanese, the parts take turns from one visit to the next. Long, up to 3 minutes, adds what a click would show,
@@ -232,6 +232,9 @@ Long, unshielded wires ruined the HDMI signals, so:
   or loading box (`straight`). Holding the knob opens the catalog, the household's Sonos
   playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SONOS_ROOMS` in `settings.env`). Skips and pauses happen right away,
   but **starting something new in the house waits for a press** (`settle = None` in a scene): only going past it never does.
+- **Alerts opens on a good day, too** (`Calm` in `scenes/alert.py`), with a happy Mac and what it would pop up for. A scene with a `calm()` can always be opened by hand, and never comes round by itself with it.
+- **Astronauts** (`scenes/astronauts.py`): everybody in space, one at a time, in a suit with their flag on its sleeve (`flags.py`). Their faces are only in their own portraits, on a click, never in the drawing.
+- **Launch is a vector display from the 1970s** (`vector.py`): lines, and nothing filled in.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
 - **The Daily Macintosh, the dictionary and Wikipedia are things you page through:** a paper with a story to a page, a book, a stack of cards. The pages turn by themselves (`paint.turn_page`). Long text is its first sentence or two, in its own words.
 - **Power is SimCity,** then a box with how many hair dryers it all is, and one with a pie chart in MacPaint patterns: the city is for fun, the box is for reading.

@@ -102,12 +102,10 @@ Deleted on December 26: Untitled (a ransom note, with no use yet) and Subway (ev
 
 Left out: the other project's retirement countdown and the one to a video game.
 
-**Alerts interrupt.** A critical one pops up in a box over whatever's on, within seconds, even if that's locked, for 4 seconds,
-and again every 2 minutes for an hour or until it's over: an urgent
-ntfy message, an earthquake of 5.5 near Tokyo or 6.5 anywhere in Japan, a tsunami, a severe weather warning, a real emergency from the city,
-an airplane squawking one nearby, or a big magnetic storm. A serious one, such as a flood advisory, comes on after the current scene.
-Milder weather warnings only show in turn. The city marks nearly everything "extreme", traffic jams
-and restored trains included, so `alarms.py` leaves those out.
+**Alerts interrupt.** Each one is Info, Notice or Emergency (`alarms.py` says which is which). Holding the right knob in Alerts picks which pop up in a box
+over whatever's on, within seconds, even if that's locked: Notice and up, unless somebody says otherwise. It also picks for how long: 4, 8 or 20 seconds.
+An emergency blinks the screen, and comes back every 2 minutes for an hour or until it's over. The others pop up once. What's popped up is remembered over a
+restart. The city marks nearly everything "extreme", traffic jams and restored trains included, so `alarms.py` leaves those out.
 
 In this order:
 
@@ -271,7 +269,7 @@ gone quiet, and a guess at DEFCON. It never interrupts. `vector.py` has the glob
 
 ### Alerts that say how long they last
 
-Asked for on 2026-12-24, and not started. A critical alert comes back every 2 minutes for an hour (`NAG_FOR` in `show.py`), whatever it is. Each should
+Asked for on 2026-12-24, and not started. An emergency comes back every 2 minutes for an hour (`NAG_FOR` in `show.py`), whatever it is. Each should
 have its own time:
 
 - **Until its source says it's over,** where there is one: weather warnings have an end, and the jets go back to a lower level.
@@ -279,7 +277,6 @@ have its own time:
 - **A web page to write a notice:** a form with the title, words, priority, link, picture, icon and font, each from a list with pictures of them, that sends it to ntfy the right way ([how](docs/noticeboard.md)). For now it's `curl` or ntfy's own app.
 - **An ntfy message can say it itself,** with a tag such as `30m` or `2h`. Without one, an hour, as now.
 - Feeds give an `until` time, the scene passes it on, and `Show._due()` goes by that. The box can say it too: "until 6:00 PM".
-- Restarting the display shouldn't start the time over, as it does now: count from when the alert began.
 
 ### Ships in the harbor
 

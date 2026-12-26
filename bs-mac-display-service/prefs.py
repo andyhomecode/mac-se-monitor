@@ -1,6 +1,6 @@
 """What somebody chose inside an app: a voice for the Magic 8 Ball, which signs to show. Holding the right knob brings up a box with it.
 
-An app that has some says so with settings(), a list of Menu and Check. The show draws the box (macui.settings), turns the knob in it, keeps
+An app that has some says so with settings(), a list of Menu, Slide and Check, in that order. The show draws the box (macui.settings), turns the knob in it, keeps
 the answers with its own (show.py), and tells the app with chosen() when the box goes away. The app asks with get()."""
 KEPT = {}                                                   # {app: {what: the choice}}
 
@@ -14,6 +14,14 @@ class Menu:
     def now(self, app):
         kept = get(app, self.key, self.usual)
         return kept if kept in self.choices else self.usual
+
+
+class Slide(Menu):
+    """The Control Panel's slider, for three choices. about: what each one means, in a few words under it. Its pictures are for time: a rabbit, and a tortoise."""
+
+    def __init__(self, key, words, choices, usual, about):
+        super().__init__(key, words, choices, usual)
+        self.about = about
 
 
 class Check:
