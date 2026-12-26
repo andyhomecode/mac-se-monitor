@@ -11,9 +11,14 @@
   POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
   POST /v1/message/delete/<id>    throw away a message, here and at ntfy
+  GET  /post                      a page to post a notice or a flight from
+  POST /v1/notices                put a notice on the board: title, text, priority, icon, font, click, as a form or as JSON
+  POST /v1/flights                follow a flight: date, time, flight, note
+  POST /v1/flights/delete/<id>    stop following one
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
+import json
 import re
 import socket
 import threading
@@ -22,9 +27,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import net
+import post
 import stereo
 from feeds.message import throw_away
-from messages import PLANE, Messages
+from feeds.tracker import drop
+from messages import PLANE, radio
 from runner import Busy
 from store import VERSION, encode
 
@@ -35,7 +42,11 @@ body{font:15px/1.4 Geneva,Verdana,sans-serif;margin:2em;color:#000;background:#f
 table{border-collapse:collapse}td,th{border-bottom:1px solid #000;padding:.4em 1em .4em 0;text-align:left;vertical-align:top}
 .bad{background:#000;color:#fff;padding:0 .4em}</style>
 <h1>Mac SE data service</h1><p>%s</p><table><tr><th>Feed<th>State<th>Last answer<th>Next look<th>Notes</tr>%s</table>
-<p><a href="/v1/status.json">The same, as JSON</a></p></html>"""
+<p><a href="/post">Post a notice, or follow a flight</a></p><p><a href="/v1/status.json">The same, as JSON</a></p></html>"""
+
+
+TOLD = dict(flight="Following it.", notice="Posted. It\u2019s on the board within half a minute.", dropped="Dropped.")
+FORM = 40_000                                               # bytes in a form, at most
 
 
 def ago(t, now):
@@ -66,8 +77,6 @@ def unix(words):
 
 
 def handler(runner):
-    radio = Messages()
-
     class Handler(BaseHTTPRequestHandler):
         timeout = 15                                        # seconds, for a caller that goes quiet
         server_version, sys_version = "MacSE", ""
@@ -91,6 +100,8 @@ def handler(runner):
             url = urlsplit(self.path)
             if url.path == "/":
                 return self.reply(200, page(runner.status()), "html")
+            if url.path == "/post":
+                return self.reply(200, self.form(TOLD.get(parse_qs(url.query).get("did", [""])[0], "")), "html")
             if url.path == "/healthz":
                 ok = runner.healthy()
                 return self.reply(200 if ok else 503, dict(ok=ok))
@@ -163,6 +174,44 @@ def handler(runner):
                 runner.run("message")
             self.reply(200, done)
 
+        @staticmethod
+        def form(told=""):
+            following = (runner.store.read("feeds/tracker.json") or {}).get("data", {}).get("flights", [])
+            return post.page(following, told)
+
+        def said(self):
+            """What was filled in: {name: words}."""
+            long = int(self.headers.get("Content-Length") or 0)
+            if not 0 <= long <= FORM:
+                raise post.Wrong("That\u2019s too long.")
+            body = self.rfile.read(long).decode()
+            if "json" in (self.headers.get("Content-Type") or ""):
+                return {k: str(v) for k, v in json.loads(body).items() if v is not None}
+            return {k: v[0] for k, v in parse_qs(body).items()}
+
+        def send(self, feed, did, do):
+            """Do something with a form. A browser goes back to the page, and anything else gets JSON."""
+            person = "text/html" in (self.headers.get("Accept") or "")
+            try:
+                code, done = 200, do()
+            except KeyError:
+                code, done = 404, dict(error="There\u2019s no such thing here.")
+            except post.Wrong as e:
+                code, done = 400, dict(error=str(e))
+            except (OSError, ValueError, AttributeError) as e:
+                print(f"{feed}: can't post,", net.clean(e), flush=True)
+                code, done = 502, dict(error="That didn\u2019t work: " + net.clean(e))
+            if code == 200 and feed in runner.jobs:
+                runner.run(feed)                            # so it's on the display right away
+            if not person:
+                return self.reply(code, done)
+            if code != 200:
+                return self.reply(code, self.form(done["error"]), "html")
+            self.send_response(303)                         # so that reloading the page doesn't post it twice
+            self.send_header("Location", f"/post?did={did}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         def do_POST(self):
             origin = self.headers.get("Origin")             # a browser says which site is asking. Other people's can't
             if origin and urlsplit(origin).netloc != self.headers.get("Host"):
@@ -178,6 +227,13 @@ def handler(runner):
             note = re.fullmatch(rf"/{VERSION}/message/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
             if note:
                 return self.gone(note[1])
+            if self.path == f"/{VERSION}/flights":
+                return self.send("tracker", "flight", lambda: post.flight(self.said()))
+            if self.path == f"/{VERSION}/notices":
+                return self.send("message", "notice", lambda: post.notice(self.said()))
+            flight = re.fullmatch(rf"/{VERSION}/flights/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
+            if flight:
+                return self.send("tracker", "dropped", lambda: drop(runner.store, flight[1]))
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))

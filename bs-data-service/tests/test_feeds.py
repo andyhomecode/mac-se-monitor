@@ -23,8 +23,9 @@ import gtfs
 import net
 import stereo
 import places
+import post
 from feeds import (air, airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
-                   reading, sea, sonos, space, sports, squawks, streets, sun, traffic, transit, water, weather, wisdom, zodiac)
+                   reading, sea, sonos, space, sports, squawks, streets, sun, tracker, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
 UTC = dt.timezone.utc
@@ -1176,6 +1177,122 @@ class Others(unittest.TestCase):
         for name, f in all_feeds().items():
             self.assertRegex(name, "^[a-z0-9_]+$")
             self.assertTrue(f.title and f.source and f.keep > f.every, name) if name != "history" else None
+
+
+class Following(unittest.TestCase):
+    """Flights we're waiting for."""
+    TODAY = dt.date(2026, 12, 26)
+    EWR, HND = (dict(code=c, city=city, lat=lat, lon=lon) for c, city, lat, lon in (("EWR", "Newark", 40.693, -74.169), ("HND", "Tokyo", 35.552, 139.78)))
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store, self.now, self.sky, self.said = Store(folder.name), 1801915200, None, []            # noon UTC, Feb 6, 2027
+        for what, how in (("feeds.tracker.net.get", lambda *a, **k: "\n".join(map(json.dumps, self.said)).encode()), ("feeds.tracker.time.time", lambda: self.now),
+                          ("feeds.tracker.flights.routes", lambda cs, store: {c: [self.EWR, self.HND] if c == "UAL131" else None for c in cs}),
+                          ("feeds.tracker.flights.adsb", lambda path: dict(planes=[dict(self.sky, flight="UAL131 ")] if self.sky else [])),
+                          ("feeds.tracker.net.get_json", lambda *a, **k: dict(ac=[])), ("feeds.tracker.messages.radio.about", lambda *a: dict(messages=self.heard))):
+            p = mock.patch(what, side_effect=how)
+            p.start()
+            self.addCleanup(p.stop)
+        self.heard = []
+        env = mock.patch.dict(os.environ, NTFY_FLIGHTS="not-really")
+        env.start()
+        self.addCleanup(env.stop)
+
+    def say(self, text, name="a", **k):
+        self.said.append(dict(dict(event="message", id=name, time=int(self.now), message=text), **k))
+
+    def look(self, **sky):
+        """What the feed says two minutes later, with the plane there."""
+        self.now += 120
+        self.sky = dict(dict(hex="a1", r="N1", t="B77W", seen_pos=0, gs=0), **sky) if sky else None
+        return tracker.Tracker().fetch(self.store)["flights"]
+
+    def test_what_somebody_wrote(self):
+        for text, want in (("2027/02/06 UA131 Bee Return", ("2027-02-06", None, "UA 131", "UAL131", "Bee Return")), ("2027-2-6 18:45 ua 131", ("2027-02-06", "18:45", "UA 131", "UAL131", "")),
+                           ("1/3 6:45 pm B61234 Home", ("2027-01-03", "18:45", "B6 1234", "JBU1234", "Home")), ("12/25 AA100", ("2026-12-25", None, "AA 100", "AAL100", "")),
+                           ("tomorrow DAL2 Hi 5", ("2026-12-27", None, "DAL 2", "DAL2", "Hi 5"))):
+            f = tracker.read(text, self.TODAY)
+            self.assertEqual(tuple(f[k] for k in ("date", "time", "flight", "callsign", "note")), want)
+        for text in ("", "UA131", "2027/02/30 UA131", "2/6 dinner", "2027/02/06", "2/6 25:00 UA131 x"):
+            self.assertIsNone(tracker.read(text, self.TODAY), text)
+
+    def test_from_the_ticket_to_the_gate(self):
+        self.say("2027/02/06 9:00 UA131 Bee Return")
+        f, = self.look()
+        self.assertEqual((f["state"], f["departs_how"], f["from"]["code"], f["to"]["city"], f["note"]), ("waiting", "given", "EWR", "Tokyo", "Bee Return"))
+        self.assertEqual((f["departs"], f["from"]["utc_offset_s"], f["to"]["utc_offset_s"]), (1801915200 + 2 * 3600, -5 * 3600, 9 * 3600))
+        self.assertTrue(12 < (f["arrives"] - f["departs"]) / 3600 < 15)
+        self.now = f["departs"]
+        f, = self.look(lat=40.69, lon=-74.17, alt_baro="ground")
+        self.assertEqual(f["state"], "ground")
+        f, = self.look(lat=40.9, lon=-74.3, alt_baro=7000, gs=280)
+        self.assertEqual((f["state"], f["departs_how"], len(f["path"])), ("air", "seen", 1))
+        self.assertLess(abs(self.now - f["departs"]), 600)
+        self.heard = [dict(time=self.now + 900, kind="arrival", at=self.now + 47000, runway="34L"), dict(time=self.now + 900, kind="gate", gate="107")]
+        self.now += 1800
+        f, = self.look(lat=44., lon=-78., alt_baro=36000, gs=480)
+        self.assertEqual((f["arrives_how"], f["gate"], f["runway"], f["trouble"]), ("plane", "107", "34L", None))
+        self.said.clear()                                    # ntfy forgets after half a day. We don't
+        self.now += 5 * 3600
+        self.assertEqual(self.look()[0]["state"], "air")     # over the Arctic, where nobody hears it
+        f, = self.look(lat=60., lon=170., alt_baro=36000, gs=480, squawk="7700")
+        self.assertEqual(f["trouble"], "emergency")
+        self.now += 5 * 3600
+        f, = self.look(lat=35.6, lon=139.9, alt_baro=1500, gs=150, squawk="2000")
+        self.assertEqual((f["state"], f["trouble"]), ("air", None))
+        self.now += 600
+        f, = self.look()
+        self.assertEqual((f["state"], f["elsewhere"]), ("landed", False))
+        self.now += 7 * 3600
+        self.assertEqual(self.look(), [])
+
+    def test_we_learn_when_it_usually_leaves(self):
+        self.say("2027/02/09 UA131")
+        self.assertIsNone(self.look()[0]["departs"])
+        for day in range(2):
+            self.now = 1801915200 + day * 86400 + 4 * 3600   # 11 in the morning in Newark
+            self.look(lat=40.8, lon=-74.2, alt_baro=4000, gs=250)
+            self.now += 13 * 3600
+            f, = self.look(lat=35.55, lon=139.78, alt_baro="ground")
+            self.assertEqual(f["state"], "waiting")          # that isn't the one we want
+        self.assertEqual(f["departs_how"], "usual")
+        self.assertEqual(time.strftime("%Y-%m-%d %H", time.gmtime(f["departs"])), "2027-02-09 16")
+        self.assertLess(abs(f["arrives"] - f["departs"] - 13 * 3600), 1200)
+
+    def test_changing_and_dropping_one(self):
+        self.say("2027/02/09 UA131 Going")
+        self.now += 5
+        self.say("2027/02/09 11:00 UA131 Coming", "b")
+        f, = self.look()
+        self.assertEqual((f["id"], f["note"], f["departs_how"]), ("b", "Coming", "given"))
+        self.said.append(dict(event="message_delete", id="x", sequence_id="b", time=int(self.now)))
+        self.said.append(dict(event="message_delete", id="y", sequence_id="a", time=int(self.now)))
+        self.assertEqual(self.look(), [])
+
+    def test_a_dead_line_isnt_an_empty_sky(self):
+        self.say("2027/02/06 7:00 UA131")
+        self.assertEqual(self.look(lat=41., lon=-75., alt_baro=9000, gs=300)[0]["state"], "air")
+        with mock.patch("feeds.tracker.flights.adsb", side_effect=OSError("down")), mock.patch("feeds.tracker.net.get_json", side_effect=OSError("down")), mock.patch("builtins.print"):
+            self.assertEqual(self.look()[0]["state"], "air")
+
+    def test_posting(self):
+        sent = []
+        with mock.patch("post.net.get", side_effect=lambda url, *a, **k: sent.append((url, json.loads(k["body"])))), mock.patch("post.today", return_value=self.TODAY):
+            post.flight(dict(date="2027-02-06", time="18:45", flight="ua 131", note="Bee Return"))
+            os.environ["NTFY_TOPIC"] = "nor-this"
+            post.notice(dict(title="Dinner", text="It\u2019s ready", icon="moof", priority="4", click=""))
+            for bad in (dict(date="2027-02-06", flight="nope"), dict(date="2026-02-06", flight="UA131"), dict(date="", flight="UA131")):
+                with self.assertRaises(post.Wrong):
+                    post.flight(bad)
+            with self.assertRaises(post.Wrong):
+                post.notice(dict(text="Look", click="javascript:alert(1)"))
+        self.assertEqual(sent[0], ("https://ntfy.sh/", dict(topic="not-really", message="2027/02/06 18:45 ua131 Bee Return")))
+        self.assertEqual({k: sent[1][1].get(k) for k in ("title", "message", "priority", "tags", "click")}, dict(title="Dinner", message="It\u2019s ready", priority=4, tags=["icon=moof"], click=None))
+        page = post.page([dict(id="a", note="<b>", flight="UA 131", date="2027-02-06")]).decode()
+        self.assertIn("&lt;b&gt;", page)
+        self.assertNotIn("not-really", page)
 
 
 class Trouble(unittest.TestCase):

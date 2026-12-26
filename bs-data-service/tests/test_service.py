@@ -134,6 +134,11 @@ class Service(unittest.TestCase):
         self.assertEqual(ask("/v1/feeds/pretend.json?when=tuesday")[0], 400)
         self.assertTrue(json.loads(ask("/v1/status.json")[1])["ok"])
         self.assertIn(b"Pretend &lt;b&gt;", ask("/")[1])
+        self.assertIn(b"Follow a Flight", ask("/post")[1])
+        with mock.patch("web.post.flight", side_effect=lambda form: form) as follow:
+            code, body = ask("/v1/flights", data=b"date=2027-02-06&flight=UA131&note=Bee+Return")
+            self.assertEqual((code, json.loads(body)), (200, dict(date="2027-02-06", flight="UA131", note="Bee Return")))
+            self.assertEqual(follow.call_count, 1)
         self.store.cache("routes", dict(private=1))
         for bad in ("/v1/../cache/routes.json", "/cache/routes.json", "/v1/feeds/../../cache/routes.json", "/v1/", "/v1/feeds/",
                     "/v1//etc/passwd", "/v1/feeds/%2e%2e/x.json"):

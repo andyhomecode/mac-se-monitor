@@ -35,7 +35,7 @@ ROWS, LINE = 4, 28                                          # of words under it.
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
-BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag", trouble="Red Phone")
+BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag", flight="Tea First", trouble="Red Phone")
 
 
 def trouble(headline):
@@ -155,6 +155,18 @@ def show_trouble(kind, w, h, t, flying=None):
                 d.ellipse((x - r, y - r, x + r, y + r), None, 1, 2)
             d.line((x, 0, x, y - 12), 1); d.line((x, y + 12, x, h), 1); d.line((0, y, x - 12, y), 1); d.line((x + 12, y, w, y), 1)
             d.ellipse((x - 7, y - 7, x + 7, y + 7), 0); d.ellipse((x - 5, y - 5, x + 5, y + 5), 1)
+    elif kind == "flight":                                  # from one place to the other, as far as it's gone
+        from scenes.tracker import plane
+        a, b, k, state = flying
+        big = font(36, "New York", "bold")
+        with pen(f) as d:
+            x0, x1 = words(d, 12, 14, a, big) + 36, w - 12 - big.getlength(b) - 36
+            words(d, w - 12, 14, b, big, 1, 1)
+            far = x0 + (x1 - x0) * k * min(t / 2.5, 1)
+            for x in range(int(x0) - 22, int(x1) + 22, 8):
+                if abs(x - far) > 24:
+                    d.rectangle((x, 37, x + (8 if x < far else 1), 38), 1)
+        f |= plane(far, 38 + (2 * np.sin(t * 3) if state == "air" else 0), 90, 1.3)
     elif kind == "station":                                 # going over, from one side to the other
         with pen(f) as d:
             for a, b in np.random.default_rng(16).random((60, 2)):
@@ -216,7 +228,7 @@ def show_trouble(kind, w, h, t, flying=None):
 class Alert:
     name, fps, seconds = "alert", FPS, 26
     short_for = 30
-    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying", "flashpoints"
+    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying", "flashpoints", "tracker"
     any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
     each, ok, wide_ok = EACH, "OK", 62                      # each: seconds a box is up. What its button says, and how wide that is

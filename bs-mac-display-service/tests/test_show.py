@@ -834,6 +834,57 @@ class Scenes(WithFolder):
                 got = [b for b in alarms.bulletins() if b[5].get("kind") == "trouble"]
             self.assertEqual([b[5]["rank"] for b in got], [alarms.NOTICE] * there)
 
+    def test_a_flight_says_each_thing_once(self):
+        now, (up, later) = time.time(), samples.tracker()["flights"]
+        today = dt.date.today()
+        stage = lambda f, **k: [(b[0].removeprefix("flight" + f["id"]), b[5]["rank"]) for b in alarms.flights([dict(f, **k)], now)]
+        self.assertEqual(stage(up), [])                      # it left three hours ago
+        self.assertEqual(stage(up, departs=now - 900), [("up", alarms.NOTICE)])
+        self.assertEqual(stage(up, arrives=now + 1200), [("soon", alarms.NOTICE)])
+        self.assertEqual(stage(up, state="landed", arrives=now - 60), [("down", alarms.NOTICE)])
+        self.assertEqual(stage(up, state="landed", arrives=now - 7200), [])
+        self.assertEqual(stage(up, trouble="radio"), [("radio", alarms.EMERGENCY)])
+        self.assertEqual(stage(up, diverted=True), [("diverted", alarms.NOTICE)])
+        self.assertEqual(stage(later), [])
+        self.assertEqual(stage(later, departs=now + 7200, date=f"{today}"), [("today", alarms.NOTICE)])
+        self.assertEqual(stage(later, departs=now - 2400, date=f"{today}"), [])                 # it only usually leaves then
+        self.assertEqual(stage(later, departs=now - 2400, departs_how="given", date=f"{today}"), [("late", alarms.NOTICE)])
+        for f in (up, dict(later, **{"from": None, "to": None}, trouble="fuel")):                # with nothing known about where it goes
+            for b in alarms.flights([dict(f, departs=now - 900)], now):
+                self.assertEqual(len(b), 6)
+
+    def test_where_a_flight_must_be_by_now(self):
+        from scenes import tracker
+        now, f = time.time(), samples.tracker()["flights"][0]
+        lat, lon, gone, guess = tracker.whereabouts(f, now)
+        self.assertTrue(.3 < gone < .5 and not guess and abs(lon + 48.2) < .5)
+        f["plane"]["seen"] = now - 3600
+        _, later, more, guess = tracker.whereabouts(f, now)
+        self.assertTrue(later > lon + 8 and more > gone and guess)
+        f["plane"]["seen"] = now - 86400
+        self.assertLess(tracker.whereabouts(f, now)[2], 1)    # it doesn't fly past
+        self.assertIsNone(tracker.whereabouts(samples.tracker()["flights"][1], now))
+
+    def test_the_flight_clock(self):
+        from scenes import tracker
+        self.assertEqual(tracker.Tracker.digits(3661), [("01", "hours"), ("01", "min"), ("01", "sec")])
+        self.assertEqual(tracker.Tracker.digits(90061)[0], ("01", "days"))
+        self.assertEqual([len(n) for n, _ in tracker.Tracker.digits(200 * 86400)], [3, 2])
+        self.assertTrue((tracker.fallen("1", "2", 0) == tracker.flap("1")).all() and (tracker.fallen("1", "2", 1) == tracker.flap("2")).all())
+        a, b = samples.tracker()["flights"]
+        now = time.time()
+        for f in (a, b, dict(a, state="landed", elsewhere=True), dict(a, trouble="hijack"), dict(a, arrives=now - 5), dict(b, state="ground", departs=now - 2000), dict(b, departs=None, arrives=None),
+                  dict(b, departs=None, arrives=None, date=f"{dt.date.today()}"), dict(b, departs=now + 200 * 86400), dict(a, note="A very long note about who is on it, and why, and more"),
+                  dict(b, departs=None, arrives=None, **{"from": None, "to": None})):
+            self.put("tracker", dict(flights=[f]))
+            s = tracker.Tracker()
+            for n in range(s.stops()):
+                self.assertEqual(s.pick(n, False, 2, 2).shape, (H, W))
+                self.assertEqual(s.more(n, 1).shape, (H, W))
+        self.put("tracker", dict(flights=[]))
+        with self.assertRaises(feeds.Nothing):
+            tracker.Tracker()
+
     def test_the_worse_the_air_the_less_you_see(self):
         s = show.SCENES["air"](sample=True)
         for p in s.places:

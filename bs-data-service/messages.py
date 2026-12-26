@@ -138,3 +138,6 @@ class Messages:
                 return dict(answer, state="busy")
             self.known[plane, callsign] = answer
             return answer
+
+
+radio = Messages()                                          # one for everybody, so they share what the key allows

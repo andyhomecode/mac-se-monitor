@@ -4,10 +4,12 @@ said, with their own words for how bad it is. scenes/alert.py draws it, and show
 Everything has a rank. Holding the right knob in Alerts picks which ranks pop up over whatever's on, and for how long (scenes/alert.py).
 
   Emergency  somebody may have to do something now. The screen blinks, and it comes back every two minutes for an hour
-             an urgent message; a big earthquake near Tokyo, or a tsunami; weather or a city alert that's extreme, or severe and happening; a hijacking nearby; the jets are up
+             an urgent message; a big earthquake near Tokyo, or a tsunami; weather or a city alert that's extreme, or severe and happening; a hijacking nearby; the jets are up;
+             a flight we're waiting for that says something's wrong
   Notice     worth looking up for, once
              other severe weather and city alerts; an earthquake of 5 or more near Tokyo; another airplane emergency nearby; an aurora; a message with high priority;
-             something in the world that a few papers agree is bad, such as a missile shot down over Finland: once a day for each place
+             something in the world that a few papers agree is bad, such as a missile shot down over Finland: once a day for each place;
+             a flight we're waiting for: the day before, before it leaves, if it's late, and when it's up, almost there and down
   Info       nice to know, once
              lesser weather advisories; smaller earthquakes near Tokyo; an airplane that's lost its radio; any other message;
              the space station going over New York or New Paltz where it can be seen, from the day before"""
@@ -87,6 +89,50 @@ def flyovers(places, now):
     return [(f"station{round(first['starts'] / 1800)}{'soon' * soon}", f"Space Station, {when}", words, "wheretheiss.at", soon, dict(level=1, rank=INFO, kind="station", until=best["ends"]))]
 
 
+def flights(some, now, late=()):
+    """What's new with the flights somebody's waiting for (feeds/tracker.py): one thing about each. late: {airport: what's wrong there}."""
+    from scenes.tracker import SQUAWKS, called, local, whereabouts
+    out = []
+    for f in some:
+        a, b, p, leaves, lands = f["from"], f["to"], f["plane"], f["departs"], f["arrives"]
+        whose, number, day = called(f), f"{f['airline']} {f['flight']}".strip(), dt.date.fromisoformat(f["date"])
+        there = f" to {b['city']}" if b else ""
+        off = f"{local(leaves, a['utc_offset_s'])} in {a['city']}" if leaves and a else ""
+        on = f"{local(lands, b['utc_offset_s'])} in {b['city']}" if lands and b else ""
+        away = (day - dt.date.fromtimestamp(now)).days
+
+        def say(stage, head, words, until=None, rank=NOTICE, level=2):
+            at = whereabouts(f, now)
+            way = (a["code"] if a else "", b["code"] if b else "", 1. if f["state"] == "landed" else at[2] if at else 0., f["state"])
+            out.append((f"flight{f['id']}{stage}", head, words, "Flight Tracker", rank == EMERGENCY, dict(level=level, rank=rank, kind="flight", at=way, until=until)))
+        if f["trouble"] and f["state"] != "landed":
+            squawk = f", and it\u2019s squawking {p['squawk']}" if p and p["squawk"] in SQUAWK else ""
+            say(f["trouble"], f"{whose}: {SQUAWKS.get(f['trouble'], 'Trouble')}", f"{number}{there} says that something\u2019s wrong{squawk}." + (f" It\u2019s at {p['altitude_ft']:,} feet." if p and p["altitude_ft"] else ""), rank=EMERGENCY, level=5)
+        elif f["elsewhere"] and now - (lands or now) < 3 * 3600:
+            say("elsewhere", f"{whose} Is Elsewhere", f"{number} came down, but not in {b['city'] if b else 'the right place'}.", level=4)
+        elif f.get("diverted") and f["state"] == "air":
+            say("diverted", f"{whose} Turned Away", f"{number} says it isn\u2019t going to {b['city'] if b else 'the same place'} after all.", level=4)
+        elif f["state"] == "landed":
+            if lands and now - lands < 3600:
+                say("down", f"{whose} Has Landed", f"{number} is down{f', at {on}' if on else ''}." + (f" Gate {f['gate']}." if f["gate"] else ""))
+        elif f["state"] == "air":
+            if lands and lands - now < 2700:
+                say("soon", f"{whose} Lands Soon", f"{number} should be down at {on}." + (f" Gate {f['gate']}." if f["gate"] else ""), max(lands, now + 600))
+            elif leaves and now - leaves < 3600:
+                say("up", f"{whose} Is Up", f"{number} left at {off}." + (f" It should land at {on}." if on else ""))
+        elif leaves and leaves < now - 1500:
+            why = late and a and late.get(a["code"])
+            if now - leaves < 6 * 3600 and f["departs_how"] == "given":                       # what it usually does isn't a promise
+                say("late", f"{whose} Is Late", f"{number} was to leave at {off}, and nobody\u2019s seen it go." + (f" The airport: {why.lower()}." if why else ""), level=3)
+        elif leaves and leaves - now < 3 * 3600:
+            say("today", f"{whose} Leaves Soon", f"{number}{there} leaves at {off}." + (f" The airport: {late[a['code']].lower()}." if late and a and a["code"] in late else ""), leaves)
+        elif away == 1 and dt.datetime.fromtimestamp(now).hour >= 9:
+            say("tomorrow", f"{whose} Is Tomorrow", f"{number}{there} leaves tomorrow" + (f", at {off}." if off else "."), leaves)
+        elif away == 0 and dt.datetime.fromtimestamp(now).hour >= 7 and f["state"] == "waiting" and not leaves:
+            say("day", f"{whose} Is Today", f"{number}{there} leaves today. Nobody\u2019s told us when.")
+    return out
+
+
 def bulletins(sample=False):
     """[(id, headline, words, from whom, is it serious?, more)], the worst first.
 
@@ -120,7 +166,10 @@ def bulletins(sample=False):
         more = f", {jets['over']:,.0f} more than usual" if jets.get("over") else ""
         out.append((f"jets{dt.date.today()}", "The Jets Are Up", f"{jets['now']:,} business jets are in the air worldwide{more}. That\u2019s 5 out of 5, the most in a year. It may only be a holiday.", "Air Traffic", True,
                     dict(level=5, rank=EMERGENCY, kind="jets")))
+    waited = {f["callsign"] for f in (feeds.maybe("tracker", sample) or {}).get("flights", ())}
     for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
+        if p["flight"] in waited:                           # it has an alert of its own
+            continue
         what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
         out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),
                     f"{what or 'An airplane'} is squawking {p['squawk']}, {p['miles']:.0f} miles {compass(p['bearing_deg'])} of here"
@@ -132,6 +181,10 @@ def bulletins(sample=False):
         if serious(a) and a.get("category") != "Health" and not NOT_NEWS.search(a["headline"]):
             out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]),
                                                                                                 rank=min(official(a), NOTICE if a.get("category") == "Transport" else EMERGENCY))))
+    ours = (feeds.maybe("tracker", sample) or {}).get("flights", ()) if not sample else ()                      # nobody's waiting for a made-up one
+    if ours:
+        ports = [s["code"] for f in ours for s in (f["from"], f["to"]) if s]
+        out += flights(ours, now, {e["code"]: e["what"] for e in feeds.airport_delays(ports)})
     sun = feeds.maybe("aurora", sample)
     if sun and sun["kp"] >= 7:
         out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5), rank=NOTICE)))

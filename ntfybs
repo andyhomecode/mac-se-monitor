@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# Post to the Macintosh: a notice for the Notice Board, or a flight to follow.
+#
+#   ntfybs                                                  asks what you want to post
+#   ntfybs "Dinner's ready"                                 a notice
+#   ntfybs notice [options] words...                        the same, with options:
+#       -t, --title "Clarus"      a heading
+#       -p, --priority high       usual, high (pops up) or urgent (an emergency). Or 1 to 5
+#       -l, --link https://...    a QR code beside it
+#       -i, --icon moof           a picture. The list's in docs/noticeboard.md
+#       -f, --font London         a typeface
+#       -a, --attach cat.jpg      a photo from here, or a web address of one
+#   ntfybs flight DATE [TIME] FLIGHT [note...]              follow a flight
+#       ntfybs flight 2027/02/06 UA131 Bee Return
+#       ntfybs flight 2/6 6:45pm UA131 Bee Return           the day and time where it leaves, as on the ticket
+#       ntfybs flight tomorrow UA131
+#   ntfybs --dry-run ...                                    only say what would be posted
+#
+# The topics are NTFY_TOPIC and NTFY_FLIGHTS, from the environment, from settings.env next to this script, or from ~/.config/ntfybs, which has the same lines.
+# They're never printed. Anyone who knows one can post to it.
+set -euo pipefail
+here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+dry=
+
+die() { printf 'ntfybs: %s\n' "$*" >&2; exit 1; }
+usage() { sed -n '2,/^set -/p' "${BASH_SOURCE[0]}" | sed '$d; s/^# \{0,1\}//'; }
+
+topic() {                                                   # topic NAME: its value
+    local value=${!1:-} file
+    for file in "$here/settings.env" "$HOME/.config/ntfybs"; do
+        [[ -z $value && -r $file ]] && value=$(sed -n "s/^[[:space:]]*$1=//p" "$file" | tail -1 | tr -d "\"' \r")
+    done
+    [[ $value =~ ^[A-Za-z0-9_-]+$ ]] || die "there's no $1. Put it in $here/settings.env or ~/.config/ntfybs, as $1=the-topic"
+    printf %s "$value"
+}
+
+quoted() {                                                  # for curl's own settings, which keeps the topic out of the list of running programs
+    local s=${1//\\/\\\\}
+    s=${s//\"/\\\"}; s=${s//$'\r'/}; s=${s//$'\n'/\\n}; s=${s//$'\t'/\\t}
+    printf '"%s"' "$s"
+}
+line() { local s=${1//$'\n'/ }; printf %s "${s//$'\r'/}"; }
+
+send() {                                                    # send TOPIC-NAME WORDS FILE [header...]
+    local name=$1 words=$2 file=$3 to h; shift 3
+    if [[ $dry ]]; then
+        printf 'To %s: %s\n' "$name" "$words"
+        [[ -z $file ]] || printf '  File: %s\n' "$file"
+        for h in "$@"; do printf '  %s\n' "$h"; done
+        return
+    fi
+    to=$(topic "$name")
+    {
+        printf 'url = %s\n' "$(quoted "https://ntfy.sh/$to")"
+        for h in "$@"; do printf 'header = %s\n' "$(quoted "$(line "$h")")"; done
+        if [[ $file ]]; then
+            printf 'upload-file = %s\n' "$(quoted "$file")"
+            printf 'header = %s\n' "$(quoted "Filename: $(basename "$file")")"
+            [[ -z $words ]] || printf 'header = %s\n' "$(quoted "Message: $(line "$words")")"
+        else
+            printf 'data-raw = %s\n' "$(quoted "$words")"
+        fi
+    } | curl --silent --show-error --fail --max-time 60 --output /dev/null --config - || die "that didn't go through"
+}
+
+ask() {                                                     # ask QUESTION VARIABLE
+    read -r -e -p "$1 " "$2" || { echo; exit 1; }
+}
+
+louder() {
+    case ${1,,} in
+        ''|usual|default|normal|3) echo 3 ;;
+        high|pops|4) echo 4 ;;
+        urgent|emergency|max|5) echo 5 ;;
+        low|2) echo 2 ;;
+        min|1) echo 1 ;;
+        *) die "the priority is usual, high or urgent" ;;
+    esac
+}
+
+notice() {
+    local title= loud=3 link= icon= font= attach= file= tags= words
+    while (($#)); do
+        case $1 in
+            -t|--title|-p|--priority|-l|--link|-i|--icon|-f|--font|-a|--attach) (($# > 1)) || die "$1 needs something after it" ;;&
+            -t|--title) title=$2; shift 2 ;;
+            -p|--priority) loud=$(louder "$2"); shift 2 ;;
+            -l|--link) link=$2; shift 2 ;;
+            -i|--icon) icon=$2; shift 2 ;;
+            -f|--font) font=$2; shift 2 ;;
+            -a|--attach) attach=$2; shift 2 ;;
+            -n|--dry-run) dry=1; shift ;;
+            --) shift; break ;;
+            -*) die "there's no $1. See ntfybs --help" ;;
+            *) break ;;
+        esac
+    done
+    words=$*
+    [[ $words || $attach ]] || die "it has to say something"
+    [[ -z $link || $link =~ ^https?:// ]] || die "a link starts with http:// or https://"
+    local more=()
+    [[ -z $title ]] || more+=("Title: $title")
+    ((loud == 3)) || more+=("Priority: $loud")
+    [[ -z $link ]] || more+=("Click: $link")
+    [[ -z $icon ]] || tags="icon=${icon//,/ }"
+    [[ -z $font ]] || tags="${tags:+$tags,}font=${font//,/ }"
+    [[ -z $tags ]] || more+=("Tags: $tags")
+    if [[ $attach =~ ^https?:// ]]; then
+        more+=("Attach: $attach")
+    elif [[ $attach ]]; then
+        [[ -r $attach && -f $attach ]] || die "can't read $attach"
+        file=$attach
+    fi
+    send NTFY_TOPIC "$words" "$file" "${more[@]}"
+    [[ $dry ]] || echo "Posted. It's on the board within half a minute."
+}
+
+day() {                                                     # any way of saying a date, as 2027/02/06. One without a year is the next one there is
+    local said=$1 out
+    if [[ $said =~ ^([0-9]{1,2})[/-]([0-9]{1,2})$ ]]; then
+        out=$(date -d "$(date +%Y)-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}" +%Y%m%d 2>/dev/null) || return 1
+        ((out >= $(date -d yesterday +%Y%m%d))) || out=$(date -d "$(($(date +%Y) + 1))-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}" +%Y%m%d 2>/dev/null) || return 1
+    elif [[ $said =~ ^([0-9]{4})[/-]([0-9]{1,2})[/-]([0-9]{1,2})$ ]]; then
+        out=$(date -d "${BASH_REMATCH[1]}-${BASH_REMATCH[2]}-${BASH_REMATCH[3]}" +%Y%m%d 2>/dev/null) || return 1
+    elif [[ $said =~ ^([0-9]{1,2})[/-]([0-9]{1,2})[/-]([0-9]{4})$ ]]; then
+        out=$(date -d "${BASH_REMATCH[3]}-${BASH_REMATCH[1]}-${BASH_REMATCH[2]}" +%Y%m%d 2>/dev/null) || return 1
+    elif [[ ${said,,} =~ ^(today|tomorrow)$ ]]; then
+        out=$(date -d "$said" +%Y%m%d)
+    else
+        return 1
+    fi
+    printf '%s/%s/%s' "${out:0:4}" "${out:4:2}" "${out:6:2}"
+}
+
+hour() {                                                    # 6:45pm, 6:45 pm or 18:45, as 18:45
+    [[ ${1,,} =~ ^([0-9]{1,2}):([0-9]{2})\ ?([ap]m)?$ ]] && date -d "${BASH_REMATCH[1]}:${BASH_REMATCH[2]} ${BASH_REMATCH[3]}" +%H:%M 2>/dev/null
+}
+
+flight() {
+    local on at= number
+    [[ ${1:-} != -n && ${1:-} != --dry-run ]] || { dry=1; shift; }
+    (($# > 1)) || die "that's: ntfybs flight 2027/02/06 [18:45] UA131 [note]"
+    on=$(day "$1") || die "'$1' isn't a day. Say it like 2027/02/06"
+    ((${on//\//} >= $(date -d yesterday +%Y%m%d))) || die "$on is over"
+    shift
+    if [[ $1 =~ ^[0-9]{1,2}: ]]; then
+        [[ ${2:-} =~ ^[AaPp][Mm]$ ]] && { set -- "$1 $2" "${@:3}"; }
+        at=$(hour "$1") || die "'$1' isn't a time. Say it like 18:45 or 6:45pm"
+        shift
+    fi
+    number=${1:-}; shift || true
+    [[ $number =~ ^([A-Za-z]{2,3}|[A-Za-z][0-9]|[0-9][A-Za-z])$ && ${1:-} =~ ^[0-9]{1,4}$ ]] && { number+=$1; shift; }
+    number=${number^^}; number=${number//-/}
+    [[ $number =~ ^([A-Z]{3}|[A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])[0-9]{1,4}[A-Z]?$ ]] || die "'$number' isn't a flight. Say it like UA131"
+    send NTFY_FLIGHTS "$on ${at:+$at }$number${*:+ $*}" ""
+    [[ $dry ]] || echo "Following $number on $on${at:+ at $at}."
+}
+
+walk() {                                                    # ask for it all, one thing at a time
+    local what words title loud link icon font on at number note
+    echo "What goes up on the Macintosh?"
+    echo "  1  a notice"
+    echo "  2  a flight to follow"
+    ask "1 or 2:" what
+    case ${what,,} in
+        2|f*)
+            until ask "What day does it leave? (2027/02/06, or tomorrow)" on; day "$on" >/dev/null; do echo "That isn't a day."; done
+            until ask "What time, where it leaves? (18:45 or 6:45pm; just Return if you don't know)" at; [[ -z $at ]] || hour "$at" >/dev/null; do echo "That isn't a time."; done
+            ask "Which flight? (UA131)" number
+            ask "A note, such as who's on it:" note
+            # shellcheck disable=SC2086                     # a number may be two words, and so may a time
+            flight "$on" ${at:+"${at// /}"} ${number} ${note:+"$note"}
+            ;;
+        1|n*|'')
+            until ask "What does it say?" words; [[ $words ]]; do echo "It has to say something."; done
+            echo "The rest is up to you: press Return to skip one."
+            ask "A title:" title
+            ask "How loud? (usual, high to pop up, urgent for an emergency)" loud
+            ask "A link, for a QR code:" link
+            ask "An icon, such as moof or locomotive:" icon
+            ask "A font, such as London or San Francisco:" font
+            loud=$(louder "$loud")
+            notice -t "$title" -p "$loud" -l "$link" -i "$icon" -f "$font" -- "$words"
+            ;;
+        *) die "1 or 2, please" ;;
+    esac
+}
+
+[[ ${1:-} != -n && ${1:-} != --dry-run ]] || { dry=1; shift; }
+case ${1:-} in
+    '') [[ -t 0 || $dry ]] || die "nothing to post. See ntfybs --help"; walk ;;
+    -h|--help|help) usage ;;
+    notice) shift; notice "$@" ;;
+    flight) shift; flight "$@" ;;
+    *) notice "$@" ;;
+esac

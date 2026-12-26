@@ -82,6 +82,7 @@ from scenes.toasters import Toasters
 from scenes.savers import HappyMac, MirrorLines, NightLights, WireMaze
 from scenes.savers2 import Fractals, GrandFinale, Life, LightSpeed
 from scenes.tower import Tower
+from scenes.tracker import Tracker
 from scenes.trailways import Trailways
 from scenes.volcanoes import Volcanoes
 from scenes.warroom import WarRoom
@@ -96,7 +97,7 @@ from scenes.word import Word
 # The first few's lengths are here; the others say their own.
 SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": Comfort, "departures": Departures, "citibike": CitiBike,
           "tower": Tower, "complaints": Complaints, "stocks": Stocks, "inflation": Inflation, "news": News, "oldpaper": OldPaper,
-          "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC,
+          "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC, "tracker": Tracker,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,

@@ -59,6 +59,21 @@ def traffic():
     return dict(planes=out)
 
 
+def tracker():
+    now = int(time.time())
+    jfk = dict(code="JFK", city="New York", lat=40.64, lon=-73.779, utc_offset_s=-18000)
+    ewr, hnd, lhr = dict(code="EWR", city="Newark", lat=40.693, lon=-74.169, utc_offset_s=-18000), dict(code="HND", city="Tokyo", lat=35.552, lon=139.78, utc_offset_s=32400), \
+        dict(code="LHR", city="London", lat=51.471, lon=-.462, utc_offset_s=0)
+    one = lambda **k: dict(dict(airline="United", state="waiting", starts=now, departs=None, departs_how=None, arrives=None, arrives_how=None, plane=None, path=[], trouble=None, elsewhere=False,
+                                diverted=False, gate=None, runway=None), **k)
+    return dict(flights=[
+        one(id="sample1", date=f"{dt.date.today()}", flight="BA 178", callsign="BAW178", airline="British Airways", note="Tea Time", state="air", departs=now - 10800, departs_how="seen", arrives=now + 12300, arrives_how="plane",
+            plane=dict(id="4005c0", tail="G-VIIH", type="Boeing 777-200", lat=49.1, lon=-48.2, altitude_ft=37000, speed_kt=512, track_deg=78, climb_fpm=0, squawk="5170", seen=now - 20),
+            path=[[now - 10500, 41.1, -72.9, 9000], [now - 8000, 43.4, -66.1, 33000], [now - 4800, 46.9, -57.2, 37000]], gate="B44", runway="27L", **{"from": jfk, "to": lhr}),
+        one(id="sample2", date=f"{dt.date.today() + dt.timedelta(12)}", flight="UA 131", callsign="UAL131", note="Bee Return", departs=now + 12 * 86400 + 5025, departs_how="usual", arrives=now + 12 * 86400 + 5025 + 49500,
+            arrives_how="usual", **{"from": ewr, "to": hnd})])
+
+
 def messages():
     """What a plane might say. Not a feed: it's only asked for when somebody picks one."""
     now = int(time.time())
@@ -207,5 +222,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, iss_passes, history, traffic, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, iss_passes, history, traffic, tracker, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

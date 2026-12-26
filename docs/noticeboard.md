@@ -1,7 +1,8 @@
 # Sending a notice
 
 The Notice Board shows what's been sent to our [ntfy](https://docs.ntfy.sh/publish/) topic in the last day. Send one with ntfy's app, its web page, or
-anything that can make a web request. `$TOPIC` is `NTFY_TOPIC` in `settings.env`. Anyone who knows it can post, so keep it to yourself.
+anything that can make a web request. Or from http://thinkcentre.local:8342/post, on our own network, or with `./ntfybs`, which asks for
+everything if you don't say (`./ntfybs --help`). `$TOPIC` is `NTFY_TOPIC` in `settings.env`. Anyone who knows it can post, so keep it to yourself.
 
     curl -d "Dinner's ready" ntfy.sh/$TOPIC
 
@@ -55,3 +56,18 @@ From the 1880s. `icon=` takes these too, on the board (an alert that pops up kee
 The data service gets the picture, never the display. It only opens JPEG, GIF and PNG, whatever the file's called, and no larger than 40 megapixels; it only asks
 public addresses, not anything at home; and it doesn't write down the file it got. What it keeps is a small gray copy of its own, which is deleted along
 with its notice: after a day, or when it's thrown away.
+
+## A flight to follow
+
+Flights go to a topic of their own, `NTFY_FLIGHTS` in `settings.env`, and show in the Flight Tracker. The date, the time it leaves if you know it, the flight, and a note:
+
+    2027/02/06 UA131 Bee Return
+    2/6 6:45pm UA131 Bee Return
+
+    ./ntfybs flight 2027/02/06 18:45 UA131 Bee Return
+
+The day and time are the ones where it leaves, as on the ticket. Without a time, it watches the same flight number on the days before, and goes by those. Post it again to change it, and drop it
+at http://thinkcentre.local:8342/post. It pops up the day before, three hours before, when it's up, 45 minutes before it lands and when it's down, as a Notice. If the plane says something's wrong,
+that's an Emergency.
+
+An airline's small planes often belong to somebody else and call themselves something else. If it can't find one, post it by the name it flies under, such as `RPA4412`.
