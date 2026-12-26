@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 from alarms import EMERGENCY, popping
+import art
 import feeds
 import macui
 from mix import Mix
@@ -184,7 +185,7 @@ class Show:
             raise SystemExit("There's nothing to show.")
         self._plan(self.scene)
         self.mix.shown(self.scene.name)
-        self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away)
+        self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away), or with an icon and more words
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
         self.change, self.start = transitions.opening(self.scene, self._frame(0)), time.time()
 
@@ -351,6 +352,9 @@ class Show:
         if self.sample or self.silent or "alert" not in self.names:
             self.looking = None
             return
+        if self.list or self.asking:                        # somebody's busy with a box of ours, and it's in front. It can wait until they're done, or have left
+            self.looking = None
+            return
         if self.looking and self.looking.done():
             try:
                 found = self.looking.result()
@@ -405,7 +409,8 @@ class Show:
             if self.job and not self.steps:                 # it may have been getting an alert ready
                 self.job.cancel()
                 self.job = None
-            self.note = "No alerts" if self.silent else "Only emergencies" if self.quiet else "Alerts are on", now + NOTE
+            words, pic = ("No alerts", art.silent()) if self.silent else ("Only emergencies", art.original("note")) if self.quiet else ("Alerts are on", art.original("remark"))
+            self.note = words, now + 2 * NOTE, pic, f"until {MORNING} in the morning" if self.quiet else ""
         elif what == "mute":
             self.muted = not self.muted
             self._keep()
@@ -966,9 +971,9 @@ class Show:
             if l["options"]:
                 f = self._box(f, l["options"])
         if self.note:
-            words, until = self.note
+            words, until, *more = self.note                 # more: an icon, and something to say under the words
             if time.time() < until:
-                f = macui.note(f, words)
+                f = macui.notice(f, more[0], words, *more[1:]) if more else macui.note(f, words)
             else:
                 self.note = None
         return f, delay

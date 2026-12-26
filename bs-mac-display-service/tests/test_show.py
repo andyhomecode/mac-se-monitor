@@ -2447,6 +2447,45 @@ class Choices(WithFolder):
             s.press("quiet"); s.press("quiet")              # and then the other one
             self.assertTrue(wait(s, lambda: s.change and "noticen" in s.told))
 
+    def test_each_step_of_quiet_has_its_face(self):
+        s, faces = show.Show(["moon"], sample=True), set()
+        s.change = None
+        for under in ("until 4 in the morning", "until 4 in the morning", ""):
+            s.press("quiet")
+            _, _, face, said = s.note
+            faces.add(face[0].tobytes())
+            self.assertEqual(said, under)
+            self.assertEqual(s.tick()[0].shape, (H, W))
+        self.assertEqual(len(faces), 3)
+
+    def test_an_alert_waits_for_the_app_picker(self):
+        self.put("moon")
+        with mock.patch.object(show, "LOOK", 0):
+            for opens in ("pageup", "up-hold", "down-hold"):
+                s = show.Show(["alert", "moon", "numbers"], skip=True)
+                s.pins = ["moon", "numbers"]
+                self.assertTrue(wait(s, lambda: not s.change))
+                if opens == "down-hold":                    # what pops up, and for how long
+                    s._open("alert")
+                    self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change))
+                s.press(opens)
+                self.assertTrue(s.list or s.asking, opens)
+                now = int(time.time())
+                self.put("message", dict(latest=None, notices=[], urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
+                for _ in range(60):
+                    s.tick(); time.sleep(.002)
+                self.assertFalse(s.change or s.popped, opens)
+                if s.list:
+                    at = s.list["at"]
+                    s.press("pagedown")
+                    self.assertTrue(s.list["at"] != at or opens == "pageup")            # the knob is still the list's
+                    s.list["when"] -= 999                   # they walk away
+                else:
+                    s.asking["when"] -= 999
+                self.assertTrue(wait(s, lambda: s.change and s.popped), opens)
+                self.assertFalse(s.list or s.asking)
+                self.put("message", dict(latest=None, urgent=None, notices=[]))
+
     def test_the_web_page_has_every_control(self):
         import serve
         for name in show.KEYS + show.BUTTONS:

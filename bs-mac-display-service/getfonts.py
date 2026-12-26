@@ -21,7 +21,7 @@ ICONS_OUT = os.path.join(HERE, "data", "icons.npz")
 ICONS = {"floppy": ("Finder", b"ICN#", 129, 32), "trash": ("Finder", b"ICN#", 130, 32),
          "folder": ("Finder", b"ICN#", 131, 32), "document": ("Finder", b"ICN#", 132, 32),
          "application": ("Finder", b"ICN#", 133, 32), "mac": ("System", b"ICN#", 3, 32),
-         "note": ("System", b"ICON", 0, 32), "question": ("System", b"ICON", 2, 32),
+         "note": ("System", b"ICON", 0, 32), "question": ("System", b"ICON", 2, 32), "remark": ("System", b"ICON", 1, 32),
          "watch": ("System", b"CURS", 4, 16)}
 SHA256 = "b0a35cfb484dd91c70e5a5a16e382f1d1ec41b87b5f8ebeaddd8da643c8ce5ef"
 URL = "https://archive.org/download/mac-os-system-1.1-finder-1.1g-macintosh-system-disk-apr-1984-3.5-400k/" + \

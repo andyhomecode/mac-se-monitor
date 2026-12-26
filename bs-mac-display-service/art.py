@@ -216,6 +216,15 @@ def original(name):
         return tuple(z[name])
 
 
+@functools.lru_cache(None)
+def silent():
+    """Apple's talking face, the one on its alerts, with nothing to say: its balloon's gone."""
+    ink, mask = original("note")
+    ink = ink.copy()
+    ink[:, 9:] = False
+    return ink, mask
+
+
 def macpaint_document():
     """Not on the system disk, so it's read off a poster of Kare's icons. Everything but its cut corner is solid."""
     ink = np.asarray(Image.open(os.path.join(DATA, "macpaint_document.png")).convert("1"), bool)

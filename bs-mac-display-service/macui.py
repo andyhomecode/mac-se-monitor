@@ -637,6 +637,22 @@ def note(f, words):
     return np.array(im)
 
 
+def notice(f, pic, words, under=""):
+    """The same, large, with an icon twice its size, and perhaps some smaller words under the others."""
+    pic, big, small = art.bigger(pic, 2), font(24), font(18, "New York")
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    w, h = 124 + int(max(d.textlength(words, big), d.textlength(under, small))), 100
+    x, y = (W - w) // 2, (H - h) // 2
+    alert(d, w, h, x, y)
+    d.text((x + 100, y + (22 if under else 36)), words, 0, big)
+    d.text((x + 100, y + 54), under, 0, small)
+    f = np.array(im)
+    art.stamp(f, pic, x + 18, y + 18)
+    return f
+
+
 def caption(f, text, x, y, right=False):
     """Small white print on black, for full-screen pictures. x is its left end, or its right."""
     im = Image.fromarray(f)
