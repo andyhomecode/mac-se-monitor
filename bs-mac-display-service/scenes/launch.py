@@ -1,18 +1,22 @@
-"""The next rocket on its pad, with the big countdown clock from the press site. Late ones are shown going up."""
+"""The next few rockets on their pads, each with the big countdown clock from the press site. One whose time has come goes up.
+
+A click says what it's carrying, whose it is, and where it's going up from."""
 import datetime as dt
 import time
 
 import numpy as np
 
+import art
 import feeds
 import logos
-from paint import black, fill, lines, pattern, pen, shape, words
+from paint import black, fill, large, paragraph, pattern, pen, shape, words
+from scenes.slides import Slides
 from screen import H, W, font
 from world import Map
 
-FPS, SECONDS = 15, 24
+FPS, EACH, MOST = 15, 9, 4
 SEGMENTS = {c: s for c, s in zip("0123456789-", ("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg", "g"))}
-GROUND = 286
+GROUND, SIDE, PAD = 300, 178, 88                           # the ground, how much of the screen is outdoors, and where the rocket stands
 
 
 def digit(d, x, y, ch, w=30, h=52, t=6):
@@ -52,9 +56,8 @@ def rocket(d, x, base, kind):
     return tall
 
 
-class Launch:
-    name, fps, seconds = "launch", FPS, SECONDS
-    frames = FPS * SECONDS
+class Launch(Slides):
+    name, fps = "launch", FPS
     uses = needs = "launches",
     nothing = "no rockets are on the calendar."
     box, enter, title, splash = None, "wipe", "Launch", staticmethod(logos.nasa)
@@ -62,100 +65,110 @@ class Launch:
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("launches", sample)
         self.now = time.time()
-        some = [r for r in d["launches"] if r["time"] > self.now - 3600 and r["status"] not in ("Failure",)] or d["launches"][-1:]
-        self.next, rest = some[0], some[1:4]
-        self.up = self.next["time"] <= self.now or self.next["status"] in ("Success", "In Flight")
-        r, small = self.next, font(9, "Geneva")
+        self.some = ([r for r in d["launches"] if r["time"] > self.now - 3600 and r["status"] not in ("Failure",)] or d["launches"][-1:])[:MOST]
+        self.pics = [self._rocket(r["rocket"]) for r in self.some]
+        self.pad = self._pad()
+        self.lay_out([lambda t, k=k: self._launch(k, t) for k in range(len(self.some))], EACH)
+
+    @staticmethod
+    def _rocket(kind):
+        """One, half again as large as it's drawn: (ink, mask)."""
+        f, x, base = black(), 100, 200
+        with pen(f) as d:
+            tall = rocket(d, x, base, kind)
+        size = 270 if tall > 170 else 246 if tall > 150 else 200
+        part = f[base - tall:base + 1, x - 30:x + 31]
+        rows, cols = np.arange(size) * len(part) // size, np.arange(size * 61 // len(part)) * len(part) // size
+        ink = part[rows][:, cols]
+        return ink, ink
+
+    def _pad(self):
         f = black()
         rng = np.random.default_rng(3)
-        for x, y in zip(rng.integers(4, 236, 60), rng.integers(4, 230, 60)):
-            f[y, x] = True
-        fill(f, shape([(0, GROUND), (0, 268), (40, 262), (90, 270), (150, 264), (240, 268), (240, GROUND)]), .2)
-        fill(f, shape([(0, GROUND, ), (240, GROUND), (240, H), (0, H)]), "waves")
-        f[GROUND:, :240] ^= True
+        for x, y in zip(rng.integers(4, SIDE - 6, 40), rng.integers(4, 260, 40)):
+            f[y:y + 2, x:x + 2] = True
+        fill(f, shape([(0, GROUND), (SIDE, GROUND), (SIDE, H), (0, H)]), "waves")
+        f[GROUND:, :SIDE] ^= True
         with pen(f) as d:
-            d.rectangle((0, GROUND - 4, 240, GROUND), 1); d.rectangle((70, GROUND - 10, 170, GROUND - 4), 1)
-            d.line((241, 0, 241, H), 1); d.line((243, 0, 243, H), 1)
-            tower = 154                                     # the gantry
-            for y in range(110, GROUND - 10, 12):
-                d.line((tower, y, tower + 16, y + 12), 1); d.line((tower + 16, y, tower, y + 12), 1); d.line((tower, y, tower + 16, y), 1)
-            d.rectangle((tower, 108, tower + 16, GROUND - 10), None, 1); d.line((tower + 8, 108, tower + 8, 88), 1, 2)
-            if not self.up:
-                for y in (150, 196):
-                    d.rectangle((tower - 22, y, tower, y + 4), 0, 1)
-            y = lines(d, 258, 10, 244, r["rocket"], font(24, "New York", "bold"), most=1, step=30)
-            y = lines(d, 258, y, 244, r["mission"], font(12), most=2, step=15)
-            place = r["place"].split(",")[0]
-            lines(d, 258, y + 3, 244, f"{r['company']}, {place}", small, most=2, step=11)
-            when = dt.datetime.fromtimestamp(r["time"]).astimezone()
-            about = "" if r["precision"] in ("Second", "Minute") else "About " if r["precision"] == "Hour" else "Some time "
-            words(d, 380, 196, f"{about}{when:%A, %B %-d, %-I:%M %p}" if about != "Some time " else f"Some time around {when:%B %-d}", small, 1, .5)
-            if not self.up:
-                d.rounded_rectangle((254, 104, 504, 192), 6, 0, 1); d.rounded_rectangle((257, 107, 501, 189), 4, 0, 1)
-                for x, w in ((280, "DAYS"), (346, "HRS"), (408, "MIN"), (470, "SEC")):
-                    words(d, x + 8, 175, w, small, 1, .5)
-        if r["lat"] is not None:
-            m = Map((256, 214, 246, 78), r["lon"] - 62, r["lon"] + 62, max(min(r["lat"] + 20, 80), -20) - 40, max(min(r["lat"] + 20, 80), -20))
-            f[m.land] = pattern(.35)[m.land]; f[m.coast] = True
-            self.spot = m.at(r["lon"], r["lat"])
-        else:
-            self.spot = None
-        with pen(f) as d:
-            if self.spot:
-                d.rectangle((255, 213, 502, 292), None, 1)
-            for n, q in enumerate(rest[:3]):
-                t = dt.datetime.fromtimestamp(q["time"]).astimezone()
-                words(d, 258, 297 + n * 14, f"{t:%a %-d}", small); lines(d, 298, 297 + n * 14, 200, f"{q['rocket']}: {q['mission']}", small, most=1)
-        self.still = f
+            d.rectangle((0, GROUND - 5, SIDE, GROUND), 1); d.rectangle((30, GROUND - 13, 156, GROUND - 5), 1)
+            for y in range(70, GROUND - 20, 22):            # the gantry
+                d.line((132, y, 154, y + 22), 1, 2); d.line((154, y, 132, y + 22), 1, 2)
+            d.rectangle((132, 66, 154, GROUND - 13), None, 1, 3); d.line((143, 66, 143, 34), 1, 3)
+            d.line((SIDE, 0, SIDE, H), 1, 3)
+        return f
 
-    def _smoke(self, f, x, y, t, much):
+    def _smoke(self, f, t, much):
         """Puffs rolling out along the ground."""
-        gy, gx = np.mgrid[0:H, 0:240]
-        cloud = np.zeros((H, 240), bool)
+        gy, gx = np.mgrid[0:H, 0:SIDE]
+        cloud = np.zeros((H, SIDE), bool)
         for n in range(14):
             age = (t * .5 + n / 14) % 1
-            way = -1 if n % 2 else 1
-            r = 5 + 15 * age * much
-            cloud |= (gx - x - way * age * 90 * much) ** 2 + (gy - y + r * .4 + 6 * np.sin(n)) ** 2 < r * r
+            r = 8 + 24 * age * much
+            cloud |= (gx - PAD - (-1 if n % 2 else 1) * age * 100 * much) ** 2 + (gy - GROUND + 8 + r * .4 + 6 * np.sin(n)) ** 2 < r * r
         cloud[GROUND:] = False
-        f[:, :240][cloud] = pattern(.8)[:, :240][cloud]
+        f[:, :SIDE][cloud] = pattern(.8)[:, :SIDE][cloud]
 
-    def frame(self, i):
-        t = i / FPS
-        f = self.still.copy()
-        x, base = 122, GROUND - 10
-        lift = 0
-        if self.up:
-            k = max(t % 12 - 2, 0)
-            lift = 4.2 * k * k
-            fire = t % 12 > 1
-            if fire:
-                self._smoke(f, x, GROUND - 6, t, min((t % 12 - 1) / 2, 1))
+    def _launch(self, k, t):
+        r, pic, f = self.some[k], self.pics[k], self.pad.copy()
+        left = r["time"] - self.now - t - sum(self.lasts[:k]) / FPS
+        exact = r["precision"] in ("Second", "Minute", "Hour")
+        up = r["status"] in ("Success", "In Flight") or left <= 0 and exact
+        since = t if r["status"] in ("Success", "In Flight") or -left > EACH else -left
+        lift = int(5 * max(since - 1.5, 0) ** 2) if up else 0
+        tall, wide = pic[0].shape
+        top = GROUND - 13 - tall - lift
+        if not up:
+            with pen(f) as d:
+                for y in (GROUND - 100, GROUND - 170):      # arms holding it
+                    d.rectangle((PAD + 8, y, 132, y + 5), 1)
+        art.stamp(f, pic, PAD - wide // 2, top)
+        if up and since > .5:
+            self._smoke(f, t, min((since - .5) / 2, 1))
+            with pen(f) as d:
+                y, long = top + tall, 54 + 16 * np.sin(t * 31)
+                d.polygon([(PAD - 12, y), (PAD + 12, y), (PAD + 4, y + long), (PAD, y + long + 12), (PAD - 4, y + long)], 1)
+        f[:, SIDE + 2:] = False
+        x, room = SIDE + 14, W - SIDE - 22
         with pen(f) as d:
-            if base - lift > -10:
-                if self.up and t % 12 > 1:
-                    long = 34 + 12 * np.sin(i * 2.1)
-                    d.polygon([(x - 7, base - lift), (x + 7, base - lift), (x + 2, base - lift + long), (x, base - lift + long + 8), (x - 2, base - lift + long)], 1)
-                rocket(d, x, base - lift, self.next["rocket"])
-            if self.up:
-                words(d, 380, 124, "Liftoff!", font(36, "New York", "bold"), 1, .5)
-                words(d, 380, 166, "It went up a little while ago", font(12), 1, .5)
+            if not up:                                      # it breathes a little oxygen
+                for n in range(4):
+                    age = (t * .3 + n / 4) % 1
+                    q = 3 + 7 * age
+                    cx, cy = PAD - 22 - age * 46, 176 - age * 14
+                    d.ellipse((cx - q, cy - q, cx + q, cy + q), int(age < .7), 1)
+            words(d, x, 8, "Next up" if k == 0 else "And then", font(24, "New York"))
+            paragraph(d, x, 40, r["rocket"].replace(" Block 5", ""), room, 116, (48, 36), name="New York")
+            if up:
+                large(d, x, 186, "Liftoff!", room, (84, 72), style="bold")
+            elif not exact:
+                words(d, x, 180, "Some time around", font(24, "New York")); large(d, x, 214, f"{dt.datetime.fromtimestamp(r['time']):%B %-d}", room, (72, 60, 48), style="bold")
+            elif left >= 86400:
+                n = round(left / 86400)
+                large(d, x, 166, f"{n} day{'s' * (n != 1)}", room, (84, 72, 60), style="bold")
+                words(d, x, 270, f"{dt.datetime.fromtimestamp(r['time']):%A, %-I %p}", font(36, "New York"))
             else:
-                left = max(int(self.next["time"] - self.now - t), 0)
-                for px, n in ((264, left // 86400), (330, left // 3600 % 24), (392, left // 60 % 60), (454, left % 60)):
-                    s = f"{n:02d}"[-2:]
-                    for c, ch in enumerate(s):
-                        digit(d, px + c * 23, 118, ch, 18, 48, 5)
-                for px in (382, 444):
-                    d.rectangle((px, 132, px + 3, 135), 1); d.rectangle((px, 149, px + 3, 152), 1)
-            if self.spot and i // 5 % 3:
-                sx, sy = self.spot
-                d.ellipse((sx - 5, sy - 5, sx + 5, sy + 5), 0, 1); d.ellipse((sx - 2, sy - 2, sx + 2, sy + 2), 1)
-        if not self.up:                                     # it breathes a little oxygen
-            gy, gx = np.mgrid[0:H, 0:240]
-            for n in range(5):
-                age = (t * .3 + n / 5) % 1
-                r = 2 + 6 * age
-                puff = (gx - x + 14 + age * 40) ** 2 + (gy - 214 + age * 10 + 3 * np.sin(n + t)) ** 2 < r * r
-                f[:, :240][puff] = pattern(.6 * (1 - age))[:, :240][puff]
+                n = int(left)
+                for px, v in ((x + 2, n // 3600), (x + 112, n // 60 % 60), (x + 222, n % 60)):
+                    for c, ch in enumerate(f"{v:02d}"):
+                        digit(d, px + c * 48, 180, ch, 38, 84, 9)
+                for px in (x + 98, x + 208):
+                    d.rectangle((px, 206, px + 6, 212), 1); d.rectangle((px, 234, px + 6, 240), 1)
+                words(d, x + 2, 284, "and counting", font(36, "New York"))
+        return f
+
+    def more(self, n, age):
+        """What it's carrying, and where from."""
+        r, f = self.some[n], black()
+        if r["lat"] is not None:
+            south = max(min(r["lat"] + 28, 84), -4) - 56
+            m = Map((0, 0, W, 214), r["lon"] - 66, r["lon"] + 66, south, south + 56)
+            f[m.land] = pattern(.35)[m.land]; f[m.coast] = True
+            x, y = m.at(r["lon"], r["lat"])
+            q = 10 + age * 14 % 18
+            with pen(f) as d:
+                d.ellipse((x - q, y - q, x + q, y + q), 0, 1, 3); d.ellipse((x - 7, y - 7, x + 7, y + 7), 1, 0, 2)
+        with pen(f) as d:
+            d.rectangle((0, 210, W, H), 0); d.line((0, 210, W, 210), 1, 3)
+            paragraph(d, 12, 216, r["mission"], W - 24, 84, (48, 36), name="New York")
+            large(d, 12, 308, r["place"].split(",")[0], W - 24, (24,))
         return f
