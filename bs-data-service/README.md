@@ -91,7 +91,7 @@ Weather and the sky:
 |---|---|---|
 | `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from`; `recent`: `time`, `temperature_f`, `dew_point_f` about every hour for the last day, oldest first |
 | `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`. `severity` and `urgency` are the official ones: what's worth interrupting for is up to each display |
-| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`, which the city takes down after two hours: `headline`, `words`, `text` (the same with its line breaks), `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last dozen of a month, for looking back |
+| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`, which the city takes down after two hours: `headline`, `words`, `text` (the same with its line breaks), `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last 30 of a month, for looking back, with any the list dropped too soon taken from their website |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |
 | `tides` | 1 h | `tides`: `time`, `feet`, `kind` (`high`, `low`), from yesterday on; `water_f` or null |
 | `sun` | 10 min | `rises`, `sets`, `next_rises`, `daylight_s`, `change_s` (since yesterday), `season` (the next one), `micro_season` and `tokyo_micro_season`: `number`, `of`, `name` |
@@ -123,6 +123,8 @@ The city, reading, and the rest:
 | `bus` | 60 s | `buses`: `line`, `to`, `time`, `live` (or from the timetable). Needs `BUSTIME_API_KEY` |
 | `citibike` | 5 min | `bikes`, `electric` (how many of them), `docks`, `name` (or null), `nearby`: the same for the nearest five others, and `miles` |
 | `city_day` | 3 h | `days`, today and the next six: `date`, and for `parking` (alternate side), `trash` and `schools`: `status` (in the city's words, such as SUSPENDED), `words` (a sentence), `why` (the holiday, or empty) |
+| `street_closures` | 6 h | The city's weekly list of closings. `closures`: `area`, `place`, `words` (all of it, on its own lines), `event`, `starts`, `ends` (the first and last dates it names) |
+| `parade_routes` | 12 h | `parades`: `name`, `kind`, `borough`, `starts`, `ends`, `miles`, `route`: `street`, `path` as [lon, lat]; `streets`: the map around it. The routes are worked out from the permits' words and the city's map |
 | `events` | 6 h | What the city has given a permit for, in the next two weeks, but no ball games: `events`, soonest first: `name`, `kind`, `borough`, `place`, `closes` (the street, how much of it), `starts`, `ends`, `days` (how many it's on). Lawns being closed are in there, too |
 | `rats` | 6 h | 10002, the last `days`: buildings the city `looked` at, `passed`, `found` (signs of rats, the last time they looked) and `baited`; `rats`, newest first: `address`, `date`, `again` (it was a second look) |
 | `complaints` | 3 h | `complaints` to 311: `kind`, `what`, `last`, `calls` in `days` |

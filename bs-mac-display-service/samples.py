@@ -117,6 +117,17 @@ def city_day():
     return dict(days=out)
 
 
+def street_closures():
+    """A week of them, with dates that keep up."""
+    say = lambda n: f"{dt.date.today() + dt.timedelta(n):%A %B %-d, %Y}"
+    rows = (("Manhattan", "The Founders\u2019 Day Parade", f"The following streets will be closed {say(3)}.\nLocation(s):\n- Area bounded by West 34th Street, West 59th Street, 6th Avenue and 8th Avenue", True, 3, 3),
+            ("Manhattan", "Southbound Henry Hudson Parkway (HHP) to West 79th Street and Riverside Drive", f"The exit will be closed Monday nights to Friday mornings from 10pm to 5am until {say(60)}.", False, 60, 60),
+            ("Bronx/Manhattan", "Broadway Bridge over the Harlem River", f"As of {say(-12)}, through {say(13)}, the Bronx-bund right travel lane will be closed from 7am to 3pm.", False, -12, 13),
+            ("Bronx", "Hutchinson River Parkway Bridge over the Hutchinson River", f"As of {say(-12)}, through {say(4)}, a full bridge closure will take place in either direction (not at the same time) weeknights from 12:01am to 5am.", False, -12, 4),
+            ("Brooklyn", "Brooklyn Queens Expressway", f"One lane of the Staten Island-bound BQE will be closed from 1am to 5am until {say(5)}.", False, 5, 5))
+    return dict(closures=[dict(area=a, place=p, words=w, event=e, starts=str(dt.date.today() + dt.timedelta(m)), ends=str(dt.date.today() + dt.timedelta(n))) for a, p, w, e, m, n in rows])
+
+
 def sp500():
     rng = np.random.default_rng(500)
     opens = dt.datetime.now().astimezone().replace(hour=9, minute=30, second=0, microsecond=0)
@@ -151,7 +162,7 @@ def _captured():
 def _again(name):
     def make():
         late = int(time.time()) - _captured()["captured"]
-        if name == "events":
+        if name in ("events", "parade_routes"):
             late = late // 86400 * 86400                    # noon stays noon
 
         def move(v):
@@ -165,5 +176,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, city_day, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (moon, plane, message, history, traffic, flying, early_warning, carriers, defcon, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

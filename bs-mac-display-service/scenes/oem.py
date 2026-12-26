@@ -8,21 +8,18 @@ import re
 import time
 
 import numpy as np
-from PIL import Image, ImageDraw
 
 import art
 import feeds
 import logos
-import macui
 from alarms import tidy
 from paint import ago, black, large, lines, pattern, pen, plain, sentences, shape, words, wrapped
+from scenes import reader
 from scenes.slides import Slides
-from screen import H, W, bits, font
+from screen import H, W, font
 
 FPS, EACH, MOST = 15, 9, 3                                  # notices shown, at most
 NEWS = 24 * 3600                                            # seconds a notice stays up. The city takes them down after two hours
-PAPER = 5, 5, W - 12, H - 12                                # the window with the whole of one
-REST, OPEN = 4, 30                                          # seconds it waits before it scrolls, and after; and that anything opened stays open, at least
 BOROUGHS = dict(BK="Brooklyn", BX="the Bronx", MN="Manhattan", QN="Queens", SI="Staten Island")
 LABELS = r"What|Where|When|Hazards|Description|(?:Protective|Preparedness) Actions"
 KINDS = ("parking", "Alternate side parking", "\u00c5"), ("trash", "Trash", "l"), ("schools", "Schools", "a")
@@ -253,51 +250,19 @@ class OEM(Slides):
     # -- by hand ----------------------------------------------------------------
 
     def more(self, n, age):
-        self.open_for = OPEN
+        self.open_for = reader.OPEN
         if n < self.first_day:
             a = self.notices[n] if self.notices else self.last
             return a and self._whole(a, age)
         return self._week()
 
-    def _paper(self, a, width):
-        """The whole notice, as long as it takes."""
-        rows, y = [], 10
-        for text, style, size in ((called(a["headline"]), "bold", 36), (f"Sent {ago(a['sent'], self.now)}", "", 18), ("", "", 0), *((line, "", 24) for line in body(a))):
-            if not text:
-                y += 12
-                continue
-            f, dot = font(size, "New York", style), text.startswith("- ")
-            for k, row in enumerate(wrapped(text[2:] if dot else text, f, width - 20 * dot)):
-                rows.append((20 * dot, y, row, f, dot and not k))
-                y += f.line
-            y += 4
-        im = Image.new("1", (width + 4, y + 10), 1)
-        d = ImageDraw.Draw(im)
-        d.fontmode = "1"
-        for x, top, row, f, dot in rows:
-            words(d, x, top, row, f, 0)
-            if dot:
-                d.ellipse((4, top + f.line // 2 - 3, 10, top + f.line // 2 + 3), 0)
-        return bits(im)
-
     def _whole(self, a, age):
-        """It goes down by itself, a dot at a time, about as fast as it's read, and stops at the end."""
-        x, y, w, h = PAPER
-        left, top, high = x + 14, y + macui.TITLE_H, h - macui.TITLE_H - 1
+        """It goes down by itself, and stops at the end."""
         key = a["headline"], a["sent"]
         if key not in self.still:
-            self.still[key] = self._paper(a, w - macui.SCROLL_H - 28)
-        paper = self.still[key]
-        far = max(len(paper) - high, 0)
-        down = min(max(int((age - REST) * FPS), 0), far)
-        self.open_for = max(OPEN, far / FPS + 2 * REST + 2)
-        f = pattern(.5).copy()
-        macui.window(f, *PAPER, "Notify NYC")
-        if far:
-            macui.scroll_bar_down(f, x + w - macui.SCROLL_H, top - 1, high + 2, down / far)
-        part = paper[down:down + high]
-        f[top:top + len(part), left:left + part.shape[1]] = part
-        return f
+            self.still[key] = reader.Page("Notify NYC", called(a["headline"]), f"Sent {ago(a['sent'], self.now)}", body(a))
+        self.open_for = self.still[key].long
+        return self.still[key].at(age)
 
     def _week(self):
         """The next days: which ones are ordinary, and which aren't."""

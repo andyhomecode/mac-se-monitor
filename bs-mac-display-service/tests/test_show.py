@@ -27,7 +27,7 @@ import transitions
 import vector
 import cockpit
 import moods
-from scenes import alert, around, gas, genki, inspections, matchup, noir, oddnews, oem, planetarium, rats, stocks, trailways, visitors
+from scenes import alert, around, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
 from scenes.planetarium import Planetarium
 from scenes.rooms import ROOMS
 from scenes.savers import HappyMac, NightLights
@@ -532,6 +532,49 @@ class Scenes(WithFolder):
         self.assertFalse((first == going).all() or (going == end).all())
         self.assertTrue((end == s.pick(0, True, 999, 999)).all())                      # it stops at the end
         self.assertGreater(s.open_for, 40)                  # and it's left open long enough to get there
+
+    def test_streets(self):
+        what = lambda words, event=False: streets.what(dict(words=words, event=event))[1]
+        self.assertEqual([what("The exit will be closed Monday."), what("A full bridge closure will take place in either direction (not at the same time)."), what("The south sidewalk will be closed. One lane in each direction will be maintained."),
+                          what("Two lanes will be closed."), what("The right travel lane will be closed. The sidewalk stays."), what("Crews will install barriers."), what("x", True)],
+                         ["Exit closed", "Closed one way", "Sidewalk closed", "Two lanes closed", "Lane closed", "Road work", "Streets closed"])
+        self.assertEqual([streets.hours(w) for w in ("from 12:01am to 5am", "from 10 PM to 5 AM on", "all day")], ["midnight to 5 AM", "10 PM to 5 AM", ""])
+        self.assertEqual(streets.called("Southbound Henry Hudson Parkway (HHP) to West 79th Street"), "Henry Hudson Parkway")
+        self.assertEqual([streets.said(w, True) for w in ("E 106 ST", "3 AVE", "BROADWAY", "BAY RIDGE PKWY")], ["East 106th Street", "3rd Avenue", "Broadway", "Bay Ridge Parkway"])
+        s = show.SCENES["streets"](sample=True)
+        self.assertEqual({kind for kind, _ in s.order}, {"sign", "parade"})
+        for n in range(s.stops()):
+            self.assertFalse((s.pick(n, False, 3, 3) == s.pick(n, True, 3, 3)).all())
+            self.assertGreaterEqual(s.open_for, 30)
+        self.put("street_closures", dict(closures=[]))
+        self.put("parade_routes", dict(parades=[]))
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["streets"]()
+
+    def test_look_up(self):
+        now = dt.datetime.now().replace(hour=9, minute=0, second=0, microsecond=0)
+        on = lambda n: f"{now + dt.timedelta(n):%-m/%-d}"
+        a = lambda head, words: dict(headline=head, words=words, sent=(now - dt.timedelta(hours=1)).timestamp())
+        jets = a(f"Planned Flyover - {on(1)} - Hudson River (MN)", f"Seven military F-16 aircraft will fly at 12:00 PM on {on(1)}.")
+        got = lookup.sights([jets, dict(jets, sent=jets["sent"] - 60), a(f"Planned Flyover - {on(-2)} - Hudson River (MN)", "A C-17 at 9 AM."), a(f"Fireworks Display - {on(2)} - Coney Island Beach (BK)", "At 9:25 PM. It has been canceled."),
+                             a("Flood Watch", "No fireworks.")], [], now)
+        self.assertEqual([(s["kind"], s["clock"], s["where"], s["many"], s["big"]) for s in got], [("jets", "noon", "Hudson River", 7, False)])           # not over, not off, and not twice
+        eve = dt.datetime(2026, 12, 31, 9)
+        permit = dict(name="New Years Eve; Fireworks Display", place="Prospect Park: Long Meadow", borough="Brooklyn", starts=eve.timestamp(), ends=(eve + dt.timedelta(hours=15.25)).timestamp())
+        s, = lookup.sights([], [permit], eve - dt.timedelta(2))
+        self.assertEqual((lookup.day_of(s["when"], eve - dt.timedelta(2)), s["clock"], s["where"]), ("Thursday", "midnight", "Prospect Park, Brooklyn"))
+        self.put("events", dict(events=[]))
+        self.put("city_alerts", dict(alerts=[], recent=[]))
+        s = show.SCENES["lookup"]()
+        self.assertEqual((s.stops(), s.more(0, 1)), (1, None))                         # a duck
+        later = dt.datetime.now() + dt.timedelta(1)
+        many = [a(f"{kind} - {later + dt.timedelta(n):%-m/%-d} - Pier {n} (MN)", f"{words} at 9 PM.") for n, (kind, words) in enumerate((("Planned Flyover", "Four F-18"), ("Planned Flyover", "A C-130"), ("Drone Show", "Lights"), ("Fireworks Display", "A show"), ("Hot Air Balloon Glow", "A glow")))]
+        self.put("city_alerts", dict(alerts=[], recent=many))
+        s = show.SCENES["lookup"]()
+        self.assertEqual([x["kind"] for x in s.sights], ["jets", "jets", "drones", "fireworks", "balloons"])
+        for n in range(5):
+            for f in (s.pick(n, False, 2, 2), s.pick(n, True, 2, 2)):
+                self.assertEqual((f.shape, f.dtype), ((H, W), bool))
 
     def test_gasoline(self):
         self.assertEqual([gas.tenths(p) for p in (3.379, 3.5, 4.0)], [(3.37, 9), (3.5, 0), (4.0, 0)])

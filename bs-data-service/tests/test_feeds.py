@@ -20,7 +20,7 @@ import net
 import stereo
 import places
 from feeds import (airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
-                   reading, sea, sonos, space, sports, squawks, subway_lines, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
+                   reading, sea, sonos, space, sports, squawks, streets, subway_lines, subway_map, sun, traffic, transit, water, weather, wisdom, zodiac)
 from store import Store
 
 UTC = dt.timezone.utc
@@ -722,16 +722,45 @@ class AroundTown(unittest.TestCase):
         rss = """<rss><channel><item><title>Watch: &#039;Yogurt&#039; the pig</title><description>&lt;img src="x"&gt; A pig &amp;amp; a deputy.</description><pubDate>Thu, 24 Dec 2026 11:41:08 -0500</pubDate></item></channel></rss>"""
         self.assertEqual(reading.odd(rss), [dict(title="'Yogurt' the pig", words="A pig & a deputy.", sent=1798130468)])
 
+    def test_the_citys_website(self):
+        page = """<p id="pubDate">12/25/2026 13:36:16</p><h3 id="title">Notify NYC - Planned Flyover - 12/26 (MN)</h3><p id="message">
+            Seven F-16&#39;s. &#xA;&#xA;Look  up.</p>"""
+        got, = city_alerts.posted(page)
+        self.assertEqual((got["headline"], got["text"], got["words"], got["sent"]), ("Planned Flyover - 12/26 (MN)", "Seven F-16's.\n\nLook up.", "Seven F-16's. Look up.", 1798223776))
+
+    def test_the_weekly_list_of_closures(self):
+        page = """Citywide Events Calendar <h2>Weekly Traffic Advisory</h2><ul><li><a>Bronx</a></li></ul><h2>Bronx</h2><strong>A Bridge</strong><p>As of May 1st, 2026, through <strong>May 9, 2026</strong>, one lane.</p>
+            <!-- <strong>Old</strong><p>x</p> --><h3>Festivals, Parades and Events</h3><h4>Fair</h4><p>Closed.</p><strong>Where</strong><ul><li>All over</li></ul><h2>Queens</h2><strong>B</strong><p>Shut.</p>"""
+        got = streets.closures(page)
+        self.assertEqual([(c["area"], c["place"], c["words"], c["event"]) for c in got], [("Bronx", "A Bridge", "As of May 1st, 2026, through May 9, 2026, one lane.", False),
+                                                                                       ("Bronx", "Fair", "Closed.\nWhere\n- All over", True), ("Queens", "B", "Shut.", False)])
+        with self.assertRaises(ValueError):
+            streets.closures("<h1>Not here</h1>")
+        day = dt.date(2026, 5, 10)
+        self.assertEqual([streets.over(w, day) for w in (got[0]["words"], "Starting May 1, 2026, and is expected to continue through the end of 2027.", "On May 9, 2026, at noon.", "Until May 10, 2026.", "Closed.")], [True, False, True, False, False])
+
+    def test_a_parades_route(self):
+        self.assertEqual([streets.street(s) for s in ("EAST  106 STREET", "THIRD AVENUE", "5th Avenue", "BROADWAY", "PARK AVENUE SOUTH", "BAY RIDGE PARKWAY", "80 ST")], ["E 106 ST", "3 AVE", "5 AVE", "BROADWAY", "PARK AVE S", "BAY RIDGE PKWY", "80 ST"])
+        self.assertEqual(streets.legs("8401 RIDGE BOULEVARD, 1 AVENUE between EAST 1 STREET and EAST 2 STREET, 1 AVENUE between EAST 1 STREET and EAST 2 STREET"), [("1 AVE", "E 1 ST", "E 2 ST")])
+        block = lambda name, *points: dict(full_street_name=name, the_geom=dict(coordinates=[[(-73.9 + x * .002, 40.7 + y * .002) for x, y in points]]))
+        roads = streets.Roads([block("1 AVE", (0, 0), (0, 1)), block("1 AVE", (0, 2), (0, 1)), block("E  1 ST", (-1, 0), (0, 0)), block("E  1 ST", (0, 0), (1, 0)), block("E  2 ST", (0, 2), (1, 2)), block("FAR ST", (9, 9), (9, 8))])
+        got = streets.route([("1 AVE", "E 1 ST", "E 2 ST"), ("E 1 ST", "1 AVE", "2 AVE")], roads)
+        self.assertEqual([(a, len(way)) for a, way in got], [("1 AVE", 3)])                    # there's no 2nd Avenue on this map
+        roads.lines["2 AVE"] = [[(-73.898, 40.7), (-73.898, 40.71)]]
+        got = streets.route([("1 AVE", "E 1 ST", "E 2 ST"), ("E 1 ST", "2 AVE", "1 AVE")], roads)
+        self.assertEqual([way[0] for _, way in got], [(-73.9, 40.704), (-73.9, 40.7)])         # it starts at the far end, and goes on from there
+        self.assertEqual(streets.route([("FAR ST", "1 AVE", "E 1 ST")], roads), [])
+
     def test_the_citys_messages_are_kept_for_looking_back(self):
         import tempfile
         with tempfile.TemporaryDirectory() as folder:
             store, now = Store(folder), time.time()
             said = lambda n, ago: dict(headline=f"No. {n}", sent=round(now - ago))
             feed, some = city_alerts.CityAlerts(), [said(1, 3600), said(2, 40 * 86400)]
-            with mock.patch.object(city_alerts, "english", lambda rss: [("u1", now - 3600)]), mock.patch.object(city_alerts, "read", lambda cap: some[0]), mock.patch.object(city_alerts.net, "get", lambda *a: b""):
+            with mock.patch.object(city_alerts, "english", lambda rss: [("u1", now - 3600)]), mock.patch.object(city_alerts, "read", lambda cap: some[0]), mock.patch.object(city_alerts.net, "get", lambda *a, **k: b""):
                 self.assertEqual([len(feed.fetch(store)[k]) for k in ("alerts", "recent")], [1, 1])
             store.cache("city_alerts_log", some)
-            with mock.patch.object(city_alerts, "english", lambda rss: []), mock.patch.object(city_alerts.net, "get", lambda *a: b""):
+            with mock.patch.object(city_alerts, "english", lambda rss: []), mock.patch.object(city_alerts.net, "get", lambda *a, **k: b""):
                 got = feed.fetch(store)                     # they've taken it down, but we remember. Not for ever
             self.assertEqual((got["alerts"], [a["headline"] for a in got["recent"]]), ([], ["No. 1"]))
 

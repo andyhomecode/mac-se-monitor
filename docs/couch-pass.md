@@ -92,3 +92,4 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 ## New since, made to the same rules (2026-12-26)
 
 - [x] **around**, **oem**, **gas**, **rats**, **oddnews**, **lottery**, and the VIX in **stocks**. Power moved from New York to Earth, since a folder holds 12.
+- [x] **lookup** and **streets**. Trailways moved from New York to Earth, beside New Paltz, for the same reason.
