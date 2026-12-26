@@ -949,6 +949,8 @@ class Show:
             f = macui.menu_lock(f)
         if self.muted:
             f = macui.menu_mute(f, bool(self.locked))
+        if self.quiet:
+            f = macui.menu_quiet(f, self.locked, self.muted)
         if self.asking:
             a = self.asking
             f = macui.question(f, a["ask"][0], a["at"]) if "ask" in a else macui.settings(f, self.scene.name, called(self.scene.name), a["rows"], a["at"], a["held"], a["to"])

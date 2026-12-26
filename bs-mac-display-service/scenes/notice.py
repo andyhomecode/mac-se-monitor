@@ -34,6 +34,7 @@ TILT, SCALE = 28.2, .55                                     # the card's slope i
 CARD_CORNER = 41, 363                                       # its left-hand corner in the engraving, pixels
 CORNER = 172, 86                                            # where that corner goes on the screen
 CARD, CARD_W, CARD_H, FINGER = (178, 71), 292, 166, 27      # so the card's there, this large. FINGER: how much of its right edge is under one
+CLOSE, CLOSE_AT, CLEAR = .9, (12, 50), (26, 30, 452, 292)  # the card held up close, for its code: how large, where its corner goes, and what's clear of its edge and the thumb
 BESIDE = 11, 52, 162, 276                                   # where what came with it goes
 HAND_W = 190
 WIPE, POINT, VISIT, THUMP, HIT, COME = 1.7, 3.4, 4.6, 1.3, .45, 2.1                             # seconds to wipe the card, for the pointing hand, for somebody who points, for the stamp, until it lands, and for a picture to get there
@@ -67,6 +68,17 @@ def engraving(name, wide, tall):
     k = min(wide / im.width, tall / im.height)
     im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     return atkinson(np.clip(np.asarray(im) / 255. * 1.1 - .02, 0, 1))
+
+
+@functools.lru_cache(2)
+def in_hand(scale, corner):
+    """The hand with its card, a whole screen of it, True where white. The card's level: that turns the whole engraving."""
+    t = np.radians(TILT)
+    c, s = np.cos(t) / scale, np.sin(t) / scale
+    (sx, sy), (x, y) = CARD_CORNER, corner
+    big = _cut("hand_with_card").filter(ImageFilter.GaussianBlur(.5 / scale))
+    cut = big.transform((W, H), Image.AFFINE, (c, s, sx - c * x - s * y, -s, c, sy + s * x - c * y), Image.BICUBIC, fillcolor=255)
+    return atkinson(np.asarray(cut) / 255.)
 
 
 @functools.lru_cache(1)
@@ -109,13 +121,7 @@ class Notice(Slides):
         self.notices = [n for n in found if n["priority"] >= PRIORITY] + [n for n in found if n["priority"] < PRIORITY]
         self.page = macui.desktop(("File", "Edit", "Goodies", "Font", "Style"), open="notice")
         self.inside = macui.window(self.page, *self.box, "Notice Board")
-        # Level the card by turning the whole engraving, then dither it once.
-        t = np.radians(TILT)
-        c, s = np.cos(t) / SCALE, np.sin(t) / SCALE
-        (sx, sy), (x, y) = CARD_CORNER, CORNER
-        big = _cut("hand_with_card").filter(ImageFilter.GaussianBlur(.5 / SCALE))
-        cut = big.transform((W, H), Image.AFFINE, (c, s, sx - c * x - s * y, -s, c, sy + s * x - c * y), Image.BICUBIC, fillcolor=255)
-        self.page[self.inside] = atkinson(np.asarray(cut) / 255.)[self.inside]
+        self.page[self.inside] = in_hand(SCALE, CORNER)[self.inside]
         m = feeds.moon(when, sample)
         self.spare = [dict(id=None, priority=3, sent=None, click=None, picture=None, icon="moon", font=None, title=a, text=b) for a, b in
                         (("To-Night!", f"The Moon, {m['lit'] * 100:.0f}% lit."), ("Take Notice", f"Full moon {m['next_full'].astimezone():%A, %B %-d.}"))]
@@ -480,26 +486,36 @@ class Notice(Slides):
 
     def _closer(self, m, whole):
         photo = self._photo(m["picture"], W, H, 0) if m["picture"] else None
-        code = qr.picture(m["click"], 300 if photo is None else 150) if m["click"] else None
+        x0, y0, x1, y1 = CLEAR
+        code = qr.picture(m["click"], y1 - y0 if photo is None else 150) if m["click"] else None
+        if code is not None:                                # on the card still, held up close
+            f = in_hand(CLOSE, CLOSE_AT).copy()
+            h, w = code.shape
+            left = x0 if photo is None else x1 - w
+            photo = photo if photo is None else self._photo(m["picture"], left - x0 - 12, y1 - y0)
+            f[(y0 + y1 - h) // 2:(y0 + y1 - h) // 2 + h, left:left + w] = code
+            if photo is not None:
+                h, w = photo.shape
+                x, y = (x0 + 12 + left - w) // 2, (y0 + y1 - h) // 2
+                f[y:y + h, x:x + w] = photo
+                return f
+            x, rows = x0 + w + 2, []
+            for size, words, most in ((36, plain(m["title"] or m["text"]), 3), (24, "Point a telephone at this.", 4)):
+                for s in (36, 24, 18)[(36, 24).index(size):]:
+                    face = font(s, "New York", "bold" if size > 24 else "")
+                    if all(face.getlength(word) <= x1 - x for word in words.split()):
+                        break
+                rows += [(row, face) for row in wrapped(words, face, x1 - x)[:most]] + [("", font(18, "New York"))]
+            y = (y0 + y1 - sum(face.line for _, face in rows[:-1])) // 2
+            with pen(f) as d:
+                for row, face in rows:
+                    d.text((x, y), row, 0, face)
+                    y += face.line
+            return f
         if photo is not None:
             f = black()
             h, w = photo.shape
             f[(H - h) // 2:(H - h) // 2 + h, (W - w) // 2:(W - w) // 2 + w] = photo
-            if code is not None:
-                f[-len(code):, -code.shape[1]:] = code
-            return f
-        if code is not None:
-            f = np.ones((H, W), bool)
-            h, w = code.shape
-            f[(H - h) // 2:(H - h) // 2 + h, 4:4 + w] = code
-            with pen(f) as d:
-                x, y = w + 12, 24
-                for size, words in ((36, m["title"] or m["text"]), (24, "Point a telephone at this.")):
-                    face = font(size, "New York", "bold" if size > 24 else "")
-                    for row in wrapped(words, face, W - x - 10)[:5 if size > 24 else 4]:
-                        d.text((x, y), row, 0, face)
-                        y += face.line
-                    y += 16
             return f
         return None if whole else reader.Page("Notice Board", m["title"] or "Notice", sent(m["sent"]) if m["sent"] else "", [m["text"]])
 

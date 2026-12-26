@@ -142,6 +142,9 @@ MOON = _from_text(["".join("X" if (x - 15.5) ** 2 + (y - 15.5) ** 2 < 196 and (x
 # Ours: there's no padlock on the 1984 disk, in the Finder or in Cairo.
 PADLOCK = _from_text(["   XXXXX   ", "  X.....X  ", "  X.XXX.X  ", "  X.X X.X  ", "  X.X X.X  ", "XXXXXXXXXXX", "X.........X",
                       "X...XXX...X", "X...XXX...X", "X....X....X", "X....X....X", "X.........X", "XXXXXXXXXXX"])
+# Ours, too
+NO_BELL = _from_text(["X     X      ", " X   XXX     ", "  X X...X    ", "   X.....X   ", "  X.X....X   ", "  X..X...X   ", "  X...X..X   ",
+                      " X.....X..X  ", "X.......X..X ", "XXXXXXXXXXXX ", "     XXX  X  ", "           X "])
 # Ours: Kare's own loudspeaker came later, with the Control Panel's sound settings, and hers has no line through it
 MUTED = _from_text(["     XX        ", "    XXX        ", "   XX.X  X   X ", "XXXX..X  XX XX ", "X..X..X   XXX  ", "X..X..X    X   ", "X..X..X    X   ",
                     "X..X..X   XXX  ", "XXXX..X  XX XX ", "   XX.X  X   X ", "    XXX        ", "     XX        "])

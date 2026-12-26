@@ -34,6 +34,12 @@ def topic():
     return t if re.fullmatch(r"[A-Za-z0-9_-]+", t) and t != "your-topic-name" else None
 
 
+def link(e):
+    """The web address that came with one, if it's one that we can show."""
+    click = e.get("click") or ""
+    return click if re.match(r"https?://", click, re.I) and len(click) <= 270 else None
+
+
 def pick(reply):
     """dict(urgent, latest) from ntfy's reply: a line of JSON per event, oldest first. Either can be None.
 
@@ -47,7 +53,7 @@ def pick(reply):
 
     def tidy(e, show):
         title, text = (" ".join((e.get(k) or "").split()) for k in ("title", "message"))
-        return dict(title=title, text=text, priority=e.get("priority", 3), sent=e["time"], until=e["time"] + show) if text else None
+        return dict(title=title, text=text, priority=e.get("priority", 3), sent=e["time"], until=e["time"] + show, click=link(e)) if text else None
     urgent = next((e for e in newest if is_urgent(e)), None)
     latest = newest[0] if newest and newest[0]["event"] == "message" and not is_urgent(newest[0]) else None
     return dict(urgent=urgent and tidy(urgent, URGENT_SHOW), latest=latest and tidy(latest, SHOW))
@@ -66,7 +72,7 @@ def tags(some):
 def notice(e):
     """One of ntfy's messages, as it goes on the board, or None if there's nothing to it."""
     title, text = (" ".join((e.get(k) or "").split()) for k in ("title", "message"))
-    file, click = e.get("attachment") or {}, e.get("click") or ""
+    file = e.get("attachment") or {}
     if file and text == f"You received a file: {file.get('name')}":           # ntfy's words, not anybody's
         text = ""
     name = str(e.get("sequence_id") or e.get("id"))
@@ -74,7 +80,7 @@ def notice(e):
         return None
     said = tags(e.get("tags"))
     return dict(id=name, title=title, text=text, priority=e.get("priority", 3), sent=e["time"], until=e["time"] + DAY, icon=said.get("icon"), font=said.get("font"),
-                click=click if re.match(r"https?://", click, re.I) and len(click) <= 270 else None, picture=None, file=file.get("url"), size=file.get("size") or 0)
+                click=link(e), picture=None, file=file.get("url"), size=file.get("size") or 0)
 
 
 def board(reply, kept, gone, now):

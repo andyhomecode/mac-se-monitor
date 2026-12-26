@@ -619,6 +619,11 @@ def menu_mute(f, locked=False):
     return _menu(f, art.MUTED, 456 if locked else 477)
 
 
+def menu_quiet(f, locked=False, muted=False):
+    """A crossed-out bell, to the left of those: there'll be no alerts."""
+    return _menu(f, art.NO_BELL, 479 - 23 * bool(locked) - 24 * bool(muted))
+
+
 def note(f, words):
     """A copy of a frame with a word or two in a small box in the middle."""
     im = Image.fromarray(f)

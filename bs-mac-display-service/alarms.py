@@ -3,7 +3,7 @@ said, with their own words for how bad it is. scenes/alert.py draws it, and show
 
 Everything has a rank. Holding the right knob in Alerts picks which ranks pop up over whatever's on, and for how long (scenes/alert.py).
 
-  Emergency  somebody may have to do something now. The screen blinks, and it comes back every two minutes for an hour
+  Emergency  somebody may have to do something now. The screen blinks, the box stays up for 20 seconds whatever's been picked, and it comes back every two minutes for an hour
              an urgent message; a big earthquake near Tokyo, or a tsunami; weather or a city alert that's extreme, or severe and happening; a hijacking nearby; the jets are up;
              a flight we're waiting for that says something's wrong
   Notice     worth looking up for, once
@@ -133,7 +133,12 @@ def flights(some, now, late=()):
     return out
 
 
-def bulletins(sample=False):
+def standing(sample=False):
+    """What's in the Alarm Center: those, without the everyday news about flights. That pops up, and that's all."""
+    return bulletins(sample, lambda b: b[5].get("kind") != "flight" or b[5]["level"] > 2)
+
+
+def bulletins(sample=False, fits=lambda b: True):
     """[(id, headline, words, from whom, is it serious?, more)], the worst first.
 
     more: rank; level, how bad it is, 1 to 5; and perhaps sent, until and kind, which picks the picture."""
@@ -141,7 +146,7 @@ def bulletins(sample=False):
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
         out.append((f"message{m['sent']}", plain(m["title"]) or "Urgent", plain(m["text"])[:300] or "(Something a 1984 Mac can\u2019t say.)", "ntfy", True,
-                    dict(level=5, rank=EMERGENCY, kind="message", sent=m.get("sent"), whole=plain(m["text"]), icon=m.get("icon"))))
+                    dict(level=5, rank=EMERGENCY, kind="message", sent=m.get("sent"), whole=plain(m["text"]), icon=m.get("icon"), click=m.get("click"))))
     seen = set()
     for feed, enough, some, major in QUAKES:
         for q in (feeds.maybe(feed, sample) or {}).get("quakes", ()):
@@ -193,14 +198,14 @@ def bulletins(sample=False):
             out.append((f"trouble{s['place']}{dt.date.fromtimestamp(s['time'])}", f"Trouble: {s['place']}", f"{s['title']}. {s['papers']} papers have it.", s["paper"], False,
                         dict(level=min(round(s["worth"] / 2.5), 5), rank=NOTICE, kind="trouble", sent=s["time"], at=(s["lat"], s["lon"]))))
     out += flyovers((feeds.maybe("iss_passes", sample) or {}).get("places", ()), now)
-    return sorted(out, key=lambda b: (-b[5]["rank"], not b[4]))[:MOST]
+    return sorted(filter(fits, out), key=lambda b: (-b[5]["rank"], not b[4]))[:MOST]
 
 
 def posted():
     """What's just been put on the Notice Board, in the same form. The urgent one is in bulletins()."""
     now = time.time()
     return [(f"notice{n['id']}", plain(n["title"]) or "Notice", plain(n["text"])[:300] or "It\u2019s on the Notice Board.", "ntfy", False,
-             dict(level=2, rank=NOTICE if n["priority"] == 4 else INFO, kind="message", sent=n["sent"], icon=n.get("icon"))) for n in feeds.notices() if n["priority"] < 5 and now - n["sent"] < FRESH]
+             dict(level=2, rank=NOTICE if n["priority"] == 4 else INFO, kind="message", sent=n["sent"], icon=n.get("icon"), click=n.get("click"))) for n in feeds.notices() if n["priority"] < 5 and now - n["sent"] < FRESH]
 
 
 def settings():
@@ -215,7 +220,9 @@ def popping():
     return sorted((b for b in bulletins() + posted() if b[5]["rank"] >= least), key=lambda b: -b[5]["rank"])
 
 
-def stays():
-    """Seconds that one stays up."""
+def stays(rank=INFO):
+    """Seconds that one stays up. An emergency isn't to be missed, so it's always the longest."""
+    if rank >= EMERGENCY:
+        return STAYS[-1]
     slide = settings()[1]
     return STAYS[slide.choices.index(slide.now("alert"))]

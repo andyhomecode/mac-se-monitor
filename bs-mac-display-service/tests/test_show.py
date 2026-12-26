@@ -1592,6 +1592,20 @@ class Scenes(WithFolder):
         s.begin()
         self.assertIsNot(s.plans, plans)
 
+    def test_a_code_is_shown_on_its_card(self):
+        from scenes import notice
+        card = notice.in_hand(notice.CLOSE, notice.CLOSE_AT)
+        x0, y0, x1, y1 = notice.CLEAR
+        self.assertTrue(card[y0:y1, x0:x1].all())           # there's room
+        with mock.patch("feeds.notices", return_value=self._notices(dict(click="https://example.com/"), dict(click="https://example.com/", picture="p"))), mock.patch("feeds.picture", return_value=Image.new("L", (300, 200), 90)), \
+                mock.patch("feeds.moon", return_value=feeds.moon(sample=True)):
+            s = notice.Notice()
+            for n in range(2):
+                f = s.pick(n, True, 3, 3)
+                self.assertTrue((f != card)[y0:y1, x0:x1].any())
+                f = f.copy(); f[y0:y1, x0:x1] = True
+                self.assertTrue((f == card).all())          # its edge, and the thumb
+
     def test_a_notice_is_thrown_away(self):
         with mock.patch("feeds.notices", return_value=self._notices(dict(), dict(text="Lunch"))), mock.patch("feeds.throw_away", return_value=False) as gone:
             s = show.Show(["notice", "numbers"])
@@ -2309,7 +2323,7 @@ class Choices(WithFolder):
         s.popped = dict(b=(now - 130, now - 130), c=(now - 130, now - 130))
         self.assertEqual((s._due("b", alarms.NOTICE), s._due("c", alarms.EMERGENCY)), (False, True))               # only an emergency comes back
         for rank, blinks in ((alarms.NOTICE, 0), (alarms.EMERGENCY, 24)):
-            self.assertEqual(len(list(alert.Popup(("x", "Hello", "You", "ntfy", False, dict(rank=rank))).over(np.zeros((H, W), bool)))), blinks + alarms.stays() * transitions.FPS)
+            self.assertEqual(len(list(alert.Popup(("x", "Hello", "You", "ntfy", False, dict(rank=rank))).over(np.zeros((H, W), bool)))), blinks + alarms.stays(rank) * transitions.FPS)
 
     def test_an_emergency_pops_up_over_a_locked_scene(self):
         from scenes import alert
@@ -2513,6 +2527,51 @@ class Choices(WithFolder):
             x, y, w, h = Popup(("id", title, text)).box
             self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H, text)
 
+    def test_the_alarm_center_has_codes_and_no_everyday_flights(self):
+        from scenes import alert
+        fire = ("m", "CNN", "Go read some news.", "ntfy", True, dict(level=5, rank=alarms.EMERGENCY, kind="message", click="https://www.cnn.com/"))
+        with mock.patch("alarms.bulletins", side_effect=lambda sample=False, fits=None: [fire]):
+            s = alert.Alert()
+            words, code, again = (s.pick(0, False, 9, t) for t in (3, 9, 16))
+            self.assertTrue((words != code).any() and (words == again).all())
+            self.assertTrue((s.frame(s.opening + 9 * s.fps) != s.frame(s.opening + 3 * s.fps)).any())
+        flight = lambda n, level: (n, n, "", "Flight Tracker", False, dict(level=level, rank=alarms.NOTICE, kind="flight", at=None, until=None))
+        self.put("tracker", dict(flights=[dict(callsign="UAL1", **{"from": None, "to": None})]))
+        with mock.patch("alarms.flights", return_value=[flight("Is Today", 2), flight("Is Late", 3)]), mock.patch("feeds.airport_delays", return_value=[]):
+            self.assertEqual([[b[0] for b in some()] for some in (alarms.bulletins, alarms.standing)], [["Is Today", "Is Late"], ["Is Late"]])
+
+    def test_a_bell_in_the_menu_bar_when_there_are_no_alerts(self):
+        self.put("moon")
+        s = show.Show(["notice"], skip=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        for others in ((), ("lock",), ("lock", "mute"), ("mute",)):
+            s.locked = s.muted = False
+            for o in others:
+                s.press(o)
+            s.change, s.note = None, None
+            corner = np.s_[:20, 400:]
+            s.quiet = None
+            without = s.tick()[0][corner].copy()
+            s.quiet = time.time() + 99
+            self.assertGreater((without & ~s.tick()[0][corner]).sum(), 40, others)     # it's drawn, and it's on nothing else
+            self.assertFalse((~without & s.shown[corner] & s.tick()[0][corner]).any(), others)
+
+    def test_a_popup_shows_the_words_and_the_code_in_turn(self):
+        from scenes import alert
+        was = np.zeros((H, W), bool)
+        kept = mock.patch.dict(prefs.KEPT, clear=True)       # and it's put back afterwards
+        kept.start(); self.addCleanup(kept.stop)
+        for choice, rank, want in (("Short", alarms.EMERGENCY, [5, 10, 15]), ("Medium", alarms.NOTICE, [4]), ("Short", alarms.NOTICE, [])):      # 4 seconds isn't enough for a telephone
+            prefs.put("alert", "time", choice)
+            box = alert.Popup(("id", "Fire", "Get out", "ntfy", True, dict(rank=rank, kind="message", click="https://example.com/")))
+            frames = list(box.over(was))[24 * (rank == alarms.EMERGENCY):]
+            x, y, w, h = box.box
+            self.assertTrue(x > 0 and y > 0 and x + w < W and y + h < H)
+            words = [f[y + 60:y + h - 60, x + 20:x + 250] for f in frames]
+            self.assertEqual([k / transitions.FPS for k in range(1, len(words)) if (words[k] != words[k - 1]).any()], want)
+        with mock.patch("feeds.maybe", side_effect=lambda feed, *a: dict(urgent=dict(title="", text="Fire", sent=1, until=time.time() + 99, click="https://example.com/")) if feed == "message" else None):
+            self.assertEqual(alarms.bulletins()[0][5]["click"], "https://example.com/")
+
     def test_an_alert_pops_up_with_its_moving_picture(self):
         from scenes import alert
         for kind in ("jets", "quake", "trouble", None):
@@ -2535,7 +2594,7 @@ class Choices(WithFolder):
         from scenes import alert
         box = alert.Popup(("id", "Fire", "Get out"))
         frames = list(box.over(np.zeros((H, W), bool)))[24:]
-        self.assertEqual(len(frames), alarms.stays() * transitions.FPS)
+        self.assertEqual(len(frames), 20 * transitions.FPS)  # an emergency, whatever's been picked
         x, y = box.button
         near = np.s_[y - 6:y + 6, x - 40:x - 4]              # the button, left of the arrow
         self.assertGreater(frames[0][near].mean(), .5)

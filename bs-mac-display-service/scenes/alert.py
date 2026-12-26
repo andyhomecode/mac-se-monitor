@@ -18,10 +18,10 @@ import art
 import clip
 import feeds
 import macui
+import qr
 import transitions
 import wx
 from paint import ago, black, clause, fill, large, lines, pen, plain, sentences, shape, words
-from alarms import bulletins
 from scenes import reader
 from screen import H, W, bayer, font
 from world import around
@@ -30,6 +30,7 @@ FPS, EACH, MENU = 15, 13, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
 
 BOX_W, BOX_H, STEP = 486, 300, 4                            # an alert box, and how far each one is from the last
+SCAN, CODE_H = 8, 312                                       # a box has to be up for this many seconds to show a link's code, and be this tall
 SHOW_H = 72                                                 # how tall the moving picture is
 ROWS, LINE = 4, 28                                          # of words under it. If there's more, the rest comes halfway through
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
@@ -235,7 +236,7 @@ class Alert:
     box, title = (20, macui.MENU_H + 3, BOX_W, BOX_H), "Alarm Center"
 
     def __init__(self, sample=False, when=None):
-        found = self.found = bulletins(sample)
+        found = self.found = alarms.standing(sample)
         if not found:
             raise feeds.Nothing
         self.urgent = {b[0] for b in found if b[4]}         # the show brings these on right away, once
@@ -308,7 +309,26 @@ class Alert:
                         if joke:
                             macui.button(d, ok[0] - 100, ok[1], 88, joke, False)
                     macui.button(d, *ok, self.ok, pressed=pressed)
+        code = qr.picture(more["click"], h - 16) if letter and more.get("click") else None
+        if code is not None:                                # the words, and then that
+            for looks in (up, down):
+                looks.append(self._code(looks[0], code, more, (x, y, w, h), ok[0]))
         return up, down, ok
+
+    @staticmethod
+    def _code(f, code, more, box, button):
+        """The same box, with a link's code and what to do with it instead of the words. button: where that starts. It stays as it is."""
+        x, y, w, h = box
+        f, (ch, cw) = f.copy(), code.shape
+        f[y + 8:y + h - 48, x + 8:x + w - 8] = True
+        f[y + h - 48:y + h - 8, x + 8:button - 8] = True
+        f[y + (h - ch) // 2:y + (h - ch) // 2 + ch, x + 10:x + 10 + cw] = code
+        middle, pic = (x + 10 + cw + x + w - 12) // 2, face(more)
+        art.stamp(f, pic, middle - pic[0].shape[1] // 2, y + 24)
+        with pen(f) as d:
+            for k, row in enumerate(("Point a", "telephone", "at this.")):
+                d.text((middle - int(font(24).getlength(row)) // 2, y + 124 + 32 * k), row, 0, font(24))
+        return f
 
     @staticmethod
     def _rows(text, f, width):
@@ -322,9 +342,9 @@ class Alert:
     def _draw(self, f, k, t, pressed=False, top=True):
         x, y, w, h = self._place(k)
         looks = self.boxes[k][pressed]
-        look = looks[int(t / (self.each / len(looks))) % len(looks)]
-        f[y:y + h, x:x + w] = look[y:y + h, x:x + w]
-        if not top:
+        n = int(t / (self.each / len(looks))) % len(looks)
+        f[y:y + h, x:x + w] = looks[n][y:y + h, x:x + w]
+        if not top or n and self.kinds[k] == "message":     # a code has its face already
             return
         jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 and self.kinds[k] != "message" else 0                  # it really wants to tell you
         art.stamp(f, face(self.found[k][5]), x + 14, y + 10 + jump)
@@ -428,15 +448,17 @@ class Calm:
 
 
 class Popup(Alert):
-    """One alert, over whatever's on: the same box as in the Alarm Center, with its moving picture. A message from somebody is plain on purpose: the face, a title, and the words as big as they fit."""
+    """One alert, over whatever's on: the same box as in the Alarm Center, with its moving picture. A message from somebody is plain on purpose: the face, a title, and the words as big as they fit. If it came with a link, the box goes back and forth between those and
+    its code, when it's up for long enough to get a telephone out."""
 
     def __init__(self, bulletin):
         _, title, text, *rest = bulletin
         more = rest[-1] if rest else {}
         self.kind = more.get("kind") or (trouble(title) if rest else "message")
         self.loud = not rest or rest[-1].get("rank", alarms.EMERGENCY) == alarms.EMERGENCY
+        self.long = alarms.stays(alarms.EMERGENCY if self.loud else alarms.INFO)
         if self.kind != "message":
-            self.found, self.kinds, self.flying, self.each = [bulletin], [self.kind], feeds.maybe("flying"), alarms.stays()
+            self.found, self.kinds, self.flying, self.each = [bulletin], [self.kind], feeds.maybe("flying"), self.long
             self._place = lambda k: ((W - BOX_W) // 2, (H - BOX_H) // 2, BOX_W, BOX_H)
             if self.loud:
                 self.ok, self.wide_ok = "Don\u2019t Panic", 108
@@ -450,7 +472,10 @@ class Popup(Alert):
         body, step, deep = largest(text, wide, 170)
         many = min(len(rows(title, head, w - 124)), 2)
         most = 170 // step
+        code = qr.picture(more["click"], 288) if more.get("click") and self.long >= SCAN else None
         h = 100 + min(deep, most) * step + 54
+        spare = 0 if code is None else max(CODE_H - h, 0)   # it's the same size with the code in it
+        h += spare
         x, y = (W - w) // 2, (H - h) // 2
         self.box, self.looks = (x, y, w, h), []
         self.button = x + w - 80, y + h - 28                 # where the arrow clicks
@@ -459,23 +484,25 @@ class Popup(Alert):
             with pen(f) as d:
                 macui.alert(d, w, h, x, y)
                 lines(d, x + 104, y + ((30 if head.line > 40 else 38) if many == 1 else 22), w - 124, title, head, 0, 2, 27)
-                lines(d, x + 24, y + 98, wide, text, body, 0, most, step)
+                lines(d, x + 24, y + 98 + spare // 2, wide, text, body, 0, most, step)
                 macui.button(d, x + w - 146, y + h - 40, 122, "Don\u2019t Panic" if self.loud else "OK", pressed=pressed)
             art.stamp(f, face(rest[-1] if rest else {}), x + 22, y + 20)
             self.looks.append(f)
+        self.codes = [self._code(p, code, more, self.box, x + w - 146) for p in self.looks] if code is not None else []
 
     def over(self, was):
         """Every frame, at transitions.FPS: for an emergency the screen blinks twice, slowly, to wake a dark room up. Then the box, till the arrow comes over and clicks its button."""
         x, y, w, h = self.box
         for n in range(24 * self.loud):
             yield ~was if n // 6 % 2 == 0 else was
-        long = transitions.FPS * alarms.stays()
+        long, turns = transitions.FPS * self.long, 2 * max(round(self.long / 10), 1)            # the words, the code, and perhaps both again
         for n in range(long):
             f = was.copy()
             f[y + 3:y + h + 2, x + 3:x + w + 2] = False      # a shadow, so it has an edge over white
             pressed = long - 10 <= n < long - 3
             if self.kind == "message":
-                f[y:y + h, x:x + w] = self.looks[pressed][y:y + h, x:x + w]
+                looks = self.codes if self.codes and n * turns // long % 2 else self.looks
+                f[y:y + h, x:x + w] = looks[pressed][y:y + h, x:x + w]
             else:
                 self._draw(f, 0, n / transitions.FPS, pressed)
             art.stamp(f, art.POINTER, *macui.glide((W - 40, 40), self.button, (n - long + 44) / 28))       # a second on its way, then a click
