@@ -159,6 +159,16 @@ def city_day():
     return dict(days=out)
 
 
+def corner():
+    """Who turns where they mustn't at Clinton & Grand. As it was on December 26, 2026, more or less."""
+    now = int(time.time()) // 3600 * 3600
+    illegal = [22, 12, 21, 16, 31, 10, 10, 6, 12, 4, 5, 14, 30, 16, 9, 8, 11, 7, 12, 10, 9, 8, 6, 2]
+    cars = [587, 590, 531, 533, 484, 327, 275, 180, 123, 128, 136, 205, 360, 379, 420, 560, 610, 640, 690, 760, 812, 700, 640, 238]
+    week = [[max(round(18 + 14 * np.sin((h - 9) / 24 * 2 * np.pi) + 9 * ((h * 7 + d * 5) % 11) / 11 + 20 * (d == 4 and 14 < h < 19)), 0) for h in range(24)] for d in range(7)]
+    return dict(vehicles=sum(cars), illegal=sum(illegal), hours=[dict(time=now - (23 - k) * 3600, vehicles=c, illegal=n) for k, (c, n) in enumerate(zip(cars, illegal))],
+                month=dict(vehicles=280748, illegal=9626, turns=dict(right=8724, left=901, u=1)), week=week, week_days=28)
+
+
 def street_closures():
     """A week of them, with dates that keep up."""
     say = lambda n: f"{dt.date.today() + dt.timedelta(n):%A %B %-d, %Y}"
@@ -222,5 +232,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (moon, plane, message, iss_passes, history, traffic, tracker, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (corner, moon, plane, message, iss_passes, history, traffic, tracker, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *map(_again, _captured()["feeds"]))}

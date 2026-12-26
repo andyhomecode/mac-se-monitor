@@ -627,3 +627,11 @@ def _binoculars(s, l):
 
 
 BARRICADE, BINOCULARS = _draw(32, 32, _barricade), _draw(32, 32, _binoculars)
+
+
+@draw
+def NO_TURN(s, l):
+    """A street sign: no right turn. Ours."""
+    s((0, 0, 31, 31), 1, "ellipse"); s((2, 2, 29, 29), 0, "ellipse"); s((5, 5, 26, 26), 1, "ellipse")
+    l([(15, 26), (15, 9)], 0, 3); l([(14, 10), (20, 10)], 0, 3); s([(20, 6), (20, 14), (25, 10)], 0)
+    l([(7, 7), (25, 25)], 1, 4); l([(6, 6), (26, 26)], 0, 2)

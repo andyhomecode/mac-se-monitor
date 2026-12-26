@@ -13,7 +13,7 @@ FOLDERS = {
     "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("radar", art.RADAR, "Radar"), ("alert", icons.ALERT, "Alerts"),
                 ("hurricanes", icons.HURRICANE, "Hurricanes"), ("aurora", icons.AURORA, "Aurora"), ("air", icons.CANARY, "Air Quality")],
     "New York": [("departures", icons.MTA, "MTA"), ("citibike", icons.BIKE, "Citi Bike"), ("streets", icons.BARRICADE, "Streets"),
-                 ("oem", icons.SIREN, "OEM"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
+                 ("oem", icons.SIREN, "OEM"), ("corner", icons.NO_TURN, "Clinton & Grand"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
     "Only in NY": [("tower", icons.TOWER, "Empire"), ("complaints", icons.PHONE, "311"), ("inspections", icons.DETECTIVE, "Inspector"), ("lifts", icons.LIFT, "Elevators"),
                          ("rats", icons.RAT, "Rat Patrol"), ("harbor", icons.PERISCOPE, "Harbor"), ("power", icons.BULB, "Power")],
     "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),

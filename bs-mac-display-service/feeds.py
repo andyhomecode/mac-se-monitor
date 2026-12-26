@@ -116,6 +116,26 @@ def refresh(feed):
             print(f"{feed}: {e}", flush=True)
 
 
+def can_ask():
+    """Do we know where to ask the data service for things that aren't in its folder?"""
+    return on_the_web() or bool(ASK)
+
+
+def corner_pieces():
+    """The names of the latest pieces of video from Clinton & Grand, oldest first."""
+    return _ask("corner/live.json", 15, dict(pieces=[]))["pieces"]
+
+
+def corner_piece(name):
+    """One piece, about 3 seconds at 12 a second: an array of pictures, 240 x 432, in color."""
+    base = WHERE if on_the_web() else ASK
+    with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/corner/{urllib.parse.quote(name, safe='')}.jpg", timeout=20) as r:
+        im = Image.open(io.BytesIO(r.read()), formats=("JPEG",))
+    if im.width != 432 or im.height % 240 or im.width * im.height > PIXELS:
+        raise ValueError(f"a strip of {im.width} x {im.height}")
+    return np.asarray(im.convert("RGB")).reshape(-1, 240, 432, 3)
+
+
 def _ask(name, timeout, otherwise, **options):
     """Something the data service only does when it's asked. otherwise: what to say if we don't know its web address."""
     base = WHERE if on_the_web() else ASK

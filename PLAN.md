@@ -6,7 +6,7 @@ What's next, what's done, and what we've learned. The design itself is in
 Last updated 2026-12-26.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 82.
+The scenes are ahead of the hardware: there are 83.
 
 ## Where things stand
 
@@ -19,7 +19,7 @@ running on the thinkcentre.
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 90 feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 82 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 83 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -87,7 +87,7 @@ eleven folders on the desktop, and a few are loose on it: the newspaper, the Not
 | Folder | Scenes |
 |---|---|
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora, air quality |
-| New York | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the city's Emergency Management, events around town, the bus to New Paltz |
+| New York | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, the city's Emergency Management, events around town, the bus to New Paltz |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, inflation, the debt clock, the yen, gasoline, bitcoin, sports |
 | Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |
@@ -354,6 +354,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
   - First test: a terminal in a bitmap font, in the PC preview window. No hardware needed.
 - **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
 - **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
+- **A pop-up when somebody's caught at Clinton & Grand** (Andy, 2026-12-26: maybe, in the future). The camera draws a red crossed box around an illegal turn, so a new one could be spotted
+  in the pictures as they come. One can stay on a parked car for minutes, so only new ones count. It would mean watching the video all the time, not just while the app's on.
 
 ## Open questions
 

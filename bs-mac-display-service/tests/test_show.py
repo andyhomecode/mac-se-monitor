@@ -795,6 +795,53 @@ class Scenes(WithFolder):
         s.maps.clear()
         self.assertTrue((s.pick(0, True, 12, 12) == s._where(0, 12)).all())
 
+    def test_the_corner_with_and_without_a_picture(self):
+        from scenes import corner
+        self.put("corner")
+        shots = np.repeat(corner.made_up(3)[:, :, None], 3, 2)
+        shots = np.stack([np.pad(shots, ((corner.CUT, 0), (0, 0), (0, 0)))] * 36)
+        names, asked = ["a", "b", "c", "d"], []
+        with mock.patch.object(corner, "camera", corner.Camera()), mock.patch.object(feeds, "can_ask", return_value=True), \
+                mock.patch.object(feeds, "corner_pieces", side_effect=lambda: names), mock.patch.object(feeds, "corner_piece", side_effect=lambda n: asked.append(n) or shots), \
+                mock.patch.object(corner, "QUIET", .3):
+            s = show.SCENES["corner"]()
+            end = time.time() + 5
+            while corner.camera.shot is None and time.time() < end:
+                s.frame(0); time.sleep(.01)
+            self.assertIsNotNone(corner.camera.shot)
+            self.assertEqual(asked, ["c", "d"])             # only the latest, to begin with
+            self.assertTrue((s.frame(0)[corner.TOP:corner.FOOT] != s._window[corner.TOP:corner.FOOT]).any())
+            end = time.time() + 5
+            while corner.camera.thread.is_alive() and time.time() < end:
+                time.sleep(.02)
+            self.assertFalse(corner.camera.thread.is_alive())                          # nobody's looking, so it stops asking
+            self.assertIsNone(corner.camera.shot)
+            many = len(asked)
+            with mock.patch.object(feeds, "corner_pieces", side_effect=OSError("the camera's down")):
+                f = s.frame(0)                              # snow
+                self.assertEqual(f.shape, (H, W)); self.assertEqual(len(asked), many)
+
+    def test_the_corner_holds_still(self):
+        from scenes import corner
+        rng, c, street, last, changed = np.random.default_rng(2), corner.Camera(), corner._street(), None, []
+        for n in range(40):                                 # a camera at night: the same street, with noise
+            f = c.develop(np.clip(street + rng.normal(0, 3, street.shape), 0, 255).astype(np.uint8), n, 509, 252)
+            if n > 20:
+                changed.append((f != last).mean())
+            last = f
+        self.assertLess(max(changed), .02)
+
+    def test_the_corner_whatever_the_figures(self):
+        d = samples.ALL["corner"]()
+        none = [dict(q, illegal=0) for q in d["hours"]]
+        for data in (dict(d, illegal=0, hours=none, week=[[0] * 24] * 7, month=dict(d["month"], turns=dict(right=0, left=0, u=0))), dict(d, vehicles=0, illegal=0, hours=[]),
+                     dict(d, vehicles=123456, illegal=98765, hours=[dict(q, illegal=q["illegal"] * 90) for q in d["hours"]], month=dict(d["month"], turns=dict(right=876543, left=99999, u=1234)))):
+            self.put("corner", data)
+            s = show.SCENES["corner"]()
+            for n in range(3):
+                for t in (0, 5.1, 7.9):
+                    self.assertEqual((s.slides[n](t).shape, s.more(n, t).shape), ((H, W), (H, W)))
+
     def test_wildfires_closes_in_evenly(self):
         s = show.SCENES["wildfires"](sample=True)
         q, wide, real = s.near[0], [], s._map

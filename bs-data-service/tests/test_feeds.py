@@ -1007,6 +1007,82 @@ class Trailways(unittest.TestCase):
             self.assertRaises(ValueError, trailways.Trailways().fetch, None)
 
 
+class Corner(unittest.TestCase):
+    def test_the_counts(self):
+        from feeds import corner
+        way = lambda a, b, bad: dict(code=f"{a[0].upper()}>{b[0].upper()}", illegal=bad, **{"from": a, "to": b})
+        hour = dict(t="2026-12-26T01:00:00Z", total=590, illegal=12)
+        d = dict(generated_at="2026-12-26T23:05:12Z", movements=[way("east", "north", True), way("west", "north", True), way("east", "west", False), way("north", "north", True)],
+                 ranges={"24h": dict(total=10908, illegal=291, buckets=[hour, dict(hour, total=None, illegal=None)]),
+                         "30d": dict(total=280748, illegal=9625, movements={"E>N": 8724, "W>N": 901, "E>W": 119622, "N>N": 2, "W>W": 1})},
+                 illegal_by_hour=dict(window_days=28, cells=[[1] * 24] * 7))
+        got = corner.counts(d)
+        self.assertEqual((got["vehicles"], got["illegal"], got["as_of"]), (10908, 291, 1798326312))
+        self.assertEqual(got["month"]["turns"], dict(right=8724, left=901, u=3))
+        self.assertEqual(got["hours"], [dict(time=1798246800, vehicles=590, illegal=12), dict(time=1798246800, vehicles=0, illegal=0)])
+        with self.assertRaises(ValueError):
+            corner.counts(dict(d, illegal_by_hour=dict(window_days=28, cells=[[1] * 24] * 6)))
+
+    def test_only_its_own_video(self):
+        from feeds import corner
+        got = corner.pieces("""#EXTM3U
+#EXTINF:3.04,
+https://traffi.skcfi.dev/hls/segment1a_1.ts
+/hls/segment1a_2.ts
+segment1a_3.ts
+https://elsewhere.example/hls/segment1a_4.ts
+https://traffi.skcfi.dev.example/hls/segment1a_5.ts
+https://traffi.skcfi.dev/hls/../secret_6.ts
+file:///etc/passwd
+""")
+        self.assertEqual([n for n, _ in got], ["segment1a_1", "segment1a_2", "segment1a_3"])
+        self.assertTrue(all(url == f"{corner.SITE}/hls/{n}.ts" for n, url in got))
+
+    def test_the_camera_fetches_each_piece_once(self):
+        from feeds import corner
+        asked, c = [], corner.Camera()
+
+        def get(url, *a):
+            asked.append(url)
+            return "\n".join(f"/hls/s_{n}.ts" for n in range(20)).encode() if url == corner.LIST else b"film"
+        with mock.patch.object(net, "get", get), mock.patch.object(corner, "strip", lambda body: b"jpeg"):
+            self.assertIsNone(c.piece("s_19"))              # nobody's looked at the list yet
+            self.assertEqual(asked, [])
+            self.assertEqual(c.live()["pieces"], [f"s_{n}" for n in range(12, 20)])
+            c.live()
+            self.assertEqual(len(asked), 1)                 # the list's good for a moment
+            self.assertEqual((c.piece("s_19"), c.piece("s_19"), c.piece("s_1")), (b"jpeg", b"jpeg", None))
+            self.assertEqual(len(asked), 2)
+            for n in range(12, 20):
+                c.piece(f"s_{n}")
+            self.assertEqual(len(c.kept), corner.KEPT)
+            with mock.patch.object(corner, "strip", side_effect=RuntimeError("bad film")), self.assertRaises(ValueError):
+                c.piece("s_12")
+
+    def test_video_becomes_a_strip(self):
+        try:
+            import av
+        except ImportError:
+            self.skipTest("the video library's only in the container")
+        from feeds import corner
+
+        def film(codec):
+            to = io.BytesIO()
+            with av.open(to, "w", format="mpegts") as f:
+                s = f.add_stream(codec, rate=24)
+                s.codec_context.width, s.codec_context.height, s.codec_context.pix_fmt = 432, 240, "yuv420p"
+                for k in range(48):
+                    f.mux(s.encode(av.VideoFrame.from_ndarray(np.full((240, 432, 3), k * 5, np.uint8), format="rgb24")))
+                f.mux(s.encode())
+            return to.getvalue()
+        im = Image.open(io.BytesIO(corner.strip(film("libx264"))))
+        self.assertEqual(im.size, (432, 240 * 24))          # 2 seconds, at half the speed
+        self.assertLess(im.getpixel((200, 100))[0], im.getpixel((200, 240 * 23))[0])
+        for bad in film("mpeg2video"), b"not a film", b"":
+            with self.assertRaises(Exception):
+                corner.strip(bad)
+
+
 class Lifts(unittest.TestCase):
     def test_only_whats_broken_now(self):
         from feeds import lifts

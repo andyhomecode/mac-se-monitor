@@ -36,6 +36,7 @@ from scenes.calendar import Calendar
 from scenes.chart import Chart
 from scenes.citibike import CitiBike
 from scenes.complaints import Complaints
+from scenes.corner import Corner
 from scenes.countdown import Countdown
 from scenes.debt import Debt
 from scenes.departures import Departures
@@ -100,7 +101,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "tower": Tower, "complaints": Complaints, "stocks": Stocks, "inflation": Inflation, "news": News, "oldpaper": OldPaper,
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC, "tracker": Tracker,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
-          "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
+          "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "quest": Quest, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,

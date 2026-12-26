@@ -6,6 +6,8 @@
   GET  /v1/feeds/moon.json?when=2026-11-27T12:00Z     at another time, for the feeds that can
   GET  /v1/pictures/...           pictures a feed's answer points to
   GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
+  GET  /v1/corner/live.json       the latest pieces of video from the camera at Clinton & Grand, oldest first. Asks when you do
+  GET  /v1/corner/<piece>.jpg     one of them: its pictures, one under the other
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
   POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
   POST /v1/sonos/toggle           pause the music, or let it go on
@@ -30,6 +32,7 @@ from urllib.parse import parse_qs, urlsplit
 import net
 import post
 import stereo
+from feeds.corner import camera
 from feeds.message import throw_away
 from feeds.tracker import drop
 from messages import PLANE, radio
@@ -117,6 +120,8 @@ def handler(runner):
                 return self.reply(200, runner.status())
             if name.startswith("messages/"):
                 return self.messages(name[9:].removesuffix(".json"), parse_qs(url.query).get("flight", [""])[0])
+            if name.startswith("corner/"):
+                return self.corner(name[7:])
             when = parse_qs(url.query).get("when")
             if when:
                 return self.replay(name, when[0])
@@ -137,6 +142,15 @@ def handler(runner):
                 self.reply(200, radio.about(plane, flight[:10]))
             except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
                 self.reply(502, dict(error=net.clean(e)))
+
+        def corner(self, name):
+            try:
+                if name == "live.json":
+                    return self.reply(200, camera.live())
+                body = camera.piece(name.removesuffix(".jpg")) if name.endswith(".jpg") else None
+            except (OSError, ValueError) as e:
+                return self.reply(502, dict(error=net.clean(e)))
+            self.reply(200, body, "jpg") if body else self.reply(404, dict(error="no such piece, or not any more"))
 
         def replay(self, name, when):
             m = re.fullmatch(r"feeds/(\w+)\.json", name)
