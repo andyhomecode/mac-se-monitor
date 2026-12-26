@@ -13,6 +13,8 @@ A scene says how it opens with a few attributes:
   enter    the effect for filling the screen
   straight True: none of all that, just the effect, over whatever was there
 Without dialog, loading, splash or intro, a scene with a box stays in its window, and one without goes straight to full screen."""
+import itertools
+
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, font
@@ -20,6 +22,7 @@ from scenes.gazette import wrap
 import art
 import macui
 
+FLASH = 7                                                   # frames that a button is black for, when somebody clicks it: about what a Mac did
 FPS = 30
 SPLASH = 1.25                # seconds a logo shows
 STEPS, TRAIL = 11, 4         # how long a zoom takes, and how many outlines show at once
@@ -119,7 +122,7 @@ def dialog(home, title, start):
 
 
 def sorry(was, words, seconds=4):
-    """The bomb, over whatever's there, to say why something can't be shown. Then Resume gets clicked."""
+    """The bomb, over whatever's there, to say why something can't be shown. Then Resume gets clicked. Send it True when somebody does that."""
     x, y, w, h = box = _middle(400, 128)
 
     def look(pressed):
@@ -134,8 +137,11 @@ def sorry(was, words, seconds=4):
         art.stamp(f, art.bomb(), x + 22, y + 20)
         return f
     ok = x + w - 57, y + h - 28
-    yield from [look(False)] * round((seconds - 1) * FPS)
-    yield from _move(look(False), (box[0] + w // 2, y + h + 40), ok)
+    still = look(False)
+    for f in itertools.chain([still] * round((seconds - 1) * FPS), _move(still, (box[0] + w // 2, y + h + 40), ok)):
+        if (yield f):
+            yield from [look(True)] * FLASH
+            return
     yield from [_with(look(True), art.POINTER, ok)] * 5
 
 

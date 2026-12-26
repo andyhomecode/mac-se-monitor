@@ -1074,7 +1074,9 @@ class Scenes(WithFolder):
         self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
         with mock.patch.object(show, "LOOK", 0):
             self.assertTrue(wait(s, lambda: s.change and s.told))
-        s.key("down"); s.tick()
+        s.key("down")
+        for _ in range(transitions.FLASH + 1):              # its button goes black first
+            s.tick()
         self.assertIsNone(s.change)
 
     def test_a_message_box_is_only_words(self):
@@ -2447,6 +2449,37 @@ class Choices(WithFolder):
             s.press("quiet"); s.press("quiet")              # and then the other one
             self.assertTrue(wait(s, lambda: s.change and "noticen" in s.told))
 
+    def test_a_click_turns_the_button_black_and_closes_the_box(self):
+        from scenes import alert
+        self.put("moon")
+        was = np.zeros((H, W), bool)
+        link = "https://example.com/"
+        some = [alert.Popup(("id", "Fire", "Get out", "ntfy", True, dict(rank=rank, kind=kind, click=link if kind == "message" else None))) for rank, kind in
+                ((alarms.EMERGENCY, "message"), (alarms.NOTICE, "message"), (alarms.EMERGENCY, "wind"))]
+        for box in [*some, None]:
+            for after in (0, 3, 40, 200):                   # before it's begun, while the screen blinks, and with the words and the code
+                if box is None and after > 100:
+                    continue
+                s = show.Show(["moon"], sample=True)
+                s.back = time.time(), s.start
+                s.change = box.over(was) if box else transitions.sorry(was, "No.")
+                x, y = box.button if box else (W // 2 + 143, H // 2 + 36)
+                button = np.s_[y - 4:y + 4, x - 44:x - 30] if box else np.s_[y - 4:y + 4, x - 28:x - 22]
+                for _ in range(after):
+                    f = s.tick()[0]
+                s.press("down")
+                shown = 0
+                while s.change:
+                    f = s.tick()[0]
+                    if s.change:
+                        shown += 1
+                        self.assertLess(f[button].mean(), .5, (after, shown))
+                self.assertEqual(shown, transitions.FLASH - 1)
+        s.back = time.time(), s.start
+        s.change = some[0].over(was)
+        s.tick(); s.press("down"); s.press("down"); s.tick()  # two clicks: it's gone at once
+        self.assertIsNone(s.change)
+
     def test_each_step_of_quiet_has_its_face(self):
         s, faces = show.Show(["moon"], sample=True), set()
         s.change = None
@@ -2729,11 +2762,14 @@ class Choices(WithFolder):
             s.lock()
             self.assertTrue(wait(s, lambda: not s.change))
             first = s.scene
+            nearly = lambda: setattr(s, "start", time.time() - 99)               # new data only comes in at the end, and that's a while off
             self.put("moon", age=5)
+            nearly()
             self.assertTrue(wait(s, lambda: s.scene is not first))
             self.assertEqual((s.scene.name, s.change), ("moon", None))
             latest = s.scene
             self.put("moon", age=3600)                      # too old now, but we're locked on it
+            nearly()
             self.assertFalse(wait(s, lambda: s.scene is not latest or s.change, .5))
             s.go(1)
             self.assertTrue(wait(s, lambda: s.scene.name == "planetarium" and not s.change))

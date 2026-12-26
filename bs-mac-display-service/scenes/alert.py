@@ -491,19 +491,22 @@ class Popup(Alert):
         self.codes = [self._code(p, code, more, self.box, x + w - 146) for p in self.looks] if code is not None else []
 
     def over(self, was):
-        """Every frame, at transitions.FPS: for an emergency the screen blinks twice, slowly, to wake a dark room up. Then the box, till the arrow comes over and clicks its button."""
+        """Every frame, at transitions.FPS: for an emergency the screen blinks twice, slowly, to wake a dark room up. Then the box, till the arrow comes over and clicks its button.
+        Send it True when somebody clicks: its button goes black for a moment, and that's the end of it."""
         x, y, w, h = self.box
-        for n in range(24 * self.loud):
-            yield ~was if n // 6 % 2 == 0 else was
         long, turns = transitions.FPS * self.long, 2 * max(round(self.long / 10), 1)            # the words, the code, and perhaps both again
-        for n in range(long):
+
+        def look(n, pressed):
             f = was.copy()
             f[y + 3:y + h + 2, x + 3:x + w + 2] = False      # a shadow, so it has an edge over white
-            pressed = long - 10 <= n < long - 3
             if self.kind == "message":
                 looks = self.codes if self.codes and n * turns // long % 2 else self.looks
                 f[y:y + h, x:x + w] = looks[pressed][y:y + h, x:x + w]
             else:
                 self._draw(f, 0, n / transitions.FPS, pressed)
             art.stamp(f, art.POINTER, *macui.glide((W - 40, 40), self.button, (n - long + 44) / 28))       # a second on its way, then a click
-            yield f
+            return f
+        for n in range(-24 * self.loud, long):
+            if (yield look(n, long - 10 <= n < long - 3) if n >= 0 else ~was if n // 6 % 2 == 0 else was):
+                yield from [look(max(n, 0), True)] * transitions.FLASH
+                return

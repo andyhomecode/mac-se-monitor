@@ -533,7 +533,7 @@ class Show:
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
-                self.change = iter(())
+                self._click()
             return
         if self.asking and what in ("left", "right", "down"):
             return self._choose(way)
@@ -768,6 +768,16 @@ class Show:
             self.wheel["when"] = now
         self.start = max(self.start, now - self._seconds() + HANDS)
 
+    def _click(self):
+        """The button of the box that's up: it goes black for a moment, as a Mac's do, and then the box is gone."""
+        try:
+            self.change.send(True)
+        except TypeError:                                   # it hasn't begun
+            if next(self.change, None) is not None:
+                self._click()
+        except (StopIteration, AttributeError):             # it's over, or it was flashing already, and that's enough of it
+            pass
+
     def back_out(self, what):
         """A knob held down. The one for apps brings up what's pinned, or puts it away; in the list of apps, options for the picked one. The inside one goes back a level: from what's
         open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything, but a scene
@@ -775,7 +785,7 @@ class Show:
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
-                self.change = iter(())
+                self._click()
         elif self.list and self.list["options"]:
             self._shut()
             self.list["when"] = now
