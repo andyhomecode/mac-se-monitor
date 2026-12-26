@@ -9,7 +9,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 MANY = 7
-SHARED = ("_draw_for_ten_minutes", "_every_page_by_wheel", "_every_way_in_and_out", "_draw_with_made_up_data", "_draw_with_no_data_at_all")
+SHARED = ("_draw_for_ten_minutes", "_every_page_by_wheel", "_every_way_in_and_out", "_draw_with_made_up_data", "_draw_with_no_data_at_all", "_can_be_shorter_and_longer")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 

@@ -74,6 +74,7 @@ def rat(size=1, hat=0, blink=False, twitch=0):
 
 class Rats(Slides):
     name, fps = "rats", FPS
+    short, turns, extra_for = (0,), True, 7
     uses = needs = "rats",
     box, enter, title = None, "wipe", "Rat Patrol"
     loading = "Setting out the cheese\u2026", art.bigger(icons.RAT)

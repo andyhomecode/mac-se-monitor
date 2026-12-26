@@ -67,6 +67,7 @@ class Lesson:
     box, enter, first = None, "iris", 0
     paged, opens = True, (56, 40, 400, 262)
     settle = None                                           # the card's the thing: time to guess, and only a click has more
+    turns, short_for = True, 20                             # when it's on for a short time, a card or two
 
     def __init__(self, sample=False, when=None):
         self.many = len(self.cards)
@@ -218,6 +219,7 @@ def write(d, char, x, y, size, go, wide, ink=0):
 
 class Hiragana(Lesson):
     name, title, each = "hiragana", "Hiragana", 11
+    extras = -1,                                            # its column, once
     loading = "Grinding the ink\u2026", art.bigger(icons.HIRAGANA)
     cards = list(lessons.KANA)
     opens = 12, 34, 488, 276

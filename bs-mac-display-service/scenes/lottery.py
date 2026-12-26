@@ -22,6 +22,7 @@ TRAY = 274                                                  # the middle of the 
 
 class Lottery(Slides):
     name, fps = "lottery", FPS
+    extra_for = 8
     uses = needs = "lottery",
     box, enter, title = None, "venetian blinds", "Lottery"
     loading = "Buying one, just in case\u2026", art.bigger(icons.BALLS)

@@ -22,6 +22,7 @@ def like(feet):
 
 class Asteroids(Slides):
     name, fps = "asteroids", FPS
+    short, extra_for = (0, -1), 6
     uses, needs = ("asteroids", "fireballs"), ("asteroids",)
     nothing = "nothing is coming anywhere near us this week."
     box, enter, title = None, "iris", "Asteroids"

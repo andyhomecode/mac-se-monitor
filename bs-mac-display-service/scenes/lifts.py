@@ -25,6 +25,7 @@ def clock(t, now):
 
 class Lifts:
     name, fps = "lifts", FPS
+    most = 120
     uses = needs = "lifts",
     nothing = "going down."
     box, enter, title = None, "barn door", "Elevators"

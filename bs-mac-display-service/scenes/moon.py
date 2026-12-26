@@ -22,6 +22,7 @@ WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", 
 
 class Moon:
     name, fps, frames = "moon", 1, 1
+    too, too_for = (1, 2), 10
     uses = needs = "moon",
     box = 12, 30, 309, 303              # where its window is, for zooming
 

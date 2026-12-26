@@ -56,6 +56,7 @@ def between(path, t):
 
 class ISS(Slides):
     name, fps = "iss", FPS
+    extras = -1,                                            # it's the same for all three
     uses = needs = "iss",
     box, enter, title, splash = None, "barn door", "Station", staticmethod(logos.nasa)
 

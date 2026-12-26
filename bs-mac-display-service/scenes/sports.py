@@ -26,6 +26,7 @@ def bulbs(text, f=None):
 
 class Sports:
     name, fps, seconds = "sports", FPS, EACH * 2
+    short_for, long_for = property(lambda self: min(self.long[0] / FPS, 25)), property(lambda self: min(self.frames / FPS, 180))         # one game, or all of them
     uses = needs = "sports",
     nothing = "none of our teams are playing."
     box, enter, title = None, "barn door", "Sports"

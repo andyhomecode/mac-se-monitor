@@ -38,6 +38,7 @@ def shout(title):
 
 class OddNews(Slides):
     name, fps = "oddnews", FPS
+    turns, extra_for = True, 8
     uses = needs = "odd_news",
     box, enter, title = None, "iris", "Odd News"
     loading = "Standing in line at the checkout\u2026", art.bigger(icons.TABLOID)

@@ -47,6 +47,7 @@ def jet():
 
 class Plane:
     name, fps, frames, seconds = "plane", 30, 30 * 19, 19
+    long_for = 38                                            # and another one
     box, enter, title = None, "venetian blinds", "Airport"
     loading = "Looking out the window\u2026", art.bigger(art.JET)
     uses = needs = "plane",

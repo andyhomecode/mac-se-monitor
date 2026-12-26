@@ -52,6 +52,8 @@ def choose(cases):
 
 class Inspections:
     name, fps = "inspections", FPS
+    turns, short_for = True, EACH                           # one case, from start to finish
+    long_for = property(lambda self: EACH * len(self.cases))
     uses = needs = "inspections",
     box, enter, title = None, "wipe", "Inspections"
     loading = "Turning up our collar\u2026", art.bigger(icons.DETECTIVE)

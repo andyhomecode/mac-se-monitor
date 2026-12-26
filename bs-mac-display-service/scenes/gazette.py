@@ -51,6 +51,7 @@ def wrap(d, text, f, width, most):
 
 class Gazette:
     name, fps = "gazette", 15
+    short, extra_for = (1, 2), 10                            # the news, not the front page
     uses, needs = ("history", "news"), ("history",)
     box = 6, 24, W - 14, H - 30
     paged, settle = True, None

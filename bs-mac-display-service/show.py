@@ -18,6 +18,7 @@ from alarms import critical
 import feeds
 import macui
 from mix import Mix
+import tour
 import transitions
 from screen import W, H
 from scenes.alert import Alert, Popup
@@ -111,7 +112,7 @@ NAG, NAG_FOR = 120, 3600                                    # a critical alert p
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
-HOLDS = "up-hold", "down-hold"                              # and each of them held down: the favorites, and back out one level
+HOLDS = "up-hold", "down-hold"                              # and each of them held down: what's pinned, or in the list of apps, options for one; and back out one level
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
 NAP = 60                                                    # seconds of not being watched after which the show doesn't go on from where it was
@@ -119,7 +120,8 @@ SAVE_FOR = 300                                              # seconds until anot
 WAKE = 3                                                    # most seconds to wait for a new scene when somebody comes back
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
-FAVORITES = 7                                               # how many of the last ones opened are kept: as many as fit in the list
+FAVORITES = 7                                               # how many of the last ones opened are kept
+PINS = 12                                                   # how many can be pinned: as many as fit in a folder
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
@@ -132,6 +134,11 @@ def morning(now):
 def called(name):
     """What a scene is called on the desktop."""
     return macui.label(name) or getattr(SCENES[name], "title", None) or name.capitalize()
+
+
+def usually(scene):
+    """How many seconds a scene is on, if nobody says otherwise."""
+    return getattr(scene, "seconds", SECONDS[scene.name])
 
 
 def grouped(names):
@@ -157,20 +164,23 @@ class Show:
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
+        self.pins, self.hidden, self.times = [], set(), {}  # what's pinned, in order; what never comes on by itself; {app: "Short" or "Long"}
+        self.tour, self.turns = None, {}                    # the tour of this scene, if it isn't the usual one (tour.py). turns: {app: whose turn it is, in its next short one}
         self.mix, self.mixed = Mix(names), mixed
         self._remember()
         self.savers = random.sample(SAVERS, len(SAVERS))    # a shuffled deck of screen savers. The one on top is the last one shown
         self.saver, self.tuning = None, None                # the screen saver: dict(scene, i, since). The thread that's talking to the stereo
-        self.k, self.scene = (self._next if mixed else self._find)(-1, 1) or (0, None)
+        self.k, self.scene = (self._next if mixed else self._find)(-1, 1) or self._find(-1, 1, True) or (0, None)
         if not self.scene:
             raise SystemExit("There's nothing to show.")
+        self._plan(self.scene)
         self.mix.shown(self.scene.name)
         self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away)
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
-        self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
+        self.change, self.start = transitions.opening(self.scene, self._frame(0)), time.time()
 
     def _remember(self):
-        """Quiet, Mute and the favorites, as they were before the last restart."""
+        """Quiet, Mute, the favorites, and the options of each app, as they were before the last restart."""
         if KEEP and not self.sample:
             try:
                 with open(KEEP) as f:
@@ -179,6 +189,9 @@ class Show:
                 self.recent = [n for n in kept.get("recent") or [] if n in SCENES][:FAVORITES]
                 self.mix.picks = Mix(self.names, [(str(n), float(t)) for n, t in kept.get("picks") or []]).picks
                 self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
+                self.pins = list(dict.fromkeys(n for n in kept.get("pins") or [] if n in self.names))[:PINS]
+                self.hidden = {n for n in kept.get("hidden") or [] if n in SCENES}
+                self.times = {n: t for n, t in (kept.get("times") or {}).items() if n in SCENES and t in (tour.SHORT, tour.LONG)}
             except FileNotFoundError:
                 pass
             except (OSError, ValueError, TypeError, AttributeError) as e:
@@ -188,7 +201,8 @@ class Show:
         if KEEP and not self.sample:
             try:
                 with open(KEEP + ".new", "w") as f:
-                    json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent, picks=self.mix.picks), f)
+                    json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent, picks=self.mix.picks,
+                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
                 print(f"settings: {e}", flush=True)
@@ -235,13 +249,17 @@ class Show:
                 return None
         return self.made[name][0]
 
-    def _find(self, k, steps):
-        """(place in the list, scene), that many scenes on from k, or back if it's negative. Skips those with nothing to show."""
+    def _skips(self, name):
+        """Is this one never to come on by itself, or not just now?"""
+        return getattr(SCENES[name], "asked", False) or name in self.hidden or self.quiet and name == "alert"
+
+    def _find(self, k, steps, hidden=False):
+        """(place in the list, scene), that many scenes on from k, or back if it's negative. Skips those with nothing to show. hidden: those too, if need be."""
         way, found = 1 if steps > 0 else -1, None
         for _ in range(abs(steps)):
             for n in range(1, len(self.names) + 1):
                 at = (k + n * way) % len(self.names)
-                if getattr(SCENES[self.names[at]], "asked", False) or self.quiet and self.names[at] == "alert":
+                if self._skips(self.names[at]) and not (hidden and self.names[at] in self.hidden):
                     continue
                 scene = self._ready(self.names[at])
                 if scene:
@@ -260,7 +278,7 @@ class Show:
                 k = self.resume
         for name in self.mix.turns(time.time()) if self.mixed else ():
             at = self.names.index(name)
-            if at == k or getattr(SCENES[name], "asked", False) or self.quiet and name == "alert":
+            if at == k or self._skips(name):
                 continue
             scene = self._ready(name)
             if scene:
@@ -424,7 +442,7 @@ class Show:
         self.job = None
         if found:
             self._switch(*found)
-            self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
+            self.change, self.start = transitions.opening(self.scene, self._frame(0)), time.time()
 
     def music(self):
         """Pause the real stereo, or let it go on. The speakers can take seconds to answer, and the show can't wait."""
@@ -474,7 +492,7 @@ class Show:
 
     def key(self, what):
         """Page Up and Page Down go through all the apps, one at a time: the favorites, those on the desktop, then each folder's. Up opens the one that's
-        picked. Held down, it brings up the favorites, and they go up and down that list instead. Left and Right are the wheel, for going
+        picked. Held down there, it brings up that app's options. Held down anywhere else, it brings up what's pinned, and they go up and down that list instead. Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
 
@@ -493,22 +511,21 @@ class Show:
             return
         if self.list or what in ("pageup", "pagedown", "up"):
             if not self.list:                               # the first touch only brings it up, always at the favorites
-                groups = [(folder, [(n, called(n)) for n in inside]) for folder, inside in grouped(self.names)]
-                recent, at = self._recent()
-                folder = 0
-                if recent:
-                    groups.insert(0, ("Favorites", recent))
-                else:                                       # there aren't any yet, so at what's on now
-                    folder, at = next((k, m) for k, (_, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name)
-                self.list = dict(groups=groups, folder=folder, at=at, favorites=False, can=self.lookout.submit(self.available), slid=0, when=now)
+                groups, (recent, at), folder = self._groups(), self._recent(), 0
+                if not recent:                              # there aren't any yet, so at what's on now
+                    folder, at = next((k, m) for k, (group, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name and group != "Pinned")
+                self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), slid=0, when=now)
                 return
             l = self.list
+            if l["options"]:
+                l["when"] = now
+                return self._option(way)
             apps = l["groups"][l["folder"]][1]
             l["slid"], l["when"] = 0, now
             if not way:
                 self.list = None
                 self._open(apps[l["at"]][0])
-            elif l["favorites"] or 0 <= l["at"] + way < len(apps):
+            elif l["popup"] or 0 <= l["at"] + way < len(apps):
                 l["at"] = (l["at"] + way) % len(apps)
             else:                                           # on to the next folder, or back to the end of the last one
                 l["folder"] = (l["folder"] + way) % len(l["groups"])
@@ -557,33 +574,111 @@ class Show:
         recent = [(n, called(n)) for n in self.recent if n in self.names]
         return recent, next((k for k, (n, _) in enumerate(recent) if n != self.scene.name), 0)
 
-    def favorites(self):
-        """The last apps opened by hand, latest first, in a list over whatever's on. Asked for again, it goes away."""
-        now = time.time()
-        recent, at = self._recent()
-        if self.list and self.list["favorites"]:
+    def _named(self, names):
+        return [(n, called(n)) for n in names if n in self.names]
+
+    def _groups(self):
+        """[(tab, [(scene, what it's called)])] for the list of apps: the favorites, what's pinned, those on the desktop, then each folder's."""
+        first = [("Favorites", self._recent()[0]), ("Pinned", self._named(self.pins))]
+        return [g for g in first if g[1]] + [(folder, self._named(inside)) for folder, inside in grouped(self.names)]
+
+    def pinned(self):
+        """What's pinned, in its order, in a list over whatever's on. Asked for again, it goes away."""
+        now, pins = time.time(), self._named(self.pins)
+        if self.list:
             self.list = None
-        elif not recent:
-            self.list, self.note = None, ("No favorites yet", now + NOTE)
+        elif not pins:
+            self.note = "Nothing\u2019s pinned yet. In the list of apps, hold this knob on one.", now + 2 * NOTE
         else:
-            self.list = dict(groups=[("Favorites", recent)], folder=0, at=at, favorites=True, can=self.lookout.submit(self.available), slid=0, when=now)
+            at = next((k for k, (n, _) in enumerate(pins) if n != self.scene.name), 0)
+            self.list = dict(groups=[("Pinned", pins)], folder=0, at=at, popup=True, options=None, can=self.lookout.submit(self.available), slid=0, when=now)
+
+    # -- the options of one app, over the list of them ---------------------------------
+
+    def _picked(self):
+        l = self.list
+        return l["groups"][l["folder"]][1][l["at"]][0]
+
+    def _choices(self, name):
+        """What can be set for this app. A screen saver never comes round, and neither does what has to be asked for."""
+        turns = name not in SAVERS and not getattr(SCENES[name], "asked", False)
+        return [o for o in macui.OPTIONS if o != "place" and turns or o in ("pin", "done") or o == "place" and name in self.pins]
+
+    def options(self):
+        """Bring up the options of the app that's picked in the list. The knobs go from one to the next, and a press changes it. The place and the
+        time are changed by turning, until the next press. It's all kept at once: Done, or holding a knob, only puts the box away."""
+        name = self._picked()
+        self.list["options"] = dict(name=name, at=0, held=None, to=0, long=self.pool.submit(self._lengths, name))
+        self.list["when"] = time.time()
+
+    def _option(self, way):
+        o = self.list["options"]
+        name, what, can = o["name"], macui.OPTIONS[o["at"]], self._choices(o["name"])
+        place = self.pins.index(name) if name in self.pins else 0
+        if way and o["held"] == "place":
+            o["to"] = min(max(o["to"] + way, 0), len(self.pins) - 1)
+        elif way and o["held"] == "time":
+            t = min(max(tour.TIMES.index(self.times.get(name, tour.MEDIUM)) + way, 0), 2)
+            self.times.pop(name, None)
+            if tour.TIMES[t] != tour.MEDIUM:
+                self.times[name] = tour.TIMES[t]
+        elif way:
+            o["at"] = macui.OPTIONS.index(can[(can.index(what) + way) % len(can)])
+        elif what == "done":
+            self._shut()
+        elif what == "place" and o["held"]:                 # the others move along
+            self.pins.insert(o["to"], self.pins.pop(place))
+            o["held"] = None
+        elif what in ("place", "time"):
+            o["held"], o["to"] = None if o["held"] else what, place
+        elif what == "hide":
+            self.hidden ^= {name}
+        elif name in self.pins:
+            self.pins.remove(name)
+        elif len(self.pins) < PINS:
+            self.pins.append(name)
+        else:
+            self.note = f"There\u2019s only room for {PINS}. Unpin something first.", time.time() + 2 * NOTE
+        self._keep()
+
+    def _shut(self):
+        """The options go away, and the list is still there, at the same app. What's pinned may have changed."""
+        l, was = self.list, self._picked()
+        tab = l["groups"][l["folder"]][0]
+        l["groups"], l["options"], l["slid"] = self._groups(), None, 0
+        found = [(g != tab, k, m) for k, (g, apps) in enumerate(l["groups"]) for m, (n, _) in enumerate(apps) if n == was]
+        _, l["folder"], l["at"] = min(found)                # in the same folder, or if it's not there any more, the first that has it
+
+    def _lengths(self, name):
+        """[how many seconds this app would be on, for each Time to Show]"""
+        scene = self._ready(name, True)
+        if not scene or name in SAVERS:
+            return None
+        usual = usually(scene)
+        plans = [tour.plan(scene, t, usual)[0] for t in tour.TIMES]
+        return [p.seconds if p else usual for p in plans]
 
     def _linger(self, now):
         """Someone's using this scene in its own way, so don't leave in the middle of it."""
         if self.wheel:
             self.wheel["when"] = now
-        self.start = max(self.start, now - getattr(self.scene, "seconds", SECONDS[self.scene.name]) + HANDS)
+        self.start = max(self.start, now - self._seconds() + HANDS)
 
     def back_out(self, what):
-        """A knob held down. The one for apps brings up the favorites, or puts them away. The inside one goes back a level: from what's
+        """A knob held down. The one for apps brings up what's pinned, or puts it away; in the list of apps, options for the picked one. The inside one goes back a level: from what's
         open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything, but a scene
         with a held() has its own idea."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
                 self.change = iter(())
+        elif self.list and self.list["options"]:
+            self._shut()
+            self.list["when"] = now
+        elif what == "up-hold" and self.list and not self.list["popup"]:
+            self.options()
         elif what == "up-hold":
-            self.favorites()
+            self.pinned()
         elif self.list:
             self.list = None
         elif what == "down-hold" and hasattr(self.scene, "held"):
@@ -604,12 +699,14 @@ class Show:
         return self.scene.turn(n, way) if hasattr(self.scene, "turn") and way else (n + way) % many
 
     def _first_stop(self):
-        return self.scene.first_stop(self.i % self.scene.frames) if hasattr(self.scene, "first_stop") else 0
+        if not hasattr(self.scene, "first_stop"):
+            return 0
+        return self.tour.first_stop(self.i) if self.tour else self.scene.first_stop(self.i % self.scene.frames)
 
     def _hands(self):
         """Is someone using the keys? Then the show waits."""
         now = time.time()
-        if self.list and now - self.list["when"] > LIST:
+        if self.list and now - self.list["when"] > (HANDS if self.list["options"] else LIST):
             self.list = None
         w, long = self.wheel, getattr(self.scene, "open_for", HANDS)
         if w and w["open"] and now - w["when"] > long:      # close it, and wait a little before going on
@@ -625,17 +722,44 @@ class Show:
 
     # -- the picture --------------------------------------------------------------
 
+    def _plan(self, scene, by_hand=False, again=False):
+        """Get this scene ready to come on, for as long as it's to be on. Somebody who opened it gets at least the usual tour. again: it's on already."""
+        name, time_ = scene.name, self.times.get(scene.name, tour.MEDIUM)
+        if by_hand and time_ == tour.SHORT:
+            time_ = tour.MEDIUM
+        turn = self.turns.get(name, 0) if time_ == tour.SHORT else 0
+        if not again and not turn:                          # a short one that goes on from the last begins when that one's done
+            getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
+        try:
+            self.tour, turn = tour.plan(scene, time_, usually(scene), turn)
+        except Exception:                                   # then it's as it always is
+            print(f"{name}: can't make it {time_}", flush=True)
+            traceback.print_exc()
+            self.tour, turn = None, 0
+        if not again and time_ == tour.SHORT:
+            self.turns[name] = turn
+        self.by_hand = by_hand
+
+    def _seconds(self):
+        """How long this scene is on."""
+        return self.tour.seconds if self.tour else usually(self.scene)
+
+    def _frame(self, i):
+        return self.tour.frame(i) if self.tour else self.scene.frame(i % self.scene.frames)
+
     def _switch(self, k, scene):
-        old, was = self.scene, self.scene.frame(0) if self.change else self.shown       # already changing: skip ahead
+        old, was, by_hand = self.scene, self._frame(0) if self.change else self.shown, bool(self.steps)       # already changing: skip ahead
         self.resume = self.k if scene.name == "alert" and not self.steps and k != self.k else self.resume if k == self.k else None
         self.told |= getattr(scene, "urgent", set())
         self.job, self.steps, self.i, self.wheel = None, 0, 0, None
         if k == self.k and scene is not old:                # the same scene with new data
+            self._plan(scene, self.by_hand, True)
             self.scene, self.change, self.start = scene, None, time.time()
         elif scene is not old:
-            getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
+            self._plan(scene, by_hand)
             self.mix.shown(scene.name)
-            self.k, self.scene, self.change = k, scene, transitions.change(old, was, scene, scene.frame(0))
+            self.k, self.scene = k, scene
+            self.change = transitions.change(old, was, scene, self._frame(0))
         else:
             self.start = time.time()
 
@@ -651,6 +775,13 @@ class Show:
             if not self.steps:                              # or we're on our way out already
                 self.go(1)
             return self.shown, 1
+
+    def _box(self, f, o):
+        """The options of an app, over the list."""
+        name, t = o["name"], tour.TIMES.index(self.times.get(o["name"], tour.MEDIUM))
+        long = o["long"].result() if o["long"].done() and not o["long"].cancelled() and not o["long"].exception() else None
+        return macui.options(f, name, called(name), self._named(self.pins), name in self.hidden, t, o["at"], o["held"], o["to"], self._choices(name),
+                             tour.about(long[t]) if long and "time" in self._choices(name) else "")
 
     def _tick(self):
         if self.off:
@@ -670,10 +801,10 @@ class Show:
             self.shown = s["scene"].frame(s["i"] % s["scene"].frames)
             return macui.note(self.shown, s["scene"].title) if time.time() < s["note"] else self.shown, 1 / s["scene"].fps
         hands = self._hands()
-        left = getattr(self.scene, "seconds", SECONDS[self.scene.name]) - (time.time() - self.start)
+        left = self._seconds() - (time.time() - self.start)
         if not self.change and not self.paused and not hands and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
             self._ask(*(self._stay, self.k) if self.locked else (self._next, self.k))
-        over = left <= 0 and not self.change and not hands and not self.paused and (not self.locked or self.i % self.scene.frames == 0)
+        over = left <= 0 and not self.change and not hands and not self.paused and (not self.locked or self.i % (self.tour or self.scene).frames == 0)
         if self.job and self.job.done() and (self.steps or over):
             found = self.job.result()
             if found and found[0] is None:
@@ -696,7 +827,7 @@ class Show:
                 w, now = self.wheel, time.time()
                 f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
             else:
-                f = self.scene.frame(self.i % self.scene.frames)
+                f = self._frame(self.i)
             sliding = self.list and abs(self._slid()) > .001
             if sliding:                                     # the folders go by smoothly, and what's behind them waits
                 delay = 1 / 30
@@ -711,7 +842,12 @@ class Show:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names
             dim, l = set(self.names) - set(can), self.list
-            f = macui.favorites(f, l["groups"][0][1], l["at"], dim) if l["favorites"] else macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._slid())
+            if l["popup"]:
+                f = macui.pick_list(f, "Pinned", l["groups"][0][1], l["at"], dim)
+            else:
+                f = macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._slid(), self.hidden)
+            if l["options"]:
+                f = self._box(f, l["options"])
         if self.note:
             words, until = self.note
             if time.time() < until:

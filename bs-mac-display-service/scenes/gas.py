@@ -31,6 +31,7 @@ def cents(change):
 
 class Gas(Slides):
     name, fps = "gas", FPS
+    short = 0, 2
     uses = needs = "gasoline",
     box, enter, title = None, "wipe", "Gasoline"
     loading = "Checking the oil\u2026", art.bigger(icons.PUMP)

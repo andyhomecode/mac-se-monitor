@@ -109,6 +109,7 @@ def verdict(against):
 
 class Inflation:
     name, fps = "inflation", FPS
+    short, turns = (0,), range(3, 9)                        # the rate, and some of the prices
     uses = needs = "inflation",
     nothing = "nobody knows what anything costs."
     box, enter, title = MAIN, "wipe", "Inflation"

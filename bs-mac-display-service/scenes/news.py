@@ -40,6 +40,7 @@ LOGO = r"""
 
 class News:
     name, fps = "news", FPS
+    has_more = lambda self, n: self.heads[n].lower() in self.more
     uses = needs = "news",
     box, title = BOX, "News"
 

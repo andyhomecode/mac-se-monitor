@@ -33,6 +33,7 @@ class Weather(Slides):
     name, fps = "weather", FPS
     uses, needs = ("weather", "weather_alerts", "weather_map", "radar_newyork", "radar_us", "radar_japan", "air", "tides", "sun", "tokyo", "south_pole"), ("weather",)
     box, enter, title, splash, splash_for = None, "wipe", "Local 8s", staticmethod(logos.weather), 2.4
+    short_for = 32                                          # now, the next day and night, and the days after
 
     def __init__(self, sample=False, when=None):
         self.sample = sample
@@ -59,9 +60,23 @@ class Weather(Slides):
         for p in self.periods[:2]:
             pages += still(self._period(p), p)
         pages += self._maps(get("weather_map"))
-        for page in (self._days(), self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(get("tokyo"), get("south_pole"))):
+        days = still(self._days())
+        self.ahead = [len(pages)] if days else []           # where those days are
+        pages += days
+        for page in (self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(get("tokyo"), get("south_pole"))):
             pages += still(page)
         return pages
+
+    @property
+    def short(self):
+        """What matters most: now, the next day and night, and the days after."""
+        return [0, *(k for k, a in enumerate(self.about) if isinstance(a, dict)), *self.ahead]
+
+    @property
+    def extras(self):
+        """The instruments once, the whole forecast, and the signs on the maps once."""
+        first = next((k for k, a in enumerate(self.about) if a == "map"), None)
+        return [0, *(k for k, a in enumerate(self.about) if isinstance(a, dict)), *([] if first is None else [first])]
 
     @staticmethod
     def _page(title):
@@ -333,6 +348,7 @@ class Comfort(Weather):
     name, title = "comfort", "Comfort"
     uses = needs = "weather",
     nothing = "the thermometer has nothing to say."
+    short, short_for, extras = (0,), 8, None
     splash = staticmethod(lambda t: logos.weather(t, "Comfort"))
 
     def _pages(self, get):

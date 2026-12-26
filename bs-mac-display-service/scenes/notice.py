@@ -29,6 +29,7 @@ def _cut(name):
 
 class Notice:
     name, fps = "notice", 20
+    long_for = 20
     uses, needs = ("message", "moon"), ("moon",)
     box = 8, 28, W - 17, H - 36
 

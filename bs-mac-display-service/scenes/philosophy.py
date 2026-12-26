@@ -13,6 +13,7 @@ CARVE, READ = .9, 1.6                                       # seconds to carve a
 
 class Philosophy:
     name, fps = "philosophy", FPS
+    short_for, stays, long_for = None, True, property(lambda self: self.seconds + 12)              # it takes as long as it takes, to read
     uses = needs = "philosophy",
     box, enter, title = None, "barn door", "Philosophy"
     loading = "Asking Socrates\u2026", art.bigger(icons.TEMPLE)

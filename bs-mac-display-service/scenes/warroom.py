@@ -27,6 +27,7 @@ def number(v):
 
 class WarRoom:
     name, fps = "warroom", FPS
+    short = property(lambda self: [k for what in (self._defcon, self._status) for k, (draw, _) in enumerate(self.pages) if draw == what])
     uses, needs = ("flying", "carriers", "defcon"), ("flying",)
     box, enter, title = None, "iris", "War Room"
     intro = tank.drive, tank.LONG

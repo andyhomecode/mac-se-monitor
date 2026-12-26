@@ -70,6 +70,7 @@ def dial(t):
 
 class Complaints:
     name, fps, seconds, frames = "complaints", FPS, EACH * MOST, FPS * EACH * MOST
+    turns = True
     uses = needs = "complaints",
     nothing = "nobody has complained about anything. Sorry!"
     box, enter, title = None, "wipe", "311"

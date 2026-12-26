@@ -58,6 +58,7 @@ def rocket(d, x, base, kind):
 
 class Launch(Slides):
     name, fps = "launch", FPS
+    extra_for = 8
     uses = needs = "launches",
     nothing = "no rockets are on the calendar."
     box, enter, title, splash = None, "wipe", "Launch", staticmethod(logos.nasa)

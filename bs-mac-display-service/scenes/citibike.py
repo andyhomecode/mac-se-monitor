@@ -91,6 +91,7 @@ def _where(t):
 
 class CitiBike:
     name, fps, seconds, frames = "citibike", FPS, SECONDS, FPS * SECONDS
+    short_for = 12
     uses = needs = "citibike",
     nothing = "Citi Bike isn't answering. Take a walk."
     box, enter, title = MAIN, "wipe", "Citi Bike"

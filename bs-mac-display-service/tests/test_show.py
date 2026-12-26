@@ -1246,26 +1246,146 @@ class Scenes(WithFolder):
             s = show.Show(["numbers", "notice", "moon"])
             self.assertEqual((s.muted, s.recent), (True, ["moon", "numbers"]))
             s.change = None
-            s.press("up-hold")
-            self.assertTrue(s.list["favorites"])
-            self.assertEqual(s.list["at"], 0)                # the last one that isn't on now
-            self.assertGreater((s.tick()[0] ^ s.shown).sum(), 3000)
-            s.key("pagedown"); s.key("pagedown")
-            self.assertEqual(s.list["at"], 0)                # down the list, and round
-            s.press("up-hold")
-            self.assertIsNone(s.list)
             s.press("up")
-            self.assertEqual((s.list["groups"][s.list["folder"]][0], s.list["at"]), ("Favorites", 0))               # the apps open there, too
+            self.assertEqual((s.list["groups"][s.list["folder"]][0], s.list["at"]), ("Favorites", 0))               # the last one that isn't on now
+            self.assertGreater((s.tick()[0] ^ s.shown).sum(), 3000)
             s.key("pageup"); s.key("pagedown")
             self.assertEqual((s.list["folder"], s.list["at"]), (0, 0))
-            s.press("up-hold")
-            self.assertTrue(s.list["favorites"])
             s.key("up")
             self.assertEqual((s.list, s.recent), (None, ["moon", "numbers"]))
             with open(show.KEEP) as f:
                 kept = json.load(f)
             self.assertEqual((kept["muted"], kept["recent"], [n for n, _ in kept["picks"]]), (True, ["moon", "numbers"], ["moon"]))
             self.assertEqual([n for n, _ in show.Show(["numbers", "moon"]).mix.picks], ["moon"])
+
+    def test_pins_and_options(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
+            s = show.Show(["numbers", "notice", "moon", "hiragana", "toasters"])
+            s.change = None
+            s.press("up-hold")
+            self.assertIsNone(s.list)                        # nothing's pinned yet, and a note says how
+            self.assertLess(macui.note(np.zeros((342, 512), bool), s.note[0]).any(0).sum(), 505)
+
+            def to(name):
+                s.list = None
+                s.press("up")
+                for _ in range(40):
+                    if s._picked() == name:
+                        return
+                    s.key("pagedown")
+                self.fail(name)
+
+            def on(what):
+                while macui.OPTIONS[s.list["options"]["at"]] != what:
+                    s.key("pagedown")
+            for name in ("numbers", "moon", "toasters", "notice"):
+                to(name)
+                s.press("up-hold")
+                s.tick()
+                self.assertEqual(s._choices(name), ["pin", "done"] if name == "toasters" else ["pin", "hide", "time", "done"])
+                s.press("up")                               # Pin it. It's the last one
+                self.assertEqual(s.pins[-1], name)
+            s.key("pagedown"); s.press("up")                 # its place: a menu, with the fourth one checked
+            o = s.list["options"]
+            self.assertEqual((o["held"], o["to"]), ("place", 3))
+            s.key("pageup"); s.key("left"); s.tick()
+            self.assertEqual((s.pins, o["to"]), (["numbers", "moon", "toasters", "notice"], 1))                    # not until it's pressed
+            s.press("down")
+            self.assertEqual((s.pins, o["held"]), (["numbers", "notice", "moon", "toasters"], None))
+            on("hide"); s.press("up")
+            on("time"); s.press("up")
+            for _ in range(3):
+                s.key("right")
+            self.assertEqual((s.hidden, s.times), ({"notice"}, {"notice": "Long"}))
+            s.list["options"]["long"].result()
+            s.tick()
+            s.press("up")
+            on("done"); s.press("up")
+            self.assertEqual((s.list["options"], s._picked()), (None, "notice"))
+            self.assertEqual([g for g, _ in s.list["groups"]][0], "Pinned")          # and it has a tab of its own
+            self.assertGreater((s.tick()[0] ^ s.shown).sum(), 3000)
+            s.press("up-hold"); s.press("down-hold")
+            self.assertIsNone(s.list["options"])             # holding a knob puts the box away, and then the list
+            s.press("down-hold")
+            self.assertIsNone(s.list)
+
+            s.press("up-hold")                              # anywhere else, it's what's pinned
+            self.assertTrue(s.list["popup"])
+            self.assertEqual([n for n, _ in s.list["groups"][0][1]], s.pins)
+            self.assertEqual(s._picked(), "notice")          # the first that isn't on now
+            s.tick()
+            s.press("up-hold")
+            self.assertIsNone(s.list)
+            t = show.Show(["numbers", "notice", "moon", "hiragana", "toasters"])
+            self.assertEqual((t.pins, t.hidden, t.times), (s.pins, s.hidden, s.times))
+            with open(show.KEEP, "w") as f:                  # an odd file is no trouble
+                json.dump(dict(pins=["gone", "moon", "moon"], hidden=["gone"], times=dict(moon="Forever", gone="Short")), f)
+            t = show.Show(["numbers", "moon"])
+            self.assertEqual((t.pins, t.hidden, t.times), (["moon"], set(), {}))
+            to("hiragana")                                  # there's room for twelve
+            s.pins = list(show.SCENES)[:show.PINS]
+            s.press("up-hold"); s.press("up")
+            self.assertEqual((len(s.pins), s.note[0][:15]), (show.PINS, "There\u2019s only ro"))
+
+    def test_a_hidden_app_comes_only_when_picked(self):
+        s = show.Show(["numbers", "moon", "hiragana"], sample=True)
+        s.hidden = {"moon"}
+        self.assertEqual(s._find(0, 1)[1].name, "hiragana")
+        self.assertEqual(s._find(2, -1)[1].name, "numbers")
+        s.mixed = True
+        self.assertEqual({s._next(0)[1].name for _ in range(20)}, {"hiragana"})
+        self.assertEqual(s._only(1)[1].name, "moon")
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
+            with open(show.KEEP, "w") as f:
+                json.dump(dict(hidden=["numbers", "moon"]), f)
+            self.assertEqual(show.Show(["numbers", "moon"]).scene.name, "numbers")     # all of them hidden: better than nothing
+
+    def test_every_app_can_be_shorter_and_longer(self):
+        import tour
+        for name in part(show.SCENES):
+            if name in show.SAVERS:
+                continue
+            with self.subTest(name):
+                scene = show.SCENES[name](sample=True)
+                getattr(scene, "begin", bool)()
+                usual, turn, seen = show.usually(scene), 0, []
+                for _ in range(3):
+                    short, turn = tour.plan(scene, tour.SHORT, usual, turn)
+                    if short:
+                        self.assertLess(short.seconds, usual)
+                        self.assertLessEqual(short.seconds, 33)
+                        seen.append(short.first_stop(0))
+                    if not turn:
+                        break
+                self.assertEqual(len(set(seen)), len(seen) if not hasattr(scene, "short") else 1)          # it takes turns
+                long = tour.plan(scene, tour.LONG, usual)[0]
+                if not getattr(scene, "asked", False):
+                    self.assertGreater(long.seconds, usual * 1.15)
+                    self.assertLessEqual(long.seconds, 200)
+                self.assertIsNone(tour.plan(scene, tour.MEDIUM, usual)[0])
+                for t in (short, long):
+                    for i in {0, *(a for a in t.starts), *(max(a - 1, 0) for a in t.starts), t.frames - 1} if t else ():
+                        self.assertEqual(t.frame(i).shape, (342, 512))
+                        self.assertIn(t.first_stop(i), range(scene.stops()) if hasattr(scene, "stops") else (0,))
+        self.assertEqual([tour.about(s) for s in (3, 48, 89, 95, 151)], ["About 5 seconds", "About 50 seconds", "About 90 seconds", "About 1 1/2 minutes", "About 2 1/2 minutes"])
+
+    def test_the_time_to_show_is_kept(self):
+        s = show.Show(["moon", "numbers", "hiragana"], sample=True)
+        s.times = dict(numbers="Short", hiragana="Long")
+        s.change = None
+        s._switch(*s._find(0, 1))
+        s.change = None
+        self.assertAlmostEqual(s._seconds(), 20)
+        first = s._first_stop()
+        s.tick()
+        s._switch(*s._find(2, 1)); s._switch(*s._find(0, 1))
+        self.assertEqual(s._first_stop(), first + 2)         # on from where it was
+        s.steps = 1
+        s._switch(*s._find(1, 1))
+        self.assertGreater(s._seconds(), 44)
+        s.steps = 1
+        s._switch(*s._find(0, 1))                            # by hand, it's never short
+        self.assertEqual(s._seconds(), 40)
 
     def test_the_mix_favors_habits_and_still_shows_everything(self):
         import datetime as dt
@@ -1319,8 +1439,12 @@ class Scenes(WithFolder):
                     f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, slid)
                     self.assertFalse(f[:7].any() or f[333:].any())
         longest = sorted((a for _, apps in groups for a in apps), key=lambda a: -len(a[1]))[:show.FAVORITES]
-        f = macui.favorites(np.zeros((342, 512), bool), longest, 3, {longest[1][0]})
-        self.assertFalse(f[0].any() or f[-1].any() or f[:, 0].any() or f[:, -1].any())
+        many = [a for _, apps in groups for a in apps][:show.PINS]
+        blank = np.zeros((342, 512), bool)
+        box = lambda **k: macui.options(blank, many[0][0], longest[0][1], many, True, 2, 1, about="About 2 1/2 minutes", **k)
+        for f in (macui.pick_list(blank, "Pinned", longest, 3, {longest[1][0]}), macui.pick_list(blank, "Pinned", many, 11), box(),
+                  *(box(held="place", to=k) for k in range(show.PINS))):
+            self.assertFalse(f[0].any() or f[-1].any() or f[:, 0].any() or f[:, -1].any())
 
     def test_the_casino_plays_at_the_odds(self):
         from scenes import casino

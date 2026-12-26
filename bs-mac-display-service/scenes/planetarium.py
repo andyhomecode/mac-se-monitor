@@ -173,6 +173,7 @@ def effect(before, after, k, kind):
 
 class Planetarium:
     name, title, fps, seconds, frames = "planetarium", "Planetarium", FPS, LAP, FPS * LAP * 12
+    turns, short_for, too_for = True, 20, 12                # one chapter at a time
     box, enter, paged, flat = None, "iris", True, True
     loading = "Waiting for it to get dark\u2026", art.bigger(icons.PLANETARIUM)
     visitors = Visitors()                                   # they go by the time on the screen, over all visits
@@ -190,6 +191,19 @@ class Planetarium:
 
     def begin(self):
         Planetarium.first += 1
+
+    @property
+    def too(self):
+        """More planets and stars, in turn, when it's on for a long time."""
+        some = [k for k, (kind, _) in enumerate(self.cards) if kind in ("planet", "star")]
+        at = max(self.first, 0) * 4
+        on = [self.cards.index(card) for _, _, card in self._parts(max(self.first, 0))]
+        some = [n for n in some if n not in on]
+        return [some[(at + k * 5) % len(some)] for k in range(4)]
+
+    def look(self, n, t):
+        kind, what = self.cards[n]
+        return self.visitors.over((self._planet if kind == "planet" else self._star)(what, t), kind, 60, LOW.get(kind, 0))
 
     # -- when, and what's up ------------------------------------------------------
 

@@ -73,6 +73,16 @@ def _from_text(rows):
     return a == ".", a != " "
 
 
+# The two from the keyboard's speed in Apple's own Control Panel of 1984. There the slow one was on the left and the fast one on the right,
+# and they faced each other. Here it's the other way round, so they're turned round too.
+def _toward(rows):
+    ink = np.array([[c == "#" for c in r] for r in rows])[:, ::-1]
+    return ~ink, ink
+
+
+TORTOISE = _toward((".....######.....", "...#########..##", "..##############", "##############..", "...##....##.....", "....##....##...."))
+RABBIT = _toward(("....##.......", "...##........", "..##.........", ".#########.#.", "############.", "###########..", "...########..", "..##......###", ".#..........."))
+
 JET, RADAR = _draw(32, 32, _jet), _draw(32, 32, _radar)
 SCOPE, CHART, NEWS = _draw(32, 32, _scope), _draw(32, 32, _chart), _draw(32, 32, _news)
 # "STOCKS" in eight bars, top to bottom. Each bar lists where it's inked, across a letter 44 wide.

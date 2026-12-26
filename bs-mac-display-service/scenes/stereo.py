@@ -24,6 +24,7 @@ ROWS, ROW = 6, 49                                           # tapes on the scree
 
 class Stereo:
     name, fps, seconds, frames = "stereo", FPS, SECONDS, FPS * SECONDS
+    short_for, long_for = 15, 60
     uses = needs = "sonos",
     nothing = "the stereo is off."
     box, enter, title = None, "barn door", "Stereo"

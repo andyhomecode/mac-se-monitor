@@ -26,6 +26,7 @@ def span(seconds):
 
 class DSN(Slides):
     name, fps = "dsn", FPS
+    turns, short_for, extra_for = True, 20, 7
     uses = needs = "deep_space_network",
     nothing = "nobody is calling from deep space right now."
     box, enter, title, splash = None, "barn door", "Deep Space Network", staticmethod(logos.nasa)

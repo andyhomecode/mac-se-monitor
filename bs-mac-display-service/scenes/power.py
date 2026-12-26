@@ -119,6 +119,7 @@ def bolt():
 
 class Power:
     name, fps, seconds, frames = "power", FPS, 24, FPS * 24
+    short, long_for = (0, -1), 60                           # the hair dryers, and the city
     uses = needs = "power",
     box, title = BOX, "Power"
     loading = "Reading the meter\u2026", art.bigger(icons.BULB)

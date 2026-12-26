@@ -91,6 +91,8 @@ def mixed(bets):
 
 class Casino:
     name, fps = "casino", FPS
+    turns, extras, most = range(1, MOST + 1), (), 150
+    too, too_for = property(lambda self: [n for n in range(1, self.stops()) if n not in self.tour]), EACH           # every game in the house
     uses = needs = "bets",
     nothing = "the casino is closed."
     box, enter, title = None, "barn door", "Casino"

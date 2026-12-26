@@ -29,6 +29,7 @@ def in_triangle(text, f, tall):
 
 class Magic8:
     name, fps, seconds, frames = "magic8", FPS, SECONDS, FPS * SECONDS
+    short_for, long_for, stays = 10, 22, True
     uses = needs = "magic8",
     box, enter, title = None, "iris", "Magic 8"
     loading = "Consulting the ball\u2026", art.bigger(icons.EIGHT)

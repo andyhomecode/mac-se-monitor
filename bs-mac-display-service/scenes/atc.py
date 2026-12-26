@@ -76,6 +76,7 @@ class View:
 class ATC:
     name, fps = "atc", FPS
     seconds = 90                                            # about, with all three airports
+    too_open, too_for = True, 15
     uses, needs = ("traffic", "airport_delays"), ("traffic",)
     nothing = "nobody is flying around New York right now."
     box, enter, title = None, "iris", "ATC"
@@ -327,6 +328,17 @@ class ATC:
                               key=lambda p: np.arctan2(p["x"] - CX, CY - p["y"]) % (2 * np.pi))
             self._map(v)
         return len(self.hand.planes)
+
+    @property
+    def short_for(self):
+        """The first airport."""
+        return sum(self.legs[0]) / FPS + 2 * ZOOM / FPS if self.legs else 18
+
+    @property
+    def too(self):
+        """A few planes that have something to say for themselves, for when there's a long time."""
+        many = range(self.stops())
+        return sorted(many, key=lambda n: (not self.hand.planes[n]["alarm"], not self.hand.planes[n]["stops"]))[:3]
 
     OPEN = 15                                               # seconds the details stay up, or longer if there's something to read
     open_for, ASK = OPEN, 1                                 # and seconds before we ask what it's been saying, so turning past one doesn't

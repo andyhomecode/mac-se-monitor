@@ -26,6 +26,7 @@ def short(title):
 
 class Wikipedia:
     name, fps = "wikipedia", FPS
+    short, extra_for = (-1, -2), 8                          # the list, and the first on it
     uses = needs = "wikipedia",
     box, enter, title = None, "wipe", "Wikipedia\u2019s Top Ten"
     loading = "Looking it up on Wikipedia\u2026", art.bigger(icons.CARDS)

@@ -75,6 +75,7 @@ def until(c, today):
 
 class Streets(Slides):
     name, fps = "streets", FPS
+    extra_for = 10
     uses, needs, any_of = ("street_closures", "parade_routes"), (), ("street_closures", "parade_routes")
     box, enter, title = None, "barn door", "Streets"
     loading = "Putting out the cones\u2026", art.bigger(icons.BARRICADE)

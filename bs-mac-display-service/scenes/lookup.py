@@ -131,6 +131,7 @@ def _plane(d, x, y, size, ink):
 
 class LookUp(Slides):
     name, fps = "lookup", FPS
+    extra_for = 12
     uses, needs, any_of = ("city_alerts", "events"), (), ("city_alerts", "events")
     box, enter, title = None, "iris", "Look Up"
     loading = "Craning our necks\u2026", art.bigger(icons.BINOCULARS)

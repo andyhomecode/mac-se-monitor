@@ -171,6 +171,7 @@ def show_trouble(kind, w, h, t, flying=None):
 
 class Alert:
     name, fps, seconds = "alert", FPS, 26
+    short_for = 30
     uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "flying"
     any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."

@@ -28,6 +28,7 @@ def day_name(date, today):
 
 class Tower:
     name, fps, seconds, frames = "tower", FPS, SECONDS, FPS * SECONDS
+    short_for, too_for = 12, 8
     uses = needs = "tower",
     nothing = "somebody forgot to turn on the lights."
     box, enter, title = None, "barn door", "Empire State"
@@ -127,6 +128,12 @@ class Tower:
     # -- by hand ----------------------------------------------------------------
 
     paged = flat = resets = True
+
+    @property
+    def too(self):
+        """The next few times that the lights change."""
+        same = lambda n: self.nights[n][1]["title"] == self.nights[n - 1][1]["title"]
+        return [n for n in range(1, len(self.nights)) if not same(n)][:4]
 
     def stops(self):
         return len(self.nights)

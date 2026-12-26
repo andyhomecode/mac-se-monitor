@@ -21,6 +21,7 @@ def left_until(then, now):
 
 class Countdown:
     name, fps, seconds, frames = "countdown", FPS, SECONDS, FPS * SECONDS
+    short_for, long_for = 12, 40
     uses = needs = "countdowns",
     nothing = "there is nothing to look forward to until December."
     box, enter, title = None, "iris", "Countdown"

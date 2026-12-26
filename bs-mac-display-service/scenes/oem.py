@@ -93,6 +93,8 @@ def brief(a, now):
 
 class OEM(Slides):
     name, fps = "oem", FPS
+    short = property(lambda self: (0, self.first_day))       # the latest alert, and today
+    extra_for = 12
     uses, needs, any_of = ("city_alerts", "city_day"), (), ("city_alerts", "city_day")
     box, enter, title = None, "wipe", "Emergency Management"
     splash, splash_for = staticmethod(logos.big_apple), 1

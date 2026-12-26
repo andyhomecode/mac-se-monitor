@@ -22,6 +22,7 @@ RECORD = ("\u201cHello from the children of planet Earth.\u201d", "Whales, singi
 
 class Voyagers(Slides):
     name, fps = "voyagers", FPS
+    short, extra_for = (0, 2), 20                            # the record takes that long
     uses = needs = "voyagers",
     box, enter, title, splash = None, "iris", "Voyagers", staticmethod(logos.nasa)
 

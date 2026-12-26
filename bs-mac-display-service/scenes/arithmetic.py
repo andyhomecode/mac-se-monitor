@@ -17,14 +17,15 @@ BOARD = 254, 14, 506, 300
 
 class Arithmetic:
     name, fps = "arithmetic", FPS
+    turns, long_for = True, property(lambda self: EACH * len(self.sums))
     uses = needs = "arithmetic",
     box, enter, title = None, "iris", "Arithmetic"
     loading = "Sharpening pencils\u2026", art.bigger(icons.OWL)
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("arithmetic", sample)
-        self.sums = [(plain(p["ask"].replace("\u2212", "-").replace("\u00d7", "x")), plain(p["answer"].replace("\u2212", "-")), plain((p["why"] or "").replace("\u00d7", "x"))) for p in d["problems"][:MOST]]
-        self.frames, self.seconds = FPS * EACH * len(self.sums), EACH * len(self.sums)
+        self.sums = [(plain(p["ask"].replace("\u2212", "-").replace("\u00d7", "x")), plain(p["answer"].replace("\u2212", "-")), plain((p["why"] or "").replace("\u00d7", "x"))) for p in d["problems"][:2 * MOST]]
+        self.frames, self.seconds = FPS * EACH * len(self.sums), EACH * min(MOST, len(self.sums))
         f = black()
         with pen(f) as p:
             # The owl

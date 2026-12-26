@@ -17,6 +17,7 @@ def halo(ink, by=5):
 
 class Thoughts:
     name, fps, seconds = "thoughts", FPS, 30
+    short_for, stays, long_for = None, True, property(lambda self: self.seconds + 12)
     uses = needs = "deep_thoughts",
     box, enter, title = None, "iris", "Thoughts"
     loading = "Tuning the harp\u2026", art.bigger(icons.THOUGHT)

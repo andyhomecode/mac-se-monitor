@@ -42,6 +42,7 @@ def _sky():
 
 class Horoscope:
     name, fps = "horoscope", FPS
+    turns, short_for, extra_for = True, 20, 14
     uses = needs = "horoscope",
     box, enter, title = None, "iris", "Horoscope"
     first = -VISIT                                          # which sign this visit starts with; kept when new data comes

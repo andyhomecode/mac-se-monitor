@@ -123,6 +123,7 @@ def choose(events, now):
 
 class Around(Slides):
     name, fps = "around", FPS
+    extra_for = 7
     uses = needs = "events",
     box, enter, title = None, "barn door", "Around Town"
     loading = "Post no bills\u2026", art.bigger(icons.POSTER)

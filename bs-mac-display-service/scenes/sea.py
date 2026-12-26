@@ -43,6 +43,7 @@ class Water:
 
 class Sea:
     name, fps, seconds, frames = "sea", FPS, SECONDS, FPS * SECONDS
+    too, too_for = property(lambda self: range(1, len(self.buoys))), 20
     uses = needs = "sea",
     box, enter, title = None, "wipe", "The Sea"
     loading = "Sounding the depths\u2026", art.bigger(icons.WAVES)

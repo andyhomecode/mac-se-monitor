@@ -18,6 +18,7 @@ WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", 
 
 class Hurricanes(Slides):
     name, fps, EACH = "hurricanes", FPS, 9
+    short_for = 10
     uses = needs = "hurricanes",
     nothing = "there are no storms in the Atlantic."
     box, enter, title = None, "wipe", "Hurricanes"

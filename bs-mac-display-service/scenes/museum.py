@@ -18,6 +18,7 @@ FLOOR = 292
 
 class Museum:
     name, fps = "museum", FPS
+    turns, short_for, long_for = True, EACH, EACH * 4
     uses = needs = "museum",
     box, enter, title = None, "barn door", "Museum"
     loading = "Hanging the pictures\u2026", art.bigger(icons.FRAME)

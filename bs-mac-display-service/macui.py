@@ -14,7 +14,7 @@ FOLDERS = {
                 ("hurricanes", icons.HURRICANE, "Hurricanes"), ("aurora", icons.AURORA, "Aurora")],
     "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("streets", icons.BARRICADE, "Streets"),
                  ("oem", icons.SIREN, "OEM"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
-    "Only in New York": [("tower", icons.TOWER, "Empire"), ("complaints", icons.PHONE, "311"), ("inspections", icons.DETECTIVE, "Inspector"), ("lifts", icons.LIFT, "Elevators"),
+    "Only in NY": [("tower", icons.TOWER, "Empire"), ("complaints", icons.PHONE, "311"), ("inspections", icons.DETECTIVE, "Inspector"), ("lifts", icons.LIFT, "Elevators"),
                          ("rats", icons.RAT, "Rat Patrol"), ("harbor", icons.PERISCOPE, "Harbor"), ("power", icons.BULB, "Power")],
     "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),
              ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
@@ -31,7 +31,7 @@ FOLDERS = {
     "Screen Savers": [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
                       ("happymac", art.original("mac"), "Happy Mac"), ("wiremaze", icons.MAZE, "Wire Maze"), ("life", icons.GLIDER, "Game of Life"), ("fractals", icons.TRIANGLES, "Fractals"),
                       ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]}
-_on_desktop = [(name, art.original("folder"), {"Only in New York": "Only in NY"}.get(name, name)) for name in FOLDERS]          # or it would run into the next one
+_on_desktop = [(name, art.original("folder"), name) for name in FOLDERS]
 COLUMNS += [_on_desktop[k:k + 6] for k in range(0, len(_on_desktop), 6)]
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
@@ -163,11 +163,11 @@ def _tabs(names, folder, slid, w, h):
     return np.array(im)
 
 
-def chooser(f, groups, folder, at, dim=(), slid=0):
+def chooser(f, groups, folder, at, dim=(), slid=0, hidden=()):
     """A copy of a frame with a window to pick an app from. The knob goes through every one of them, a folder at a time, each under its tab.
 
     groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it, which is the black one.
-    dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go."""
+    dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go. hidden: scenes that never come on by themselves."""
     f = f.copy()
     x, y, w, h = 4, 7, 502, 326
     tabs, cx = y + TITLE_H + 34, x + w // 2
@@ -209,32 +209,155 @@ def chooser(f, groups, folder, at, dim=(), slid=0):
     d.line((x, tabs, x + w - 1, tabs), 0, 2)
     if not slid:                                            # it's open
         d.line((x + 1 + TAB_X - 5, tabs, x + 1 + TAB_X + int(big.getlength(groups[folder][0])) + 26 + 5, tabs), 1, 2)
-    words = groups[folder][1][at][1]
+    name, words = groups[folder][1][at]
+    words += " (hidden)" * (name in hidden)
     d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
     f[:] = np.asarray(im)
     return f
 
 
-def favorites(f, apps, at, dim=()):
+MANY = 7                                                    # rows of apps that fit in a list
+
+
+def pick_list(f, title, apps, at, dim=()):
     """A copy of a frame with a list over it: a few apps, one to a line, with the picked one black. apps: [(scene, what it's called)]."""
     f, pictures, big, deep = f.copy(), _icons(), font(24), 40
     w = max(int(max(big.getlength(words) for _, words in apps)) + 84, 260)
-    h = TITLE_H + 4 + len(apps) * deep
+    first = min(max(at - MANY // 2, 0), max(len(apps) - MANY, 0))
+    many = min(len(apps), MANY)
+    h = TITLE_H + 4 + many * deep
     x, y = (W - w) // 2, (H - h) // 2
-    window(f, x, y, w, h, "Favorites")
-    for k, (name, words) in enumerate(apps):
+    window(f, x, y, w, h, title)
+    for k, (name, words) in enumerate(apps[first:first + many]):
         top = y + TITLE_H + 1 + k * deep
         art.stamp(f, pictures.get(name, art.original("floppy")), x + 14, top + 4)
         im = Image.fromarray(f)
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
         d.text((x + 60, top + 5), words, 0, big)
+        _more_rows(d, x + w - 20, top + deep // 2, k == 0 and first > 0, k == many - 1 and first + many < len(apps))
         f[:] = np.asarray(im)
         row = f[top:top + deep, x + 2:x + w - 2]
         if name in dim:
             _gray(row)
-        if k == at:
+        if first + k == at:
             row ^= True
+    return f
+
+
+def _more_rows(d, x, y, up, down):
+    """The little triangles a long menu has at its top or bottom, for what doesn't fit."""
+    if up:
+        d.polygon([(x - 6, y + 3), (x + 6, y + 3), (x, y - 3)], 0)
+    if down:
+        d.polygon([(x - 6, y - 3), (x + 6, y - 3), (x, y + 3)], 0)
+
+
+OPTIONS = "pin", "place", "hide", "time", "done"             # what's in the options box, from top to bottom
+BOX = 34, 20, 444, 302                                      # where it is
+NOTCHES = 112, 256, 400                                     # the slider's three places
+
+
+def _nth(n):
+    return f"{n}{'th' if n % 100 in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def options(f, name, title, pins, hidden, time, at, held=None, to=0, can=OPTIONS, about=""):
+    """A copy of a frame with the box over it that says how the show treats an app.
+
+    pins: [(scene, what it's called)] for everything pinned, in order. time: 0 to 2, how long it's on. at: which of OPTIONS the knob is on.
+    held: the one it's changing instead of moving on. "place" has its menu open, with this app at `to`. can: the ones there are for this app.
+    about: how many seconds that is, in words."""
+    f = f.copy()
+    x, y, w, h = BOX
+    big, small = font(24), font(18, "New York")
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    alert(d, w, h, x, y)
+    d.text((x + 64, y + 14), title, 0, big)
+    d.line((x + 14, y + 52, x + w - 15, y + 52), 0)
+    place = next((k for k, (n, _) in enumerate(pins) if n == name), None)
+    rows = {"pin": (x + 10, y + 58, 150, 38), "place": (x + 268, y + 58, 158, 38), "hide": (x + 10, y + 98, w - 20, 38), "time": (x + 10, y + 142, w - 20, 104)}
+
+    def check(what, words, on):                             # the box is as small as it always was; its name is for the couch
+        rx, ry, _, rh = rows[what]
+        check_box(d, rx + 10, ry + 13, "", on)
+        d.text((rx + 32, ry + 4), words, 0, big)
+    check("pin", "Pin", place is not None)
+    check("hide", "Hide", hidden)
+    d.text((x + 120, y + 107), "It only comes when it\u2019s picked" if hidden else "It comes on by itself, in turn", 0, small)
+    rx, ry, rw, rh = rows["place"]                          # a pop-up menu, shut
+    d.rectangle((rx + 8, ry + 5, rx + rw - 9, ry + rh - 6), 1, 0)
+    d.line((rx + 11, ry + rh - 5, rx + rw - 8, ry + rh - 5, rx + rw - 8, ry + 8), 0)
+    d.text((rx + 18, ry + 4), _nth(place + 1) if place is not None else "", 0, big)
+    d.polygon([(rx + rw - 32, ry + 16), (rx + rw - 18, ry + 16), (rx + rw - 25, ry + 23)], 0)
+
+    _, ry, _, _ = rows["time"]
+    for k, (cx, words) in enumerate(zip(NOTCHES, ("Short", "Medium", "Long"))):
+        d.text((cx - int(big.getlength(words)) // 2, ry + 2), words, 0, big)
+        d.line((cx, ry + 34, cx, ry + 40), 0)               # a notch
+    left, right = NOTCHES[0], NOTCHES[2]
+    top = ry + 43                                           # the Control Panel's own volume control, lying down
+    d.rounded_rectangle((left - 14, top, right + 14, top + 12), 6, 1, 0)
+    d.rounded_rectangle((left - 12, top + 2, right + 12, top + 10), 4, 1, 0)
+    for px in range(left - 10, right + 11):
+        for py in range(top + 3, top + 10):
+            if (px + py) % 2:
+                d.point((px, py), 0)
+    kx = NOTCHES[time]
+    d.rounded_rectangle((kx - 5, top - 5, kx + 5, top + 17), 2, 1, 0)
+    d.line((kx - 3, top - 4, kx - 3, top + 16), 0); d.line((kx + 3, top - 4, kx + 3, top + 16), 0)
+    d.text((NOTCHES[1] - int(small.getlength(about)) // 2, ry + 72), about, 0, small)
+    f[:] = np.asarray(im)
+    icon = _icons().get(name, art.original("floppy"))
+    art.stamp(f, icon, x + 18, y + 13)
+    for (ink, mask), cx in ((art.bigger(art.RABBIT, 3), left), (art.bigger(art.TORTOISE, 3), right)):
+        art.stamp(f, (ink, mask), cx - ink.shape[1] // 2, ry + 100 - ink.shape[0])
+
+    for what in OPTIONS[:-1]:                               # what there's no use picking is gray, and what the knob is on is black
+        rx, ry, rw, rh = rows[what]
+        part = f[ry:ry + rh, rx:rx + rw]
+        if what not in can:
+            part |= np.indices(part.shape).sum(0) % 2 == 0
+        elif what == OPTIONS[at] and held != what:
+            part ^= True
+        elif what == OPTIONS[at]:                           # the knob's moving it: a frame round it
+            part[:2] = part[-2:] = part[:, :2] = part[:, -2:] = False
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    button(d, x + w // 2 - 40, y + h - 38, 80, "Done", True, OPTIONS[at] == "done")
+    f[:] = np.asarray(im)
+    return _places(f, name, pins, place, to) if held == "place" else f
+
+
+def _places(f, name, pins, was, to):
+    """The menu of places, open: everything that's pinned, in the order it would be with this one here. The check mark is where it's been."""
+    deep, big, most = 30, font(24), 9
+    order = [p for p in pins if p[0] != name]
+    order.insert(to, pins[was])
+    first = min(max(to - most // 2, 0), max(len(order) - most, 0))
+    some = order[first:first + most]
+    w = min(max(int(max(big.getlength(words) for _, words in order)) + 104, 200), 420)
+    h = len(some) * deep + 4
+    x = BOX[0] + BOX[2] - 24 - w
+    y = min(max(BOX[1] + 62 - (to - first) * deep, 8), H - h - 8)
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
+    d.line((x + 3, y + h, x + w, y + h, x + w, y + 3), 0)
+    for k, (_, words) in enumerate(some, first):
+        top = y + 2 + (k - first) * deep
+        if k == was:
+            d.line((x + 9, top + 15, x + 13, top + 20, x + 21, top + 8), 0, 2)
+        d.text((x + 58 - int(big.getlength(str(k + 1))), top), str(k + 1), 0, big)
+        d.text((x + 72, top), words, 0, big)
+        _more_rows(d, x + w - 14, top + 15, k == first and first > 0, k == first + most - 1 and k + 1 < len(order))
+    f = np.array(im)
+    row = y + 2 + (to - first) * deep
+    f[row:row + deep, x + 1:x + w - 1] ^= True
     return f
 
 

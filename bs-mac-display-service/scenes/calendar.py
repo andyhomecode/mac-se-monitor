@@ -59,6 +59,7 @@ def next_season(day):
 
 class Calendar(Slides):
     name, fps, box = "calendar", FPS, BOX
+    short, extra_for = (0, 2), 7
     uses = needs = "holidays",
 
     def __init__(self, sample=False, when=None):

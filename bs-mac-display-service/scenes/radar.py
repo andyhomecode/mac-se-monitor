@@ -70,6 +70,7 @@ class Region:
 
 class Radar:
     name, fps = "radar", 12
+    short_for, long_for = 12, 58
     uses, needs = ("radar_newyork", "radar_us", "radar_japan"), ("radar_newyork",)
     box, enter = None, "iris"
     title, dialog = "Weather Radar", True

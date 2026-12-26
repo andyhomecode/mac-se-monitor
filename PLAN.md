@@ -88,7 +88,7 @@ eleven folders on the desktop, and a few are loose on it: the newspaper, the Not
 |---|---|
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora |
 | New York | What's useful: departures (subway, bus, Citi Bike), Citi Bike docks, closed streets, the city's Emergency Management, events around town, the bus to New Paltz |
-| Only in New York | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
+| Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, inflation, the debt clock, the yen, gasoline, bitcoin, sports |
 | Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, philosophy, the museum, calendar |
 | Space | The moon, the Planetarium, Look Up, the Space Station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
@@ -145,9 +145,10 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 
 | Control | Name | What it does |
 |---|---|---|
-| Apps knob, turned | `pageup`, `pagedown` | Goes through all the apps, one at a time: the favorites, those on the desktop, then each folder's, and round again. The first touch only brings them up, always at the favorites. They go away after 10 seconds |
+| Apps knob, turned | `pageup`, `pagedown` | Goes through all the apps, one at a time: the favorites, what's pinned, those on the desktop, then each folder's, and round again. The first touch only brings them up, always at the favorites. They go away after 10 seconds |
 | Apps knob, pressed | `up` | Opens the app that's picked |
-| Apps knob, held | `up-hold` | A list of the last seven apps opened by hand. Turning goes up and down it, and a press opens one. Held again, it goes away |
+| Apps knob, held | `up-hold` | A list of what's pinned. Turning goes up and down it, and a press opens one. Held again, it goes away |
+| Apps knob, held in the list of apps | `up-hold` | The options of the app that's picked: Pin, and its place among the pinned ones; Hide; and Time to Show. Turning goes from one to the next and a press changes it. The place and the time are then changed by turning, until another press. Done, or holding either knob, puts the box away, and so do 30 seconds without a key |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
 | Inside knob, pressed | `down` | Opens the details at once, and closes them again. In Stocks it goes on to the next market |
 | Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Planetarium, where it calls the flying saucer, and the Stereo |

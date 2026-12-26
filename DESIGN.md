@@ -212,7 +212,15 @@ Long, unshielded wires ruined the HDMI signals, so:
   Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.
 - **The app picker is one long walk** (`macui.chooser`): each click of the knob goes to the next app, through the favorites, the desktop and then each folder, with all that's in it in sight. A press opens the black one.
   It always opens at the favorites. The open folder's tab is in front, on the left. The others are stacked behind it, smaller, with the starts of their names. At the next folder the front one slides out to the left and comes back at the far right.
-  There's no going into folders and no Back: that took too many steps (Andy, December 26, 2026). Holding the knob brings up the last seven opened by hand, as a list (`macui.favorites`).
+  There's no going into folders and no Back: that took too many steps (Andy, December 26, 2026). Anywhere else, holding the knob brings up what's pinned, as a list (`macui.pick_list`).
+- **Each app has options** (`macui.options`, Andy, December 26, 2026), for the knob held down on it in the picker. All of them are kept in the settings file.
+  - **Pin** puts it in the Pinned folder, up to 12 of them, and beside it a pop-up menu says where. The menu shows everything pinned in the order it would be, and the check mark is where this app was.
+  - **Hide** keeps it from coming on by itself. It can still be picked. A critical alert still pops up, and a new emergency still brings Alerts on, even if that's hidden.
+  - **Time to Show** is how long it's on when it comes on by itself. The slider is the volume control from Apple's 1984 Control Panel, lying down, and the rabbit and the tortoise are the ones from its keyboard speed.
+- **Short, Medium and Long aren't only times** (`tour.py`): each app has its own three lengths, and shows what's worth it in each. Medium is the app as it is. Short, 10 to 30 seconds, is what matters most: today's
+  temperature and the days ahead, the top two stories, the DEFCON. Where nothing matters most, such as odd news or Japanese, the parts take turns from one visit to the next. Long, up to 3 minutes, adds what a click would show,
+  each thing once, or what there isn't usually time for: every price, the other seas, more planets. An app with nothing to add goes slower. Something opened by hand is never short.
+  A new app gets all that from its stops; the attributes at the top of `tour.py` are for when it knows better.
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
 - **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop

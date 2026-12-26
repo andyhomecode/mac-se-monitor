@@ -29,6 +29,8 @@ MOOD = -1                                                   # instead of a stret
 
 class Stocks:
     name, fps = "stocks", 15
+    # What's most important: how each one is today. For one by itself, today and the year
+    short = property(lambda self: [k for k, n in enumerate(self.tour) if self.all[n][1] in (0, MOOD)] + [2] * (len(self.markets) == 1))
     seconds = EACH * len(BUTTONS)
     frames = fps * seconds
     paged = flat = True
