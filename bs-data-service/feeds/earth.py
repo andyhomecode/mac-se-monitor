@@ -1,7 +1,9 @@
 """The Earth being restless: quakes, volcanoes, icebergs and hurricanes."""
+import time
 
 import net
 from feeds import Feed
+from feeds.reading import about
 from places import miles, unix
 
 QUAKES = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson"
@@ -61,6 +63,15 @@ class Volcanoes(Feed):
         found = [dict(name=v["volcano_name"], color=v["color_code"].lower(), level=v["alert_level"].lower(), since=v["sent_unixtime"],
                       **places.get(v["vnum"], dict(lat=None, lon=None, region="", elevation_ft=None))) for v in net.get_json(VOLCANOES + "getElevatedVolcanoes")]
         order = ["red", "orange", "yellow"]
+        known, now = store.cache("volcanoes_about") or {}, time.time()
+        for v in found:                                     # they're old, and so once a week is enough
+            page = known.get(v["name"])
+            if not page or now - page["asked"] > 7 * 86400 or page["picture"] and not store.has_picture(page["picture"]):
+                fresh = about(store, v["name"].replace(" ", "_"), self.name)
+                page = dict(fresh, asked=now if fresh["words"] else now - 6 * 86400) if fresh["words"] or not page else page
+                known[v["name"]] = page
+            v.update(words=page["words"], picture=page["picture"])
+        store.cache("volcanoes_about", known)
         return dict(volcanoes=sorted(found, key=lambda v: order.index(v["color"]) if v["color"] in order else 9))
 
     def empty(self, data):

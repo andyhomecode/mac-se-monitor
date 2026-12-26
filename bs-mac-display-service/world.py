@@ -6,7 +6,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw
 
-from screen import DATA, H, W
+from screen import DATA, H, W, bayer
 
 
 CLOSE = 1.8                                                 # dots to a degree. On a map smaller than that, lakes are only specks
@@ -68,6 +68,30 @@ class Map:
         gy, gx = np.mgrid[0:H, 0:W]
         return (self.west + (gx + .5 - self.x) / self.w * (self.east - self.west),
                 self.north - (gy + .5 - self.y) / self.h * (self.north - self.south))
+
+
+@functools.lru_cache(1)
+def _land():
+    """All of the Earth's land, half a degree to a dot, from the top left at 180 west, 90 north."""
+    im = Image.new("1", (720, 360), 0)
+    d = ImageDraw.Draw(im)
+    for ring in _rings():
+        d.polygon([((lon + 180) * 2, (90 - lat) * 2) for lon, lat in ring], 1, 1)
+    return np.asarray(im)
+
+
+def globe(lon, lat, r, shade=.65):
+    """A small Earth with that place in the middle, from far away: (ink, mask), 2 * r + 1 square. The sea's black, the land's a gray."""
+    y, x = np.mgrid[r:-r - 1:-1, -r:r + 1] / r
+    out = x * x + y * y
+    mask, z = out <= 1, np.sqrt(np.clip(1 - out, 0, 1))
+    a = np.radians(lat)
+    lats = np.degrees(np.arcsin(np.clip(y * np.cos(a) + z * np.sin(a), -1, 1)))
+    lons = lon + np.degrees(np.arctan2(x, z * np.cos(a) - y * np.sin(a)))
+    land = mask & _land()[np.clip(((90 - lats) * 2).astype(int), 0, 359), ((lons + 180) * 2).astype(int) % 720]
+    p = np.pad(land, 1)
+    coast = land & ~(p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:])
+    return land & bayer(np.full(land.shape, shade)) | coast | mask & (out > (1 - 2.2 / r) ** 2), mask
 
 
 @functools.lru_cache(None)

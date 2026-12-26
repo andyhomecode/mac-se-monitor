@@ -1,9 +1,10 @@
 """All of something long, in a Macintosh window that scrolls down by itself: what a click on a notice brings up."""
-from PIL import Image, ImageDraw
+import numpy as np
+from PIL import Image, ImageDraw, ImageOps
 
 import macui
 from paint import pattern, words, wrapped
-from screen import H, W, bits, font
+from screen import H, W, atkinson, bits, font
 
 PAPER = 5, 5, W - 12, H - 12                                # the window
 REST, OPEN = 4, 30                                          # seconds it waits before it scrolls, and after; and that anything opened stays open, at least
@@ -11,13 +12,24 @@ SPEED = 15                                                  # dots a second: abo
 
 
 class Page:
-    def __init__(self, title, head, under, rows):
-        """title: the window's. head: large, at the top, with a line under it. rows: paragraphs. One that starts with "- " gets a bullet, and an empty one is a gap."""
+    def __init__(self, title, head, under, rows, photo=None):
+        """title: the window's. head: large, at the top, with a line under it. rows: paragraphs. One that starts with "- " gets a bullet, and an empty one is a gap.
+        photo: a picture to put over all that, across the window."""
         x, y, w, h = PAPER
         self.title, self.high = title, h - macui.TITLE_H - 1
         self.paper = self._set(w - macui.SCROLL_H - 28, [(head, 36, "bold"), (under, 18, ""), ("", 0, ""), *((r, 24, "") for r in rows)])
+        if photo is not None:
+            self.paper = np.vstack([self._photo(photo, self.paper.shape[1]), self.paper])
         self.far = max(len(self.paper) - self.high, 0)
         self.long = max(OPEN, self.far / SPEED + 2 * REST + 2)          # seconds to leave it open
+
+    @staticmethod
+    def _photo(im, wide):
+        """In dots, as wide as the paper and no taller than leaves room for a headline."""
+        tall = min(round(im.height * (wide - 4) / im.width), 212)
+        im = ImageOps.fit(im.convert("L"), (wide - 4, tall), Image.LANCZOS)
+        im = ImageOps.autocontrast(im, 1)
+        return np.pad(np.pad(atkinson(np.asarray(im) / 255.), 1), ((10, 0), (1, 1)), constant_values=True)
 
     @staticmethod
     def _set(width, rows):

@@ -183,7 +183,7 @@ class Show:
         self.change, self.start = transitions.opening(self.scene, self._frame(0)), time.time()
 
     def _remember(self):
-        """Quiet, Mute, the favorites, and the options of each app, as they were before the last restart."""
+        """Quiet, Mute, the recent ones, and the options of each app, as they were before the last restart."""
         if KEEP and not self.sample:
             try:
                 with open(KEEP) as f:
@@ -496,7 +496,7 @@ class Show:
         self._ask(self._again, self.k)
 
     def key(self, what):
-        """Page Up and Page Down go through all the apps, one at a time: the favorites, those on the desktop, then each folder's. Up opens the one that's
+        """Page Up and Page Down go through all the apps, one at a time: the recent ones, those on the desktop, then each folder's. Up opens the one that's
         picked. Held down there, it brings up that app's options. Held down anywhere else, it brings up what's pinned, and they go up and down that list instead. Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
@@ -519,7 +519,7 @@ class Show:
             return self._choose(way)
         self._chosen()
         if self.list or what in ("pageup", "pagedown", "up"):
-            if not self.list:                               # the first touch only brings it up, always at the favorites
+            if not self.list:                               # the first touch only brings it up, always at the recent ones
                 groups, (recent, at), folder = self._groups(), self._recent(), 0
                 if not recent:                              # there aren't any yet, so at what's on now
                     folder, at = next((k, m) for k, (group, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name and group != "Pinned")
@@ -635,7 +635,7 @@ class Show:
 
     def _open(self, name):
         """An app somebody picked."""
-        if name in SAVERS:                                  # those aren't apps, so they're not favorites either
+        if name in SAVERS:                                  # those aren't apps, so they're not recent ones either
             return self._save(name)
         self.mix.picked(name, time.time())
         self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
@@ -655,8 +655,8 @@ class Show:
         return [(n, called(n)) for n in names if n in self.names]
 
     def _groups(self):
-        """[(tab, [(scene, what it's called)])] for the list of apps: the favorites, what's pinned, those on the desktop, then each folder's."""
-        first = [("Favorites", self._recent()[0]), ("Pinned", self._named(self.pins))]
+        """[(tab, [(scene, what it's called)])] for the list of apps: the recent ones, what's pinned, those on the desktop, then each folder's."""
+        first = [("Recents", self._recent()[0]), ("Pinned", self._named(self.pins))]
         return [g for g in first if g[1]] + [(folder, self._named(inside)) for folder, inside in grouped(self.names)]
 
     def pinned(self):

@@ -109,7 +109,7 @@ Space and the Earth:
 | `asteroids` | 6 h | `asteroids`, closest first: `name`, `time`, `miles`, `moon_distances`, `feet_across`, `mph` |
 | `fireballs` | 6 h | `fireballs`, newest first: `time`, `kilotons`, `lat`, `lon`, `altitude_mi` |
 | `quakes`, `tokyo_quakes` | 10, 2 min | `quakes`, newest first: `magnitude`, `place`, `time`, `lat`, `lon`, `depth_mi`, `tsunami`; Tokyo's also have `miles` |
-| `volcanoes` | 1 h | `volcanoes`, worst first: `name`, `color`, `level`, `since`, `lat`, `lon`, `region`, `elevation_ft` |
+| `volcanoes` | 1 h | `volcanoes`, worst first: `name`, `color`, `level`, `since`, `lat`, `lon`, `region`, `elevation_ft`, and from Wikipedia `words` and `picture` |
 | `iceberg` | 12 h | `iceberg`: `name`, `square_miles`, `manhattans`, `lat`, `lon`, `seen`, `tracked_since`, `path` |
 | `hurricanes` | 30 min | `storms`: `name`, `kind`, `category`, `wind_mph`, `pressure_mb`, `lat`, `lon`, `moving_deg`, `moving_mph`, `path` |
 | `well` | 30 min | `depth_ft` down to the water, `usual_ft` for the date (null or `mean`, `least`, `most`), `days` |

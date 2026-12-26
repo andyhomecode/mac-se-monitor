@@ -1,14 +1,18 @@
-"""American volcanoes the USGS is worried about, one at a time, erupting in proportion to how worried. A click says where it is."""
+"""American volcanoes the USGS is worried about, one at a time, erupting in proportion to how worried. A small globe says where.
+A click brings up a photograph, and what Wikipedia says about it."""
 import numpy as np
 
+import art
 import feeds
 import logos
 from paint import black, fill, large, pattern, pen, shape, words
+from scenes import reader
 from scenes.slides import Slides
 from screen import H, W, font
-from world import Map
+from world import globe
 
 FPS, EACH, MOST, BASE, MID = 15, 9, 4, 246, W // 2          # BASE: where the words start
+EARTH = 54, 448, 62                                         # the globe's radius, and where its middle is
 SAYS = dict(red="Erupting, with ash in the air!", orange="Erupting a little", yellow="Grumbling")
 LAVA = dict(red=1.0, orange=.55, yellow=.15)
 
@@ -23,6 +27,8 @@ class Volcanoes(Slides):
         d, self.time, _ = feeds.facts("volcanoes", sample)
         self.top = d["volcanoes"][:MOST]
         self.bombs = np.random.default_rng(1980).uniform((-1, .5, 0), (1, 1, 1), (26, 3))
+        self.earths = [globe(v["lon"], v["lat"] * .7, EARTH[0]) if v["lat"] is not None else None for v in self.top]
+        self.pages = {}
         self.stills = [self._still(v, n) for n, v in enumerate(self.top)]
         self.lay_out([lambda t, k=k: self._volcano(k, t) for k in range(len(self.top))], EACH)
 
@@ -87,21 +93,33 @@ class Volcanoes(Slides):
             d.rectangle((0, BASE, W, H), 0); d.line((0, BASE, W, BASE), 1, 3)
             large(d, 12, BASE + 4, v["name"], W - 24, (48, 36), style="bold")
             words(d, 12, 308, SAYS.get(v["color"], "On watch"), font(24, "New York"))
+        if self.earths[k]:
+            self._earth(f, k, t)
         return f
 
-    def more(self, n, age):
-        """Where it is, from the Aleutians to the Rockies, and Hawaii."""
-        v, f = self.top[n], black()
-        m = Map((0, 0, W, BASE), 134, 262, 4, 74)
-        f[m.land] = pattern(.3)[m.land]; f[m.coast] = True
+    def _earth(self, f, k, t):
+        """Where it is, floating in the sky."""
+        r, x, y = EARTH
         with pen(f) as d:
-            if v["lat"] is not None and m.has(v["lon"], v["lat"]):
-                x, y = m.at(v["lon"], v["lat"])
-                r = 16 + age * 14 % 18
-                d.ellipse((x - r, y - r, x + r, y + r), 0, 1, 3); d.polygon([(x, y - 10), (x - 11, y + 8), (x + 11, y + 8)], 1)
-            d.rectangle((0, BASE, W, H), 0); d.line((0, BASE, W, BASE), 1, 3)
-            large(d, 12, BASE + 6, v["region"].split(" - ")[0], W - 24, (48, 36, 24), style="bold")
-            high = v["elevation_ft"]
+            d.ellipse((x - r - 4, y - r - 4, x + r + 4, y + r + 4), 0)
+        art.stamp(f, self.earths[k], x - r, y - r)
+        y -= round(r * np.sin(np.radians(self.top[k]["lat"] * .3)))         # the globe is tipped a little less than all the way
+        q = 9 + t * 14 % 14
+        with pen(f) as d:
+            d.ellipse((x - q, y - q, x + q, y + q), None, 1, 2)
+            d.polygon([(x, y - 9), (x - 9, y + 6), (x + 9, y + 6)], 1, 0)
+
+    def more(self, n, age):
+        """What it looks like, and what there is to say about it."""
+        v = self.top[n]
+        if n not in self.pages:
+            photo, high = None, v["elevation_ft"]
+            try:
+                photo = v.get("picture") and feeds.picture(v["picture"])
+            except (OSError, ValueError) as e:
+                print("volcanoes:", e, flush=True)
+            where = v["region"].split(" - ")[0]
             if high:
-                words(d, 12, 308, f"{abs(high):,} feet {'high' if high > 0 else 'underwater'}", font(24, "New York"))
-        return f
+                where += f". {abs(high):,} feet {'high' if high > 0 else 'underwater'}"
+            self.pages[n] = reader.Page("Volcanoes", v["name"], where, [f"{SAYS.get(v['color'], 'On watch').rstrip('!.')}.", *([v["words"]] if v.get("words") else [])], photo or None)
+        return self.pages[n].at(age)

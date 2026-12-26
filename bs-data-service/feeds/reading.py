@@ -82,6 +82,27 @@ class News(Feed):
         return [s for s, _ in out]
 
 
+def about(store, article, feed):
+    """What a Wikipedia page is about, in a few words and then a paragraph, and its picture, kept as that feed's. Nice to have, so they may be empty."""
+    out = dict(about="", words="", picture=None)
+    try:
+        d = net.get_json(PAGE + urllib.parse.quote(article, safe=""), headers=BOT)
+        out.update(about=d.get("description") or "", words=d.get("extract") or "")
+        address = (d.get("thumbnail") or {}).get("source")
+        if address:
+            name = f"pictures/{feed}/{hashlib.sha1(address.encode()).hexdigest()[:12]}"
+            kept = next((name + end for end in (".jpg", ".png") if store.has_picture(name + end)), None)
+            if not kept:
+                body = net.get(address, headers=BOT)
+                end = ".jpg" if body[:2] == b"\xff\xd8" else ".png" if body.startswith(b"\x89PNG") else None
+                kept = end and store.picture(name + end, body)
+            out["picture"] = kept
+        time.sleep(.3)
+    except (OSError, ValueError, AttributeError) as e:
+        print(f"{feed}: nothing about a page,", net.clean(e), flush=True)
+    return out
+
+
 class Wikipedia(Feed):
     name, title, source = "wikipedia", "Most read on Wikipedia yesterday", "Wikimedia"
     every, keep = 3 * 3600, 2 * 86400
@@ -96,28 +117,7 @@ class Wikipedia(Feed):
                 if e.code != 404 or ago == 2:
                     raise
         pages = [a for a in found if not NOT_PAGES.match(a["article"])]
-        return dict(date=str(day), pages=[dict(title=a["article"].replace("_", " "), views=a["views"], **self._about(store, a["article"])) for a in pages[:10]])
-
-    @staticmethod
-    def _about(store, article):
-        """What the page is about, in a few words and then a paragraph, and its picture. Nice to have."""
-        out = dict(about="", words="", picture=None)
-        try:
-            d = net.get_json(PAGE + urllib.parse.quote(article, safe=""), headers=BOT)
-            out.update(about=d.get("description") or "", words=d.get("extract") or "")
-            address = (d.get("thumbnail") or {}).get("source")
-            if address:
-                name = f"pictures/wikipedia/{hashlib.sha1(address.encode()).hexdigest()[:12]}"
-                kept = next((name + end for end in (".jpg", ".png") if store.has_picture(name + end)), None)
-                if not kept:
-                    body = net.get(address, headers=BOT)
-                    end = ".jpg" if body[:2] == b"\xff\xd8" else ".png" if body.startswith(b"\x89PNG") else None
-                    kept = end and store.picture(name + end, body)
-                out["picture"] = kept
-            time.sleep(.3)
-        except (OSError, ValueError, AttributeError) as e:
-            print("wikipedia: nothing about a page,", net.clean(e), flush=True)
-        return out
+        return dict(date=str(day), pages=[dict(title=a["article"].replace("_", " "), views=a["views"], **about(store, a["article"], self.name)) for a in pages[:10]])
 
 
 def word(rss):

@@ -832,7 +832,7 @@ class Scenes(WithFolder):
             self.assertFalse(draw(0).all())
 
     def test_the_tabs_are_a_stack(self):
-        names = ["Favorites", "Desktop", *macui.FOLDERS]
+        names = ["Recents", "Desktop", *macui.FOLDERS]
         for k in range(len(names)):
             stack = macui._stack(names, k, 500)
             order = [stack[(k + n) % len(names)] for n in range(len(names))]
@@ -1355,7 +1355,7 @@ class Scenes(WithFolder):
             self.assertEqual((s.muted, s.recent), (True, ["moon", "numbers"]))
             s.change = None
             s.press("up")
-            self.assertEqual((s.list["groups"][s.list["folder"]][0], s.list["at"]), ("Favorites", 0))               # the last one that isn't on now
+            self.assertEqual((s.list["groups"][s.list["folder"]][0], s.list["at"]), ("Recents", 0))               # the last one that isn't on now
             self.assertGreater((s.tick()[0] ^ s.shown).sum(), 3000)
             s.key("pageup"); s.key("pagedown")
             self.assertEqual((s.list["folder"], s.list["at"]), (0, 0))

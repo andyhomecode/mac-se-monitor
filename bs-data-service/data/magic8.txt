@@ -180,6 +180,20 @@
 - BEEP. No. BEEP.
 - Do not call this number again.
 
+== Aristotle
++ All good things come. This is good. It comes.
++ Yes, in moderation.
++ Well begun is half done.
++ It's in the nature of an acorn to say yes.
+? I put it in one of ten categories: Other.
+? The answer lies halfway between yes and no.
+? First, let us dissect a squid.
+? It depends. On four causes, in fact.
+- Plato is dear to me, but no.
+- That does not follow.
+- One swallow doesn't make a summer.
+- It lacks a purpose. So does this question.
+
 == Art Critic
 + A triumph. Yes.
 + Bold. Raw. Do it.
@@ -263,6 +277,20 @@
 - I don't do matinees.
 - The Times will be cruel.
 - Exit, stage left.
+
+== Broken Inkjet Printer
++ Y s. (Out of E.)
++ Yes, in pale pink. It's the only color left.
++ *Smears* YYYesss.
++ Yes! Four hundred copies are on the way.
+? Cleaning the print heads... Cleaning the print heads...
+? *Makes a grinding noise for a full minute.*
+? I need cyan. To print in black.
+? The cartridge you just put in is empty.
+- No. Also, there's a new cartridge you can't afford.
+- *Prints one blank page, slowly, with pride.*
+- PC LOAD LETTER.
+- I was fine until you needed something.
 
 == Bus Driver
 + Step in. Watch the closing doors.
@@ -348,6 +376,20 @@
 - Not without a rug on 80% of the floor.
 - The super says no. The super is always right.
 
+== Confucius
++ The journey is long. Yes, start walking.
++ Ask your elders. They say yes.
++ A good neighbor makes it so.
++ It is right. So it will not be lonely.
+? To know what you don't know: that is knowledge.
+? Study first. Then ask. Then study.
+? Three walk together. One of them has the answer.
+? I'm not worried that you ask. I'm worried why.
+- Don't do to others what this would do to you.
+- Fix the small thing first.
+- To go too far is as bad as not far enough.
+- The wise look within. The rest shake a ball.
+
 == Conspiracy Theorist
 + Yes. That's what they want.
 + It's all connected. Yes.
@@ -401,6 +443,34 @@
 - Fat chance! (2 letters)
 - It doesn't fit. It never fit.
 
+== David Hume
++ It always has. That proves nothing, but yes.
++ Your heart says yes. Reason only works for it.
++ Yes. Come to dinner and stop worrying.
++ The sun will probably rise, too.
+? Have you ever actually seen a cause?
+? I looked for myself and found only a hunch.
+? Custom says yes. Custom has been wrong.
+? I'd give it odds. Never my word.
+- You can't get an "ought" from an "is".
+- Commit it to the flames.
+- A miracle would be easier to believe.
+- No. Backgammon?
+
+== Descartes
++ You think, therefore yes.
++ I see it clearly and distinctly.
++ I doubted it all night. It's still true.
++ X marks the spot. I invented X.
+? I doubt it. But I doubt everything.
+? What if an evil demon is shaking this ball?
+? Let me think. It's how I stay here.
+? Is this a dream? Pinch the ball.
+- I think not. *Vanishes.*
+- Your senses have fooled you before.
+- No. I'm not getting out of bed for this.
+- Your mind says yes. Your body is a separate matter.
+
 == Diner Waitress
 + Coming right up, hon!
 + You got it, sweetheart.
@@ -414,6 +484,20 @@
 - We're out of that.
 - Kitchen's closed.
 - Not on my shift.
+
+== Diogenes
++ Yes. I need only a barrel. You've got two rooms.
++ Sure. Now move, you're blocking my sun.
++ Alexander asked me the same. He got a yes, too.
++ The dog thinks so. I trust the dog.
+? I'm looking for an honest question. *Lifts lantern.*
+? *Plucks a chicken.* Behold, an answer!
+? Ask the mice. They live well.
+? Why ask? What are you trying to buy?
+- Stand out of my light.
+- I threw away my cup for less than that.
+- You want too much. Try olives.
+- *Barks.*
 
 == Disco DJ
 + Get down! It's a yes!
@@ -498,6 +582,20 @@
 - Take the stairs.
 - Basement: regrets, lost umbrellas.
 - We don't stop there.
+
+== Epicurus
++ Yes, with friends, bread and a little cheese.
++ It's pleasant and it harms nobody. Yes.
++ The garden gate is open.
++ Want less, and you have it already.
+? Is it natural? Is it necessary? Is it cheese?
+? The atoms swerved. Ask again.
+? The gods aren't listening. They're at lunch.
+? Will it still please you on Thursday?
+- No. Stay in the garden.
+- Nothing is enough if enough is too little.
+- Too much trouble for too little cheese.
+- Stay out of politics.
 
 == Exhausted IT Guy
 + Ticket resolved. Yes.
@@ -664,6 +762,34 @@
 - A crow on the wire. / It has seen what you will do. / It shakes its black head.
 - Cold rain on the train. / You left your umbrella there. / This, too, is a no.
 
+== Heraclitus
++ Everything flows. This, too.
++ Yes. By the time you read it, it's old news.
++ The sun is new every day.
++ The way up and the way down are the same. Go.
+? You can't shake the same ball twice.
+? Nature likes to hide.
+? Yes and no are one road.
+? Is that the same river? Is that the same foot?
+- It was so a moment ago.
+- War is the father of all things. This is a cousin.
+- Donkeys prefer hay to gold. So do you.
+- They call me The Obscure. No.
+
+== Highway Sign
++ ROAD CLEAR / NEXT 40 YEARS
++ YES / KEEP RIGHT
++ FRESH OIL / AND GOOD NEWS / AHEAD
++ SPEED LIMIT / WHATEVER / YOU LIKE
+? EXPECT DELAYS
+? ANSWER / 2 MILES / OR 90 MIN
+? DECISION ENDS / MERGE NOW
+? ROAD WORK / SINCE 1961
+- WRONG WAY
+- NO OUTLET
+- BRIDGE OUT / SORRY
+- LAST EXIT / BEFORE REGRET
+
 == Hippie
 + Far out. Yes.
 + The sun says yes, man.
@@ -691,6 +817,20 @@
 - Hiss.
 - I am showing you my butt. That's a no.
 - Do not perceive me.
+
+== Immanuel Kant
++ Yes, if everyone else may do it, too.
++ It is your duty. Enjoyment is optional.
++ The starry heavens above say yes.
++ Yes. It's half past three. I am walking.
+? The thing in itself can't be known.
+? I'll answer in 800 pages. One sentence.
+? Is it possible? How is it possible that it's possible?
+? You see it in space and time. That's your problem.
+- What if everybody did that?
+- Lying is wrong. So: no.
+- I have never left Königsberg, and I won't start now.
+- Your question has overstepped the bounds of reason.
 
 == Instruction Manual
 + Yes. Proceed to step 2.
@@ -720,6 +860,20 @@
 - Lay out.
 - Wrong gig, cat.
 
+== Kierkegaard
++ Leap!
++ Yes. It can only be understood later.
++ Have faith. That's all there is to have.
++ Anxiety is only freedom getting dizzy. Go.
+? Do it or don't. You'll regret both.
+? Either. Or.
+? I published three answers, under three names.
+? *Trembles. Also, fears.*
+- Marry, and you'll regret it. Don't, and you'll regret it.
+- The crowd says yes. The crowd is untruth.
+- You've labeled me. So no.
+- No. I broke off the engagement.
+
 == Kindergarten Teacher
 + Yes! Gold star!
 + What a good question! Yes!
@@ -747,6 +901,34 @@
 - Fie upon it.
 - To the dungeon with thy question.
 - 'Tis but a flesh wound, and 'tis still no.
+
+== Lao Tzu
++ Do nothing. It gets done.
++ Water says yes, and wears away the stone.
++ It begins with one step.
++ The empty cup is the useful one. Yes.
+? The answer that can be spoken isn't the answer.
+? Mud settles. Wait.
+? Those who know don't say. Hello.
+? The valley doesn't ask.
+- Let go of it.
+- Fill it to the brim and it spills.
+- You push. The river laughs.
+- Cook it like a small fish: stop poking.
+
+== Laundry Machine
++ It'll all come out in the wash.
++ *Happy buzzer.* Done!
++ Yes. Warm, with like colors.
++ Clean living pays off. Also, I found a quarter.
+? Going round and round on that one.
+? Unbalanced. Please redistribute your question.
+? *Thump. Thump. Thump. Thump.*
+? Ask again in 38 minutes. (It's always 38 minutes.)
+- No. And I kept one sock.
+- That will shrink.
+- Exact change only.
+- That stain is permanent.
 
 == Lawyer
 + Yes. You didn't hear it from me.
@@ -776,6 +958,34 @@
 - You owe 35 cents from 1974.
 - We close in five minutes.
 
+== Lying Politician
++ Read my lips: yes. Until November.
++ I have always supported this, starting now.
++ Yes! And no new taxes!
++ My opponent would say no. Think about that.
+? I'm glad you asked me a different question.
+? I have no recollection of that meeting.
+? We've formed a committee to look into it.
+? Mistakes were made. Not by me. By mistakes.
+- I never said yes. That tape is out of context.
+- I can neither confirm nor deny. But no.
+- No. *Kisses a baby.*
+- I'd love to, but I'm spending time with my family.
+
+== Machiavelli
++ Yes, but let them think it was their idea.
++ Fortune favors the bold. Send flowers.
++ It's better to be feared than hazy.
++ Do it at once, and only once.
+? Everyone sees what you seem to be.
+? Who profits? Ask them. Then don't believe them.
+? Be a fox about it. Then a lion.
+? First: is the Prince in the room?
+- You should have done it quietly.
+- Never do yourself what an enemy can do for you.
+- That promise was made in other circumstances.
+- No. Exile is nice this time of year.
+
 == Macintosh
 + OK
 + *Smiles, and starts up.*
@@ -789,6 +999,20 @@
 - *Shows you a bomb.*
 - Cancel
 - That can't be put in the Trash. It's in use.
+
+== Marcus Aurelius
++ It is in your power. Begin.
++ What stands in the way becomes the way.
++ Yes. Now get out of your warm bed.
++ Do it as if it were the last thing you did.
+? Is it in your control? Then why ask a ball?
+? In a hundred years, who will ask?
+? Look at it from above. It's very small.
+? I'll note it in my diary.
+- No, and it doesn't matter. Nor will you.
+- Today you'll meet the rude and the ungrateful. This is one.
+- The universe is change. This has changed.
+- Even emperors hear no.
 
 == Martian
 + Take us to your yes.
@@ -888,6 +1112,20 @@
 - The cat already dug it up.
 - You said that about the fern.
 
+== Nervous Policeman
++ Yes! Nobody panic! I'm not panicking!
++ All clear! I think! Stand back anyway!
++ Go ahead, sir. Slowly. Hands where I... sorry. Go ahead.
++ That's a ten-four! Is that the good one?
+? Is that thing loaded? Oh. It's a banana.
+? *Drops flashlight. Drops radio. Drops hat.*
+? Requesting backup! And a sandwich!
+? Did you hear that? What was that?
+- Move along! Please? If it's no trouble?
+- Nothing to see here! I had my eyes shut!
+- Stop! Or I'll... I'll say stop again!
+- No, and I'm writing you a ticket. Has anybody got a pen?
+
 == New York Youth Slang
 + It's bussin, fr fr.
 + Say less, lock it in.
@@ -904,6 +1142,20 @@
 - That's cooked.
 - Stop the cap.
 - Yeah, you're tweaking.
+
+== Nietzsche
++ Say yes to all of it, forever!
++ What doesn't kill you says yes.
++ Only a yes that can dance.
++ Become who you are!
+? You stare into the ball. The ball stares back.
+? Go up a mountain for ten years, then ask.
+? There are no facts. Only shakes.
+? You'll ask this again, exactly so, forever.
+- The ball is dead, and we have killed it.
+- That's what the herd would do.
+- Hope only makes it take longer.
+- No! *The mustache trembles.*
 
 == Opera Singer
 + Siiiiiiiiii!
@@ -975,6 +1227,20 @@
 - To Davy Jones’ locker with that idea.
 - Blimey, no! You’re marooned.
 
+== Plato
++ Somewhere there is a perfect Yes. This is its shadow.
++ Leave the cave. The weather's lovely.
++ Yes, when philosophers are kings.
++ Socrates says yes. I wrote it down.
+? You are looking at the shadow of an answer.
+? Consider a man, a cave, and a fire. Get comfortable.
+? The ideal ball would know. This one is plastic.
+? Socrates said something about that. Or I did.
+- No. You have mistaken the shadow for the horse.
+- Let no one ignorant of geometry ask this.
+- The poets would say yes. I banned the poets.
+- That happened to Atlantis, too.
+
 == Preschool Dinosaur Fan
 + RAWR! That means yes!
 + Yes, like a Triceratops!
@@ -1031,6 +1297,20 @@
 - I saw what you did in August.
 - It won't fit down the chimney.
 
+== Schopenhauer
++ Yes. You'll be bored of it by Friday.
++ You'll get what you want. Condolences.
++ The poodle approves. He's the best of us.
++ Yes, and that's how the trouble starts.
+? Life swings between pain and boredom. Pick.
+? You can do what you want. You can't want what you want.
+? Hedgehogs want to be close, too.
+? Play me something on the flute first.
+- No. It could be worse. It will be.
+- The will wants it. The will is an idiot.
+- Fewer people, fewer problems.
+- *Glares at a landlady.*
+
 == Shakespearean Actor
 + Aye, and thrice aye!
 + 'Tis a consummation devoutly to be wished.
@@ -1045,6 +1325,20 @@
 - The rest is silence.
 - Exit, pursued by a bear.
 
+== Simone de Beauvoir
++ You're free. That was the hard part.
++ One isn't born saying yes. One becomes it.
++ Change your life today. Don't wait.
++ Yes. Order another coffee and begin.
+? Who told you to ask permission?
+? Whose question is that, really?
+? Meet me at the Café de Flore. Bring paper.
+? It's ambiguous. That's the ethics of it.
+- No. And don't let him answer for you.
+- They've told you that it's natural. It's only old.
+- Jean-Paul said yes. I've corrected it.
+- That's a cage with nice curtains.
+
 == Soap Opera Star
 + Yes! A thousand times, yes!
 + It's true. And the baby is yours.
@@ -1058,6 +1352,20 @@
 - *Slaps you. Slaps you again.*
 - We can never speak of this in Pine Falls.
 - He's been dead for three seasons. No.
+
+== Socrates
++ Yes. But how do you know that you know?
++ You had the answer all along. I only asked.
++ The unexamined yes is not worth having.
++ By the dog, yes!
+? I know only that I know nothing.
+? And what do you mean by "will"?
+? Let us ask somebody who claims to be an expert. *Grins.*
+? Before I answer: what is an answer?
+- No. Shall we go through it again from the start?
+- Everyone in the marketplace said yes. So, no.
+- I asked too many questions, and look what I got to drink.
+- You've contradicted yourself, my friend. Twice.
 
 == Southern Lady
 + Well, butter my butt and call me a biscuit, yes!
@@ -1087,6 +1395,20 @@
 - The shelf is empty, comrade.
 - We have opened a file on you.
 
+== Spinoza
++ It could not have been otherwise.
++ Yes, by necessity. See Proposition 29.
++ God, or Nature, nods.
++ It all fits, like a well-ground lens.
+? You ask because you don't yet see the causes.
+? Do not laugh, do not weep. Understand.
+? Seen from eternity, it's already Tuesday.
+? A stone in the air thinks it chose to fly.
+- No. It was settled at the beginning of everything.
+- Hope is only fear in a nicer coat.
+- All things excellent are as difficult as they are rare.
+- They threw me out for less than that.
+
 == Sports Color Commentator
 + BOOM goes the dynamite!
 + Nothing but net—yes!
@@ -1100,6 +1422,20 @@
 - Oh, that’s gonna be a turnover.
 - Flag on the play—absolutely not.
 - Swing and a miss, and that’s the ballgame.
+
+== Steve Jobs
++ It's insanely great.
++ Yes. And one more thing... yes.
++ This changes everything.
++ Real artists ship. So ship it.
+? Good. Now make it half as big.
+? It needs rounded corners. Come back Monday.
+? What does it feel like when you pick it up?
+? Who said it needed a second button?
+- No. Saying no to a thousand things is the job.
+- This is garbage. Do it over.
+- It has a fan. No.
+- Do you want to sell sugar water for the rest of your life?
 
 == Substitute Teacher
 + Sure. Does your real teacher let you?
@@ -1322,6 +1658,20 @@
 - I'd rather sunbathe.
 - *Turns into a bat, and leaves.*
 
+== Victorian Chimney Sweep
++ Cor, yes, guv'nor!
++ Right as soot, that is!
++ Clear all the way to the top, sir!
++ I seen it from the rooftops. It's coming!
+? Can't see a thing up 'ere, guv.
+? Might be a yes. Might be a pigeon.
+? Ask me when I'm down, sir.
+? *Coughs. A small black cloud.*
+- Not for all the coal in Newcastle, mum.
+- I'm stuck, guv. So's your plan.
+- Up in smoke, that one.
+- Spare a penny? No? Then no.
+
 == Victorian Lady
 + How delightful. Yes.
 + I have fainted, but with joy.
@@ -1391,6 +1741,20 @@
 - *Spits.*
 - It comes in a box, doesn't it?
 - With fish? No.
+
+== Wittgenstein
++ Yes. Whatever "yes" is used for.
++ That's the case. The world is all that is the case.
++ Go the bloody hard way.
++ Tell them it's been wonderful.
+? If a lion could answer, you wouldn't understand it.
+? Your question is on holiday.
+? Look: a duck. Look again: a rabbit.
+? *Points at a chair. Says nothing for an hour.*
+- What we can't speak about, we must pass over in silence.
+- That's not a problem. That's grammar.
+- *Waves a poker.* No!
+- Show the fly the way out of the bottle.
 
 == Wizard
 + By the beard of my beard, yes!

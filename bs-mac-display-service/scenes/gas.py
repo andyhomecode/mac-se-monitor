@@ -1,7 +1,7 @@
-"""A gallon of regular in New York City: the station's sign, a tank filling up at the pump, how that compares, and every week since 2000.
+"""A gallon of regular in New York City: the sign on its pole, a Honda Odyssey filling up, how that compares, and every week since 2000.
 
 The government asks the stations on Mondays. Its price has three decimals, and so does a station's: that's what the 9/10 is.
-A click on the sign gives the whole state's; on the pump, the same tank in 1987; on the rest, when it was dearest and cheapest."""
+A click on the sign gives the whole state's; on the pump, the same tank in 1987, in a minivan of the day; on the rest, when it was dearest and cheapest."""
 import datetime as dt
 
 import numpy as np
@@ -14,8 +14,8 @@ from scenes.slides import Slides
 from screen import H, W, font
 
 FPS, EACH = 15, 8
-TANK, IN_1987 = 15, .948                                    # gallons, and what one cost, on average, in the United States (EIA, unleaded regular)
-GROUND = 306
+TANK, IN_1987 = 20, .948                                    # gallons, and what one cost, on average, in the United States (EIA, unleaded regular)
+GROUND, ROAD = 312, 322                                     # at the station, and at the pump
 
 
 def tenths(dollars):
@@ -58,51 +58,65 @@ class Gas(Slides):
     # -- the sign ---------------------------------------------------------------
 
     def _station(self):
-        """The corner at night: the pumps under their roof, and the sign's pole."""
+        """The corner at night: the pumps under their roof, and the sign's two poles."""
         f = black()
         rng = np.random.default_rng(10)
         for x, y in zip(rng.integers(0, W, 60), rng.integers(0, 200, 60)):
             f[y, x] = True
-        light = shape([(12, 212), (158, 212), (176, GROUND), (-6, GROUND)])
+        light = shape([(6, 222), (120, 222), (136, GROUND), (-10, GROUND)])
         f[light] = pattern(.2)[light]
         with pen(f) as d:
-            d.rectangle((0, 188, 168, 210), 1); d.rectangle((0, 206, 168, 210), 0, 1)
-            words(d, 82, 191, "OPEN ALL NIGHT", font(12), 0, .5)
-            for x in (14, 150):
-                d.rectangle((x, 211, x + 5, GROUND), 1)
-            for x in (46, 100):
-                d.rounded_rectangle((x, 246, x + 28, GROUND), 3, 1, 0); d.rectangle((x + 5, 252, x + 23, 266), 0); d.line((x + 8, 259, x + 20, 259), 1, 2)
-                d.arc((x + 22, 262, x + 40, 296), 260, 90, 0, 3)
-            d.rectangle((322, 200, 334, GROUND), 1); d.rectangle((352, 200, 364, GROUND), 1)
+            d.rectangle((0, 196, 128, 220), 1); d.rectangle((0, 214, 128, 217), 0)
+            words(d, 64, 199, "OPEN ALL NIGHT", font(12), 0, .5)
+            for x in (8, 114):
+                d.rectangle((x, 221, x + 5, GROUND), 1)
+            for x in (30, 72):
+                d.rounded_rectangle((x, 254, x + 26, GROUND), 3, 1, 0); d.rectangle((x + 5, 260, x + 21, 272), 0); d.line((x + 8, 266, x + 18, 266), 1, 2)
+                d.arc((x + 19, 268, x + 36, 300), 260, 90, 0, 3)
+            for x in (204, 432):
+                d.rectangle((x, 240, x + 13, GROUND), 1); d.line((x + 9, 240, x + 9, GROUND), 0, 1)
             d.rectangle((0, GROUND, W, GROUND + 3), 1)
         return f
 
-    def _panel(self, f, price, name, t):
-        """The sign, with its numbers. Somebody with a long pole changes them, one at a time."""
+    def _panel(self, f, price, where, t):
+        """The sign: whose it is in an oval, what's for sale, and the numbers, each on a panel of its own. Somebody with a long pole puts them up."""
         whole, last = tenths(price)
-        x, y, w, h = 178, 14, 326, 190
-        text = f"{whole:.2f}"
+        x, y, w = 142, 4, 366
         with pen(f) as d:
-            d.rounded_rectangle((x, y, x + w, y + h), 16, 1); d.rounded_rectangle((x + 5, y + 5, x + w - 5, y + h - 5), 12, 1, 0, 3)
-            words(d, x + w / 2, y + 12, name, font(36, "New York", "bold"), 0, .5)
-            d.line((x + 18, y + 56, x + w - 18, y + 56), 0, 3)
-            big = font(108, "New York", "bold")
-            at = x + 12
-            for n, c in enumerate(text):
-                step = int(big.getlength(c))
-                if t > .3 + .3 * n:
-                    words(d, at, y + 58, c, big, 0)
-                at += step
-            if t > 1.5:
-                small = font(24, "New York", "bold")
-                words(d, x + w - 28, y + 72, str(last), small, 0, .5); d.line((x + w - 46, y + 102, x + w - 12, y + 102), 0, 3); words(d, x + w - 28, y + 106, "10", small, 0, .5)
+            d.rounded_rectangle((x, y, x + w, y + 90), 20, 1); d.ellipse((x + 8, y + 5, x + w - 8, y + 85), 0); d.ellipse((x + 13, y + 9, x + w - 13, y + 81), None, 1, 2)
+            large(d, x + w / 2, y + 18, where, w - 44, (48, 36), 1, .5, "New York", "bold")
+            y += 94
+            d.rectangle((x, y, x + w, y + 34), 1)
+            words(d, x + w / 2, y + 2, "Regular Unleaded", font(24, "Chicago"), 0, .5)
+            y += 38
+            d.rectangle((x, y, x + w, y + 112), 1)
+            big, at = font(96, "Geneva", "bold"), x + 8
+            for n, c in enumerate(f"{whole:.2f}".replace(".", "")):
+                d.rectangle((at, y + 6, at + 86, y + 106), 1, 0, 2)
+                if t > .3 + .4 * n:
+                    self._number(d, at + 43, y + 6, 100, c, big)
+                at += 90
+                if n == 0:
+                    d.rectangle((at + 2, y + 90, at + 11, y + 99), 0)
+                    at += 17
+            if t > 1.7:
+                small, mid = font(36, "Geneva", "bold"), x + w - 34
+                words(d, mid, y + 4, str(last), small, 0, .5); d.rectangle((mid - 24, y + 53, mid + 24, y + 57), 0); words(d, mid, y + 60, "10", small, 0, .5)
+
+    @staticmethod
+    def _number(d, x, y, tall, c, f):
+        """A digit in the middle of its panel, wherever its font puts it."""
+        g = f.picture(c)
+        rows = np.flatnonzero(~g.all(1)) if g.mean() > .5 else np.flatnonzero(g.any(1))
+        for dx in (-3, 0, 3):                               # painted thick, to be read from the highway
+            for dy in (-2, 0, 2):
+                words(d, x + dx, y + dy + (tall - (rows[-1] - rows[0] + 1)) // 2 - rows[0], c, f, 0, .5)
 
     def _sign(self, t):
         f = self.night.copy()
-        self._panel(f, self.now, "Regular", t)
+        self._panel(f, self.now, "New York City", t)
         with pen(f) as d:
-            words(d, 90, 24, "New York", font(36, "New York"), 1, .5); words(d, 90, 62, "City", font(36, "New York"), 1, .5)
-            words(d, W - 10, 312, f"{self.asked:%B %-d}", font(24, "New York"), 1, 1)
+            words(d, W - 10, GROUND + 4, f"{self.asked:%B %-d}", font(18, "New York"), 1, 1)
         return f
 
     # -- the pump ---------------------------------------------------------------
@@ -125,26 +139,68 @@ class Gas(Slides):
     def _roll(self, x, y, w, h, digit, turn, f):
         self.rolls.append((x, y, w, h, digit, turn, f))
 
-    def _filling(self, t, price, title, note):
+    @staticmethod
+    def _van(d, down, old):
+        """The Odyssey, or what there was in 1987, with the paneling. Its cap's on this side, at the back. down: how much lower a full tank sits."""
+        def at(*pts):
+            return [(x, y + down) for x, y in pts]
+        if old:
+            d.polygon(at((52, 304), (50, 268), (56, 256), (124, 246), (164, 200), (172, 196), (394, 196), (400, 202), (408, 250), (410, 304)), 1)
+            for a, b, c, e in ((178, 174, 230, 230), (238, 238, 308, 308), (316, 316, 386, 394)):
+                d.polygon(at((a, 204), (e if e > 390 else e, 204) if e < 390 else (386, 204), (e, 244), (b if a > 200 else 144, 244)), 0)
+            d.rectangle((62, 262 + down, 404, 292 + down), 1, 0, 2)
+            for y in range(267, 292, 5):                    # wood, sort of
+                d.line([(x, y + down + round(1.3 * np.sin(x / 13 + y))) for x in range(66, 402, 6)], 0)
+            d.rectangle((50, 262 + down, 60, 272 + down), 1, 0, 2); d.rectangle((404, 256 + down, 409, 284 + down), 0)
+            d.rectangle((46, 292 + down, 414, 300 + down), 1, 0)
+        else:
+            d.polygon(at((56, 306), (50, 296), (50, 276), (58, 262), (78, 250), (122, 240), (176, 204), (206, 195), (260, 192), (340, 193), (380, 198), (394, 208), (404, 246), (410, 262), (410, 296), (404, 306)), 1)
+            d.polygon(at((136, 242), (182, 209), (208, 202), (222, 201), (222, 243)), 0)
+            d.polygon(at((229, 201), (308, 200), (308, 243), (229, 243)), 0)
+            d.polygon(at((315, 200), (372, 204), (384, 212), (393, 250), (326, 250), (315, 243)), 0)      # the belt line drops here: that's how you know it's an Odyssey
+            d.line(at((52, 288), (116, 284)), 0); d.line(at((160, 292), (300, 288), (404, 280)), 0)
+            d.line(at((130, 248), (134, 300)), 0); d.line(at((225, 246), (225, 302)), 0); d.line(at((311, 246), (311, 262), (302, 290)), 0)
+            d.line(at((314, 258), (398, 258)), 0, 2)        # the sliding door's rail
+            d.rectangle((204, 254 + down, 218, 257 + down), 0); d.rectangle((234, 254 + down, 248, 257 + down), 0)
+            d.polygon(at((54, 268), (64, 258), (96, 252), (88, 262), (58, 272)), 0); d.polygon(at((57, 268), (66, 261), (86, 257), (82, 260), (60, 270)), 1)
+            d.polygon(at((398, 214), (404, 238), (410, 262), (400, 264), (396, 246)), 0)
+            d.polygon(at((140, 238), (152, 238), (152, 248), (138, 248)), 1, 0)          # its mirror
+        for x in (108, 336):
+            d.pieslice((x - 31, 298 - 31 + down, x + 31, 298 + 31 + down), 180, 360, 0)
+            d.ellipse((x - 25, ROAD - 49, x + 25, ROAD + 1), 0, 1, 1); d.ellipse((x - 16, ROAD - 40, x + 16, ROAD - 8), 1)
+            for a in range(5):
+                a = a * 1.2566 + .3
+                d.line((x + 5 * np.cos(a), ROAD - 24 + 5 * np.sin(a), x + 15 * np.cos(a), ROAD - 24 + 15 * np.sin(a)), 0, 3)
+        d.rectangle((374, 264 + down, 388, 278 + down), 1, 0, 2)
+
+    def _filling(self, t, price, note, old=False):
         f = black()
         self.rolls = []
         k = min(max(t - .8, 0) / 6.2, 1)
         gallons = TANK * (k if k == 1 else k * (1.12 - .12 * k))                                         # slower as it tops up
+        down = round(3 * k)
         with pen(f) as d:
-            d.rounded_rectangle((18, 6, 404, 330), 20, 1); d.rounded_rectangle((25, 13, 397, 323), 15, 1, 0, 3)
-            words(d, 211, 20, title, font(36, "New York", "bold"), 0, .5)
-            for y in (74, 186):
-                d.rectangle((40, y - 6, 382, y + 66), 0)
-            words(d, 211, 144, "dollars", font(24, "New York"), 0, .5); words(d, 211, 256, "gallons", font(24, "New York"), 0, .5)
-            words(d, 211, 288, note, font(24, "New York", "bold"), 0, .5)
-            q = np.linspace(0, 1, 40)[:, None]              # one bend, and then another
-            bend = lambda a, b, c, e: [tuple(p) for p in (1 - q) ** 3 * a + 3 * q * (1 - q) ** 2 * b + 3 * q * q * (1 - q) * c + q ** 3 * e]
-            hose = bend(*np.array([(405, 60), (520, 60), (400, 310), (492, 262)]))
-            d.line(hose, 1, 9, "curve"); d.line(hose, 0, 3, "curve")
-            d.polygon([(476, 254), (512, 236), (512, 262), (484, 280)], 1)
+            d.rounded_rectangle((6, 4, W - 7, 118), 14, 1); d.rounded_rectangle((11, 9, W - 12, 113), 10, None, 0, 2)
             more = TANK * price >= 100
-            self._wheels(d, 119 - 40 * more, 74, gallons * price * 100, 4 + more, 2)
-            self._wheels(d, 119, 186, gallons * 10, 3, 1)
+            left = 34 - 14 * more
+            for x, wide, name in ((left, 171 + 40 * more, "dollars"), (330, 131, "gallons")):
+                d.rectangle((x - 6, 16, x + wide + 2, 82), 0)
+                words(d, x + wide / 2 - 2, 82, name, font(24, "New York"), 0, .5)
+            words(d, W // 2 + 12, 122, note, font(36, "New York"), 1, .5)
+            d.rectangle((0, ROAD, W, ROAD + 2), 1)
+            d.rounded_rectangle((446, 180, 500, ROAD), 6, 1); d.rectangle((453, 188, 493, 212), 0); d.rectangle((453, 222, 493, 226), 0); d.rectangle((453, 232, 493, 236), 0); d.rectangle((440, ROAD - 6, 506, ROAD), 1)
+            for x, end in ((460, 1), (474, 2)):
+                d.line((x, 206, x + 12, 206), 1, 2)
+                if k < 1 or end == 1:                       # a little of the same going round in there
+                    d.line((x, 194 + int(t * 6 + end) % 3 * 5, x + 10, 194 + int(t * 6 + end) % 3 * 5), 1, 2)
+            self._van(d, down, old)
+            q = np.linspace(0, 1, 40)[:, None]
+            a, b, c, e = np.array([(446, 200), (416, 196), (440, 330), (400, 280 + down)])
+            hose = [tuple(p) for p in (1 - q) ** 3 * a + 3 * q * (1 - q) ** 2 * b + 3 * q * q * (1 - q) * c + q ** 3 * e]
+            d.line(hose, 0, 9, "curve"); d.line(hose, 1, 5, "curve")
+            d.polygon([(378, 268 + down), (396, 262 + down), (408, 274 + down), (402, 288 + down), (394, 278 + down), (380, 276 + down)], 0); d.line((380, 272 + down, 398, 268 + down), 1, 3); d.line((398, 268 + down, 403, 280 + down), 1, 4)
+            self._wheels(d, left, 19, gallons * price * 100, 4 + more, 2)
+            self._wheels(d, 330, 19, gallons * 10, 3, 1)
         for x, y, w, h, digit, turn, big in self.rolls:
             strip = black()[:h * 2, :w].copy()
             for n in (0, 1):
@@ -154,10 +210,13 @@ class Gas(Slides):
                 strip[max(top, 0):top + gh, (w - gw) // 2:(w - gw) // 2 + gw] |= g[max(-top, 0):]
             off = int(turn * h) if k < 1 else round(turn) * h
             f[y:y + h, x:x + w] = ~strip[off:off + h]
+        rider = art.cairo("z", 1, night=True)               # somebody's along for the ride
+        art.stamp(f, rider, 254, 243 + down - rider[0].shape[0])
         return f
 
     def _pump(self, t):
-        return self._filling(t, self.now, "This Sale", f"${tenths(self.now)[0]:.2f} {tenths(self.now)[1]}/10 a gallon")
+        whole, last = tenths(self.now)
+        return self._filling(t, self.now, f"${whole:.2f} {last}/10 a gallon")
 
     # -- compared ---------------------------------------------------------------
 
@@ -222,11 +281,10 @@ class Gas(Slides):
     def more(self, n, age):
         if n == 0:
             f = self.night.copy()
-            self._panel(f, self.d["state_dollars"], "Regular", age + .6)
+            self._panel(f, self.d["state_dollars"], "New York State", age + .6)
             with pen(f) as d:
-                words(d, 90, 24, "New York", font(36, "New York"), 1, .5); words(d, 90, 62, "State", font(36, "New York"), 1, .5)
-                words(d, W - 10, 312, f"{dt.date.fromisoformat(self.d['state_week']):%B %-d}", font(24, "New York"), 1, 1)
+                words(d, W - 10, GROUND + 4, f"{dt.date.fromisoformat(self.d['state_week']):%B %-d}", font(18, "New York"), 1, 1)
             return f
         if n == 1:
-            return self._filling(age, IN_1987, "In 1987", "95\u00a2 a gallon, nationwide")
+            return self._filling(age, IN_1987, "95\u00a2 a gallon, in 1987", True)
         return self._chart(age, True)
