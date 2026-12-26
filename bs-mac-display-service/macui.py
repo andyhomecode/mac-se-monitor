@@ -19,7 +19,7 @@ FOLDERS = {
     "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),
              ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
     "Reading": [("news", art.as_icon(art.kermit()), "Modem"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
-                ("word", icons.BOOK, "Word"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
+                ("word", icons.BOOK, "Word"), ("scotus", icons.GAVEL, "Supreme Court"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
     "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "ISS"), ("astronauts", icons.HELMET, "Astronauts"),
               ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("wildfires", icons.SMOKEY, "Wildfires"), ("well", icons.WELL, "New Paltz")],

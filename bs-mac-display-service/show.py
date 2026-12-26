@@ -70,6 +70,7 @@ from scenes.power import Power
 from scenes.quakes import Quakes
 from scenes.radar import Radar
 from scenes.rats import Rats
+from scenes.scotus import Scotus
 from scenes.sea import Sea
 from scenes.sports import Sports
 from scenes.stereo import Stereo
@@ -100,7 +101,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "thoughts": Thoughts, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
-          "gas": Gas, "bitcoin": Bitcoin, "word": Word, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,
+          "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
           "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
 SECONDS = {"radar": 29, "plane": 11,

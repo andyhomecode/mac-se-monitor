@@ -801,6 +801,19 @@ class Scenes(WithFolder):
                     self.assertEqual(s.pick(n, opened, 3, 3).shape, (H, W))
         self.assertAlmostEqual(len(s._jersey()), 1)
 
+    def test_the_court_in_recess_and_with_odd_cases(self):
+        d = samples.ALL["scotus"]()
+        alone = dict(d["coming"][0], name="In re Someone", question="", facts="")
+        for change in (dict(coming=[], granted=[], news=[], waiting=0, bench=[]), dict(coming=[alone], decided=[dict(d["decided"][1], held="", by=None, all=False)])):
+            with mock.patch("scenes.scotus.feeds.facts", return_value=(dict(d, **change), time.time(), True)):
+                s = show.SCENES["scotus"]()
+            for n in range(s.stops()):
+                for opened in (False, True):
+                    for t in (1, 6):
+                        self.assertEqual(s.pick(n, opened, t, t).shape, (H, W))
+        s = show.SCENES["scotus"](sample=True)
+        self.assertTrue(s._held(dict(question="Whether it may.", held="It may.")) == "It may.")            # the question isn't the answer
+
     def test_trouble_is_a_notice_when_papers_agree(self):
         spot = dict(place="Finland", lat=61.5, lon=27.5, title="Missile shot down over Finland", words="", paper="BBC", time=time.time() - 600)
         for worth, papers, there in ((9.5, 4, True), (9.5, 1, False), (7, 5, False)):
@@ -1738,7 +1751,7 @@ class Scenes(WithFolder):
         s._open("numbers")                                  # by hand, it's always long
         wait()
         self.assertEqual((s.scene.name, s.by_hand), ("numbers", True))
-        self.assertGreater(s._seconds(), 70)
+        self.assertGreater(s._seconds(), s.scene.seconds * 1.15)
         s.go(-1)                                            # not when it's only the next one
         wait()
         self.assertEqual((s.scene.name, s.by_hand, s._seconds()), ("moon", False, 8))

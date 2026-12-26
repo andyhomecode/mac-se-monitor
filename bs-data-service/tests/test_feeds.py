@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zlib
 from unittest import mock
 
 import numpy as np
@@ -239,6 +240,40 @@ class Fires(unittest.TestCase):
         self.assertEqual(d["year"], dict(fires=10, acres=400, by_people=.75))
         with mock.patch("net.get_json", return_value=dict(error=dict(message="busy"))), self.assertRaises(ValueError):
             w.Wildfires().fetch(None, now)
+
+
+class Court(unittest.TestCase):
+    def test_calendar(self):
+        from feeds import scotus
+        line = lambda x, y, words: b"BT /F1 12 Tf %d %d Td (%s) Tj ET\n" % (x, y, words)
+        page = line(80, 700, b"Monday, January 11") + line(80, 680, b"25-1223 Montoya Palacios v. Liggins") + line(320, 700, b"Tuesday, January 19") + line(320, 680, b"25-1349 Marschner v. Marschner") + line(80, 660, b"25-1311 Apple v. Epic")
+        pdf = b"%PDF\nstream\n" + zlib.compress(page) + b"\nendstream\nstream\nnot squeezed\nendstream"
+        self.assertEqual([(str(d), n) for d, n in scotus.hearings(pdf, 2027)], [("2027-01-11", "25-1223"), ("2027-01-11", "25-1311"), ("2027-01-19", "25-1349")])
+
+    def test_decisions(self):
+        from feeds import scotus
+        row = """<tr><td>1</td><td>12/09/26</td><td>25-459</td><td><a href='x.pdf' title="He&#39;s a consumer if he rents anything from it.">Salazar v. Paramount</a></td><td>%s</td></tr>"""
+        a, b = scotus.decisions("<table><tr><th>R-</th></tr>" + row % "NG" + row % "PC" + "</table>")
+        self.assertEqual((a["date"], a["docket"], a["name"], a["by"], a["all"], a["held"]), ("2026-12-09", "25-459", "Salazar v. Paramount", "Gorsuch", False, "He's a consumer if he rents anything from it."))
+        self.assertEqual((b["by"], b["all"]), (None, True))
+
+    def test_words(self):
+        from feeds import scotus
+        self.assertEqual(scotus.question("A case in which the Court will decide whether it may"), "Whether it may.")
+        for title, there in (("Court adds major cases to oral argument docket", True), ("Supreme Court blocks a law", True), ("SCOTUS and the pyrrhic creche", False), ("Why the court rejected it", False)):
+            self.assertEqual(bool(scotus.DID.search(title) and not scotus.WAFFLE.search(title)), there, title)
+        self.assertEqual(scotus.bench({}), [])
+
+    def test_a_month_that_is_not_out_yet(self):
+        from feeds import scotus
+        case = dict(docket_number="25-1", name="A v. B", term="2026", description="", timeline=[])
+        def get(url, *a, **k):
+            if "MonthlyArgument" in url:
+                raise net.Refused(404, {})
+            return b"<table></table>" if "slipopinion" in url else b"<rss/>"
+        with mock.patch("net.get_json", return_value=[case]), mock.patch("net.get", get), mock.patch("time.sleep"):
+            d = scotus.Scotus().fetch(mock.Mock(cache=lambda *a: {}), 1798300000)
+        self.assertEqual((d["coming"], d["decided"], d["term"]), ([], [], 2026))
 
 
 class Icebergs(unittest.TestCase):
