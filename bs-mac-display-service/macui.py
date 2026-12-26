@@ -100,30 +100,66 @@ def _gray(tile):
     tile |= np.indices(tile.shape).sum(0) % 2 == 0
 
 
-def _tabs(names, folder, slid, w, h):
-    """The strip of tabs, on gray: the folder that's open large and in the middle, and the ones before and after small, at the sides.
+TAB_X, TAB_LEAST = 6, 22                                     # where the front tab starts, and the least of one that shows, if there's room
 
-    slid: as in chooser(). They slide along, and grow as they get to the middle."""
-    f = np.indices((h, w)).sum(0) % 2 == 0
-    im = Image.fromarray(f)
+
+def _stack(names, first, w):
+    """Where each tab is with that one in front: {which: (its left side, how much of it shows, how tall it is, how large its name is)}. The rest are
+    behind it, each further back than the last, and showing less of itself."""
+    big, small = font(24), font(12)
+    front, n = int(big.getlength(names[first])) + 26, len(names)
+    out, x = {first: (TAB_X, front, 31, 1.)}, TAB_X + front + 3
+    behind = [(first + k) % n for k in range(1, n)]
+    whole = [int(small.getlength(names[i])) + 13 for i in behind]
+    show = [min(TAB_LEAST, (w - 6 - x) // max(n - 1, 1), a) for a in whole]
+    spare = w - 6 - x - sum(show)
+    while spare > 0 and show != whole:                      # the nearer ones get more of what's left, until they're all there
+        share = [.85 ** k * (a < b) for k, (a, b) in enumerate(zip(show, whole))]
+        more = [min(int(np.ceil(spare * q / sum(share))), b - a) for q, a, b in zip(share, show, whole)]
+        for k, m in enumerate(more):
+            m = min(m, spare)
+            show[k] += m
+            spare -= m
+    for k, (i, wide) in enumerate(zip(behind, show)):
+        out[i] = x, wide, max(24 - k // 2, 19), .5
+        x += wide
+    return out
+
+
+def _tabs(names, folder, slid, w, h):
+    """The strip of tabs, on gray: the folder that's open in front, on the left, and the ones after it behind, small, with the starts of their names.
+
+    slid: as in chooser(). On the way to the next one, the front tab goes out to the left and comes back as the last. The other way, the last one does that."""
+    im = Image.fromarray(np.indices((h, w)).sum(0) % 2 == 0)
     d = ImageDraw.Draw(im)
-    big = font(24)
-    near = range(-2, 3) if len(names) > 2 else (0,)
-    for step in sorted(near, key=lambda n: -abs(n + slid)):
-        words, off = names[(folder + step) % len(names)], step + slid
-        far = min(abs(off), 1)                              # 0 in the middle, 1 at the side
-        size = 1 - far / 2                                  # Chicago 24 is Chicago 12 doubled
-        long = d.textlength(words, big)
-        half, tall = long * size / 2 + 12, round(31 - 11 * far)
-        side = 8 + long / 4 + 18                            # how far from the edge it is once it's there
-        middle = w / 2 + (w / 2 - side) * off if abs(off) <= 1 else (w - side if off > 0 else side) + (1 if off > 0 else -1) * (abs(off) - 1) * 2 * side
-        d.polygon([(middle - half - 6, h), (middle - half, h - tall + 2), (middle - half + 3, h - tall), (middle + half - 3, h - tall), (middle + half, h - tall + 2), (middle + half + 6, h)], 1, 0)
-        ink = Image.new("1", (int(long) + 2, 30), 0)
-        q = ImageDraw.Draw(ink)
-        q.fontmode = "1"
-        q.text((0, 0), words, 1, big)
-        ink = ink.resize((max(round(ink.width * size), 1), round(30 * size)), Image.NEAREST)
-        im.paste(0, (round(middle - long * size / 2), h - tall + 2), ink)
+    big, n = font(24), len(names)
+    new = _stack(names, folder, w)
+    tabs = [(k, new[(folder + k) % n], (folder + k) % n) for k in range(n)]                    # (how far back, where, which)
+    if slid and n > 1:
+        far, way = abs(slid), 1 if slid > 0 else -1
+        old, gone = _stack(names, (folder - way) % n, w), (folder - way) % n if way > 0 else folder
+        there, back = (new, old) if way > 0 else (old, new)                       # with the one that goes round at the back, and in front
+        x, wide, tall, size = back[gone]
+        out = 1 - far if way > 0 else far                   # how far out to the left it is
+        mix = lambda a, b: tuple(p + (q - p) * far for p, q in zip(a, b))
+        tabs = [((i - folder) % n + (far if way > 0 else 0), mix(new[i], old[i]), i) for i in new if i != gone]
+        last = there[gone]
+        tabs += [(-1, (x - (x + wide + 8) * out, wide, tall, size), gone), (n + 1, (last[0] + (w - last[0]) * (1 - out), *last[1:]), gone)]
+    for _, (x, wide, tall, size), i in sorted(tabs, reverse=True):
+        x, right, top, lean = round(x), round(x + wide), h - round(tall), round(8 * size - 2)           # how far its side leans out
+        d.polygon([(x - 14, h), (x - 14, top), (right - 3, top), (right, top + 2), (right + lean, h)] if x > TAB_X else
+                  [(x - 6, h), (x, top + 2), (x + 3, top), (right - 3, top), (right, top + 2), (right + lean, h)], 1, 0)
+        words, room = names[i], (wide - round(20 * size - 2)) / size
+        while words and big.getlength(words) > room + 2:    # as much of its name as shows
+            words = words[:-1]
+        words = words.rstrip()
+        if words:
+            ink = Image.new("1", (int(big.getlength(words)) + 2, 30), 0)
+            q = ImageDraw.Draw(ink)
+            q.fontmode = "1"
+            q.text((0, 0), words, 1, big)
+            ink = ink.resize((max(round(ink.width * size), 1), round(30 * size)), Image.NEAREST)
+            im.paste(0, (x + round(12 * size), max(top + 2, h - round(30 * size) - (size < 1) * 2)), ink)
     return np.array(im)
 
 
@@ -171,9 +207,8 @@ def chooser(f, groups, folder, at, dim=(), slid=0):
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
     d.line((x, tabs, x + w - 1, tabs), 0, 2)
-    half = d.textlength(groups[folder][0], big) / 2 + 17
-    if not slid:
-        d.line((cx - half, tabs, cx + half, tabs), 1, 2)    # it's open
+    if not slid:                                            # it's open
+        d.line((x + 1 + TAB_X - 5, tabs, x + 1 + TAB_X + int(big.getlength(groups[folder][0])) + 26 + 5, tabs), 1, 2)
     words = groups[folder][1][at][1]
     d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
     f[:] = np.asarray(im)

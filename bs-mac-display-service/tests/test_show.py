@@ -724,6 +724,21 @@ class Scenes(WithFolder):
             draw(0)[:] = True                               # drawing on one doesn't change the next
             self.assertFalse(draw(0).all())
 
+    def test_the_tabs_are_a_stack(self):
+        names = ["Favorites", "Desktop", *macui.FOLDERS]
+        for k in range(len(names)):
+            stack = macui._stack(names, k, 500)
+            order = [stack[(k + n) % len(names)] for n in range(len(names))]
+            self.assertEqual(order[0][0], macui.TAB_X)       # the open one's first, and largest
+            for a, b in zip(order, order[1:]):
+                self.assertTrue(a[0] + a[1] <= b[0] <= a[0] + a[1] + 3 and a[2] >= b[2] and b[1] >= 19 and b[3] < 1)
+            self.assertLess(order[-1][0] + order[-1][1], 500)
+            tabs = lambda n, slid: macui._tabs(names, n % len(names), slid, 500, 34)
+            for way in (1, -1):                              # it starts from how it was, and ends how it is
+                self.assertLess((tabs(k + way, way * .9999) ^ tabs(k, 0)).mean(), .01)
+                self.assertLess((tabs(k, way * .0001) ^ tabs(k, 0)).mean(), .01)
+        self.assertEqual(macui._tabs(["Desktop"], 0, 0, 500, 34).shape, (34, 500))
+
     def test_folders_with_more_in_them_are_taller(self):
         for folder in macui.FOLDERS:
             x, y, w, h = macui.folder_box(folder)
