@@ -1,5 +1,4 @@
-"""The Earth being restless: quakes, volcanoes, icebergs, hurricanes, and the carbon dioxide on Mauna Loa."""
-import datetime as dt
+"""The Earth being restless: quakes, volcanoes, icebergs and hurricanes."""
 
 import net
 from feeds import Feed
@@ -11,7 +10,6 @@ KITA = 35.7528, 139.7336
 VOLCANOES = "https://volcanoes.usgs.gov/hans-public/api/volcano/"
 ICE = "https://eonet.gsfc.nasa.gov/api/v3/events?category=seaLakeIce&status=open&days=30&magID=sq_NM&magMin=300"
 STORMS = "https://www.nhc.noaa.gov/CurrentStorms.json"
-CO2 = "https://gml.noaa.gov/webdata/ccgg/trends/co2/"
 MANHATTAN = 22.8                                            # square miles
 
 
@@ -117,21 +115,4 @@ class Hurricanes(Feed):
         return not data["storms"]
 
 
-def rows(text):
-    return [[float(v) for v in line.split()] for line in text.splitlines() if line.strip() and not line.startswith("#")]
-
-
-class CO2Level(Feed):
-    """Charles Keeling started measuring in 1958. "since" has a number for every month."""
-    name, title, source = "co2", "Carbon dioxide on Mauna Loa", "NOAA"
-    every, keep = 12 * 3600, 10 * 86400
-
-    def fetch(self, store, when=None):
-        y, m, d, _, ppm = rows(net.get(CO2 + "co2_daily_mlo.txt", headers={"Range": "bytes=-300"}).decode().split("\n", 1)[1])[-1]
-        months = [[round(r[2], 3), r[3]] for r in rows(net.get(CO2 + "co2_mm_mlo.txt").decode()) if r[3] > 0]
-        year = [v for t, v in months if t > months[-1][0] - 1.01]
-        return dict(as_of=dt.datetime(int(y), int(m), int(d), 12, tzinfo=dt.timezone.utc).timestamp(), ppm=ppm, before_industry=280, since=months,
-                    a_year_ago=year[0], rise_in_year=round(year[-1] - year[0], 1))
-
-
-FEEDS = [Quakes(), TokyoQuakes(), Volcanoes(), Iceberg(), Hurricanes(), CO2Level()]
+FEEDS = [Quakes(), TokyoQuakes(), Volcanoes(), Iceberg(), Hurricanes()]

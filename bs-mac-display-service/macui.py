@@ -19,7 +19,7 @@ FOLDERS = {
     "Space": [("iss", icons.STATION, "Station"), ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"),
               ("voyagers", icons.VOYAGER, "Voyagers"), ("asteroids", icons.ROCK, "Asteroids"), ("planetarium", icons.PLANETARIUM, "Planetarium")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("well", icons.WELL, "New Paltz"),
-              ("co2", icons.PLOTTER, "Mauna Loa"), ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt")],
+              ("japan", icons.FUJI, "Tokyo"), ("yen", icons.YEN, "Yen"), ("sea", icons.WAVES, "The Sea"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt")],
     "New York": [("departures", icons.SUBWAY, "Departures"), ("citibike", icons.BIKE, "Citi Bike"), ("complaints", icons.PHONE, "311"), ("sports", icons.BALL, "Sports"),
                  ("power", icons.BULB, "Power"),
                  ("subway", icons.TOKEN, "Subway"), ("harbor", icons.PERISCOPE, "Harbor"), ("inspections", icons.DETECTIVE, "Inspector"),

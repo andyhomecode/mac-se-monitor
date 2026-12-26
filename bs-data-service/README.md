@@ -112,7 +112,6 @@ Space and the Earth:
 | `volcanoes` | 1 h | `volcanoes`, worst first: `name`, `color`, `level`, `since`, `lat`, `lon`, `region`, `elevation_ft` |
 | `iceberg` | 12 h | `iceberg`: `name`, `square_miles`, `manhattans`, `lat`, `lon`, `seen`, `tracked_since`, `path` |
 | `hurricanes` | 30 min | `storms`: `name`, `kind`, `category`, `wind_mph`, `pressure_mb`, `lat`, `lon`, `moving_deg`, `moving_mph`, `path` |
-| `co2` | 12 h | `ppm`, `before_industry`, `a_year_ago`, `rise_in_year`, and `since`: a number for each month from 1958 |
 | `well` | 30 min | `depth_ft` down to the water, `usual_ft` for the date (null or `mean`, `least`, `most`), `days` |
 | `river` | 30 min | `height_ft`, `flow_cfs`, `usual_cfs`, `days_cfs` |
 

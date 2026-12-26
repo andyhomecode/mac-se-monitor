@@ -28,7 +28,6 @@ from scenes.atc import ATC
 from scenes.aurora import Aurora
 from scenes.calendar import Calendar
 from scenes.chart import Chart
-from scenes.co2 import CO2
 from scenes.citibike import CitiBike
 from scenes.comfort import Comfort
 from scenes.complaints import Complaints
@@ -93,7 +92,7 @@ SCENES = {"moon": Moon, "weather": Weather, "comfort": Comfort, "alert": Alert, 
           "aurora": Aurora, "hurricanes": Hurricanes, "apocalypse": Apocalypse, "warroom": WarRoom, "iceberg": Iceberg, "notice": Notice,
           "stereo": Stereo, "magic8": Magic8, "harbor": Harbor, "tower": Tower, "lifts": Lifts, "trailways": Trailways, "casino": Casino, "inspections": Inspections, "sports": Sports, "pretend": Pretend, "power": Power, "debt": Debt, "inflation": Inflation,
           "launch": Launch, "asteroids": Asteroids, "planetarium": Planetarium, "wikipedia": Wikipedia, "philosophy": Philosophy,
-          "volcanoes": Volcanoes, "co2": CO2, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
+          "volcanoes": Volcanoes, "japan": Japan, "yen": Yen, "vocabulary": Vocabulary, "sayit": SayIt, "phrases": Phrases, "ransom": Ransom,
           "countdown": Countdown, "thoughts": Thoughts, "arithmetic": Arithmetic, "bitcoin": Bitcoin}
 SECONDS = {"moon": 8, "radar": 29, "plane": 11,
            "notice": 10, "ransom": 14, "toasters": 21, "stocks": 18}

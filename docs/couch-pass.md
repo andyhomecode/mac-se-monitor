@@ -14,7 +14,7 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **departures**: Redone. Three rows, with flaps that carry whole words. Gone: column headings, blank rows. Click: Citi Bikes at the corner.
 - [x] **dsn**: Redone. The dish, a bigger spacecraft, its name and one fact. Click: dish, distance, bits a second.
 - [x] **weather**: Redone. One fact a page: now, tonight, tomorrow, three days, sun, tide, far away. Click: the whole forecast, or the instruments.
-- [x] **atc**: Redone. One airport at a time, airliners under 10,000 feet, short tails. Gone: tags, old paths, range rings, replay, balloons, delay box (it's in the strip). Wheel: who it is. Click: details and the cockpit's printer.
+- [x] **atc**: Redone twice. Lettered like War Room, with the words beside the scope: how many are near each airport, then each airport up close and its planes one at a time. Airliners under 10,000 feet, or higher ones when there are fewer than four. Gone: old paths, replay, tags on the scope, balloons. Wheel: who it is. Click: details and the cockpit's printer.
 - [x] **stocks**: Redone, with **yen** and **bitcoin**. Name, price, how far it's come, and the shape. Gone: axes, highs and lows, cents. Click: the next market.
 - [x] **iss**: Redone. A bigger map and station, and one large fact at a time: what's under it, how far, day or night. Click: Mission Control's numbers.
 - [x] **voyagers**: Redone. The odometer, how long a hello takes, and a ruler. Gone: launch dates, small labels, balloon. Click: the golden record plays.
@@ -33,7 +33,7 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [ ] **word**
 - [ ] **complaints**
 - [x] **volcanoes**: Redone. The mountain fills the screen, with its name and one phrase. Gone: color-code chart, elevation. Click: where it is.
-- [x] **co2**: Redone. The plotter fills the screen: the whole curve, the last two years breathing, then before coal and now. Gone: axes, small print, balloon. Click: 25 or 10 years.
+- [x] **co2**: Deleted, with its data feed and icon, at Andy's request.
 - [ ] **japan**
 - [ ] **arithmetic**
 - [ ] **plane**
