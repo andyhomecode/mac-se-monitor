@@ -24,7 +24,7 @@ FOLDERS = {
               ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("well", icons.WELL, "New Paltz")],
     "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning")],
-    "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Thoughts"), ("lottery", icons.BALLS, "Lottery"),
+    "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Deep Thoughts"), ("lottery", icons.BALLS, "Lottery"),
                 ("casino", icons.DICE, "Casino"), ("arithmetic", icons.OWL, "Arithmetic")],
     "Japan": [("japan", icons.FUJI, "Tokyo"), ("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")],
@@ -422,7 +422,7 @@ def icon_box(name):
     folder = folder_of(name)
     if folder:
         k = [i[0] for i in FOLDERS[folder]].index(name)
-        return FOLDER_BOX[0] + 42 + k % 3 * 78 - 16, FOLDER_BOX[1] + TITLE_H + INFO_H + 5 + k // 3 * 56, 32, 32
+        return FOLDER_BOX[0] + 49 + k % 3 * 75 - 16, FOLDER_BOX[1] + TITLE_H + INFO_H + 5 + k // 3 * 56, 32, 32
     c, k = next(((c, k) for c, column in enumerate(COLUMNS) for k, i in enumerate(column) if i[0] == name), (0, 0))     # not out on the desktop? Then it's on the disk
     return ICON_X - c * COLUMN_W - 16, 26 + round(k * 51.6), 32, 32
 
