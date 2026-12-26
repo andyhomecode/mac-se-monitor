@@ -17,7 +17,7 @@ from vector import Globe, on_sphere, width, wrapped, write
 FPS, EACH, MOVE = 15, 8, 1.6                                # seconds for each page, and to swing round to it
 LEFT, EDGE = 14, 232                                        # where words start, and where the globe's side does
 MOST = 2                                                    # carriers, each with a page of its own
-SPOTS, SKY = 4, 214                                         # places with trouble, the same. SKY: how much of the board the globe gets there, with the words under it
+SPOTS, SKY = 6, 214                                         # places with trouble, the same. SKY: how much of the board the globe gets there, with the words under it
 FEW = ("command", "Command planes"), ("tankers", "Tankers"), ("watchers", "Spy planes")
 NAMES = {5: ("Fade Out", "Normal peacetime"), 4: ("Double Take", "Watching closer"), 3: ("Round House", "Air Force ready in 15 minutes"), 2: ("Fast Pace", "Forces ready in 6 hours"), 1: ("Cocked Pistol", "Nuclear war is near")}
 WHISKER, AIMED, BLINK = .38, 5, .45                         # how far planes stand off the globe, how many crosshairs at once, and seconds on or off
@@ -240,9 +240,11 @@ class WarRoom:
             write(d, LEFT, 14, s["place"], tall, wide=4, most=int(age * 20))
             old = max(self.now - s["time"], 0) / 3600
             told = f"{old * 60:.0f} min ago" if old < 1 else f"{old:.0f} h ago" if old < 36 else f"{old / 24:.0f} days ago"
+            more = s.get("papers", 1) - 1
+            paper = s["paper"] + f" and {more} more" * (more > 0)
             if age > 1:
-                d.rectangle((0, SKY - 62, LEFT + max(width(told, 18), width(s["paper"], 18)) + 12, SKY), 0)
-                write(d, LEFT, SKY - 58, told, 18); write(d, LEFT, SKY - 28, s["paper"], 18)
+                d.rectangle((0, SKY - 62, LEFT + max(width(told, 18), width(paper, 18)) + 12, SKY), 0)
+                write(d, LEFT, SKY - 58, told, 18); write(d, LEFT, SKY - 28, paper, 18)
             d.rectangle((0, SKY, W, H), 0); d.line((0, SKY, W, SKY), 1, 2)
             room, text = W - 2 * LEFT, s["title"]
             tall = next((n for n in (24, 22, 20, 18) if len(wrapped(text, n, room)) * (n + 11) <= H - SKY - 12), 18)

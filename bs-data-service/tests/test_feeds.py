@@ -1119,25 +1119,61 @@ class Trouble(unittest.TestCase):
     def test_a_headline_needs_a_place_and_something_military(self):
         from feeds import flashpoints as f
         for title, where in (("Finland accuses Russia of new airspace violation", "Finland"), ("US warship seen near Cuba after latest threat", "Cuba"), ("Russia resumes strikes across Ukraine", "Ukraine"),
-                             ("North Korea fires ballistic missile into the sea", "North Korea"), ("Chinese carrier Liaoning wraps patrol", "East China Sea"), ("Chinese warships circle Taiwan", "Taiwan"),
-                             ("India strikes targets in Pakistan", "Kashmir"), ("Iran seizes tanker, navy says", "Persian Gulf"), ("Kim Jong Un opens new ski resort in North Korea", None),
-                             ("Al Jazeera responds to Pakistan's closure of its bureau", None), ("As the US threatens Cuba, what are the possible scenarios?", None),
-                             ("5 of Ukraine's biggest military innovations", None), ("Missile hits a barn in Ohio", None)):
+                             ("North Korea fires ballistic missile into the sea", "North Korea"), ("Chinese carrier Liaoning wraps patrol off Japan", "East China Sea"), ("Chinese warships circle Taiwan", "Taiwan Strait"),
+                             ("India strikes targets in Pakistan", "Kashmir"), ("Iran seizes tanker, navy says", "Iran"), ("Boko Haram kills 56 Chad soldiers near Niger border, army says", "Lake Chad"),
+                             ("Sudan: Rival armies clash near Ethiopian border, both claim victory", "Sudan-Ethiopia"), ("At least 30 civilians killed by armed men in eastern Burkina Faso, local sources say", "Burkina Faso"),
+                             ("Armed group raids Peru border post with Brazil", "Peru"), ("Soldiers storm parliament in Bolivia as coup unfolds", "Bolivia"), ("Regime Claims Recapture of Chin State's Mindat", "Myanmar"),
+                             ("Venezuelan troops invade Guyana's Essequibo region", "Guyana"), ("Philippine boat hit by Chinese water cannon, coast guard warns", "South China Sea"),
+                             # and what isn't
+                             ("Kim Jong Un opens new ski resort in North Korea", None), ("Al Jazeera responds to Pakistan's closure of its bureau", None), ("As the US threatens Cuba, what are the possible scenarios?", None),
+                             ("5 of Ukraine's biggest military innovations", None), ("Missile hits a barn in Ohio", None), ("China and US extend trade truce by six months", None), ("Singapore bus driver shot dead by police", None),
+                             ("At least 115 people killed in DR Congo after days of flooding", None), ("Guinea-Bissau's leader pardons 9 jailed over failed 2022 coup", None), ("Bangladesh signs fighter jet deal with China", None),
+                             ("Ebola deaths top 7,000 in DR Congo as violence hinders response", None), ("Why the Houthis are attacking ships", None), ("Lightning strikes kill six at South Africa football tournament", None)):
             got = f.place(title)
-            self.assertEqual(got and got[0], where, title)
+            with self.subTest(title):
+                self.assertEqual(got and got[0], where)
+
+    def test_what_makes_us_more_nervous(self):
+        from feeds import flashpoints as f
+        order = ["North Korea conducts nuclear test", "Russian jet shot down over Poland", "Israel strikes Iran, killing dozens", "US warship spotted off Cuba", "Boko Haram kills 9 soldiers in Chad", "Trump weighs military action against Cuba",
+                 "Navy exercise near Cuba", "Trump has no immediate plans for new strikes on Iran"]
+        self.assertEqual(sorted(order, key=lambda t: -f.worth(t)), order)
+        self.assertEqual([f.killed(t) for t in ("Attack kills 56 in Chad", "At least 1,200 people killed", "Dozens of soldiers killed", "Killed in 2024", "Death toll rises to 73")], [56, 1200, 30, 0, 73])
 
     def test_each_place_once_with_its_best_story(self):
         from feeds import flashpoints as f
         now = 1_800_000_000
-        story = lambda title, hours: dict(title=title, words="", paper="BBC", time=now - hours * 3600)
-        got = f.pick([story("Troops patrol in Finland", 1), story("Missile shot down over Finland", 3), story("Navy exercise near Cuba", 2), story("Drone attack in Ukraine", 24 * 9)], now)
-        self.assertEqual([(s["place"], s["title"]) for s in got], [("Finland", "Missile shot down over Finland"), ("Cuba", "Navy exercise near Cuba")])
+        story = lambda title, hours, paper="BBC": dict(title=title, words="", paper=paper, time=now - hours * 3600)
+        got = f.pick([story("Troops patrol in Finland", 1), story("Missile shot down over Finland", 3), story("Navy exercise sparks clash near Cuba", 2), story("Drone attack in Ukraine", 24 * 9)], now)
+        self.assertEqual([(s["place"], s["title"], s["papers"]) for s in got], [("Finland", "Missile shot down over Finland", 1), ("Cuba", "Navy exercise sparks clash near Cuba", 1)])
+        two = f.pick([story("Missile shot down over Finland", 3), story("Finland: missile shot down", 4, "Dawn")], now)[0]                   # another paper has it
+        self.assertEqual(two["papers"], 2)
+        self.assertGreater(two["worth"], got[0]["worth"])
+
+    def test_not_all_from_one_part_of_the_world(self):
+        from feeds import flashpoints as f
+        now = 1_800_000_000
+        got = f.pick([dict(title=t, words="", paper="BBC", time=now - 60) for t in ("Israeli strikes in Gaza kill 70", "Israeli strikes in Syria kill 60", "Israeli strikes in Lebanon kill 50", "Rebels in Mali kill 45 soldiers")], now)
+        self.assertEqual([s["place"] for s in got], ["Gaza", "Syria", "Mali", "Lebanon"])
+
+    def test_whats_unusual_for_a_place(self):
+        from feeds import flashpoints as f
+        day = dt.date(2026, 12, 26)
+        counts = {str(day - dt.timedelta(k)): dict(Ukraine=20) for k in range(12)}
+        counts[str(day)] = dict(Ukraine=20, Bolivia=4)
+        self.assertGreater(f.unusual("Bolivia", counts, day), 1.5)
+        self.assertAlmostEqual(f.unusual("Ukraine", counts, day), 0)
+        self.assertEqual(f.unusual("Bolivia", {str(day): dict(Bolivia=4)}, day), 0)                    # we haven't been reading for long enough to know
+        now = dt.datetime(2026, 12, 26, 12, tzinfo=UTC).timestamp()
+        kept = f.remember(dict(counts, **{"2026-11-01": dict(Cuba=1)}), [dict(title=t, time=now - 60) for t in ("Clash in Mali kills 9", "Clash in Mali kills 9", "Troops attacked in Mali")], now)
+        self.assertEqual(kept["2026-12-26"], dict(Ukraine=20, Bolivia=4, Mali=2))
+        self.assertNotIn("2026-11-01", kept)
 
     def test_one_paper_down_leaves_the_rest(self):
         from feeds import flashpoints as f
         stamp = email.utils.formatdate(time.time() - 600)
         rss = f"<rss><channel><item><title>US warship seen near Cuba: What we know so far</title><description>A &lt;b&gt;ship&lt;/b&gt;.</description><pubDate>{stamp}</pubDate></item></channel></rss>".encode()
-        with mock.patch.object(f.net, "get", side_effect=[OSError("down"), b"not xml", rss, OSError(), OSError(), OSError()]):
+        with mock.patch.object(f.net, "get", side_effect=lambda url, *a: {"kyivindependent.com": lambda: rss, "www.twz.com": lambda: b"not xml"}.get(url.split("/")[2], lambda: (_ for _ in ()).throw(OSError("down")))()):
             got = f.Flashpoints().fetch(None)["spots"]
         self.assertEqual([(s["place"], s["title"], s["words"], s["paper"]) for s in got], [("Cuba", "US warship seen near Cuba", "A ship.", "Kyiv Independent")])
         with mock.patch.object(f.net, "get", side_effect=OSError("down")), self.assertRaises(OSError):

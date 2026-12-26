@@ -790,6 +790,13 @@ class Scenes(WithFolder):
         s.maps.clear()
         self.assertTrue((s.pick(0, True, 12, 12) == s._where(0, 12)).all())
 
+    def test_trouble_is_a_notice_when_papers_agree(self):
+        spot = dict(place="Finland", lat=61.5, lon=27.5, title="Missile shot down over Finland", words="", paper="BBC", time=time.time() - 600)
+        for worth, papers, there in ((9.5, 4, True), (9.5, 1, False), (7, 5, False)):
+            with mock.patch("alarms.feeds.maybe", lambda name, *a: dict(spots=[dict(spot, worth=worth, papers=papers)]) if name == "flashpoints" else None):
+                got = [b for b in alarms.bulletins() if b[5].get("kind") == "trouble"]
+            self.assertEqual([b[5]["rank"] for b in got], [alarms.NOTICE] * there)
+
     def test_the_worse_the_air_the_less_you_see(self):
         s = show.SCENES["air"](sample=True)
         for p in s.places:

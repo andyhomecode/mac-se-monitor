@@ -6,7 +6,8 @@ Everything has a rank. Holding the right knob in Alerts picks which ranks pop up
   Emergency  somebody may have to do something now. The screen blinks, and it comes back every two minutes for an hour
              an urgent message; a big earthquake near Tokyo, or a tsunami; weather or a city alert that's extreme, or severe and happening; a hijacking nearby; the jets are up
   Notice     worth looking up for, once
-             other severe weather and city alerts; an earthquake of 5 or more near Tokyo; another airplane emergency nearby; an aurora; a message with high priority
+             other severe weather and city alerts; an earthquake of 5 or more near Tokyo; another airplane emergency nearby; an aurora; a message with high priority;
+             something in the world that a few papers agree is bad, such as a missile shot down over Finland: once a day for each place
   Info       nice to know, once
              lesser weather advisories; smaller earthquakes near Tokyo; an airplane that's lost its radio; any other message;
              the space station going over New York or New Paltz where it can be seen, from the day before"""
@@ -27,6 +28,7 @@ FRESH = 3600                                                # seconds that a mes
 MOST = 4                                                    # alerts at once
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel|vulnerable", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
+NERVOUS, AGREE = 9, 3                                       # what a story has to be worth (feeds/flashpoints.py), and how many papers have to have it
 JETS_FOR = 2 * 3600                                         # seconds that a warning about the jets is news
 JAPAN = 24, 46, 122, 149                                    # south, north, west, east
 # Magnitudes: worth a mention, a notice, and an emergency, within 300 km of Tokyo and then anywhere in Japan
@@ -133,6 +135,10 @@ def bulletins(sample=False):
     sun = feeds.maybe("aurora", sample)
     if sun and sun["kp"] >= 7:
         out.append((f"kp{int(sun['kp'])}{dt.date.today()}", "Magnetic Storm", f"The storm on the sun has reached {sun['kp']:.0f} out of 9. Look north tonight: New York may see the aurora.", "Space Weather", True, dict(level=min(int(sun["kp"]) - 4, 5), rank=NOTICE)))
+    for s in (feeds.maybe("flashpoints", sample) or {}).get("spots", ()):
+        if s.get("worth", 0) >= NERVOUS and s.get("papers", 0) >= AGREE and now - s["time"] < 86400:
+            out.append((f"trouble{s['place']}{dt.date.fromtimestamp(s['time'])}", f"Trouble: {s['place']}", f"{s['title']}. {s['papers']} papers have it.", s["paper"], False,
+                        dict(level=min(round(s["worth"] / 2.5), 5), rank=NOTICE, kind="trouble", sent=s["time"], at=(s["lat"], s["lon"]))))
     out += flyovers((feeds.maybe("iss_passes", sample) or {}).get("places", ()), now)
     return sorted(out, key=lambda b: (-b[5]["rank"], not b[4]))[:MOST]
 

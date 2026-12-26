@@ -7,6 +7,7 @@ and show.py. Holding the right knob here is how to say which, and for how long. 
 for its turn. Which is which, and what counts at all, is in alarms.py.
 
 It's there with no alerts, too, for somebody who opens it: see Calm."""
+import functools
 import re
 import time
 
@@ -22,7 +23,8 @@ import wx
 from paint import ago, black, clause, fill, large, lines, pen, plain, sentences, shape, words
 from alarms import bulletins
 from scenes import reader
-from screen import H, W, font
+from screen import H, W, bayer, font
+from world import around
 
 FPS, EACH, MENU = 15, 13, macui.MENU_H
 POP, BYE = 8, 2                                             # frames between boxes popping up, and seconds at the end
@@ -33,7 +35,7 @@ ROWS, LINE = 3, 29                                          # of words under it.
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
-BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag")
+BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag", trouble="Red Phone")
 
 
 def trouble(headline):
@@ -55,8 +57,15 @@ def largest(text, wide, deep):
     return f, step, many
 
 
+@functools.lru_cache(4)
+def _near(lat, lon, w, h):
+    """A map of what's around a place, and where on it the place is."""
+    m = around((0, 0, w, h), [(lon, lat)], 16)
+    return m.land & bayer(np.full((H, W), .22)) | m.coast, m.at(lon, lat)
+
+
 def show_trouble(kind, w, h, t, flying=None):
-    """A moving picture of it, white on black. flying: the counts of planes, for a graph of the jets."""
+    """A moving picture of it, white on black. flying: the counts of planes, for a graph of the jets. For trouble, it's where: (latitude, longitude)."""
     f = black()
     if kind == "jets" and not flying:
         kind = "plane"
@@ -137,6 +146,15 @@ def show_trouble(kind, w, h, t, flying=None):
                 d.arc((x + 32 - r, y + 26 - r, x + 32 + r, y + 26 + r), 210, 330, 1, 2)
         ink, mask = art.JET
         art.stamp(f, art.bigger((mask & ~ink, mask)), x, y - 8)
+    elif kind == "trouble":                                 # where in the world it is
+        m, (x, y) = _near(*flying, w, h)
+        f |= m
+        with pen(f) as d:
+            for k in range(2):
+                r = 6 + (t * 16 + k * 17) % 34
+                d.ellipse((x - r, y - r, x + r, y + r), None, 1, 2)
+            d.line((x, 0, x, y - 12), 1); d.line((x, y + 12, x, h), 1); d.line((0, y, x - 12, y), 1); d.line((x + 12, y, w, y), 1)
+            d.ellipse((x - 7, y - 7, x + 7, y + 7), 0); d.ellipse((x - 5, y - 5, x + 5, y + 5), 1)
     elif kind == "station":                                 # going over, from one side to the other
         with pen(f) as d:
             for a, b in np.random.default_rng(16).random((60, 2)):
@@ -198,7 +216,7 @@ def show_trouble(kind, w, h, t, flying=None):
 class Alert:
     name, fps, seconds = "alert", FPS, 26
     short_for = 30
-    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying"
+    uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying", "flashpoints"
     any_of = uses[:-1]                                          # it can do with just one of them
     nothing = "there is no emergency. Everything is fine."
     box, title = (14, macui.MENU_H + 5, BOX_W, BOX_H), "Alarm Center"
@@ -298,7 +316,7 @@ class Alert:
         jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 and self.kinds[k] != "message" else 0                  # it really wants to tell you
         art.stamp(f, face(self.found[k][5]), x + 14, y + 10 + jump)
         if self.kinds[k] != "message":
-            f[y + 79:y + 79 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.flying)
+            f[y + 79:y + 79 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.found[k][5].get("at") or self.flying)
 
     def frame(self, i):
         i, many = i % self.frames, len(self.boxes)

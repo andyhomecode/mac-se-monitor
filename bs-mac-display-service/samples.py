@@ -104,10 +104,10 @@ def defcon():
 
 def flashpoints():
     now = int(time.time())
-    return dict(spots=[dict(place=place, lat=lat, lon=lon, title=title, words="", paper=paper, time=now - hours * 3600) for place, lat, lon, title, paper, hours in (
-        ("Finland", 61.5, 27.5, "Finland investigates suspected airspace violation on Christmas evening", "BBC", 2),
-        ("Cuba", 21.8, -79, "US warship seen near Cuba", "Al Jazeera", 7),
-        ("East China Sea", 28, 125, "Chinese carrier Liaoning wraps record-breaking patrol", "USNI News", 60))])
+    return dict(spots=[dict(place=place, lat=lat, lon=lon, title=title, words="", paper=paper, papers=papers, worth=8 - k, time=now - hours * 3600) for k, (place, lat, lon, title, paper, papers, hours) in enumerate((
+        ("Finland", 61.5, 27.5, "Finland investigates suspected airspace violation on Christmas evening", "BBC", 4, 2),
+        ("Cuba", 21.8, -79, "US warship seen near Cuba", "Al Jazeera", 5, 7),
+        ("East China Sea", 28, 125, "Chinese carrier Liaoning wraps record-breaking patrol", "USNI News", 1, 60)))])
 
 
 def service():
