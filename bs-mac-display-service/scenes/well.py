@@ -1,6 +1,7 @@
 """How the water is doing in New Paltz: down the college's well, and in the Wallkill River.
 
-The well is cut open, to scale, so the water is where it really is. The band beside it is where it usually is this time of year."""
+The well is cut open, to scale, so the water is where it really is. A click on the well shows three months of it; on the river,
+how long it would take to fill a swimming pool."""
 import datetime as dt
 
 import numpy as np
@@ -8,152 +9,192 @@ import numpy as np
 import art
 import feeds
 import logos
-from paint import black, fill, pattern, pen, shape, words
+from paint import black, fill, large, paragraph, pattern, pen, shape, words
+from scenes.slides import Slides
 from screen import H, W, font
 
-FPS, SECONDS = 12, 22
-TOP, PER_FOOT = 92, 6.6                                     # where the ground is, and pixels to a foot of well
-SHAFT = 60, 104
-RIVER_X = 262
+FPS, EACH = 12, 11
+TOP, PER_FOOT = 104, 6.9                                    # where the ground is, and pixels to a foot of well
+SHAFT, SIDE = (66, 146), 226                                # the well's walls, and where the ground is cut off for the words
+MID = sum(SHAFT) // 2
+POOL = 660_000                                              # gallons in an Olympic one
 
 
-class Well:
-    name, fps, seconds, frames = "well", FPS, SECONDS, FPS * SECONDS
+def compared(now, usual):
+    """How a flow compares with what's usual, in words."""
+    k = now / usual
+    return f"{k:.1f} times the usual flow" if k >= 1.25 else f"{k * 100:.0f}% of the usual flow" if k < .8 else "About the usual flow"
+
+
+class Well(Slides):
+    name, fps = "well", FPS
     uses, needs = ("well", "river"), ("well",)
     box, enter, title, splash = None, "venetian blinds", "New Paltz", staticmethod(logos.usgs)
 
     def __init__(self, sample=False, when=None):
-        w, self.time, _ = feeds.facts("well", sample)
+        self.well, self.time, _ = feeds.facts("well", sample)
         self.river = feeds.maybe("river", sample)
-        self.depth, usual = w["depth_ft"], w["usual_ft"]
+        self.depth = self.well["depth_ft"]
         self.water = TOP + self.depth * PER_FOOT
+        self.still = self._ground()
+        if self.river:
+            self.bank = self._bank()
+        self.lay_out([self._well] + [self._flow] * bool(self.river), EACH)
+
+    # -- the well ---------------------------------------------------------------
+
+    def _ground(self):
         f = black()
-        small, big = font(9, "Geneva"), font(24, "New York", "bold")
-        # Layers of ground, with the shaft through them
-        gx = np.arange(0, 252, 6)
-        tops = [TOP + 0 * gx, TOP + 34 + 3 * np.sin(gx / 19), TOP + 86 + 5 * np.sin(gx / 27 + 1), TOP + 150 + 4 * np.sin(gx / 15 + 2), 0 * gx + H + 10]
+        gx = np.arange(0, SIDE + 6, 6)
+        tops = [TOP + 0 * gx, TOP + 40 + 3 * np.sin(gx / 19), TOP + 96 + 5 * np.sin(gx / 27 + 1), TOP + 166 + 4 * np.sin(gx / 15 + 2), 0 * gx + H + 10]
         for a, b, look in zip(tops, tops[1:], ("dirt", "gravel", .3, "bricks")):
             where = shape([*zip(gx.tolist(), a.tolist()), *zip(gx[::-1].tolist(), b[::-1].tolist())])
             fill(f, where, look)
             if look in ("dirt", "gravel", "bricks"):
                 f[where] ^= True                            # white specks on black
-        f[:, 246:] = False
+        f[:, SIDE:] = False
         f[TOP:, SHAFT[0]:SHAFT[1]] = False
+        a, b = SHAFT
         with pen(f) as d:
-            d.line((0, TOP, SHAFT[0] - 1, TOP), 1, 2); d.line((SHAFT[1] + 1, TOP, 246, TOP), 1, 2)
+            d.line((0, TOP, a - 1, TOP), 1, 3); d.line((b + 1, TOP, SIDE, TOP), 1, 3); d.line((SIDE, TOP, SIDE, H), 1, 3)
             for x in SHAFT:
-                d.line((x, TOP, x, H), 1, 2)
-            for x in range(4, 246, 7):                      # grass
-                if not SHAFT[0] - 14 < x < SHAFT[1] + 14:
-                    d.line((x, TOP, x - 2, TOP - 5), 1); d.line((x + 1, TOP, x + 3, TOP - 6), 1)
-            d.rectangle((SHAFT[0] - 8, TOP - 18, SHAFT[1] + 8, TOP), 0, 1)
-            for y, off in ((TOP - 18, 0), (TOP - 9, 6)):
-                d.line((SHAFT[0] - 8, y, SHAFT[1] + 8, y), 1)
-                for x in range(SHAFT[0] - 2 + off, SHAFT[1] + 8, 12):
-                    d.line((x, y, x, y + 9), 1)
-            d.line((SHAFT[0] - 3, TOP - 18, SHAFT[0] - 3, 38), 1, 3); d.line((SHAFT[1] + 3, TOP - 18, SHAFT[1] + 3, 38), 1, 3)
-            d.polygon([(82, 14), (SHAFT[0] - 16, 40), (SHAFT[1] + 16, 40)], 1); d.line((82, 18, SHAFT[0] - 6, 38), 0); d.line((82, 18, SHAFT[1] + 6, 38), 0)
-            d.line((SHAFT[0] - 3, 50, SHAFT[1] + 3, 50), 1, 3)
-            for feet in range(5, 40, 5):
-                y = TOP + feet * PER_FOOT
-                d.line((SHAFT[1], y, SHAFT[1] + 6, y), 1, 1); d.rectangle((SHAFT[1] + 8, y - 6, SHAFT[1] + 25, y + 5), 0); words(d, SHAFT[1] + 10, y - 6, feet, small)
-            if usual:
-                a, b, m = (TOP + usual[k] * PER_FOOT for k in ("least", "most", "mean"))
-                d.rectangle((SHAFT[0] - 26, a - 1, SHAFT[0] - 5, b + 1), 0, 1)
-                d.line((SHAFT[0] - 26, m, SHAFT[0] - 5, m), 1, 3)
-                d.rectangle((2, m - 14, SHAFT[0] - 29, m + 12), 0); words(d, 4, m - 13, "usual", small); words(d, 4, m - 2, f"{usual['mean']:.1f}", small)
-            d.rectangle((134, TOP + 14, 240, TOP + 78), 0, 1)
-            words(d, 187, TOP + 17, f"{self.depth:.1f} ft", big, 1, .5); words(d, 187, TOP + 46, "down to the water", small, 1, .5)
-            if usual:
-                off = usual["mean"] - self.depth
-                say = "Highest ever today!" if self.depth < usual["least"] else "Lowest ever today!" if self.depth > usual["most"] else \
-                    f"{abs(off):.1f} ft {'higher' if off > 0 else 'lower'} than usual" if abs(off) >= .1 else "just as usual"
-                words(d, 187, TOP + 60, say, small, 1, .5)
-            days = np.array([v for _, v in w["days"]])
-            if len(days) > 10:                              # three months of it
-                d.rectangle((134, 262, 240, 322), 0, 1)
-                y = 268 + (days - days.min()) / max(np.ptp(days), .5) * 34
-                d.line(list(zip(np.linspace(138, 236, len(days)).tolist(), y.tolist())), 1, 2); words(d, 187, 309, "since " + f"{dt.date.fromisoformat(w['days'][0][0]):%B}", small, 1, .5)
-            d.line((248, 0, 248, H), 1); d.line((250, 0, 250, H), 1)
-            words(d, 126, 6, "The Well", font(12)); words(d, 126, 22, "SUNY New Paltz", small); words(d, 126, 34, f"{dt.datetime.fromtimestamp(self.time):%B %-d, %-I %p}", small)
-        art.stamp(f, art.cairo("^", 1, night=True), 214, TOP - art.cairo("^")[0].shape[0])
-        if self.river:
-            self._bank(f, small, big)
-        self.still = f
-
-    def _bank(self, f, small, big):
-        """The river, with the Gunks behind, Skytop's tower and all."""
-        r = self.river
-        ridge = [(250, 108), (276, 92), (300, 88), (318, 74), (338, 72), (352, 64), (366, 66), (380, 82), (410, 86), (440, 98), (476, 100), (W, 112), (W, 156), (250, 156)]
-        fill(f, shape(ridge), .3, 1)
-        cliffs = shape([(318, 74), (338, 72), (352, 64), (366, 66), (380, 82), (378, 96), (320, 90)])
-        f[cliffs & (np.mgrid[0:H, 0:W][1] % 5 < 3)] = True
+                d.line((x, TOP, x, H), 1, 3)
+            for x in range(4, SIDE, 9):                     # grass
+                if not a - 14 < x < b + 14:
+                    d.line((x, TOP, x - 3, TOP - 8), 1, 2); d.line((x + 2, TOP, x + 5, TOP - 9), 1, 2)
+            d.rectangle((a - 10, TOP - 22, b + 10, TOP), 0, 1, 2)
+            for y, off in ((TOP - 22, 0), (TOP - 11, 9)):   # the wall around it
+                d.line((a - 10, y, b + 10, y), 1, 2)
+                for x in range(a - 2 + off, b + 10, 18):
+                    d.line((x, y, x, y + 11), 1, 2)
+            for x in (a - 4, b + 4):
+                d.line((x, TOP - 22, x, 38), 1, 4)
+            d.polygon([(MID, 6), (a - 22, 42), (b + 22, 42)], 1)
+            d.line((a - 4, 54, b + 4, 54), 1, 4)
+        art.stamp(f, art.cairo("^", 2, night=True), 172, TOP - art.cairo("^", 2)[0].shape[0])
+        x, width = SIDE + 16, W - SIDE - 24
         with pen(f) as d:
-            d.rectangle((354, 48, 360, 65), 1); d.polygon([(352, 48), (362, 48), (357, 42)], 1); d.point((357, 53), 0)
-            words(d, RIVER_X, 6, "The Wallkill", font(12)); words(d, RIVER_X, 22, "at Gardiner", small)
-            f_ = r["flow_cfs"]
-            words(d, 500, 4, f"{r['height_ft']:.1f} ft", big, 1, 1)
-            if f_:
-                words(d, 500, 32, f"{f_ * 7.48:,.0f} gallons a second", small, 1, 1)
-                u = r["usual_cfs"]
-                if u:
-                    k = f_ / u["mean"]
-                    words(d, 500, 44, f"{k:.1f} times the usual flow" if k >= 1.25 else f"{k * 100:.0f}% of the usual flow" if k < .8 else "about as usual", small, 1, 1)
-        for x, times in ((262, 1), (284, 1), (470, 2)):
-            pic = art.cairo("^", times, night=True)
-            art.stamp(f, pic, x, 158 - pic[0].shape[0])
+            words(d, x, 14, "The well at", font(24, "New York")); words(d, x, 44, "New Paltz", font(48, "New York"))
+            large(d, x, 118, f"{self.depth:.0f} feet", width, (84, 72, 60), style="bold")
+            words(d, x, 206, "down to the water", font(24, "New York"))
+            paragraph(d, x, 252, self._news(), width, 88, (36, 24))
+        return f
 
-    def frame(self, i):
-        t = i / FPS
+    def _news(self):
+        usual = self.well["usual_ft"]
+        if not usual:
+            return ""
+        off = usual["mean"] - self.depth
+        return "Highest ever today!" if self.depth < usual["least"] else "Lowest ever today!" if self.depth > usual["most"] else \
+            "Just as usual" if abs(off) < .5 else f"{abs(off):.0f} feet {'higher' if off > 0 else 'lower'} than usual".replace("1 feet", "1 foot")
+
+    def _well(self, t):
         f = self.still.copy()
         a, b = SHAFT
         x = np.arange(a + 2, b - 1)
-        top = np.rint(self.water + 1.2 * np.sin(x / 5 + t * 2)).astype(int)
+        top = np.rint(self.water + 1.6 * np.sin(x / 6 + t * 2)).astype(int)
         gy = np.arange(H)[:, None]
-        wet = (gy >= top) & (gy < H)
+        wet = gy >= top
         part = f[:, a + 2:b - 1]
         part[wet] = ~pattern("waves")[:, a + 2:b - 1][wet]
-        part[(gy >= top) & (gy < top + 2)] = True
+        part[(gy >= top) & (gy < top + 4)] = True
         # the bucket: down, a splash, and back up
-        k = (t % 11) / 11
+        k = (t % EACH) / EACH
         go = min(k / .4, 1) if k < .5 else max(1 - (k - .5) / .4, 0)
-        y = 62 + (self.water - 66) * go * go * (3 - 2 * go)
+        y = 66 + (self.water - 74) * go * go * (3 - 2 * go)
         with pen(f) as d:
-            d.line((82, 50, 82, y), 1)
-            d.polygon([(75, y + 4), (89, y + 4), (87, y + 17), (77, y + 17)], 0, 1); d.arc((75, y - 4, 89, y + 10), 180, 360, 1)
+            d.line((MID, 54, MID, y), 1, 2)
+            d.arc((MID - 13, y - 8, MID + 13, y + 16), 180, 360, 1, 2)
+            d.polygon([(MID - 13, y + 5), (MID + 13, y + 5), (MID + 9, y + 27), (MID - 9, y + 27)], 1)
             if .4 < k < .5:
                 for q in range(-2, 3):
-                    d.line((82 + q * 6, self.water - 3, 82 + q * 9, self.water - 3 - 60 * (k - .4) * (3 - abs(q)) - 3), 1)
+                    d.line((MID + q * 9, self.water - 3, MID + q * 14, self.water - 5 - 110 * (k - .4) * (3 - abs(q))), 1, 3)
             spin = t * 3 * (1 if k < .4 else -1 if .5 < k < .9 else 0)
-            d.line((b + 4, 50, b + 4 + 8 * np.cos(spin), 50 + 8 * np.sin(spin)), 1, 2)
-        if self.river:
-            self._flow(f, t)
+            d.line((b + 6, 54, b + 6 + 13 * np.cos(spin), 54 + 13 * np.sin(spin)), 1, 4)
         return f
 
-    def _flow(self, f, t):
-        """The river, faster and higher with more water in it. The staff on the right reads its real height."""
-        r = self.river
-        level = 262 - np.clip(r["height_ft"], 0, 16) * 6.2
-        speed = 14 + 30 * np.clip((r["flow_cfs"] or 500) / 3000, .1, 2.5)
-        gy, gx = np.mgrid[150:H, 252:W]
-        top = level + 1.8 * np.sin(gx / 13 + t * 2) + 1.2 * np.sin(gx / 6 - t * 2.6)
+    # -- the river --------------------------------------------------------------
+
+    def _bank(self):
+        """The river, with the Gunks behind, Skytop's tower and all."""
+        f, r = black(), self.river
+        gx = lambda x: (x - 250) * W / 262                  # the ridge was drawn half as wide
+        ridge = [(gx(x), 156 + (y - 64) * 1.15) for x, y in ((250, 108), (276, 92), (300, 88), (318, 74), (338, 72), (352, 64), (366, 66), (380, 82), (410, 86), (440, 98), (476, 100), (W, 112), (W, 200), (250, 200))]
+        fill(f, shape(ridge), .3, 1)
+        cliffs = shape([(gx(x), 156 + (y - 64) * 1.15) for x, y in ((318, 74), (338, 72), (352, 64), (366, 66), (380, 82), (378, 96), (320, 90))])
+        f[cliffs & (np.mgrid[0:H, 0:W][1] % 8 < 5)] = True
+        x = gx(357)
+        with pen(f) as d:
+            d.rectangle((x - 6, 132, x + 6, 160), 1); d.polygon([(x - 10, 133), (x + 10, 133), (x, 119)], 1); d.rectangle((x - 1, 140, x + 1, 146), 0)
+            words(d, 14, 16, "The Wallkill", font(36, "New York"))
+            words(d, W - 14, 0, f"{r['height_ft']:.0f} feet", font(60, "New York", "bold"), 1, 1)
+            if r["flow_cfs"] and r["usual_cfs"]:
+                words(d, 14, 66, compared(r["flow_cfs"], r["usual_cfs"]["mean"]), font(36, "New York"))
+        for x, times in ((18, 2), (66, 2), (424, 3)):
+            pic = art.cairo("^", times, night=True)
+            art.stamp(f, pic, x, 238 - pic[0].shape[0])
+        return f
+
+    def _flow(self, t):
+        """The river, faster and higher with more water in it."""
+        f, r = self.bank.copy(), self.river
+        level = 288 - np.clip(r["height_ft"], 0, 16) * 4
+        speed = 30 + 50 * np.clip((r["flow_cfs"] or 500) / 3000, .1, 2.5)
+        gy, gx = np.mgrid[200:H, 0:W]
+        top = level + 2.6 * np.sin(gx / 22 + t * 2) + 1.8 * np.sin(gx / 10 - t * 2.6)
         sea = gy >= top
         deep = (gy - level) / (H - level)
-        roll = (gx - t * speed * (1.3 - .7 * deep)) + 7 * np.sin(gy / 5)
-        part = f[150:, 252:]
-        part[sea] = ((roll % (22 + 16 * deep) < 9) & ((gy - int(level) + (np.sin(gx / 13) * 1.5).astype(int)) % 6 == 0))[sea]
-        part[sea & (gy < top + 2)] = True
+        roll = (gx - t * speed * (1.3 - .7 * deep)) + 9 * np.sin(gy / 7)
+        part = f[200:]
+        part[sea] = ((roll % (38 + 26 * deep) < 17) & ((gy - int(level) + (np.sin(gx / 22) * 2).astype(int)) % 10 < 2))[sea]
+        part[sea & (gy < top + 4)] = True
+        bob = 2.6 * np.sin(180 / 22 + t * 2)
+        duck = art.cairo("~", 2)
+        art.stamp(f, duck, 160 + int(40 * np.sin(t * .5)), int(level + bob) - duck[0].shape[0] + 3)
+        jump = t % 6 - 1
+        if 0 < jump < 1.2:
+            art.stamp(f, art.cairo('"', 2, night=True), 372 - int(jump * 70), int(level + 6 - 150 * jump * (1.2 - jump)))
+        return f
+
+    # -- a click ----------------------------------------------------------------
+
+    def more(self, n, age):
+        return self._months() if n == 0 else self._pool(age)
+
+    def _months(self):
+        """Three months of the well, water at the bottom."""
+        f, past = black(), self.well["days"]
+        days = np.array([v for _, v in past])
+        if len(days) < 10:
+            return None
+        lo, hi = days.min(), days.max()
+        y = 92 + (days - lo) / max(hi - lo, .5) * 150
+        x = np.linspace(0, W, len(days))
+        under = shape([(0, H), *zip(x.tolist(), y.tolist()), (W, H)])
+        f[under] = ~pattern("waves")[under]
+        f[290:] = False
         with pen(f) as d:
-            d.rectangle((432, 156, 446, H), 1)              # the staff
-            for feet in range(-10, 18):
-                y = 262 - feet * 6.2
-                if 158 < y < H:
-                    d.line((432, y, 438 if feet % 5 else 446, y), 0)
-                    if feet % 5 == 0:
-                        words(d, 449, y - 6, feet, font(9, "Geneva")) if y < level - 4 else None
-            d.line((426, level, 452, level), 1, 3)
-            bob = 1.8 * np.sin(300 / 13 + t * 2)
-        art.stamp(f, art.cairo("~", 1), 274 + int(20 * np.sin(t * .5)), int(level + bob) - 15)          # the duck
-        jump = t % 7
-        if jump < 1.2:
-            art.stamp(f, art.cairo('"', 1, night=True), 372 - int(jump * 40), int(level + 6 - 90 * jump * (1.2 - jump)))
+            d.line(list(zip(x.tolist(), y.tolist())), 1, 5, "curve")
+            words(d, W / 2, 8, f"Highest: {lo:.0f} feet down", font(36, "New York"), 1, .5)
+            d.line((0, 290, W, 290), 1, 2)
+            words(d, 12, 300, f"{dt.date.fromisoformat(past[0][0]):%B}", font(24, "New York")); words(d, W - 12, 300, "today", font(24, "New York"), 1, 1)
+        return f
+
+    def _pool(self, age):
+        """An Olympic pool, filling as fast as this river would."""
+        if not self.river["flow_cfs"]:
+            return None
+        f, long = black(), POOL / (self.river["flow_cfs"] * 7.48)
+        full = (age % (long + 2)) / long
+        box = 40, 170, W - 40, 318
+        y = box[3] - (box[3] - box[1] - 14) * min(full, 1)
+        wet = shape((box[0], int(y), box[2], box[3]), "rectangle")
+        f[wet] = ~pattern("waves")[wet]
+        with pen(f) as d:
+            words(d, W / 2, 8, "The Wallkill would fill", font(36, "New York"), 1, .5); words(d, W / 2, 48, "an Olympic pool in", font(36, "New York"), 1, .5)
+            large(d, W / 2, 92, f"{long:.0f} seconds" if long < 120 else f"{long / 60:.0f} minutes", W - 24, (60, 48), align=.5, style="bold")
+            d.line((box[0], box[1], box[0], box[3], box[2], box[3], box[2], box[1]), 1, 6)
+            d.line((box[0], y, box[2], y), 1, 4)
+            if full < 1:
+                d.line((box[0] + 30, 150, box[0] + 30, y), 1, 10); d.line((0, 154, box[0] + 34, 154), 1, 10)
+        return f
