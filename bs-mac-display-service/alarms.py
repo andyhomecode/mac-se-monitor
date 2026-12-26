@@ -67,11 +67,16 @@ def bulletins(sample=False):
             miles_ = f", {q['miles']} miles from Tokyo" if q.get("miles") else ""
             out.append((name, "Tsunami, Japan" if q["tsunami"] else "Earthquake in Japan", f"Magnitude {q['magnitude']:.1f}, {q['place']}{miles_}. {ago(q['time'], now).capitalize()}, {q['depth_mi']} miles down."
                         + (" There may be a tsunami." if q["tsunami"] else ""), "USGS", big, dict(level=min(max(round(q["magnitude"]) - 3, 2), 5), critical=big and now - q["time"] < 6 * 3600)))
-    w = (feeds.maybe("early_warning", sample) or {}).get("latest")
+    w, ours = (feeds.maybe("early_warning", sample) or {}).get("latest"), feeds.maybe("flying", sample) or {}
+    jets = ours.get("business") or {}
     if w and now - w["time"] < JETS_FOR:                    # what the jets are doing, and not that it's the end: it's been wrong before
-        jets = f"Business jets worldwide: {w['words']}." if w["words"] else "Far more business jets than usual are in the air."
-        out.append((f"jets{w['time']}", "The Jets Are Up", f"{jets} Kyle McDonald\u2019s early warning says 5 out of 5. It may only be a holiday.", "Air Traffic", True,
+        said = f"Business jets worldwide: {w['words']}." if w["words"] else "Far more business jets than usual are in the air."
+        out.append((f"jets{dt.date.fromtimestamp(w['time'])}", "The Jets Are Up", f"{said} Kyle McDonald\u2019s early warning says 5 out of 5. It may only be a holiday.", "Air Traffic", True,
                     dict(level=5, critical=True, kind="jets", sent=w["time"])))
+    elif jets.get("level") == 5:                            # our own count, which is what Early Warning shows. Once a day, however long it lasts
+        more = f", {jets['over']:,.0f} more than usual" if jets.get("over") else ""
+        out.append((f"jets{dt.date.today()}", "The Jets Are Up", f"{jets['now']:,} business jets are in the air worldwide{more}. That\u2019s 5 out of 5, the most in a year. It may only be a holiday.", "Air Traffic", True,
+                    dict(level=5, critical=True, kind="jets")))
     for p in (feeds.maybe("squawks", sample) or {}).get("planes", ()):
         what = " ".join(p[k] for k in ("flight", "type") if p.get(k))
         out.append((f"{p['flight']}{p['squawk']}", SQUAWK.get(p["squawk"], "Emergency in the Air"),

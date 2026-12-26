@@ -248,7 +248,7 @@ Each step uses only things already proven by the one before.
 
 ### The Apocalypse Early Warning System
 
-Built on 2026-12-25, after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Early Warning app in the Control Room folder
+Built on 2026-12-25 (and since the 26th our own level 5 raises the alert, not only the one Kyle McDonald sends out), after Kyle McDonald's <https://ews.kylemcdonald.net/>: the `flying` and `early_warning` feeds, the Early Warning app in the Control Room folder
 (`scenes/apocalypse.py`), and an alert. We count for ourselves, from the same adsb.fi files he uses, and keep only the counts.
 
 - **5 is the worst, and 1 is calm.** Our 5 is as far over the usual as the most unusual hour of the past year.

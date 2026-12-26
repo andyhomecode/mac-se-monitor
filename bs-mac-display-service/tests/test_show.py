@@ -332,6 +332,12 @@ class Scenes(WithFolder):
         self.assertEqual(s.pick(0, False, 9, 5).shape, (H, W))
         self.assertTrue((alert.show_trouble("jets", 330, 86, 5, s.flying) ^ alert.show_trouble("plane", 330, 86, 5)).any())
         alert.show_trouble("jets", 330, 86, 5)               # and without our own counts
+        self.put("early_warning", warn(9000))                # our own count can say so, too
+        made_up = samples.flying()
+        self.put("flying", dict(made_up, business=dict(made_up["business"], now=2031, over=687, level=5)))
+        mine, = alarms.critical()
+        self.assertIn("2,031 business jets are in the air worldwide, 687 more", mine[2])
+        self.assertEqual(mine[0], found[0])                  # one alert a day for the jets, whoever says it
 
     def test_a_click_on_the_board_shows_whats_wrong(self):
         s = show.SCENES["departures"](sample=True)
