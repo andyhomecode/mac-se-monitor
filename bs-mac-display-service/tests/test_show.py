@@ -203,16 +203,18 @@ class Scenes(WithFolder):
         self.assertTrue(wait(s, lambda: not s.change))
         self.assertEqual(show.grouped(s.names), [("Desktop", ["atc", "moon"]), ("Weather", ["alert"]), ("Reading", ["calendar"])])
         where = lambda: (s.list["groups"][s.list["folder"]][0], s.list["at"])
-        s.key("pagedown")                                    # the first touch only brings it up, at the folder of what's on
+        s.key("pagedown")                                    # the first touch only brings it up, at what's on
         self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # it's over the picture
-        self.assertEqual(where(), ("Weather", None))
-        s.key("pagedown")
-        self.assertEqual(where(), ("Reading", None))
-        s.key("up"); s.key("pagedown")
-        self.assertEqual(where(), ("Reading", 1))            # past the only one, on Back
+        self.assertEqual(where(), ("Weather", 0))
+        seen = []
+        for _ in range(4):
+            s.key("pagedown"); seen.append(where())
+        self.assertEqual(seen, [("Reading", 0), ("Desktop", 0), ("Desktop", 1), ("Weather", 0)])               # all the way through, and round
+        s.key("pageup")
+        self.assertEqual(where(), ("Desktop", 1))            # back to the end of the folder before
+        s.key("pageup"); s.key("pageup")
+        self.assertEqual(where(), ("Reading", 0))
         s.key("up")
-        self.assertEqual(where(), ("Reading", None))
-        s.key("up"); s.key("up")
         self.assertIsNone(s.list)
         self.assertTrue(wait(s, lambda: s.scene.name == "calendar" and not s.change))
         for name in ("calendar", "atc", "alert"):
@@ -812,8 +814,8 @@ class Scenes(WithFolder):
         self.assertIsNone(s.saver)
         self.assertGreater(len({show.Show(["moon"], sample=True).savers[1] for _ in range(20)}), 2)
         s.press("up")
-        s.list["folder"] = [g for g, _ in s.list["groups"]].index("Screen Savers")
-        s.press("up"); s.press("up")
+        s.list.update(folder=[g for g, _ in s.list["groups"]].index("Screen Savers"), at=0)
+        s.press("up")
         self.assertEqual((s.saver["scene"].name, s.list, s.recent), (show.SAVERS[0], None, []))
 
     def test_screen_savers_draw_for_ten_minutes(self):
@@ -977,11 +979,8 @@ class Scenes(WithFolder):
     def test_holding_a_knob_goes_back(self):
         s = show.Show(["alert", "stocks", "moon"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        s.press("up"); s.press("up")
-        self.assertIsNotNone(s.list["at"])
-        s.press("up-hold")
-        self.assertTrue(s.list and s.list["at"] is None)     # back to the folders, then away
-        s.press("up-hold")
+        s.press("up")
+        s.press("down-hold")                                 # puts the apps away
         self.assertIsNone(s.list)
         s.press("down-hold")                                 # nothing to go back from
         self.assertIsNone(s.wheel)
@@ -993,8 +992,6 @@ class Scenes(WithFolder):
         self.assertFalse(s.wheel and s.wheel["open"])        # and it stays closed
         s.press("down-hold")
         self.assertEqual((s.wheel, s.i), (None, 0))
-        s.press("up-hold")                                   # nothing to go back from here either, so the same as a press
-        self.assertTrue(s.list)
         s.press("power"); s.press("down-hold")
         self.assertFalse(s.off)                              # it only wakes it up
 
@@ -1005,10 +1002,16 @@ class Scenes(WithFolder):
             s = show.Show(["numbers", "ransom", "moon"])
             self.assertEqual((s.muted, s.recent), (True, ["moon", "numbers"]))
             s.change = None
-            s.key("pageup")
-            self.assertEqual([g for g, _ in s.list["groups"]], ["Favorites", "Desktop", "Genki"])
-            s.key("up")
+            s.press("up-hold")
+            self.assertTrue(s.list["favorites"])
             self.assertEqual(s.list["at"], 0)                # the last one that isn't on now
+            self.assertGreater((s.tick()[0] ^ s.shown).sum(), 3000)
+            s.key("pagedown"); s.key("pagedown")
+            self.assertEqual(s.list["at"], 0)                # down the list, and round
+            s.press("up-hold")
+            self.assertIsNone(s.list)
+            s.press("up"); s.press("up-hold")                # over the apps, too
+            self.assertTrue(s.list["favorites"])
             s.key("up")
             self.assertEqual((s.list, s.recent), (None, ["moon", "numbers"]))
             with open(show.KEEP) as f:
@@ -1061,12 +1064,15 @@ class Scenes(WithFolder):
 
     def test_the_app_picker_stays_in_its_window(self):
         groups = [(g, [(n, show.called(n)) for n in inside]) for g, inside in show.grouped(list(show.SCENES))]
-        self.assertLessEqual(max(len(apps) for _, apps in groups), 11)                 # with Back, three rows of four
+        self.assertLessEqual(max(len(apps) for _, apps in groups), 12)                 # three rows of four
         for some in (groups, groups[:2], groups[:1]):
             for k, (_, apps) in enumerate(some):
-                for at, slid in ((None, 0), (None, .4), (None, -1), (None, 1), (0, 0), (len(apps), 0)):
+                for at, slid in ((0, 0), (0, .4), (0, 1), (len(apps) - 1, 0), (len(apps) - 1, -1)):
                     f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, slid)
                     self.assertFalse(f[:7].any() or f[333:].any())
+        longest = sorted((a for _, apps in groups for a in apps), key=lambda a: -len(a[1]))[:show.FAVORITES]
+        f = macui.favorites(np.zeros((342, 512), bool), longest, 3, {longest[1][0]})
+        self.assertFalse(f[0].any() or f[-1].any() or f[:, 0].any() or f[:, -1].any())
 
     def test_the_casino_plays_at_the_odds(self):
         from scenes import casino

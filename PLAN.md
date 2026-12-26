@@ -139,9 +139,9 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 
 | Control | Name | What it does |
 |---|---|---|
-| Apps knob, turned | `pageup`, `pagedown` | Goes through the folders of apps, Favorites first, then through what's in one. It goes away after 10 seconds |
-| Apps knob, pressed | `up` | Goes into the folder, then opens the app that's picked. Back is the last one in each folder |
-| Apps knob, held | `up-hold` | Back one level: from the apps to the folders, and from the folders to the show |
+| Apps knob, turned | `pageup`, `pagedown` | Goes through all the apps, one at a time: those on the desktop, then each folder's, and round again. The first touch only brings them up, at what's on now. They go away after 10 seconds |
+| Apps knob, pressed | `up` | Opens the app that's picked |
+| Apps knob, held | `up-hold` | A list of the last seven apps opened by hand. Turning goes up and down it, and a press opens one. Held again, it goes away |
 | Inside knob, turned | `left`, `right` | Goes through what's in the app. After 2.5 seconds' rest its details open by themselves. If they're open already, goes on to the next one's |
 | Inside knob, pressed | `down` | Opens the details at once, and closes them again. In Comfort it goes back to now, and in Stocks on to the next market |
 | Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Planetarium, where it calls the flying saucer, and the Stereo |

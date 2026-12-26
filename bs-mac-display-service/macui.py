@@ -95,35 +95,42 @@ def label(name):
     return next((words for n, _, words in ICONS if n == name), None)
 
 
-def chooser(f, groups, folder, at=None, dim=(), slid=0):
-    """A copy of a frame with a window to pick an app from: a folder's apps, all of them, under its tab.
+def _icons():
+    return {n: pic for n, pic, _ in ICONS}
 
-    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app, or one more for Back, or None while the
-    folder's still being picked. dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go."""
+
+def _gray(tile):
+    """As in a menu: something there's no use picking."""
+    tile |= np.indices(tile.shape).sum(0) % 2 == 0
+
+
+def chooser(f, groups, folder, at, dim=(), slid=0):
+    """A copy of a frame with a window to pick an app from. The knob goes through every one of them, a folder at a time, each under its tab.
+
+    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it, which is the black one.
+    dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go."""
     f = f.copy()
     x, y, w, h = 4, 7, 502, 326
     tabs, cx = y + TITLE_H + 34, x + w // 2
     window(f, x, y, w, h, "Applications")
-    pictures = {n: pic for n, pic, _ in ICONS}
-    back = art.as_icon(art.cairo("=", 2))
-    small, big = font(12), font(24)
+    pictures, small, big = _icons(), font(12), font(24)
 
     def page(n):
         """A folder's icons, four to a row, as large as they were drawn times two."""
-        apps = [*groups[n][1], (None, "Back")][:12]
+        apps = groups[n][1][:12]
         g = np.ones((240, w - 2), bool)
         rows = (len(apps) + 3) // 4
         for k, (name, words) in enumerate(apps):
             tx, ty = 2 + k % 4 * 125, (240 - rows * 80) // 2 + k // 4 * 80
-            art.stamp(g, art.bigger(pictures.get(name, art.original("floppy")) if name else back), tx + 30, ty)
+            art.stamp(g, art.bigger(pictures.get(name, art.original("floppy"))), tx + 30, ty)
             im = Image.fromarray(g)
             d = ImageDraw.Draw(im)
             d.fontmode = "1"
             d.text((tx + 62 - int(d.textlength(words, small)) // 2, ty + 65), words, 0, small)
             g = np.array(im)
             tile = g[ty:ty + 80, tx:tx + 124]
-            if name in dim:                                 # gray, as in a menu
-                tile |= np.indices(tile.shape).sum(0) % 2 == 0
+            if name in dim:
+                _gray(tile)
             if n == folder and k == at:
                 tile ^= True
                 tile[[0, 0, -1, -1], [0, -1, 0, -1]] = True
@@ -140,28 +147,44 @@ def chooser(f, groups, folder, at=None, dim=(), slid=0):
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
 
-    def tab(middle, words, front):
-        half = d.textlength(words, big) / 2 + 12
-        edge = [(middle - half - 6, tabs), (middle - half, tabs - 29), (middle - half + 3, tabs - 31), (middle + half - 3, tabs - 31), (middle + half, tabs - 29), (middle + half + 6, tabs)]
-        d.polygon(edge, int(not front), 0)
-        d.text((round(middle - half + 12), tabs - 29), words, int(front), big)
+    def tab(middle, words, f, tall):
+        half = d.textlength(words, f) / 2 + 12
+        d.polygon([(middle - half - 6, tabs), (middle - half, tabs - tall + 2), (middle - half + 3, tabs - tall), (middle + half - 3, tabs - tall), (middle + half, tabs - tall + 2), (middle + half + 6, tabs)], 1, 0)
+        d.text((round(middle - half + 12), tabs - tall + 2), words, 0, f)
+        return half
+    if len(groups) > 2:                                     # the folders before and after, behind
+        for words, side in (groups[folder - 1][0], 0), (groups[(folder + 1) % len(groups)][0], 1):
+            half = d.textlength(words, small) / 2 + 20
+            tab(x + w - 8 - half if side else x + 8 + half, words, small, 20)
     d.line((x, tabs, x + w - 1, tabs), 0, 2)
-    name = groups[folder][0]
-    if at is None:                                          # black is what the knob is on
-        if len(groups) > 2:
-            for words, side in (groups[folder - 1][0], 0), (groups[(folder + 1) % len(groups)][0], 1):
-                half = d.textlength(words, big) / 2 + 20
-                tab(x + w - 8 - half if side else x + 8 + half, words, False)
-        tab(cx, name, True)
-        many = len(groups[folder][1])
-        words = f"{many} application{'s' * (many != 1)}"
-    else:
-        tab(cx, name, False)
-        half = d.textlength(name, big) / 2 + 17
-        d.line((cx - half, tabs, cx + half, tabs), 1, 2)    # it's open
-        words = [*groups[folder][1], (None, "Back to folders")][at][1]
+    half = tab(cx, groups[folder][0], big, 31)
+    d.line((cx - half - 5, tabs, cx + half + 5, tabs), 1, 2)           # it's open
+    words = groups[folder][1][at][1]
     d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
     f[:] = np.asarray(im)
+    return f
+
+
+def favorites(f, apps, at, dim=()):
+    """A copy of a frame with a list over it: a few apps, one to a line, with the picked one black. apps: [(scene, what it's called)]."""
+    f, pictures, big, deep = f.copy(), _icons(), font(24), 40
+    w = max(int(max(big.getlength(words) for _, words in apps)) + 84, 260)
+    h = TITLE_H + 4 + len(apps) * deep
+    x, y = (W - w) // 2, (H - h) // 2
+    window(f, x, y, w, h, "Favorites")
+    for k, (name, words) in enumerate(apps):
+        top = y + TITLE_H + 1 + k * deep
+        art.stamp(f, pictures.get(name, art.original("floppy")), x + 14, top + 4)
+        im = Image.fromarray(f)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        d.text((x + 60, top + 5), words, 0, big)
+        f[:] = np.asarray(im)
+        row = f[top:top + deep, x + 2:x + w - 2]
+        if name in dim:
+            _gray(row)
+        if k == at:
+            row ^= True
     return f
 
 

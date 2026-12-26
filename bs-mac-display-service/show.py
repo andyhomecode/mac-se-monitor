@@ -107,13 +107,13 @@ NAG, NAG_FOR = 120, 3600                                    # a critical alert p
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
-HOLDS = "up-hold", "down-hold"                              # and each of them held down: back out, one level
+HOLDS = "up-hold", "down-hold"                              # and each of them held down: the favorites, and back out one level
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
-FAVORITES = 7                                               # how many of the last ones opened are kept: two rows of icons, with Back
+FAVORITES = 7                                               # how many of the last ones opened are kept: as many as fit in the list
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
@@ -437,7 +437,8 @@ class Show:
         self._ask(self._again, self.k)
 
     def key(self, what):
-        """Page Up and Page Down go through the folders of apps, and Up goes into one. Then they go through what's in it, and Up opens it. Left and Right are the wheel, for going
+        """Page Up and Page Down go through all the apps, one at a time: those on the desktop, then each folder's. Up opens the one that's
+        picked. Held down, it brings up the favorites, and they go up and down that list instead. Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
 
@@ -455,37 +456,23 @@ class Show:
                 self.change = iter(())
             return
         if self.list or what in ("pageup", "pagedown", "up"):
-            here = self.scene.name
-            if not self.list:                               # the first touch only brings it up
+            if not self.list:                               # the first touch only brings it up, at what's on now
                 groups = [(folder, [(n, called(n)) for n in inside]) for folder, inside in grouped(self.names)]
-                recent = [(n, called(n)) for n in self.recent if n in self.names]
-                if recent:
-                    groups.insert(0, ("Favorites", recent))
-                start = 0 if recent else next(k for k, (_, apps) in enumerate(groups) if here in [n for n, _ in apps])
-                self.list = dict(groups=groups, folder=start, at=None, can=self.lookout.submit(self.available), slid=0, when=now)
+                folder, at = next((k, m) for k, (_, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name)
+                self.list = dict(groups=groups, folder=folder, at=at, favorites=False, can=self.lookout.submit(self.available), slid=0, when=now)
                 return
-            at, apps = self.list["at"], self.list["groups"][self.list["folder"]][1]
-            self.list["slid"], self.list["when"] = 0, now
-            if at is None and way:
-                self.list["folder"] = (self.list["folder"] + way) % len(self.list["groups"])
-                self.list["slid"] = way * (len(self.list["groups"]) > 1)
-            elif way:                                       # one past the last is Back
-                self.list["at"] = (at + way) % (len(apps) + 1)
-            elif at is None:                                # in we go: to what's on now, or among the favorites to one that isn't
-                names = [n for n, _ in apps]
-                favorites = self.list["groups"][self.list["folder"]][0] == "Favorites"
-                self.list["at"] = next((k for k, n in enumerate(names) if (n != here) == favorites), 0)
-            elif at == len(apps):
-                self.list["at"] = None
-            else:
-                name, self.list = apps[at][0], None
-                if name in SAVERS:                          # those aren't apps, so they're not favorites either
-                    return self._save(name)
-                self.mix.picked(name, now)
-                self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
-                self._keep()
-                if name != here:
-                    self.go_to(name)
+            l = self.list
+            apps = l["groups"][l["folder"]][1]
+            l["slid"], l["when"] = 0, now
+            if not way:
+                self.list = None
+                self._open(apps[l["at"]][0])
+            elif l["favorites"] or 0 <= l["at"] + way < len(apps):
+                l["at"] = (l["at"] + way) % len(apps)
+            else:                                           # on to the next folder, or back to the end of the last one
+                l["folder"] = (l["folder"] + way) % len(l["groups"])
+                l["slid"] = way * (len(l["groups"]) > 1)
+                l["at"] = 0 if way > 0 else len(l["groups"][l["folder"]][1]) - 1
         elif not self.change and hasattr(self.scene, "turned"):
             self.scene.turned(way) if way else self.scene.pressed()
             self._linger(now)
@@ -514,6 +501,28 @@ class Show:
                 else:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
 
+    def _open(self, name):
+        """An app somebody picked."""
+        if name in SAVERS:                                  # those aren't apps, so they're not favorites either
+            return self._save(name)
+        self.mix.picked(name, time.time())
+        self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
+        self._keep()
+        if name != self.scene.name:
+            self.go_to(name)
+
+    def favorites(self):
+        """The last apps opened by hand, latest first, in a list over whatever's on. Asked for again, it goes away."""
+        now = time.time()
+        recent = [(n, called(n)) for n in self.recent if n in self.names]
+        if self.list and self.list["favorites"]:
+            self.list = None
+        elif not recent:
+            self.list, self.note = None, ("No favorites yet", now + NOTE)
+        else:                                               # it begins at one that isn't on now
+            at = next((k for k, (n, _) in enumerate(recent) if n != self.scene.name), 0)
+            self.list = dict(groups=[("Favorites", recent)], folder=0, at=at, favorites=True, can=self.lookout.submit(self.available), slid=0, when=now)
+
     def _linger(self, now):
         """Someone's using this scene in its own way, so don't leave in the middle of it."""
         if self.wheel:
@@ -521,23 +530,20 @@ class Show:
         self.start = max(self.start, now - getattr(self.scene, "seconds", SECONDS[self.scene.name]) + HANDS)
 
     def back_out(self, what):
-        """A knob held down goes back one level: from a folder's apps to the folders, and from those to the show. Inside an app, from
-        what's open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything,
-        but a scene with a held() has its own idea."""
+        """A knob held down. The one for apps brings up the favorites, or puts them away. The inside one goes back a level: from what's
+        open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything, but a scene
+        with a held() has its own idea."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
                 self.change = iter(())
+        elif what == "up-hold":
+            self.favorites()
         elif self.list:
-            if self.list["at"] is None:
-                self.list = None
-            else:
-                self.list.update(at=None, slid=0, when=now)
+            self.list = None
         elif what == "down-hold" and hasattr(self.scene, "held"):
             self.scene.held()
             self._linger(now)
-        elif what == "up-hold":
-            self.key("up")                                  # nothing to go back from, so it's a press
         elif self.wheel and self.wheel["open"]:
             self.wheel.update(open=False, turned=False, moved=now, when=now)
         elif self.wheel:
@@ -656,7 +662,8 @@ class Show:
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names
-            f = macui.chooser(f, self.list["groups"], self.list["folder"], self.list["at"], set(self.names) - set(can), self._slid())
+            dim, l = set(self.names) - set(can), self.list
+            f = macui.favorites(f, l["groups"][0][1], l["at"], dim) if l["favorites"] else macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._slid())
         if self.note:
             words, until = self.note
             if time.time() < until:

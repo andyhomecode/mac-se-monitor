@@ -9,7 +9,7 @@
   GET  /stream          every picture, one after another (multipart PNG)
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
-                        are the one for what's inside an app. up-hold and down-hold are the knobs held down, to go back (but the second one opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet, mute and saver
+                        are the one for what's inside an app. up-hold is the first one held down, for the favorites. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet, mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
@@ -52,7 +52,7 @@ img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;
 button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
 <img src="/stream" alt="What the Mac SE is showing">
 <div id="pad">
-<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: press to pick or open an app, hold to go back"></button>Apps</label>
+<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the apps, press to open one, hold for the favorites"></button>Apps</label>
 <div id="keys">
 <button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="play">Play/Pause</button>
 <button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
@@ -63,7 +63,7 @@ let line = Promise.resolve()                                // one press after a
 const press = what => line = line.then(() => fetch("/key/" + what, {method: "POST"})).catch(() => {})
 for (const b of document.querySelectorAll("#keys button")) b.onclick = () => press(b.dataset.do).then(() => setTimeout(look, 150))
 
-const HOLD = 500                                            // milliseconds until a press is a hold, which goes back
+const HOLD = 500                                            // milliseconds until a press is a hold
 const CLICK = 18                                            // degrees from one click of a knob to the next: 20 in a turn
 for (const dial of document.querySelectorAll(".dial")) {
   let at = 0, rolled = 0, last = 0, held = null, dragged = false, timer = 0
