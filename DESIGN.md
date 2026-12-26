@@ -36,6 +36,9 @@ The display service sleeps when nobody is: it draws nothing, and uses next to no
 - **30 seconds after the last look** the show stops where it is. `/healthz` still says it's fine, and `/status.json` says `asleep`. Asking those isn't watching.
 - **The next look wakes it.** The first picture sent is always a new one. After more than a minute the show begins again from the desktop with a new scene;
   locked or paused, with the same app and its latest data. Critical alerts are looked for again at once.
+- **A picture that hasn't changed isn't sent over and over,** which was 62% of them (2026-12-26). It goes out once more after a tenth of a second, because Chrome only shows a picture
+  when the next one begins, and then every 5 seconds, to say the server's still there.
+  A device that's heard nothing for 15 should take the connection for lost, and make a new one.
 - **The web page** holds `/stream` only while it can be seen. In a hidden tab it hangs up.
 - **A viewer that vanishes without a goodbye,** as the ESP32 will when the Mac is switched off, is given up on after about 20 seconds.
 

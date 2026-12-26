@@ -6,7 +6,8 @@
   GET  /                the show, in a web page
   GET  /screen.png      the picture right now
   GET  /screen.bin      the same, 21,888 bytes: rows top down, leftmost pixel in the high bit
-  GET  /stream          every picture, one after another (multipart PNG)
+  GET  /stream          every picture, one after another (multipart PNG). One that hasn't changed is sent once more, then
+                        only every 5 seconds, to say it's still here: after 15 with nothing, take it for lost and connect again
   GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
@@ -46,6 +47,8 @@ IDLE = 30                                                   # seconds after the 
 SNORE = 20                                                  # seconds between signs of life while it's asleep, for /healthz
 GONE = 20                                                   # seconds until a viewer who's stopped answering, such as one whose plug was pulled, has left
 WAITING = 50                                                # most key presses the show hasn't got to yet
+TWICE = .1                                                  # seconds until a picture that hasn't changed is sent once more: Chrome only shows one when the next begins
+STILL = 5                                                   # seconds until a picture that hasn't changed is sent again, to say we're still here
 STREAMS = 8                                                 # most watchers at once
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
@@ -313,10 +316,14 @@ def handler(screen):
                 self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                n = 0
+                n, last, sent, wait = 0, None, 0, 0
                 while not screen.stopping:
                     frame, n = screen.after(n)
-                    body = png(frame)
+                    now, dots = time.monotonic(), frame.tobytes()
+                    if dots == last and now - sent < wait:
+                        continue
+                    wait = STILL if dots == last else TWICE
+                    last, sent, body = dots, now, png(frame)
                     self.wfile.write(b"--frame\r\nContent-Type: image/png\r\nContent-Length: %d\r\n\r\n%s\r\n" % (len(body), body))
             except OSError:                                 # they left
                 pass

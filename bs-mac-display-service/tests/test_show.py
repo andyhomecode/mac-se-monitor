@@ -2542,7 +2542,7 @@ class Choices(WithFolder):
         s = show.Show(["numbers", "moon"], skip=True)
         ticks, tick = [], s.tick
         s.tick = lambda: ticks.append(1) or (tick()[0], .01)
-        with mock.patch.multiple(serve, IDLE=.3, SNORE=.05):
+        with mock.patch.multiple(serve, IDLE=.3, SNORE=.05, STILL=.02):
             screen = serve.Screen(s)
             server = serve.Server(("127.0.0.1", 0), serve.handler(screen))
             for run in (server.serve_forever, screen.run):
@@ -2579,6 +2579,43 @@ class Choices(WithFolder):
                 time.sleep(.2)
                 self.assertTrue(s.muted)
                 sleeps()
+            finally:
+                screen.stopping = True
+                screen.wake.set()
+                server.shutdown(); server.server_close()
+
+    def test_the_stream_skips_what_has_not_changed(self):
+        import serve
+        s = show.Show(["moon"], sample=True)
+        up = [np.zeros((H, W), bool)]
+        s.tick = lambda: (up[0], .01)
+        with mock.patch.object(serve, "STILL", .5):
+            screen = serve.Screen(s)
+            server = serve.Server(("127.0.0.1", 0), serve.handler(screen))
+            for run in (server.serve_forever, screen.run):
+                threading.Thread(target=run, daemon=True).start()
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/stream", timeout=5) as r:
+                    def get():
+                        self.assertEqual(r.readline(), b"--frame\r\n")
+                        self.assertEqual(r.readline(), b"Content-Type: image/png\r\n")
+                        many = int(r.readline().split(b":")[1])
+                        r.readline()
+                        body = r.read(many)
+                        self.assertEqual(r.readline(), b"\r\n")
+                        return np.asarray(Image.open(io.BytesIO(body))).astype(bool), time.monotonic()
+                    first, began = get()
+                    twice, then = get()                     # once more, soon, for Chrome
+                    self.assertLess(then - began, .4)
+                    number = screen.number
+                    again, later = get()                    # and then only to say we're still here
+                    self.assertFalse(first.any() or twice.any() or again.any())
+                    self.assertGreater(later - then, .4)
+                    self.assertGreater(screen.number, number + 5)
+                    up[0], began = np.ones((H, W), bool), time.monotonic()  # a new one doesn't wait
+                    new, then = get()
+                    self.assertTrue(new.all())
+                    self.assertLess(then - began, .3)
             finally:
                 screen.stopping = True
                 screen.wake.set()
