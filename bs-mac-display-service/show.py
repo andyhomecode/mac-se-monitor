@@ -437,7 +437,7 @@ class Show:
         self._ask(self._again, self.k)
 
     def key(self, what):
-        """Page Up and Page Down go through all the apps, one at a time: those on the desktop, then each folder's. Up opens the one that's
+        """Page Up and Page Down go through all the apps, one at a time: the favorites, those on the desktop, then each folder's. Up opens the one that's
         picked. Held down, it brings up the favorites, and they go up and down that list instead. Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
@@ -456,9 +456,14 @@ class Show:
                 self.change = iter(())
             return
         if self.list or what in ("pageup", "pagedown", "up"):
-            if not self.list:                               # the first touch only brings it up, at what's on now
+            if not self.list:                               # the first touch only brings it up, always at the favorites
                 groups = [(folder, [(n, called(n)) for n in inside]) for folder, inside in grouped(self.names)]
-                folder, at = next((k, m) for k, (_, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name)
+                recent, at = self._recent()
+                folder = 0
+                if recent:
+                    groups.insert(0, ("Favorites", recent))
+                else:                                       # there aren't any yet, so at what's on now
+                    folder, at = next((k, m) for k, (_, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name)
                 self.list = dict(groups=groups, folder=folder, at=at, favorites=False, can=self.lookout.submit(self.available), slid=0, when=now)
                 return
             l = self.list
@@ -511,16 +516,20 @@ class Show:
         if name != self.scene.name:
             self.go_to(name)
 
+    def _recent(self):
+        """([(scene, what it's called)] for the last ones opened by hand, the first of those that isn't on now)"""
+        recent = [(n, called(n)) for n in self.recent if n in self.names]
+        return recent, next((k for k, (n, _) in enumerate(recent) if n != self.scene.name), 0)
+
     def favorites(self):
         """The last apps opened by hand, latest first, in a list over whatever's on. Asked for again, it goes away."""
         now = time.time()
-        recent = [(n, called(n)) for n in self.recent if n in self.names]
+        recent, at = self._recent()
         if self.list and self.list["favorites"]:
             self.list = None
         elif not recent:
             self.list, self.note = None, ("No favorites yet", now + NOTE)
-        else:                                               # it begins at one that isn't on now
-            at = next((k for k, (n, _) in enumerate(recent) if n != self.scene.name), 0)
+        else:
             self.list = dict(groups=[("Favorites", recent)], folder=0, at=at, favorites=True, can=self.lookout.submit(self.available), slid=0, when=now)
 
     def _linger(self, now):
@@ -652,7 +661,10 @@ class Show:
                 f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
             else:
                 f = self.scene.frame(self.i % self.scene.frames)
-            if not self.paused:
+            sliding = self.list and abs(self._slid()) > .001
+            if sliding:                                     # the folders go by smoothly, and what's behind them waits
+                delay = 1 / 30
+            elif not self.paused:
                 self.i += 1
         self.shown = f
         if self.locked:

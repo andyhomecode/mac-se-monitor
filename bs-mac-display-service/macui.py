@@ -104,6 +104,33 @@ def _gray(tile):
     tile |= np.indices(tile.shape).sum(0) % 2 == 0
 
 
+def _tabs(names, folder, slid, w, h):
+    """The strip of tabs, on gray: the folder that's open large and in the middle, and the ones before and after small, at the sides.
+
+    slid: as in chooser(). They slide along, and grow as they get to the middle."""
+    f = np.indices((h, w)).sum(0) % 2 == 0
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    big = font(24)
+    near = range(-2, 3) if len(names) > 2 else (0,)
+    for step in sorted(near, key=lambda n: -abs(n + slid)):
+        words, off = names[(folder + step) % len(names)], step + slid
+        far = min(abs(off), 1)                              # 0 in the middle, 1 at the side
+        size = 1 - far / 2                                  # Chicago 24 is Chicago 12 doubled
+        long = d.textlength(words, big)
+        half, tall = long * size / 2 + 12, round(31 - 11 * far)
+        side = 8 + long / 4 + 18                            # how far from the edge it is once it's there
+        middle = w / 2 + (w / 2 - side) * off if abs(off) <= 1 else (w - side if off > 0 else side) + (1 if off > 0 else -1) * (abs(off) - 1) * 2 * side
+        d.polygon([(middle - half - 6, h), (middle - half, h - tall + 2), (middle - half + 3, h - tall), (middle + half - 3, h - tall), (middle + half, h - tall + 2), (middle + half + 6, h)], 1, 0)
+        ink = Image.new("1", (int(long) + 2, 30), 0)
+        q = ImageDraw.Draw(ink)
+        q.fontmode = "1"
+        q.text((0, 0), words, 1, big)
+        ink = ink.resize((max(round(ink.width * size), 1), round(30 * size)), Image.NEAREST)
+        im.paste(0, (round(middle - long * size / 2), h - tall + 2), ink)
+    return np.array(im)
+
+
 def chooser(f, groups, folder, at, dim=(), slid=0):
     """A copy of a frame with a window to pick an app from. The knob goes through every one of them, a folder at a time, each under its tab.
 
@@ -114,6 +141,7 @@ def chooser(f, groups, folder, at, dim=(), slid=0):
     tabs, cx = y + TITLE_H + 34, x + w // 2
     window(f, x, y, w, h, "Applications")
     pictures, small, big = _icons(), font(12), font(24)
+    f[y + TITLE_H:tabs, x + 1:x + w - 1] = _tabs([name for name, _ in groups], folder, slid, w - 2, tabs - y - TITLE_H)
 
     def page(n):
         """A folder's icons, four to a row, as large as they were drawn times two."""
@@ -146,19 +174,10 @@ def chooser(f, groups, folder, at, dim=(), slid=0):
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
-
-    def tab(middle, words, f, tall):
-        half = d.textlength(words, f) / 2 + 12
-        d.polygon([(middle - half - 6, tabs), (middle - half, tabs - tall + 2), (middle - half + 3, tabs - tall), (middle + half - 3, tabs - tall), (middle + half, tabs - tall + 2), (middle + half + 6, tabs)], 1, 0)
-        d.text((round(middle - half + 12), tabs - tall + 2), words, 0, f)
-        return half
-    if len(groups) > 2:                                     # the folders before and after, behind
-        for words, side in (groups[folder - 1][0], 0), (groups[(folder + 1) % len(groups)][0], 1):
-            half = d.textlength(words, small) / 2 + 20
-            tab(x + w - 8 - half if side else x + 8 + half, words, small, 20)
     d.line((x, tabs, x + w - 1, tabs), 0, 2)
-    half = tab(cx, groups[folder][0], big, 31)
-    d.line((cx - half - 5, tabs, cx + half + 5, tabs), 1, 2)           # it's open
+    half = d.textlength(groups[folder][0], big) / 2 + 17
+    if not slid:
+        d.line((cx - half, tabs, cx + half, tabs), 1, 2)    # it's open
     words = groups[folder][1][at][1]
     d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
     f[:] = np.asarray(im)

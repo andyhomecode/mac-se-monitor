@@ -5,7 +5,7 @@ Every scene, made to be read from the couch: 10 feet from a 9-inch screen. Start
 **The rule:** capitals 24 dots or taller for what matters, 32 or more for the main fact, 18 at the least. One idea to a screen. The Mac's own parts stay their original
 size. No Balloon Help. It plays by itself; the inside knob goes through it; a click shows something extra.
 
-**Andy's examples of what works:** Inspector, War Room and Stereo for the full screen, and Citi Bike, Word and The Daily Macintosh for looking like an application.
+**Andy's examples of what works:** Inspector, War Room and Stereo for the full screen, and Citi Bike, Word and The Daily Macintosh for looking like an application. Inspector and Notice Board are good as they are.
 
 **To carry on:** take the next unticked one. Look with `couch.py` (`MAC_DATA=http://thinkcentre.local:8342`, `--more` for clicks), test with `tests/fast.py`, tick it here, commit. Don't push or deploy.
 
@@ -45,7 +45,7 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [ ] **debt**
 - [ ] **countdown**
 - [ ] **pretend**
-- [ ] **notice**
+- [x] **notice**: Unchanged. Andy likes it as it is.
 - [ ] **stereo**
 - [ ] **radar**
 - [ ] **tower**
@@ -69,7 +69,7 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [ ] **sea**
 - [ ] **trailways**
 - [ ] **casino**
-- [ ] **inspections**
+- [x] **inspections**: Unchanged. Andy likes it as it is.
 - [ ] **sports**
 - [ ] **warroom**
 - [ ] **planetarium**

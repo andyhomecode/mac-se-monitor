@@ -182,7 +182,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The Inspector's restaurants are a shuffled deck** too: every one once, then a new shuffle.
 - **What comes on by itself is a mix** (`mix.py`): a shuffled deck of everything, so each app gets its turn, and in between, up to half the time, what's been opened by hand.
   Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.
-- **The app picker is one long walk** (`macui.chooser`): each click of the knob goes to the next app, through the desktop and then each folder, with the folder's tab and all that's in it in sight. A press opens the black one.
+- **The app picker is one long walk** (`macui.chooser`): each click of the knob goes to the next app, through the favorites, the desktop and then each folder, with all that's in it in sight. A press opens the black one.
+  It always opens at the favorites. The tabs are on gray, and slide and grow into place as a folder comes up.
   There's no going into folders and no Back: that took too many steps (Andy, December 26, 2026). Holding the knob brings up the last seven opened by hand, as a list (`macui.favorites`).
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.

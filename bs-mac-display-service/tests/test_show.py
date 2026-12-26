@@ -1010,7 +1010,11 @@ class Scenes(WithFolder):
             self.assertEqual(s.list["at"], 0)                # down the list, and round
             s.press("up-hold")
             self.assertIsNone(s.list)
-            s.press("up"); s.press("up-hold")                # over the apps, too
+            s.press("up")
+            self.assertEqual((s.list["groups"][s.list["folder"]][0], s.list["at"]), ("Favorites", 0))               # the apps open there, too
+            s.key("pageup"); s.key("pagedown")
+            self.assertEqual((s.list["folder"], s.list["at"]), (0, 0))
+            s.press("up-hold")
             self.assertTrue(s.list["favorites"])
             s.key("up")
             self.assertEqual((s.list, s.recent), (None, ["moon", "numbers"]))
