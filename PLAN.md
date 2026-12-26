@@ -357,9 +357,14 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 
 ## Open questions
 
-- Does the ESP32 pull clips, or does the server push them? Either way, a key press has to get through at once.
+- What does the ESP32's stream carry, single pictures or clips? It connects as the web page does, by holding a stream open, which is also what keeps the server awake
+  ([Who's watching](DESIGN.md#whos-watching)). A key press has to get through at once.
 - Can J12's 5 V supply both boards, including Wi-Fi peaks?
-- What should the ESP32 show when it has no clip at all?
+- What should the ESP32 show when it has no clip at all? Andy's answer (2026-12-26), for when we get to it:
+  - **While the server's coming up:** the Happy Mac, as if it's booting.
+  - **No Wi-Fi:** an error that says to join its hotspot to set it up, with a QR code for joining, if there's room.
+  - **Wi-Fi, but anything else goes wrong,** such as a TCP error or a 500: that error, on the Mac's screen.
+  - **The server's side:** if it can still send a picture, it draws an error screen. If not, an HTTP error with a message for the ESP32 to show.
 
 ## Decisions
 
@@ -390,6 +395,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **What's worth interrupting for is the display's to decide** (2026-12-25), all of it in `bs-mac-display-service/alarms.py`. The feeds pass on the official severity and urgency.
 - **adsb.fi, not OpenSky** (2026-12-24), for air traffic: it can be asked every 30 seconds, which is what the paths need.
 - **Pause is for programs only** (2026-12-25), as `POST /pause`. It's gone from the web page, with the menu of scenes, Previous and Next.
+- **The display service sleeps when nobody's watching** (2026-12-26). Someone is if they hold `/stream` open or keep asking for the picture.
 - **Two knobs and six buttons** (2026-12-25), on the web page and then on the keypad.
 - **Clarus, the text adventure and the night train are gone** (2026-12-24). They were demos from before there was data.
 - **Stay with Python** (2026-12-23). Drawing is about 5 ms of a 70 ms response; the slow parts are downloads.

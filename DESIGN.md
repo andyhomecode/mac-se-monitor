@@ -28,6 +28,19 @@ card this repo started as.
 
 Changing how something looks should only ever mean changing server code.
 
+### Who's watching
+
+The display service sleeps when nobody is: it draws nothing, and uses next to no CPU. There's one rule, and it's about HTTP, not about who's asking:
+
+- **Watching** is holding `/stream` open, or asking for `/screen.png` or `/screen.bin` at least every 30 seconds. A key press counts as a look, too.
+- **30 seconds after the last look** the show stops where it is. `/healthz` still says it's fine, and `/status.json` says `asleep`. Asking those isn't watching.
+- **The next look wakes it.** The first picture sent is always a new one. After more than a minute the show begins again from the desktop with a new scene;
+  locked or paused, with the same app and its latest data. Critical alerts are looked for again at once.
+- **The web page** holds `/stream` only while it can be seen. In a hidden tab it hangs up.
+- **A viewer that vanishes without a goodbye,** as the ESP32 will when the Mac is switched off, is given up on after about 20 seconds.
+
+The ESP32 should connect the same way: hold one stream open while it's on. Only what's in the stream will differ, raw pictures or clips instead of PNG.
+
 ## The numbers
 
 - **Frame:** 512 × 342 × 1 bit = 175,104 bits = 21,888 bytes.

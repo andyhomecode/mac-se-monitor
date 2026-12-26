@@ -1,19 +1,26 @@
 """The week's earthquakes on a map with the Pacific in the middle: the newest and the strongest in turn, each with a jolt.
 
-A click brings out the seismograph; its needle shakes as hard as that one did."""
+Beside the map the ground is cut open, to show how far down it was."""
 import re
 
 import numpy as np
 
 import feeds
 import logos
-from paint import ago, black, large, lines, pattern, pen, words, wrapped
+from paint import ago, black, lines, pattern, pen, words, wrapped
 from scenes.slides import Slides
 from screen import H, W, font
 from world import Map
 
 FPS, EACH, STOPS = 15, 7, 6
-MAP = 0, 0, W, 196
+TOP = 160                                                   # where the words begin
+MAP = 0, 0, 392, TOP
+CUT, GROUND, DEEPEST = 394, 30, 440                         # the cut-open ground: its left side, its surface, and the miles down at its bottom
+
+
+def deep(miles):
+    """How far down the screen that is. To scale, but never so near the surface that it can't be seen."""
+    return GROUND + 6 + min(miles / DEEPEST, 1) * (TOP - GROUND - 16)
 
 
 def where(place):
@@ -41,6 +48,16 @@ class Quakes(Slides):
                 if q["magnitude"] >= 5:
                     x, y = m.at(q["lon"], q["lat"])
                     d.ellipse((x - 4, y - 4, x + 4, y + 4), 0); d.ellipse((x - 3, y - 3, x + 3, y + 3), 1)
+        gy, gx = np.mgrid[0:H, 0:W]
+        under = (gx >= CUT) & (gy < TOP) & (gy >= GROUND)
+        f[(gx >= CUT) & (gy < TOP)] = False
+        for k, shade in enumerate((.5, .3, .14)):           # the layers, darker as they go down
+            f[under & (gy >= GROUND + (0, 14, 62)[k])] = pattern(shade)[under & (gy >= GROUND + (0, 14, 62)[k])]
+        with pen(f) as d:
+            d.line((CUT, GROUND, W, GROUND), 1, 2)
+            for x, w, h in ((CUT + 12, 12, 14), (CUT + 27, 8, 22), (CUT + 38, 14, 10)):        # a town on top
+                d.rectangle((x, GROUND - h, x + w, GROUND), 1)
+            d.line((CUT - 2, 0, CUT - 2, TOP), 1, 2)
         self.still = f
         self.lay_out([lambda t, q=q, at=at, k=k: self._quake(q, at, k, t) for k, (q, at) in enumerate(zip(self.quakes, self.spots))], EACH)
 
@@ -52,42 +69,40 @@ class Quakes(Slides):
                 if t * 24 + ring * 20 >= 60 or ring == 0:
                     d.ellipse((x - r, y - r, x + r, y + r), None, 1, 3)
             d.ellipse((x - 9, y - 9, x + 9, y + 9), 0); d.ellipse((x - 7, y - 7, x + 7, y + 7), int(t * 4 % 1 < .6), 1, 2)
-        f[MAP[3]:] = False
-        hard = (q["magnitude"] - 3.6) ** 1.6 * 2.2 * np.exp(-max(t - .3, 0) * 1.6) if t > .3 else 0      # the whole picture shakes with it
+        f[:TOP, CUT:] = self.still[:TOP, CUT:]              # a ring can reach past the map
+        f[TOP:] = False
+        hard = (q["magnitude"] - 3.6) ** 1.6 * 2.2 * np.exp(-max(t - .3, 0) * 1.6) if t > .3 else 0      # the map shakes with it
         if hard > .7:
-            f[:MAP[3]] = np.roll(f[:MAP[3]], (round(hard * np.sin(t * 47)), round(hard * np.sin(t * 39 + 1))), (0, 1))
+            f[:TOP, :CUT - 4] = np.roll(f[:TOP, :CUT - 4], (round(hard * np.sin(t * 47)), round(hard * np.sin(t * 39 + 1))), (0, 1))
+        self._cut(f, q["depth_mi"], t)
         with pen(f) as d:
-            d.line((0, MAP[3], W, MAP[3]), 1, 2)
-            words(d, 8, 204, f"{q['magnitude']:.1f}", font(108, "New York"))
+            d.line((0, TOP, W, TOP), 1, 2)
+            words(d, 8, 190, f"{q['magnitude']:.1f}", font(108, "New York"))
             left = 196
             head = "Tsunami!" if q["tsunami"] else "The newest" if k == 0 else ""
             place, big = where(q["place"]), font(36, "New York", "bold")
             if len(wrapped(place, big, W - left - 8)) > 2 or max(map(big.getlength, wrapped(place, big, W - left - 8))) > W - left - 8:
                 big = font(24, "New York", "bold")
-            y = lines(d, left, 204, W - left - 8, place, big, most=2)
-            words(d, left, min(y + 4, 306), ago(q["time"], self.time) + (f": {head.lower()}" if head else ""), font(24, "New York"))
+            tall = big.line * len(wrapped(place, big, W - left - 8)[:2])
+            y = lines(d, left, TOP + 4 + (H - TOP - 64 - tall) // 2, W - left - 8, place, big, most=2) + 4
+            small = font(24, "New York")
+            miles = max(round(q["depth_mi"]), 0)
+            words(d, left, y, f"{miles} mile{'s' * (miles != 1)} down" if miles else "At the surface", small)
+            words(d, left, y + 30, ago(q["time"], self.time) + (f": {head.lower()}" if head else ""), small)
         return f
 
-    def _trace(self, q, t, n):
-        """The line on the paper, newest at the right."""
-        t = t - (n - 1 - np.arange(n)) / 60                 # when each bit was drawn
-        since = t % EACH - .8
-        shake = np.where((since > 0) & (t > 0), np.minimum(since * 4, 1) * np.exp(-since * .9), 0) * (q["magnitude"] - 3.6) ** 1.6 * 22
-        noise = np.sin(t * 61) * 1.5 + np.sin(t * 97 + 1) * 1.2
-        return np.clip(noise + shake * (np.sin(t * 43) + .5 * np.sin(t * 71)), -112, 112)
-
-    def more(self, n, age):
-        q = self.quakes[n]
-        f, mid, wide = np.ones((H, W), bool), 176, W - 120
-        gy, gx = np.mgrid[0:H, 0:W]
-        f[((gx + int(age * 60)) % 60 < 2) & (gy % 6 < 3) & (gy > 58) & (gy < 294)] = False      # the paper going by
+    def _cut(self, f, miles, t):
+        """Where it began, in the ground, with rings that spread from there."""
+        x, y = CUT + 82, deep(miles)
+        g = np.zeros((H, W), bool)
+        with pen(g) as d:
+            for ring in range(3):
+                r = (t * 24 + ring * 20) % 60
+                if t * 24 + ring * 20 >= 60 or ring == 0:
+                    d.ellipse((x - r, y - r, x + r, y + r), None, 1, 3)
+        g[:GROUND + 2] = g[TOP:] = g[:, :CUT] = False
+        f |= g
         with pen(f) as d:
-            d.rectangle((0, 0, W, 54), 0)
-            large(d, 12, 4, f"{q['magnitude']:.1f}  {where(q['place'])}", W - 24, (36, 24), style="bold")
-            d.line((0, 296, W, 296), 0, 2)
-            words(d, 12, 304, f"{q['depth_mi']} miles down", font(24, "New York"), 0)
-            pts = list(zip(range(wide), (mid + self._trace(q, age, wide)).tolist()))
-            d.line(pts, 0, 3)
-            nx, ny = pts[-1]                                # the needle
-            d.polygon([(nx, ny), (W, ny * .3 + mid * .7 - 16), (W, ny * .3 + mid * .7 + 16)], 0)
-        return f
+            for down in range(GROUND + 4, int(y) - 8, 8):   # how far that is
+                d.rectangle((x - 2, down, x + 2, down + 4), 0); d.rectangle((x - 1, down, x + 1, down + 3), 1)
+            d.ellipse((x - 9, y - 9, x + 9, y + 9), 0); d.ellipse((x - 7, y - 7, x + 7, y + 7), 1)

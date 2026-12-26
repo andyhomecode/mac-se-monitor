@@ -13,7 +13,12 @@
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
-or address. When nobody's watching, it draws once a second instead of every frame."""
+or address.
+
+A viewer is whoever has /stream open, or keeps asking for /screen.png or /screen.bin. The web page counts while it can be
+seen: hidden, it hangs up. Half a minute after the last viewer the show stops where it is, and nothing is drawn. The next one
+wakes it, and if that's after more than a minute it begins with something new, not an old picture. Asking for /status.json
+or /healthz isn't watching."""
 import argparse
 import io
 import json
@@ -33,7 +38,9 @@ import feeds
 from screen import pack
 from show import BUTTONS, HOLDS, KEYS, SCENES, Show
 
-IDLE = 30                                                   # seconds after the last look before it slows down
+IDLE = 30                                                   # seconds after the last look before it goes to sleep
+SNORE = 20                                                  # seconds between signs of life while it's asleep, for /healthz
+GONE = 20                                                   # seconds until a viewer who's stopped answering, such as one whose plug was pulled, has left
 WAITING = 50                                                # most key presses the show hasn't got to yet
 STREAMS = 8                                                 # most watchers at once
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -50,7 +57,7 @@ img{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;
 #keys button{font:inherit;height:3.1em;padding:0 .3em;background:#f4f1e4;color:#222;border:2px solid #222;border-radius:8px;cursor:pointer}
 #keys [aria-pressed=true]{background:#222;color:#fff}
 button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
-<img src="/stream" alt="What the Mac SE is showing">
+<img alt="What the Mac SE is showing">
 <div id="pad">
 <label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the apps, press to open one, hold for the favorites"></button>Apps</label>
 <div id="keys">
@@ -116,18 +123,28 @@ addEventListener("keyup", e => {
   down[what] = 0
 })
 addEventListener("blur", () => { for (const what in down) { if (down[what] != "held") clearTimeout(down[what]); down[what] = 0 } })
+let lost = false                                            // was the server gone, the last time we looked?
 async function look() {
   try {
     const s = await (await fetch("/status.json")).json()
+    if (lost) { lost = false; watch() }
     const say = (what, on, words) => { const b = document.querySelector(`[data-do=${what}]`); b.setAttribute("aria-pressed", on); if (words) b.textContent = words }
     say("power", s.off, s.off ? "Power: off" : "Power")
     say("lock", s.locked, s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min` : "Lock")
     say("quiet", s.quiet, s.quiet ? "No alerts till 4" : "Quiet")
     say("mute", s.muted, s.muted ? "Sound off" : "Mute")
     say("saver", s.saver)
-  } catch {}                                                // the server's restarting, say
+  } catch { lost = true }                                   // the server's restarting, say
 }
-look(); setInterval(look, 1000)
+const picture = document.querySelector("img")
+function watch() {                                          // only while the page can be seen, so the server can sleep
+  if (document.hidden) picture.src = "data:,"
+  else { picture.src = "/stream?" + Date.now(); look() }     // a new address each time, or it may show the old one, which has ended
+}
+picture.onerror = () => { if (!document.hidden) setTimeout(watch, 3000) }
+document.addEventListener("visibilitychange", watch)
+addEventListener("pageshow", e => { if (e.persisted) watch() })
+watch(); setInterval(() => { if (!document.hidden) look() }, 1000)
 </script></html>"""
 
 
@@ -138,28 +155,41 @@ class Screen:
         self.show, self.changed, self.wake = show, threading.Condition(), threading.Event()
         self.frame, self.number, self.looked, self.beat, self.streams = show.shown, 0, 0, time.time(), 0
         self.keys, self.stopping = [], False                # keys: things for the show to do, between two pictures
+        self.asleep = False
 
     def run(self):
         due = time.time()
         while not self.stopping:
+            if time.time() - self.looked > IDLE:
+                self.sleep()
+                due = time.time()
+                continue                                    # it may have been told to stop
             while self.keys:
                 self.keys.pop(0)()
             start = time.time()
             frame, delay = self.show.tick()
             with self.changed:
-                self.frame, self.number, self.beat = frame, self.number + 1, time.time()
+                self.frame, self.number, self.beat, self.asleep = frame, self.number + 1, time.time(), False
                 self.changed.notify_all()
-            if time.time() - self.looked > IDLE:
-                delay = 1
             due = max(due + delay, start)
             if self.wake.wait(max(due - time.time(), 0)):
                 self.wake.clear()
                 due = time.time()
 
+    def sleep(self):
+        """Nothing at all, until somebody looks."""
+        began = time.time()
+        self.asleep = True
+        while time.time() - self.looked > IDLE and not self.stopping:
+            self.beat = time.time()
+            self.wake.wait(SNORE)
+            self.wake.clear()
+        if not self.stopping:
+            self.show.slept(time.time() - began)
+
     def look(self):
-        idle = time.time() - self.looked > IDLE
         self.looked = time.time()
-        if idle:
+        if self.asleep:
             self.wake.set()
 
     def press(self, what):
@@ -169,9 +199,11 @@ class Screen:
         self.wake.set()
 
     def after(self, number):
-        """The first picture newer than that one, and its number."""
-        self.look()
+        """The first picture newer than that one, and its number. If the show's asleep, the first one after it wakes."""
         with self.changed:
+            if self.asleep:
+                number = self.number
+            self.look()
             self.changed.wait_for(lambda: self.number > number, 5)
             return self.frame, self.number
 
@@ -219,15 +251,13 @@ def handler(screen):
             elif self.path == "/status.json":
                 self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=bool(show.locked),
                                      lock_left=round(max(show.locked - time.time(), 0)) if show.locked else None,
-                                     off=show.off, quiet=bool(show.quiet), muted=show.muted, saver=show.saver is not None,
+                                     off=show.off, quiet=bool(show.quiet), muted=show.muted, saver=show.saver is not None, asleep=screen.asleep, watching=screen.streams,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
-                screen.look()
-                self.reply(200, png(screen.frame), "image/png")
+                self.reply(200, png(screen.after(-1)[0]), "image/png")
             elif self.path == "/screen.bin":
-                screen.look()
-                self.reply(200, pack(screen.frame), "application/octet-stream")
-            elif self.path == "/stream" and self.command == "GET":
+                self.reply(200, pack(screen.after(-1)[0]), "application/octet-stream")
+            elif self.path.split("?")[0] == "/stream" and self.command == "GET":
                 self.stream()
             else:
                 self.reply(404, dict(error="nothing here"))
@@ -239,6 +269,8 @@ def handler(screen):
                 return self.reply(503, dict(error="too many people watching"))
             screen.streams += 1
             try:
+                if hasattr(socket, "TCP_USER_TIMEOUT"):
+                    self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT, GONE * 1000)
                 self.send_response(200)
                 self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
                 self.send_header("Cache-Control", "no-store")

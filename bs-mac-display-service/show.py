@@ -109,7 +109,9 @@ KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps,
 HOLDS = "up-hold", "down-hold"                              # and each of them held down: the favorites, and back out one level
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
+NAP = 60                                                    # seconds of not being watched after which the show doesn't go on from where it was
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
+WAKE = 3                                                    # most seconds to wait for a new scene when somebody comes back
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
 FAVORITES = 7                                               # how many of the last ones opened are kept: as many as fit in the list
@@ -388,6 +390,33 @@ class Show:
         if self.off or self.saver:
             self.off, self.saver = False, None
             self.start += time.time() - self.rested
+
+    def slept(self, long):
+        """Nobody was watching for that many seconds, so nothing was drawn.
+
+        After a nap it goes on as if nothing happened. After longer, what was up is old, so it starts again from the desktop with
+        something new, or if it's locked or paused, with the same app and its latest data."""
+        if long < NAP:
+            self.start += long
+            return
+        self.change = self.back = self.wheel = self.list = self.note = self.looking = None
+        self.start = 0                                      # whatever's on has had its time
+        if self.off or self.saver:
+            return
+        if self.locked and time.time() > self.locked:
+            self.locked = None
+        if self.job:
+            self.job.cancel()
+        self.job, self.steps = self.pool.submit(*(self._stay, self.k) if self.locked or self.paused else (self._next, self.k)), 0
+        try:
+            found = self.job.result(timeout=WAKE)
+        except Exception as e:                              # too slow, or broken: the usual way then, once it's ready
+            print(f"waking up: {type(e).__name__} {e}", flush=True)
+            return
+        self.job = None
+        if found:
+            self._switch(*found)
+            self.change, self.start = transitions.opening(self.scene, self.scene.frame(0)), time.time()
 
     def music(self):
         """Pause the real stereo, or let it go on. The speakers can take seconds to answer, and the show can't wait."""

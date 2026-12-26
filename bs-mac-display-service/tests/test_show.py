@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -1519,6 +1520,86 @@ class Choices(WithFolder):
         for name in show.KEYS + show.BUTTONS:
             self.assertRegex(serve.PAGE, f'data-(do|back|on|press)="{name}"')
         self.assertNotIn("<select", serve.PAGE)
+
+    def test_it_sleeps_when_nobody_watches(self):
+        import serve
+        s = show.Show(["numbers", "moon"], skip=True)
+        ticks, tick = [], s.tick
+        s.tick = lambda: ticks.append(1) or (tick()[0], .01)
+        with mock.patch.multiple(serve, IDLE=.3, SNORE=.05):
+            screen = serve.Screen(s)
+            server = serve.Server(("127.0.0.1", 0), serve.handler(screen))
+            for run in (server.serve_forever, screen.run):
+                threading.Thread(target=run, daemon=True).start()
+
+            def ask(path):
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}{path}", timeout=9) as r:
+                    return r.read(30000)
+
+            def sleeps():
+                end = time.time() + 5
+                while not screen.asleep and time.time() < end:
+                    time.sleep(.01)
+                self.assertTrue(screen.asleep)
+            try:
+                sleeps()                                    # nobody has looked yet
+                many, beat = len(ticks), screen.beat
+                for _ in range(8):                          # asking how it is isn't watching
+                    self.assertIn(b'"asleep": true', ask("/status.json")); self.assertIn(b"true", ask("/healthz")); time.sleep(.02)
+                self.assertEqual(len(ticks), many)
+                self.assertGreater(screen.beat, beat)       # but it's alive
+                for path in "/screen.png", "/screen.bin":
+                    sleeps()
+                    number = screen.number
+                    ask(path)
+                    self.assertGreater(screen.number, number)       # a new picture, not the one from before
+                sleeps()
+                with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/stream", timeout=9) as r:
+                    for _ in range(8):                      # as long as someone's watching, it stays awake
+                        r.read(2000); time.sleep(.1)
+                        self.assertFalse(screen.asleep)
+                sleeps()                                    # and they left
+                screen.press(lambda: s.press("mute"))       # a key wakes it, too
+                time.sleep(.2)
+                self.assertTrue(s.muted)
+                sleeps()
+            finally:
+                screen.stopping = True
+                screen.wake.set()
+                server.shutdown(); server.server_close()
+
+    def test_after_a_long_sleep_it_begins_anew(self):
+        def fresh():
+            s = show.Show(["numbers", "ransom"], skip=True)
+            self.assertTrue(wait(s, lambda: not s.change))
+            return s
+        s = fresh()
+        name, start, scene = s.scene.name, s.start, s.scene
+        s.slept(20)                                         # a nap: it goes on
+        self.assertEqual((s.scene, s.start), (scene, start + 20))
+        s.slept(9000)
+        self.assertNotEqual(s.scene.name, name)
+        self.assertTrue(s.change)                           # from the desktop
+        self.assertTrue(wait(s, lambda: not s.change))
+        for hold in "lock", "pause":                        # these stay on the same app
+            s = fresh()
+            s.lock() if hold == "lock" else setattr(s, "paused", True)
+            name = s.scene.name
+            s.slept(600)
+            self.assertEqual(s.scene.name, name)
+            self.assertTrue(wait(s, lambda: not s.change))
+        s = fresh()
+        name = s.scene.name
+        with mock.patch.object(show, "WAKE", .01), mock.patch.object(s, "_ready", side_effect=lambda n, *a: time.sleep(.2) or show.Show._ready(s, n, *a)):
+            s.slept(9000)                                   # nothing's ready in time: the old one stays until it is
+            self.assertEqual(s.scene.name, name)
+            self.assertTrue(wait(s, lambda: s.scene.name != name))
+        for button in "power", "saver":                     # off stays off
+            s = fresh()
+            s.press(button)
+            s.slept(9000)
+            self.assertTrue(s.off or s.saver)
+            s.tick()
 
     def test_a_critical_alert_comes_back_for_an_hour(self):
         now = int(time.time())
