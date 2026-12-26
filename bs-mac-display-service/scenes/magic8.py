@@ -46,10 +46,10 @@ class Magic8:
         with pen(self.front) as p:
             big = font(72, "New York", "bold")
             words(p, CX, CY - 46, "8", big, 0, .5)
-        self.window = np.hypot(gx - CX, gy - CY) < 126
+        self.window = np.hypot(gx - CX, gy - CY) < 144
         text = plain(d["answer"])
-        self.tall = 182
-        for f in (font(24, "New York"), font(18, "New York"), font(14, "New York", "bold"), font(12), font(12, "Geneva"), font(9, "Geneva")):
+        self.tall = 226
+        for f in (font(36, "New York"), font(24, "New York"), font(18, "New York"), font(14, "New York", "bold"), font(12), font(12, "Geneva"), font(9, "Geneva")):
             rows = in_triangle(text, f, self.tall)
             if rows:
                 break
@@ -60,11 +60,11 @@ class Magic8:
         f = self.ball.copy()
         f[self.window] = False
         with pen(f) as d:
-            d.ellipse((CX - 126, CY - 126, CX + 126, CY + 126), None, 1); d.ellipse((CX - 129, CY - 129, CX + 129, CY + 129), None, 1)
+            d.ellipse((CX - 144, CY - 144, CX + 144, CY + 144), None, 1); d.ellipse((CX - 147, CY - 147, CX + 147, CY + 147), None, 1)
         k = np.clip((i - 4) / 20, 0, 1)
         bob = 3 * np.sin(i / 11) * (k == 1)
         half = self.tall * .57735
-        top = CY - 66 + bob
+        top = CY - 88 + bob
         lean = .10 * np.sin(i / 14) * (1 - k) * 4
         points = [(CX - half * 1.0, top - lean * 40), (CX + half, top + lean * 40), (CX + lean * 60, top + self.tall)]
         face = shape(points) & self.window
@@ -82,7 +82,7 @@ class Magic8:
                 for n in range(7):
                     a = (i * (2 + n % 3) + n * 47) % 200
                     x, y, r = CX - 90 + n * 30 + 4 * np.sin(i / 5 + n), CY + 100 - a, 2 + n % 3
-                    if np.hypot(x - CX, y - CY) < 118 and not face[int(y), int(x)]:
+                    if np.hypot(x - CX, y - CY) < 134 and not face[int(y), int(x)]:
                         d.ellipse((x - r, y - r, x + r, y + r), 0, 1)
         return f
 

@@ -1,17 +1,18 @@
-"""A thought from a philosopher, carved between the columns of a small temple at night."""
+"""A thought from a philosopher, carved between the columns of a small temple at night. A long one takes more than one slab."""
 import numpy as np
 
 import art
 import feeds
 import icons
-from paint import black, fill, lines, pattern, pen, shape, words
+from paint import black, fill, large, pen, shape, words, wrapped
 from screen import H, W, font
 
-FPS, SECONDS = 15, 20
+FPS, WIDE, TALL = 15, 336, 174                               # the slab
+CARVE, READ = .9, 1.6                                       # seconds to carve a line, and to read one afterwards
 
 
 class Philosophy:
-    name, fps, seconds, frames = "philosophy", FPS, SECONDS, FPS * SECONDS
+    name, fps = "philosophy", FPS
     uses = needs = "philosophy",
     box, enter, title = None, "barn door", "Philosophy"
     loading = "Asking Socrates\u2026", art.bigger(icons.TEMPLE)
@@ -27,12 +28,12 @@ class Philosophy:
         fill(f, inner, .3, 0)
         art.stamp(f, art.cairo("O", 2), 238, 42)            # an eye over the door
         with pen(f) as p:
-            p.rectangle((36, 84, 476, 108), 1)
+            p.rectangle((36, 82, 476, 108), 1)
             for x in range(44, 476, 24):                     # a Greek key along the frieze
                 p.line([(x, 116), (x, 111), (x + 16, 111), (x + 16, 119), (x + 7, 119), (x + 7, 115), (x + 11, 115)], 1)
             p.rectangle((36, 122, 476, 124), 1)
-            words(p, 256, 88, d["who"].upper(), font(18, "New York", "bold"), 0, .5)
-            for n, x in enumerate((44, 82, 398, 436)):       # the columns, fluted
+            large(p, 256, 80, d["who"], 430, (24, 18), 0, .5, style="bold")
+            for n, x in enumerate((44, 436)):       # the columns, fluted
                 p.rectangle((x - 3, 126, x + 35, 131), 1); p.polygon([(x, 132), (x + 32, 132), (x + 29, 137), (x + 3, 137)], 1)
                 p.polygon([(x + 4, 138), (x + 28, 138), (x + 31, 300), (x + 1, 300)], 1)
                 for k in range(4):
@@ -42,18 +43,43 @@ class Philosophy:
             for k in range(3):                               # the steps
                 p.rectangle((30 - k * 10, 308 + k * 11, 482 + k * 10, 317 + k * 11), 1)
         self.still = f
-        text = d["words"]
-        for size in (24, 18, 14, 12, 10):
+        for size in (48, 36, 24):
             self.type = font(size, "New York")
-            blank = black()
-            with pen(blank) as p:
-                self.rows = lines(p, 0, 0, 258, text, self.type, 1, 99) // self.type.line
-            if self.rows * self.type.line <= 164:
+            rows = wrapped(d["words"], self.type, WIDE)
+            fit = TALL // self.type.line
+            if len(rows) <= fit and max(map(self.type.getlength, rows)) <= WIDE:
                 break
-        carved = black()
-        with pen(carved) as p:
-            lines(p, 256, 216 - self.rows * self.type.line // 2, 258, text, self.type, 1, 164 // self.type.line, None, .5)
-        self.carved = carved
+        many = -(-len(rows) // fit)
+        each = -(-len(rows) // many)                         # shared out evenly
+        self.slabs, self.starts, t = [], [], 0
+        for k in range(0, len(rows), each):
+            part = rows[k:k + each]
+            top = 216 - len(part) * self.type.line // 2
+            carved = black()
+            with pen(carved) as p:
+                for n, row in enumerate(part):
+                    words(p, 256, top + n * self.type.line, row, self.type, 1, .5)
+            self.slabs.append((carved, len(part), top))
+            self.starts.append(t)
+            t += 2 + len(part) * (CARVE + READ)
+        self.seconds = max(t, 14)
+        self.frames = round(self.seconds * FPS)
+
+    def _carve(self, f, k, t, i):
+        """Slab k, t seconds after they started on it."""
+        carved, rows, top = self.slabs[k]
+        line = self.type.line
+        go = max(t - .8, 0) / CARVE                          # a line at a time
+        row = int(go)
+        f[:top + min(row, rows) * line] |= carved[:top + min(row, rows) * line]
+        if row < rows:
+            a, b, x = top + row * line, top + (row + 1) * line, int(256 - WIDE // 2 + WIDE * (go - row))
+            f[a:b, :x] |= carved[a:b, :x]
+            if t > .8:
+                with pen(f) as d:                            # chips of marble
+                    for q in range(5):
+                        x0, y0 = x + (i * 7 + q * 5) % 14, a + 6 + (i * 5 + q * 9) % 24
+                        d.rectangle((x0, y0, x0 + 2, y0 + 2), 1)
 
     def frame(self, i):
         t = i / FPS
@@ -69,17 +95,8 @@ class Philosophy:
         solid = shape([(256, 20), (486, 82), (486, 342), (26, 342), (26, 82)])
         f[solid] = self.still[solid]
         f |= self.still
-        top, line = 216 - self.rows * self.type.line // 2, self.type.line
-        go = max(t - .8, 0) / 5 * self.rows                  # carved a line at a time
-        row = int(go)
-        f[:top + row * line] |= self.carved[:top + row * line]
-        if row < self.rows:
-            a, b, x = top + row * line, top + (row + 1) * line, int(120 + 272 * (go - row))
-            f[a:b, :x] |= self.carved[a:b, :x]
-            if t > .8:
-                with pen(f) as d:                            # chips of marble
-                    for k in range(4):
-                        d.rectangle((x + (i * 7 + k * 5) % 12, a + 6 + (i * 5 + k * 9) % 20, x + 1 + (i * 7 + k * 5) % 12, a + 7 + (i * 5 + k * 9) % 20), 1)
+        k = sum(a <= t for a in self.starts) - 1
+        self._carve(f, k, t - self.starts[k], i)
         # Athena's owl, awake now and then
         shut, x, y = i % 50 > 44, 256, 21
         with pen(f) as d:

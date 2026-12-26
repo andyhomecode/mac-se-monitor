@@ -82,7 +82,7 @@ class OldPaper:
             words(d, x, 142, f"{self.day:%A}", font(24, "New York"))
             words(d, x, 172, f"{self.day:%B %-d}", font(36, "New York") if font(36, "New York").getlength(f"{self.day:%B %-d}") <= wide else font(24, "New York"))
             words(d, x, 214, self.day.year, font(48, "New York"))
-            paragraph(d, x, 276, f"{self.paper}, {self.city}", wide, 60, (18, 14))
+            paragraph(d, x, 276, f"{self.paper}, {self.city}", wide, 60, (24, 18))
         return f
 
     def _spin(self, t):

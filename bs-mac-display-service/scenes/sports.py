@@ -69,7 +69,7 @@ class Sports:
             d.line((9, 256, 502, 256), 1); d.line((9, 300, 502, 300), 1)
             t = dt.datetime.fromtimestamp(g["time"])
             when = g["detail"] if g["state"] != "soon" and g["detail"] else f"{t:%A, %-I:%M %p}"
-            words(d, 24, 266, when, font(18, "New York", "bold")); words(d, 488, 266, f"{g['team']} {g['record']}", font(18, "New York"), 1, 1)
+            words(d, 256, 264, when, font(24, "New York", "bold"), 1, .5)
         us, them = g["us"], g["them"]
         top, low = (them, us) if us["home"] else (us, them)             # visitors go on top
         for n, side in enumerate((top, low)):

@@ -75,9 +75,10 @@ class Tower:
         with pen(f) as d:
             d.rectangle((250, 0, W, 306 - 28 * ((len(colors) + 1) // 2)), 0)
             large(d, 258, 6, day, 246, (36, 24), style="bold")
-            y = paragraph(d, 258, 54, night["title"], 248, 130, (36, 24, 18))
-            if night["why"]:
-                paragraph(d, 258, y + 10, night["why"], 248, 232 - y, (24, 18, 14))
+            y = paragraph(d, 258, 54, night["title"], 248, 148, (36, 24, 18))
+            room = 294 - 28 * ((len(colors) + 1) // 2) - y
+            if night["why"] and room > 28:
+                paragraph(d, 258, y + 8, night["why"], 248, room, (24, 18))
         for k, c in enumerate(colors):                      # the key
             x, y = 258 + k % 2 * 124, 304 - 28 * ((len(colors) + 1) // 2) + k // 2 * 28
             fill(f, shape((x, y, x + 24, y + 20), "rectangle"), LOOKS.get(c, 1), 1)

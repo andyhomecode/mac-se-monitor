@@ -8,7 +8,7 @@ import icons
 from paint import black, lines, pen, words
 from screen import H, W, atkinson, bayer, font
 
-FPS, CARD, SPEED, SHORE = 15, 4, 26, 206                    # SPEED: pixels a second
+FPS, CARD, SPEED, SHORE = 15, 4, 20, 206                    # SPEED: pixels a second
 
 
 def halo(ink, by=5):
@@ -50,17 +50,17 @@ class Thoughts:
                     p.ellipse((x + 1 - n % 5 * 3, 268 + n % 4 * 12, x + 6 - n % 5 * 3, 286 + n % 4 * 12), 1)
         self.front, self.edge = f, halo(f, 3) & ~f
         text = d["words"]
-        type_ = font(18, "New York", "bold") if len(text) > 330 else font(24, "New York")
-        tall = H * 3
+        type_ = font(24, "New York", "bold")
+        tall = H * 4
         im = Image.new("1", (W, tall), 0)
         p = ImageDraw.Draw(im)
         p.fontmode = "1"
-        self.tall = lines(p, 256, 0, 400, text, type_, 1, 40, None, .5)
+        self.tall = lines(p, 256, 0, 440, text, type_, 1, 40, None, .5)
         self.words = np.asarray(im)[:self.tall]
         self.dark = halo(self.words, 9)
         card = black()
         with pen(card) as p:
-            words(p, 256, 104, "Deep Thoughts", font(48, "New York"), 1, .5)
+            words(p, 256, 104, "Deep Thoughts", font(48, "New York", "bold"), 1, .5)
             words(p, 256, 172, f"by {d['who']}", font(24, "New York"), 1, .5)
         self.card, self.card_dark = card, halo(card, 7)
         self.stop = max((H - self.tall) // 2, 20)            # a short one stops in the middle, to be thought about

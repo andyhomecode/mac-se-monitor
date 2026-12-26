@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 import art
 import feeds
 import kanji
-from paint import black, large, pen, words
+from paint import black, large, pen, plain, words
 from screen import atkinson, font
 
 FPS, SECONDS = 15, 24
@@ -65,15 +65,15 @@ class Stereo:
             d.rounded_rectangle((214, 38, 488, 224), 8, 1); d.rectangle((226, 48, 476, 108), 1, 0)
             for x, y in ((220, 44), (482, 44), (220, 218), (482, 218)):
                 d.ellipse((x - 3, y - 3, x + 3, y + 3), 0, 0); d.line((x - 2, y - 2, x + 2, y + 2), 1)
-            for y in (69, 88, 106):
+            for y in (77, 106):
                 d.line((232, y, 470, y), 0)
             d.rectangle((226, 109, 476, 188), 0)             # its dark label, with a window
             d.rounded_rectangle((234, 112, 468, 184), 30, 1); d.rounded_rectangle((237, 115, 465, 181), 27, 0)
             d.polygon([(256, 224), (264, 197), (438, 197), (446, 224)], 1, 0)
             for x in (284, 330, 372, 418):
                 d.ellipse((x - 5, 206, x + 5, 216), 0)
-            d.rectangle((230, 51, 244, 66), 0); words(d, 238, 53, "A", font(12), 1, .5)
-            words(d, 16, 218, p["room"], font(18, "New York"))
+            d.rectangle((232, 54, 248, 71), 0); words(d, 241, 57, "A", font(12), 1, .5)
+            large(d, 16, 214, p["room"], 184, (24, 18))
             words(d, 16, 249, "LONG PRESS FOR CATALOG", font(12))
             x = words(d, 16, 273, "SHORT PRESS", font(12)) + 12
             d.polygon([(x, 273), (x + 11, 279), (x, 285)], 1)
@@ -85,10 +85,22 @@ class Stereo:
                 words(d, x, 249, db, small)
             x, y = COVER
             d.rectangle((x - 1, y - 1, x + SIDE, y + SIDE), 0, 1)
-        kanji.write(f, 252, 52, p["title"] or p["room"], font(12), 216, False)
-        kanji.write(f, 234, 71, p["artist"] or "", font(12, "Geneva"), 234, False); kanji.write(f, 234, 90, p["album"] or "", font(12, "Geneva"), 234, False)
+        self._label(f, 256, 48, p["title"] or p["room"], 214)
+        self._label(f, 234, 77, p["artist"] or p["album"] or "", 236)
         f[y:y + SIDE, x:x + SIDE] = self._cover(p.get("cover"))
         return f
+
+    @staticmethod
+    def _label(f, x, y, text, width):
+        """A line on the cassette's label, as large as it goes."""
+        if kanji.needed(text):
+            lit = kanji.picture(text, times=2)
+            lit = lit if lit.shape[1] <= width else kanji.picture(text, width=width)
+        else:
+            type = next((t for t in (font(24, "New York"), font(18, "New York")) if t.getlength(plain(text)) <= width), font(24, "New York"))
+            lit = kanji.picture(text, type, width)
+        top = y + (29 - len(lit)) // 2
+        f[top:top + len(lit), x:x + lit.shape[1]][lit] = False
 
     @staticmethod
     def _cover(name):

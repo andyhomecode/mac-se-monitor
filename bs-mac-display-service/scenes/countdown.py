@@ -43,8 +43,8 @@ class Countdown:
     def _town(self):
         f = black()
         with pen(f) as d:
-            d.ellipse((400, 18, 452, 70), 1)
-            for x, y, r in ((416, 34, 5), (434, 46, 7), (424, 56, 3)):
+            d.ellipse((442, 92, 494, 144), 1)
+            for x, y, r in ((458, 108, 5), (476, 120, 7), (466, 130, 3)):
                 d.ellipse((x - r, y - r, x + r, y + r), 0)
             for x in range(0, W, 3):                         # a hill behind
                 y = 262 - 20 * np.sin(x / 80) - 8 * np.sin(x / 31)
@@ -95,11 +95,8 @@ class Countdown:
                     for b in range(y + 7, H - 34, 12):
                         if rng.random() < .55:
                             d.rectangle((a, b, a + 4, b + 6), 1)
-            d.rectangle((206, 190, 306, H), 0, 1)             # One Times Square, with its ribbon of lights
-            for b in range(200, H - 40, 12):
-                for a in range(213, 300, 11):
-                    d.rectangle((a, b, a + 5, b + 6), int(rng.random() < .3))
-            d.line((256, 22, 256, 190), 1, 3); d.polygon([(236, 190), (276, 190), (262, 172), (250, 172)], 1)
+            d.rectangle((186, 164, 326, H), 0, 1)             # One Times Square, with its ribbon of lights
+            d.line((256, 22, 256, 164), 1, 3); d.polygon([(236, 164), (276, 164), (262, 148), (250, 148)], 1)
         return f
 
     def _ball(self, d, y, t):
@@ -116,11 +113,11 @@ class Countdown:
         """Days, hours, minutes, seconds, each on a card."""
         cells = [(v, n) for v, n in zip(left, ("day", "hour", "minute", "second"))]
         cells = cells[1:] if not left[0] else cells
-        wide, x = 74, 256 - 37 * len(cells)
+        wide, x = 118, 256 - 59 * len(cells)
         for v, n in cells:
-            d.rounded_rectangle((x + 3, y, x + wide - 4, y + 46), 5, 1, 0); d.line((x + 3, y + 23, x + wide - 4, y + 23), 0)
-            words(d, x + wide / 2, y + 7, v, font(36, "New York"), 0, .5)
-            words(d, x + wide / 2, y + 49, n + "s" * (v != 1), font(9, "Geneva", "bold"), 1, .5)
+            d.rounded_rectangle((x + 5, y, x + wide - 6, y + 66), 8, 1, 0); d.line((x + 5, y + 33, x + wide - 6, y + 33), 0, 2)
+            words(d, x + wide / 2, y - 5, v, font(72, "New York"), 0, .5)
+            words(d, x + wide / 2, y + 68, n + "s" * (v != 1), font(24, "New York"), 1, .5)
             x += wide
 
     def frame(self, i):
@@ -131,14 +128,14 @@ class Countdown:
         with pen(f) as d:
             if self.new_year:
                 hours = max(self.then - self.now - t, 0) / 86400
-                self._ball(d, 164 if there else 54 + 80 * max(1 - hours, 0) ** 3, t)
-                d.rectangle((206, 206, 306, 224), 0, 1)
-                news = f"  HAPPY NEW YEAR  *  {self.label.upper()}  *"
-                x = -(t * 40) % font(12).getlength(news)
-                row = np.zeros((18, 99), bool)
+                self._ball(d, 126 if there else 50 + 70 * max(1 - hours, 0) ** 3, t)
+                d.rectangle((166, 168, 346, 202), 0, 1, 2)     # its ribbon of lights
+                news, lights = f"  HAPPY NEW YEAR  *  {self.label.upper()}  *", font(24)
+                x = -(t * 60) % lights.getlength(news)
+                row = np.zeros((29, 176), bool)
                 with pen(row) as r:
-                    words(r, x, 3, news); words(r, x - font(12).getlength(news), 3, news)
-                d.bitmap((207, 207), Image.fromarray(row), 1)
+                    words(r, x, 0, news, lights); words(r, x - lights.getlength(news), 0, news, lights)
+                d.bitmap((168, 171), Image.fromarray(row), 1)
                 for n in range(60):                          # the crowd
                     x, hop = n * 9 - 6 + n % 3, 3 * abs(np.sin(t * 5 + n * 1.7))
                     y = 326 + n % 3 * 5 - hop
@@ -149,21 +146,20 @@ class Countdown:
                     y = (sy + t * speed * 2) % 330
                     d.rectangle((sx, y, sx + 2 + 2 * np.sin(t * 6 + a), y + 1), 1)
                 self._shell(d, t, there)
-                y = 268
                 if there:
-                    d.rectangle((116, 252, 396, 296), 0, 1); words(d, 256, 258, HAPPY["New Year"], font(24, "New York", "bold"), 1, .5)
+                    d.rectangle((24, 222, 488, 292), 0, 1, 2); words(d, 256, 228, HAPPY["New Year"], font(48, "New York", "bold"), 1, .5)
                 else:
-                    d.rectangle((90, 246, 422, 316), 0, 1); self._clock(d, left, 250, t)
+                    half = 59 * (4 if left[0] else 3) + 4; d.rectangle((256 - half, 212, 256 + half, 316), 0, 1, 2); self._clock(d, left, 219, t)
             else:
                 for x, y, speed, a, big in self.snow:
                     sx, sy = (x + 10 * np.sin(t + a)) % W, (y + t * speed) % 326
                     d.rectangle((sx, sy, sx + big, sy + big), 1)
                 x = (t * 46) % 760 - 170
-                self._sleigh(d, x, 176 - 24 * np.sin(x / 110), t)
+                self._sleigh(d, x, 208 - 12 * np.sin(x / 110), t)
                 if there:
-                    words(d, 256, 40, HAPPY.get(self.what, self.what + "!"), font(48, "New York"), 1, .5)
+                    words(d, 256, 40, HAPPY.get(self.what, self.what + "!"), font(48, "New York", "bold"), 1, .5)
                 else:
-                    self._clock(d, left, 18, t); words(d, 256, 82, f"until {self.what}", font(24, "New York"), 1, .5)
+                    self._clock(d, left, 12, t); words(d, 256, 112, f"until {self.what}", font(36, "New York", "bold"), 1, .5)
         return f
 
     def _shell(self, d, t, there):

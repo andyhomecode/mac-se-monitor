@@ -17,6 +17,7 @@ import sky
 R, CX, CY = 128, 166, 188          # radius, and centre on the screen, in the window
 BIG = 160, W // 2, H // 2     # and full screen
 SS = 3                      # supersampling
+WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
 
 
 class Moon:
@@ -34,8 +35,32 @@ class Moon:
         f[inside] = self._night(ra, dec, m["elongation"], R, CX, CY)[inside]
         self._info(f, m, *sky.where_is(ra, dec, now))
         self.im = self._night(ra, dec, m["elongation"], *BIG)
-        macui.caption(self.im, m["name"].capitalize(), 12, H - 32)
-        macui.caption(self.im, f"{m['lit'] * 100:.0f}% lit", 12, H - 20)
+        alt, az = sky.where_is(ra, dec, now)
+        full = (m["next_full"].astimezone().date() - now.date()).days
+        self.facts = [(m["name"].capitalize(), f"{m['lit'] * 100:.0f}% lit"), ("Full", "tonight" if full < 1 else "tomorrow") if full < 2 else ("Full in", f"{full} days"),
+                      ("Look", WAYS[round(az / 45) % 8]) if alt > 0 else ("Not up", "right now")]
+        self.bare, self.im = self.im, self._say(self.im, 0)
+
+    def _say(self, f, n):
+        """A fact in the corners, clear of the moon."""
+        from paint import pen, words
+        f, (left, right), big = f.copy(), self.facts[n], font(24, "New York")
+        with pen(f) as d:
+            for at, text, align in ((8, left, 0), (W - 8, right, 1)):
+                rows = [text] if big.getlength(text) < 108 else text.split(" ", 1)
+                for k, row in enumerate(rows):
+                    words(d, at, H - 6 - big.line * (len(rows) - k), row, big, 1, align)
+        return f
+
+    # -- by hand: more about it ------------------------------------------------------
+
+    paged = flat = True
+
+    def stops(self):
+        return len(self.facts)
+
+    def pick(self, n, opened, t, age):
+        return self._say(self.bare, n)
 
     def _night(self, ra, dec, elongation, r, cx, cy):
         """The moon, and the stars around it."""
@@ -53,8 +78,7 @@ class Moon:
         d = ImageDraw.Draw(im)
         d.fontmode = "1"
         d.text((x + 56, y + 30), "Moon", 0, font(24))
-        points = ("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")
-        where = f"{alt:.0f}\u00b0 up, {points[round(az / 45) % 8]}" if alt > 0 else "below the horizon"
+        where = f"{alt:.0f}\u00b0 up, {WAYS[round(az / 45) % 8]}" if alt > 0 else "below the horizon"
         for i, (label, value) in enumerate((("Kind:", m["name"].lower()), ("Lit:", f"{m['lit'] * 100:.0f}%"),
                                             ("Where:", where),
                                             ("Full:", m["next_full"].astimezone().strftime("%a, %b %-d")))):

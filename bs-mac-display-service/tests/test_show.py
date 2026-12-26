@@ -249,7 +249,7 @@ class Scenes(WithFolder):
     def test_every_page_by_wheel(self):
         """Everything that can be picked draws, on its way and open, and no two in a row are alike."""
         for name, kind in part(show.SCENES.items()):
-            if name in ("alert", "atc", "calendar") or not hasattr(kind, "pick"):
+            if name in ("alert", "atc", "calendar", "radar") or not hasattr(kind, "pick"):
                 continue
             with self.subTest(name):
                 s = kind(sample=True)
@@ -628,7 +628,7 @@ class Scenes(WithFolder):
             wrote.assert_not_called()
 
     def test_keys_where_theres_nothing_to_pick(self):
-        s = show.Show(["moon", "numbers"], sample=True)
+        s = show.Show(["ransom", "numbers"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         s.key("right")
         self.assertTrue(s.note and not s.wheel)

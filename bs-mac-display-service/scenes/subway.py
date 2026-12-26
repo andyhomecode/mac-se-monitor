@@ -184,9 +184,9 @@ class Subway:
         with pen(f) as d:
             d.rectangle((0, 250, W, H), 0); d.line((0, 254, W, 254), 1, 3)
             here = when - t < 4 and t - when < DWELL
-            words(d, 16, 261, "This is" if here else "Next stop", font(18, "New York"), 1)
+            words(d, 16, 256, "This is" if here else "Next stop", font(24, "New York"), 1)
             to = f"to {self._name(train.to)}"
-            words(d, 496, 261, to, font(18, "New York"), 1, 1)
+            large(d, 496, 256, to, 330, (24, 18), 1, 1)
             large(d, 16, 288, name, 480, (48, 36, 24))
         return f
 
@@ -203,7 +203,7 @@ class Subway:
             import datetime as dt
             clock = dt.datetime.fromtimestamp(now)
             words(d, 496, 252, f"{clock:%-I:%M}", font(48, "New York"), 1, 1)
-            words(d, 496, 308, "the next few minutes", font(18, "New York"), 1, 1)
+            words(d, 496, 304, "the next few minutes", font(24, "New York"), 1, 1)
         return f
 
     def frame(self, i):

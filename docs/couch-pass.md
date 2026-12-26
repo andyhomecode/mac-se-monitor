@@ -41,28 +41,28 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 
 ## The idea works: larger words, less of them
 
-- [ ] **hurricanes**
-- [ ] **debt**
-- [ ] **countdown**
-- [ ] **pretend**
+- [x] **hurricanes**: Redone. A bigger storm with its name, winds and number, then how far it is from here. Gone: pressure, times, map numbers. The knob goes through them.
+- [x] **debt**: Bigger sign and digits. It turns over to say how fast. Gone: small print.
+- [x] **countdown**: Clock and words twice the size.
+- [x] **pretend**: Bigger scores, one line of words. Gone: scores by quarter, records. (The same arena as Sports.)
 - [x] **notice**: Unchanged. Andy likes it as it is.
-- [ ] **stereo**
-- [ ] **radar**
-- [ ] **tower**
-- [ ] **lifts**
-- [ ] **magic8**
-- [ ] **harbor**
-- [ ] **thoughts**
-- [ ] **philosophy**
-- [ ] **museum**
-- [ ] **comfort**
-- [ ] **apocalypse**
-- [ ] **power**
-- [ ] **moon**
-- [ ] **inflation**
-- [ ] **citibike**
-- [ ] **subway**
-- [ ] **oldpaper**
+- [x] **stereo**: The tape's label is twice the size: song and performer. Gone from it: the album. The rest is unchanged.
+- [x] **radar**: Bigger words and thicker lines: "Dry", "Raining". The knob picks the map.
+- [x] **tower**: Words up to 24 points.
+- [x] **lifts**: Already right. Unchanged.
+- [x] **magic8**: Bigger window, triangle and answer.
+- [x] **harbor**: Already right, but for one small word.
+- [x] **thoughts**: All of it at 24 points bold, scrolling a little slower.
+- [x] **philosophy**: Two columns fewer, so words of 24 to 48 points. A long one takes more than one slab.
+- [x] **museum**: Already right. Unchanged.
+- [x] **comfort**: Already right. Unchanged.
+- [x] **apocalypse**: Already right. Unchanged.
+- [x] **power**: Bigger words in the box, and one before it: how many hair dryers that is. (It said 7,321. It's 7.3 million.) The knob goes through them.
+- [x] **moon**: Bigger words, in the corners. The knob has the next full moon and where to look.
+- [x] **inflation**: Already right. Unchanged.
+- [x] **citibike**: Already right, and Andy likes it. Unchanged.
+- [x] **subway**: Three small lines up to 24 points.
+- [x] **oldpaper**: One small line up to 24 points.
 
 ## Probably fine: check it, and fix what's small
 
@@ -70,7 +70,7 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [ ] **trailways**
 - [ ] **casino**
 - [x] **inspections**: Unchanged. Andy likes it as it is.
-- [ ] **sports**
+- [x] **sports**: The arena as in Simulated Game, and one small line on the scoreboard. The coming games were already right.
 - [ ] **warroom**
 - [ ] **planetarium**
 - [ ] **ransom**

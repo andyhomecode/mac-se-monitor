@@ -191,7 +191,7 @@ class Harbor:
             x, w = 338, 166
             end = paragraph(d, x, 14, "Staten Island Ferry" if b["kind"] == "staten" else f"{b['route']} ferry".replace("-", " "), w, 110, (36, 24, 18))
             d.line((x, end + 6, 504, end + 6), 1, 3)
-            words(d, x, end + 14, "going to", font(18, "New York"))
+            words(d, x, end + 10, "going to", font(24, "New York"))
             to = "Manhattan" if b["to"] == "Whitehall" else b["to"].split("/")[0].replace("Midtown West 39th St-Pier 79", "Midtown").replace("St.", "St").strip()
             end = paragraph(d, x, end + 38, to, w, 88, (36, 24, 18))
             words(d, 504, 262, f"{b['speed_kt'] * 1.15078:.0f} mph", font(36, "New York"), 1, 1)

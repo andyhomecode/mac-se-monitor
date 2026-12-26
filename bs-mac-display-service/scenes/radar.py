@@ -8,9 +8,8 @@ import numpy as np
 from PIL import ImageFilter
 
 from places import home
-from screen import W, H, canvas, bits, atkinson
+from screen import W, H, canvas, bits, atkinson, font
 import feeds
-import macui
 import transitions
 
 ZOOM = 7 + transitions.TRAIL                                # frames to zoom out
@@ -25,6 +24,7 @@ class Region:
     def __init__(self, name, found, rings, home, zone=None):
         self.name, self.home, self.zone, self.shots, self.cache = name, home, zone, found["shots"], {}
         self.west, self.south, self.east, self.north = found["bbox"]
+        self.near = ""
         self.outline(rings)
 
     def xy(self, lon, lat):
@@ -33,9 +33,21 @@ class Region:
     def outline(self, rings):
         im, d = canvas()
         for ring in rings:
-            d.line([self.xy(*p) for p in ring], 1)
+            d.line([self.xy(*p) for p in ring], 1, 2)
         self.lines = bits(im)
         self.halo = bits(im.convert("L").filter(ImageFilter.MaxFilter(3)))
+
+    def _caption(self, f, time):
+        """Where, what it's doing there, and when. At the right, over the ocean, except that the whole country leaves more room at the left."""
+        from paint import pen, words
+        big, small = font(36, "New York", "bold"), font(24, "New York")
+        left = self.name == "United States"
+        big = small if left else big
+        wide = max(big.getlength(self.name), small.getlength(time))
+        x, y = 8 if left else W - 8, H - 6 - small.line - big.line
+        with pen(f) as d:
+            d.rectangle((0, y, wide + 14, H) if left else (W - wide - 14, y, W, H), 0)
+            words(d, x, y, self.name, big, 1, 1 - left); words(d, x, y + big.line, time, small, 1, 1 - left)
 
     def picture(self, k, i):
         """Radar picture k, with home blinking by the scene's frame i."""
@@ -44,7 +56,7 @@ class Region:
             # Atkinson drops faint grays, so start a little above nothing.
             rain = atkinson(np.where(dbz >= 10, np.clip((dbz - 10) / 40, 0, 1) * .75 + .18, 0))
             f = rain & ~self.halo | self.lines              # map lines stay readable over heavy rain
-            macui.caption(f, f"{self.name}, {t.astimezone(self.zone):%a %-I:%M %p}", W - 12, H - 20, right=True)
+            self._caption(f, self.near + f"{t.astimezone(self.zone):%-I:%M %p}")
             self.cache[k] = f
         f = self.cache[k].copy()
         x, y = map(int, self.xy(*self.home))
@@ -77,7 +89,7 @@ class Radar:
         japan = found.get("japan") and Region("Japan", found["japan"], feeds.japan_rings(), (139.69, 35.69), ZoneInfo("Asia/Tokyo"))
         self.regions = [r for r in (near, country, japan) if r]
         area = lambda level: np.mean([(d >= level).mean() for _, d in near.shots[-3:]])
-        near.name = "New York: " + ("pouring" if area(40) > .02 else "raining" if area(25) > .05 else "showers" if area(15) > .01 else "dry")
+        near.near, near.name = "New York, ", "Pouring" if area(40) > .02 else "Raining" if area(25) > .05 else "Showers" if area(15) > .01 else "Dry"
 
         # Each region: its loop a few times, then the change to the next one.
         self.legs, at = [], 0
@@ -103,3 +115,17 @@ class Radar:
         if change == ZOOM:
             return next(itertools.islice(transitions.zoom(after, (0, 0, W, H), self.spot, ZOOM - transitions.TRAIL), k, None))
         return transitions.effect("wipe", r.picture(len(r.shots) - 1, i), after, (k + 1) / WIPE)
+
+    # -- by hand: each map, over and over ----------------------------------------------
+
+    paged = flat = True
+
+    def stops(self):
+        return len(self.regions)
+
+    def first_stop(self, i):
+        return next(k for k, leg in reversed(list(enumerate(self.legs))) if i >= leg[0])
+
+    def pick(self, n, opened, t, age):
+        r, i = self.regions[n], int(age * self.fps)
+        return r.picture(min(i % (len(r.shots) * self.REPEAT + self.HOLD) // self.REPEAT, len(r.shots) - 1), i)

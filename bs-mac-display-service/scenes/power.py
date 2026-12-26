@@ -1,7 +1,7 @@
 """What's keeping the lights on in New York State right now, as a city in SimCity (1989, and on the Mac first).
 
 It has twenty blocks, shared out by where the electricity comes from, and flashes the little lightning bolt.
-Then a box comes up with the budget: a pie, and an icon for each kind of power."""
+Then a box comes up with how much it is, in hair dryers, and the budget: a pie, and an icon for each kind of power."""
 import datetime as dt
 
 import numpy as np
@@ -15,12 +15,12 @@ from paint import fill, pattern, pen, shape, words
 from screen import font
 
 FPS, EACH, BLOCKS = 15, 3, 20                               # EACH: seconds for each kind of power, in the box
-CITY, AFTER = 4, 3                                          # seconds of just the city, before the box and after it
+CITY, HAIR, AFTER = 4, 5, 3                                 # seconds of just the city, of hair dryers, and of the city again
 NAMES = {"hydro": "Water", "nuclear": "Nuclear", "gas_oil": "Gas and oil", "wind": "Wind", "other": "The rest"}
 FILLS = {"gas_oil": 0, "nuclear": "stripes", "hydro": "waves", "wind": .5, "other": 1.}
 DIALOG = 28, 36, 456, 292
-PIE = 132, 186, 84                                          # its middle, and its radius
-OK = 90, 292, 84                                            # the button: where, and how wide
+PIE = 122, 180, 76                                          # its middle, and its radius
+OK = 80, 292, 84                                            # the button: where, and how wide
 BOX = 3, 23, 505, 315
 LEFT, TOP, DOWN, ACROSS = 43, 61, 4, 7                      # the map: where it starts, and how many blocks
 PX, PY, Z = 66, 69, 50                                      # from one block to the next, and a block's size. The rest is road
@@ -139,7 +139,7 @@ class Power:
         self.dino = next((self.at[n] for n in range(len(plots) - 1, -1, -1) if plots[n] == "park"), None)
 
         f = self.page = macui.desktop(("File", "Speed", "Options", "Disasters", "Windows"), open="power")
-        inside = macui.window(f, *BOX, "New York", (f"{total:,} megawatts", f"{total * 1000 // 1650:,} hair dryers", f"{dt.datetime.fromtimestamp(at):%a %-I:%M %p}"))
+        inside = macui.window(f, *BOX, "New York", (f"{total:,} megawatts", f"{total / 1650:.1f} million hair dryers", f"{dt.datetime.fromtimestamp(at):%a %-I:%M %p}"))
         ys, xs = inside
         self.right, self.bottom = xs.stop, ys.stop
         gy, gx = np.mgrid[0:f.shape[0], 0:f.shape[1]]
@@ -168,9 +168,10 @@ class Power:
         self.bolt = bolt()
         self.percent, self.total = percent, total
         self.shares = [(k, mw[k] / total) for k in kinds]
-        self.seconds = CITY + max(EACH * len(kinds) + 3, 12) + AFTER
+        self.seconds = CITY + HAIR + max(EACH * len(kinds) + 3, 12) + AFTER
         self.frames = FPS * self.seconds
         self.looks = {k: self._dialog(k) for k in [None, *range(len(kinds))]}
+        self.looks["hair"] = self._hair()
 
     # -- the box ----------------------------------------------------------------
 
@@ -187,7 +188,7 @@ class Power:
         x, y, w, h = DIALOG
         with pen(f) as d:
             macui.alert(d, w, h, x, y)
-            words(d, x + w / 2, y + 13, "New York\u2019s Power, Right Now", font(18, "New York", "bold"), 0, .5)
+            words(d, x + w / 2, y + 8, "New York\u2019s Power, Right Now", font(24, "New York", "bold"), 0, .5)
             d.line((x + 14, y + 40, x + w - 15, y + 40), 0)
         for k, (kind, _) in enumerate(self.shares):
             fill(f, self._slice(k, 10 if k == picked else 0), FILLS[kind], 0)
@@ -196,12 +197,37 @@ class Power:
             for k, (kind, _) in enumerate(self.shares):
                 yy = y + 48 + k * row
                 if k == picked:
-                    d.rectangle((258, yy, 470, yy + row - 3), 0)
+                    d.rectangle((218, yy, 472, yy + row - 3), 0)
                 on = int(k == picked)
-                words(d, 306, yy + row // 2 - 9, NAMES[kind], font(12), on)
-                words(d, 464, yy + row // 2 - 17, f"{self.percent[kind]}%", font(24), on, 1)
+                words(d, 264, yy + row // 2 - 17, NAMES[kind], font(24, "New York"), on)
+                words(d, 466, yy + row // 2 - 17, f"{self.percent[kind]}%", font(24), on, 1)
             macui.button(d, *OK, "OK")
         return f
+
+    def _hair(self):
+        """How much that is, in something you can hold."""
+        f = self.page.copy()
+        x, y, w, h = DIALOG
+        many = f"{self.total / 1650:.1f}"
+        with pen(f) as d:
+            macui.alert(d, w, h, x, y)
+            words(d, x + 24, y + 14, "New York is using", font(24, "New York"), 0)
+            words(d, x + 22, y + 44, f"{self.total:,}", font(72, "New York", "bold"), 0)
+            words(d, x + 24, y + 122, "megawatts. That runs", font(24, "New York"), 0)
+            words(d, x + 24, y + 152, f"{many} million", font(48, "New York", "bold"), 0)
+            words(d, x + 24, y + 212, "hair dryers.", font(36, "New York"), 0)
+            macui.button(d, x + w - 108, y + h - 36, 84, "OK")
+        return f
+
+    def _dryer(self, d, x, y, t):
+        """A hair dryer, blowing."""
+        d.ellipse((x + 34, y, x + 104, y + 62), 0); d.polygon([(x + 60, y + 6), (x + 6, y + 14), (x + 6, y + 44), (x + 60, y + 56)], 0)
+        d.polygon([(x + 62, y + 52), (x + 88, y + 52), (x + 98, y + 116), (x + 74, y + 116)], 0)
+        d.ellipse((x + 52, y + 14, x + 88, y + 48), 1); d.ellipse((x + 57, y + 19, x + 83, y + 43), 0)
+        d.rectangle((x + 78, y + 64, x + 83, y + 78), 1)
+        for k in range(3):
+            q = np.arange(0, 44, 4)
+            d.line([(x - 4 - a, y + 18 + k * 11 + 3 * np.sin(a / 6 + t * 12 + k)) for a in q], 0, 3)
 
     def _row(self):
         return min(232 // len(self.shares), 48)
@@ -251,12 +277,18 @@ class Power:
             go = (i + 1) / 6
             transitions.outline(f, x + w * (1 - go) / 2, y + h * (1 - go) / 2, w * go, h * go, i % 2 == 0)
             return
+        if i < HAIR * FPS:
+            f[y:y + h, x:x + w] = self.looks["hair"][y:y + h, x:x + w]
+            with pen(f) as d:
+                self._dryer(d, x + 338, y + 118, t)
+            return
+        i -= HAIR * FPS
         k = (i - FPS) // (EACH * FPS)
         picked = k if i >= FPS and k < len(self.shares) else None
         look = self.looks[picked].copy()
         with pen(look) as d:
             for n, (kind, _) in enumerate(self.shares):
-                self._sign(d, kind, 262, y + 48 + n * self._row() + (self._row() - 3 - 35) // 2, t)
+                self._sign(d, kind, 222, y + 48 + n * self._row() + (self._row() - 3 - 35) // 2, t)
             if left < 6:
                 macui.button(d, *OK, "OK", pressed=True)
         f[y:y + h, x:x + w] = look[y:y + h, x:x + w]
@@ -324,3 +356,17 @@ class Power:
         if CITY * FPS <= i < self.frames - AFTER * FPS:
             self._box(f, i - CITY * FPS, t)
         return f
+
+    # -- by hand: the hair dryers, then each kind of power ----------------------------
+
+    paged = flat = True
+
+    def stops(self):
+        return 1 + len(self.shares)
+
+    def first_stop(self, i):
+        return min(max((i - (CITY + HAIR + 1) * FPS) // (EACH * FPS) + 1, 0), len(self.shares))
+
+    def pick(self, n, opened, t, age):
+        i = CITY * FPS + (6 + int(age * FPS) % (HAIR * FPS - 6) if not n else (HAIR + 1 + (n - 1) * EACH) * FPS + int(age * FPS) % (EACH * FPS))
+        return self.frame(i)

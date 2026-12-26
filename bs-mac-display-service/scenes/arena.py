@@ -5,7 +5,7 @@ import re
 
 import numpy as np
 
-from paint import black, fill, pen, plain, shape, words, wrap
+from paint import black, fill, large, pen, plain, shape, words
 from screen import H, W, font
 
 FPS = 15
@@ -44,6 +44,15 @@ def bulbs(f, text, x, y, dot, type=None, align=0):
     part = f[y:y + big.shape[0], max(x, 0):x + big.shape[1]]
     part |= big[:part.shape[0], :part.shape[1]]
     return big.shape[1]
+
+
+def brief(words_):
+    """A play in a few words: without who tackled whom, how far, or which way it went."""
+    s = re.sub(r"\s*(\([^)]*\)|\[[^\]]*\])", "", words_).strip()
+    s = re.split(r"[.,;] (?=[A-Z0-9])|, assisted| to (?:deep )?(?:left|right|center) field", s)[0]
+    s = re.sub(r"\b(short|deep) (left|right|middle)\b ?|\b\d+-foot ", "", s).replace("three point", "three-point").rstrip(".")
+    f = font(24, "New York")
+    return s if f.getlength(plain(s)) <= W - 12 else re.sub(r"^[A-Z][\w'.-]+ (?=[A-Z])", "", s)
 
 
 def man(d, x, y, ours, t=0, up=0, running=False, big=1.):
@@ -155,11 +164,12 @@ class Game:
         with pen(f) as d:
             d.line((x + 40, 0, x + 40, y), 1, 2); d.line((x + w - 40, 0, x + w - 40, y), 1, 2)
             d.rounded_rectangle((x - 3, y - 3, x + w + 3, y + h + 3), 6, 0); d.rounded_rectangle((x, y, x + w, y + h), 5, 0, 1); d.rounded_rectangle((x + 2, y + 2, x + w - 2, y + h - 2), 4, None, 1)
-            d.line((x + 2, y + 95, x + w - 2, y + 95), 1); d.line((x + SIDE, y + 2, x + SIDE, y + 95), 1); d.line((x + w - SIDE, y + 2, x + w - SIDE, y + 95), 1)
+            d.line((x + SIDE, y + 2, x + SIDE, y + h - 2), 1); d.line((x + w - SIDE, y + 2, x + w - SIDE, y + h - 2), 1)
         sides = [(g["them"], them), (g["us"], us)] if g["us"]["home"] else [(g["us"], us), (g["them"], them)]          # visitors on the left
         for (side, score), mid in zip(sides, (x + SIDE // 2, x + w - SIDE // 2)):
             bulbs(f, side["name"].upper() if font(12).getlength(side["name"].upper()) * 2 < SIDE - 10 else side["code"].upper(), mid, y + 9, 2, align=.5)
-            bulbs(f, score or 0, mid, y + 37, 3, font(24), .5)
+            digits = str(score or 0)
+            bulbs(f, digits, mid, y + 44, 4 if len(digits) < 3 else 3, font(24), .5)
         n = play.get("period") or self.w.get("period") or 0
         extra = dict(basketball=4, football=4, baseball=99)[self.sport]
         period = "FINAL" if self.final and not play else ORDINAL.get(n, f"{n}TH") if n <= extra else "OT"
@@ -167,32 +177,23 @@ class Game:
         with pen(f) as d:
             if self.sport == "baseball" and play:
                 for k, (name, many) in enumerate((("B", 4), ("S", 3), ("O", 3))):
-                    yy = y + 40 + k * 18
-                    words(d, W // 2 - 40, yy, name, font(12))
+                    yy = y + 46 + k * 28
+                    words(d, W // 2 - 52, yy - 6, name, font(24))
                     on = play.get(dict(B="balls", S="strikes", O="outs")[name], 0)
                     for j in range(many - 1 if name != "O" else 3):
-                        d.ellipse((W // 2 - 20 + j * 18, yy, W // 2 - 8 + j * 18, yy + 12), int(j < on), 1)
+                        d.ellipse((W // 2 - 24 + j * 24, yy, W // 2 - 6 + j * 24, yy + 18), int(j < on), 1)
                 tip = 1 if play.get("half") == "bottom" else -1
                 d.polygon([(W // 2 + 44, y + 16 - 5 * tip), (W // 2 + 56, y + 16 - 5 * tip), (W // 2 + 50, y + 16 + 5 * tip)], 1)
             elif self.sport == "baseball" and not self.final:
                 words(d, W // 2, y + 50, "LIVE", font(24), 1, .5)
             elif self.sport == "football" and play and (play.get("down") or 0) > 0:
-                words(d, W // 2, y + 76, f"{ORDINAL[play['down']] if play['down'] < 4 else '4TH'} & {play['to_go']}", font(12), 1, .5)
+                words(d, W // 2, y + 88, f"{ORDINAL[play['down']] if play['down'] < 4 else '4TH'} & {play['to_go']}", font(24), 1, .5)
         clock = play.get("clock") if play else self.w.get("clock")
         if self.sport != "baseball" and clock and not (self.final and not play):
-            bulbs(f, clock, W // 2, y + 42, 2, align=.5)
-        rows = self.w["lines"]                              # the score so far, by quarter or inning
-        mono = font(9, "Monaco")
-        first, second = ("them", "us") if g["us"]["home"] else ("us", "them")
-        many = max(len(rows.get("us", ())), len(rows.get("them", ())), 4)
-        step = min(26, 280 // max(many, 1))
-        with pen(f) as d:
-            for k, who in enumerate((first, second)):
-                yy = y + 100 + k * 15
-                words(d, x + 12, yy, g[who]["code"], font(9, "Geneva", "bold"))
-                for j, v in enumerate(rows.get(who, ())[-14:]):
-                    words(d, x + 66 + j * step, yy, v, mono, 1, .5)
-                words(d, x + w - 14, yy, g[who]["record"] if "record" in g[who] else g["record"] if who == "us" else "", font(9, "Geneva"), 1, 1)
+            bulbs(f, clock, W // 2, y + 48, 3 if len(str(clock)) < 5 else 2, align=.5)
+        if g.get("pretend"):                                # on every picture, so nobody's fooled
+            with pen(f) as d:
+                d.rectangle((W // 2 - 50, y + h + 2, W // 2 + 50, y + h + 20), 0, 1); words(d, W // 2, y + h + 5, "SIMULATION", font(12), 1, .5)      # a little sign, hanging from it
 
     # -- the plays ----------------------------------------------------------------
 
@@ -344,22 +345,17 @@ class Game:
         with pen(f) as d:
             if playing:
                 self.jobs.get(self.sport, self._shot)(d, k, into)
-                text = re.sub(r"\s*(\([^)]*\)|\[[^\]]*\])", "", play["words"]).strip()      # without who tackled whom
+                text = brief(play["words"])
             else:
                 if self.sport == "basketball":
                     self._chart(d, t)
                     self._hoops(d)
                 chance = self.w.get("chance")
                 if i < INTRO * FPS:
-                    text = "Highlights" if self.final else f"{self.g['team']}, live!" + (f" ESPN\u2019s computer gives us a {chance * 100:.0f}% chance." if chance is not None else "")
+                    text = "Highlights" if self.final else f"{self.g['team']}, live!" + (f" Our chances: {chance * 100:.0f}%" if chance is not None else "")
                 else:
-                    text = ("WE WIN! How about that!" if self.g["us"]["won"] else "Wait till next year.") if self.final else "More after this. Don\u2019t touch that dial."
-            if self.g.get("pretend"):                       # on every picture, so nobody's fooled
-                text = "Simulation: " + text
-            type = font(12)
-            rows = wrap(d, plain(text), type, W - 24, 2)
-            for n, row in enumerate(rows):
-                words(d, W / 2, (308 if len(rows) > 1 else 315) + n * 15, row, type, 1, .5)
+                    text = ("WE WIN! How about that!" if self.g["us"]["won"] else "Wait till next year.") if self.final else "Don\u2019t touch that dial."
+            large(d, W / 2, 308, text, W - 12, (24, 18), 1, .5)
         return f
 
     def _chart(self, d, t):
