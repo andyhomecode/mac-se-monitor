@@ -277,13 +277,38 @@ def THOUGHT(s, l):
         l([(x, 11), (x + 1, 11)], 0, 2)
 
 
-@draw
-def OWL(s, l):
-    s([(3, 2), (28, 2), (28, 30), (3, 30)])
-    s([(6, 5), (25, 5), (25, 10), (6, 10)], 0); l([(17, 7), (22, 7)], 1)
-    for y in (13, 18, 23):
-        for x in (6, 13, 20):
-            s([(x, y), (x + 5, y), (x + 5, y + 3), (x, y + 3)], int(x < 20))
+OWL = as_icon(_from_text("""\
+              XX
+           XXXXXXXX
+        XXXXXXXXXXXXXX
+     XXXXXXXXXXXXXXXXXXXX
+  XXXXXXXXXXXXXXXXXXXXXXXXXXX
+     XXXXXXXXXXXXXXXXXXXX   X
+  XX   XXXXXXXXXXXXXXXX   XXX
+  X.XX.XXXXXXXXXXXXXXXX.XX.XX
+  X...XX..XXXXXXXXXX..XX...XX
+  X.....XX..........XX.....XXX
+  X..XXXXXXX......XXXXXXX..XXX
+  X.X.......X....X.......X.XXX
+  XX.........XXXX.........XX
+  XX...XXX...X..X...XXX...XX
+  XX...XXX...X..X...XXX...XX
+  XX...XXX...XXXX...XXX...XX
+  XX.........XXXX.........XX
+  X.X.......X.XX.X.......X.X
+  X..XXXXXXX.XXXX.XXXXXXX..X
+ XX...........XX...........XX
+ X.X......................X.X
+ X.X..X.X.X.X.XX.X.X.X.X..X.X
+ X.X...X...X......X...X...X.X
+ X.X.....X...X..X...X.....X.X
+ X.X..X...X...XX...X...X..X.X
+ X.X...X...X......X...X...X.X
+  XX.....X...X..X...X.....XX
+   XX....................XX
+    XXX................XXX
+      XXXXXXXXXXXXXXXXXX
+     X.X.X.X      X.X.X.X""".split("\n")))   # the one in the Arithmetic app, with its mortarboard and its glasses
 
 
 @draw
