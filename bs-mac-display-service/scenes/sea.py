@@ -1,17 +1,23 @@
-"""The sea, right now, as a buoy off Long Island feels it: waves as high, as far apart and from the direction it says. Everything's to scale but the duck."""
+"""The sea, right now, as a buoy off Long Island feels it: waves as high, as far apart and from the direction it says. Everything's to scale but
+who swims by. A click says where the buoy is, and how the waves have been this week."""
 import datetime as dt
+import random
 
 import numpy as np
 
 import art
+import creatures
 import feeds
 import icons
-from paint import black, halo, large, pen, words
+from paint import black, halo, large, pattern, pen, words
 from screen import H, W, bayer, font
+from world import Map, _states, around
 
 FPS, SECONDS = 12, 40
 FOCAL, HORIZON = 1000, 165                                  # a long lens, in pixels, which piles the waves up, and where the horizon is
 FEET = 3.28084
+VISIT = 20                                                  # seconds each of them has to swim by in
+WHERE = 8                                                   # seconds of map, after a click, and then as many of the week's waves
 EVERY = 3                                                   # slices of water between lines
 STEP = 2                                                    # pixels across for each column we work out
 AS_HIGH = [(.5, "Ankle deep"), (1.5, "Up to the knees"), (3, "Up to the waist"), (5, "Over your head, nearly"), (7, "Taller than a tall man"), (9, "Up to a basketball hoop"), (12, "Over a basketball hoop"),
@@ -52,7 +58,8 @@ class Sea:
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("sea", sample, when)
         self.buoys = d["buoys"]
-        self.water = {}
+        self.water, self.maps = {}, {}
+        self.turns = [random.Random(b["number"] if sample else None).sample(creatures.ALL, len(creatures.ALL)) for b in self.buoys]
         self.z = np.geomspace(9, 2500, 190)
         self.x = (np.arange(0, W, STEP) + STEP / 2 - W / 2) / FOCAL * self.z[:, None]
         self.dither = np.random.default_rng(3).random((H, W))
@@ -122,25 +129,30 @@ class Sea:
         shape([(-.7, 3.5), (.7, 3.5), (.7, 3.8), (-.7, 3.8)], 1)
         shape([(-.25, 3.8), (.25, 3.8), (.25, 4.5), (-.25, 4.5)], 1)
 
-    def _duck(self, f, which, sea, t, x, z):
-        up, _, _ = (float(v[0]) for v in sea.at(np.array([x]), np.array([z]), t))
-        eye = self._eye(sea, t)
-        ink, mask = art.cairo("~", 3)
-        h, w = ink.shape
-        px, py = round(W / 2 + x * FOCAL / z), round(HORIZON + (eye - up) * FOCAL / z) - h + 10
+    def _visitor(self, f, which, sea, t, turns, far):
+        """Whoever's turn it is, on their way across."""
+        who, speed = turns[int(t // VISIT) % len(turns)]
+        t %= VISIT
+        seen = who(t)
+        if seen is None:
+            return
+        ink, mask, above = seen
+        x = (30 if speed < 20 else -140) + speed * t        # the middle of them, in dots
+        z = far * 1.05
+        up = float(sea.at(np.array([(x + ink.shape[1] / 2 - W / 2) / FOCAL * z]), np.array([z]), self.now)[0][0])
+        y = round(HORIZON + (self._eye(sea, self.now) - up) * FOCAL / z - above)
         g, m = black(), black()
-        art.stamp(g, (ink, mask), px, py); art.stamp(m, (mask, mask), px, py)
+        art.stamp(g, (ink, mask), round(x), y); art.stamp(m, (mask, mask), round(x), y)
         show = m & (which >= int(np.searchsorted(self.z, z)))
         f[show] = g[show]
 
     def _draw(self, n, t):
         b = self.buoys[n]
-        self.high = b["wave_m"]
+        self.high, self.now = b["wave_m"], t
         f, which, sea = self._paint(n, t)
         far = 44 + self.high * 2
+        self._visitor(f, which, sea, t, self.turns[n], far)
         self._afloat(f, which, sea, t, far * .155, far, self._buoy)
-        if t % 80 < 40:
-            self._duck(f, which, sea, t, (-.2 + (t % 40) * .0045) * far, far * 1.05)
         feet = b["wave_m"] * FEET
         g = black()
         with pen(g) as d:
@@ -167,4 +179,84 @@ class Sea:
         return len(self.buoys)
 
     def pick(self, n, opened, t, age):
-        return self._draw(n, t)
+        if not opened or "lat" not in self.buoys[n]:
+            return self._draw(n, t)
+        week = self._week(n)
+        return self._where(n, age) if week is None or age % (2 * WHERE) < WHERE else self._waves(week, age % WHERE)
+
+    def _where(self, n, t):
+        """The coast by the buoy, with the buoy on it."""
+        b = self.buoys[n]
+        if n not in self.maps:
+            f = black()
+            m = around((0, 0, W, H), [(b["lon"], b["lat"])], b.get("across", 9))
+            if b.get("across", 9) < 9:                      # close in, the states' own outlines are finer than the world's
+                m = Map(m.box, m.west, m.east, m.south, m.north, _states())
+                m.states = black()
+                with pen(m.states) as d:
+                    for ring in _states():
+                        d.line([m._at(*q) for q in ring], 1)
+            f |= bayer(np.full((H, W), .3)) & m.land | m.coast | m.states
+            with pen(f) as d:
+                d.rectangle((0, H - 92, W, H), 0); d.line((0, H - 92, W, H - 92), 1, 3)
+                large(d, W / 2, H - 88, b["name"], W - 20, (48, 36), align=.5, style="bold"); large(d, W / 2, H - 36, b["where"], W - 20, (24, 18), align=.5)
+            self.maps[n] = f, m.at(b["lon"], b["lat"])
+        f, (x, y) = self.maps[n]
+        f, y = f.copy(), round(y)
+        g = black()
+        with pen(g) as d:
+            for k in range(2):
+                r = 14 + (t * 14 + k * 20) % 40
+                d.ellipse((x - r, y - r * .4 + 8, x + r, y + r * .4 + 8), None, 1, 2)
+        f ^= g
+        bob = round(2 * np.sin(t * 2.4))
+        s = 11
+        g, m = black(), black()
+        with pen(g) as d, pen(m) as e:
+            self._buoy(d, e, lambda a, c: (x + a * s, y + bob - c * s), s)
+        f[m] = g[m]
+        return f
+
+    def _week(self, n):
+        """The page with how high the waves have been, or None if the buoy's kept no count of it."""
+        b = self.buoys[n]
+        past = b.get("past") or []
+        if len(past) < 12 or past[-1][0] - past[0][0] < 86400:
+            return None
+        if ("week", n) not in self.maps:
+            when, feet = np.array([p[0] for p in past], float), np.array([p[1] for p in past]) * FEET
+            f = black()
+            top, foot, most = 122, H - 44, max(feet.max(), 2)
+            x = np.arange(W)
+            y = foot - np.interp(x, np.linspace(0, W - 1, 200), np.interp(np.linspace(when[0], when[-1], 200), when, feet)) / most * (foot - top)
+            gy = np.arange(H)[:, None]
+            wet = (gy >= y) & (gy < foot)
+            f[wet] = ~pattern("waves")[wet]
+            with pen(f) as d:
+                d.line(list(zip(x.tolist(), y.tolist())), 1, 5); d.line((0, foot, W, foot), 1, 3)
+                words(d, 14, 6, b["name"], font(36, "New York"))
+                k = int(feet.argmax())
+                high = f"{feet[k]:.0f} feet" if round(feet[k]) != 1 else "1 foot"
+                large(d, 14, 48, f"Highest: {high}, {dt.datetime.fromtimestamp(when[k]):%A}", W - 28, (36, 24), style="bold")
+                day = dt.datetime.fromtimestamp(when[0]).replace(hour=0, minute=0, second=0)
+                small, last = font(24, "New York"), 0
+                for _ in range(9):                          # each day, under its noon
+                    noon = (day + dt.timedelta(hours=12)).timestamp()
+                    at, word = (noon - when[0]) / (when[-1] - when[0]) * W, f"{day:%a}"
+                    wide = small.getlength(word) / 2
+                    if at - wide > last + 8 and at + wide < W - 4:
+                        words(d, at, foot + 6, word, small, 1, .5)
+                        last = at + wide
+                    line = (day.timestamp() - when[0]) / (when[-1] - when[0]) * W
+                    if 0 < line < W:
+                        d.line((line, foot, line, foot + 10), 1, 3)
+                    day += dt.timedelta(days=1)
+            self.maps["week", n] = f
+        return self.maps["week", n]
+
+    @staticmethod
+    def _waves(page, t):
+        """Drawn from the left."""
+        f = page.copy()
+        f[100:H - 46, min(int(W * t / 2.5), W):] = False
+        return f

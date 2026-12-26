@@ -10,7 +10,7 @@ QUAKES = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geo
 TOKYO_QUAKES = "https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=35.68&longitude=139.77&maxradiuskm=300&minmagnitude=4&orderby=time&limit=12"
 KITA = 35.7528, 139.7336
 VOLCANOES = "https://volcanoes.usgs.gov/hans-public/api/volcano/"
-ICE = "https://eonet.gsfc.nasa.gov/api/v3/events?category=seaLakeIce&status=open&days=30&magID=sq_NM&magMin=300"
+ICE = "https://eonet.gsfc.nasa.gov/api/v3/events?category=seaLakeIce&status=open&days=30"
 STORMS = "https://www.nhc.noaa.gov/CurrentStorms.json"
 MANHATTAN = 22.8                                            # square miles
 
@@ -78,21 +78,28 @@ class Volcanoes(Feed):
         return not data["volcanoes"]
 
 
+def bergs(reply):
+    """All that anybody's tracking, biggest first."""
+    out = []
+    for e in reply["events"]:
+        path = [g for g in e["geometry"] if g["type"] == "Point"]
+        sizes = [g for g in path if g["magnitudeValue"] and g["magnitudeUnit"] == "NM^2"]
+        if not sizes:
+            continue
+        size = sizes[-1]["magnitudeValue"] * 1.32432
+        out.append(dict(name=e["title"].replace("Iceberg ", ""), square_miles=round(size), manhattans=round(size / MANHATTAN, 1),
+                        lat=path[-1]["coordinates"][1], lon=path[-1]["coordinates"][0], seen=unix(path[-1]["date"]), tracked_since=unix(path[0]["date"]),
+                        path=[[unix(g["date"]), round(g["coordinates"][1], 2), round(g["coordinates"][0], 2)] for g in path[::max(len(path) // 200, 1)]]))
+    return sorted(out, key=lambda b: -b["square_miles"])
+
+
 class Iceberg(Feed):
-    name, title, source = "iceberg", "The biggest iceberg", "NASA EONET"
+    name, title, source = "iceberg", "The biggest iceberg, and the next nine", "NASA EONET"
     every, keep = 12 * 3600, 5 * 86400
 
     def fetch(self, store, when=None):
-        best = None
-        for e in net.get_json(ICE, 40)["events"]:
-            path = [g for g in e["geometry"] if g["type"] == "Point"]
-            sizes = [g for g in path if g["magnitudeValue"] and g["magnitudeUnit"] == "NM^2"]
-            size = sizes[-1]["magnitudeValue"] * 1.32432 if sizes else 0
-            if size and (not best or size > best["square_miles"]):
-                best = dict(name=e["title"].replace("Iceberg ", ""), square_miles=round(size), manhattans=round(size / MANHATTAN, 1),
-                            lat=path[-1]["coordinates"][1], lon=path[-1]["coordinates"][0], seen=unix(path[-1]["date"]), tracked_since=unix(path[0]["date"]),
-                            path=[[unix(g["date"]), round(g["coordinates"][1], 2), round(g["coordinates"][0], 2)] for g in path[::max(len(path) // 200, 1)]])
-        return dict(iceberg=best)
+        found = bergs(net.get_json(ICE, 40))
+        return dict(iceberg=found[0] if found else None, icebergs=[{k: v for k, v in b.items() if k != "path"} for b in found[:10]])
 
     def empty(self, data):
         return not data["iceberg"]

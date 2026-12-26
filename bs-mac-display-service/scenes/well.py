@@ -1,12 +1,15 @@
 """How the water is doing in New Paltz: down the college's well, and in the Wallkill River.
 
-The well is cut open, to scale, so the water is where it really is. A click on the well shows three months of it; on the river,
-how long it would take to fill a swimming pool. Then the river's own three months."""
+The well is cut open, to scale, so the water is where it really is. A mark on its wall says where that usually is on this date. A click on the well
+compares today with the best and the worst there's been; on the river, how long it would take to fill a swimming pool. Then three months of each.
+
+Now and then, somebody walks by."""
 import datetime as dt
 
 import numpy as np
 
 import art
+import bigfoot
 import feeds
 import logos
 from paint import black, fill, large, paragraph, pattern, pen, shape, words
@@ -24,6 +27,7 @@ def compared(now, usual):
     """How a flow compares with what's usual, in words."""
     k = now / usual
     return f"{k:.1f} times the usual flow" if k >= 1.25 else f"{k * 100:.0f}% of the usual flow" if k < .8 else "About the usual flow"
+BESIDE = 156                                                # where the words start, on the page for today's date
 
 
 class Well(Slides):
@@ -39,7 +43,9 @@ class Well(Slides):
         self.still = self._ground()
         if self.river:
             self.bank = self._bank()
-        self.lay_out([self._well] + [self._flow] * bool(self.river) + [self._season] * bool(self.river and len(self.river.get("days_cfs") or []) > 20), EACH)
+        self.sighting = bigfoot.Sighting()
+        months = self._months()
+        self.lay_out([self._well] + [self._flow] * bool(self.river) + [lambda t: self._drawn(months, t)] * (months is not None) + [self._season] * bool(self.river and len(self.river.get("days_cfs") or []) > 20), EACH)
 
     # -- the well ---------------------------------------------------------------
 
@@ -72,6 +78,16 @@ class Well(Slides):
             d.polygon([(MID, 6), (a - 22, 42), (b + 22, 42)], 1)
             d.line((a - 4, 54, b + 4, 54), 1, 4)
         art.stamp(f, art.cairo("^", 2, night=True), 172, TOP - art.cairo("^", 2)[0].shape[0])
+        usual = self.well["usual_ft"]
+        if usual:                                           # where the water usually is on this date
+            y = round(TOP + usual["mean"] * PER_FOOT)
+            if y < H - 12:
+                small = font(18, "New York", "bold")
+                wide = int(small.getlength("usual"))
+                left = b + 14
+                with pen(f) as d:
+                    d.rectangle((left - 4, y - 13, left + wide + 5, y + 12), 0, 1); words(d, left, y - 13, "usual", small)
+                    d.polygon([(b + 2, y), (left - 4, y - 8), (left - 4, y + 8)], 1)
         x, width = SIDE + 16, W - SIDE - 24
         with pen(f) as d:
             words(d, x, 14, "The well at", font(24, "New York")); words(d, x, 44, "New Paltz", font(48, "New York"))
@@ -109,8 +125,13 @@ class Well(Slides):
             if .4 < k < .5:
                 for q in range(-2, 3):
                     d.line((MID + q * 9, self.water - 3, MID + q * 14, self.water - 5 - 110 * (k - .4) * (3 - abs(q))), 1, 3)
+            if self.well["usual_ft"]:                       # and a dashed line across, to hold it to
+                y = round(TOP + self.well["usual_ft"]["mean"] * PER_FOOT)
+                for q in range(a + 4, b - 3, 12):
+                    d.line((q, y, q + 6, y), 0, 5); d.line((q, y, q + 6, y), 1, 3)
             spin = t * 3 * (1 if k < .4 else -1 if .5 < k < .9 else 0)
             d.line((b + 6, 54, b + 6 + 13 * np.cos(spin), 54 + 13 * np.sin(spin)), 1, 4)
+        self.sighting.draw(f, t, TOP, 0, SIDE - 2, EACH)
         return f
 
     # -- the river --------------------------------------------------------------
@@ -148,6 +169,7 @@ class Well(Slides):
         part = f[200:]
         part[sea] = ((roll % (38 + 26 * deep) < 17) & ((gy - int(level) + (np.sin(gx / 22) * 2).astype(int)) % 10 < 2))[sea]
         part[sea & (gy < top + 4)] = True
+        self.sighting.draw(f, t, 242, 0, W, EACH)
         bob = 2.6 * np.sin(180 / 22 + t * 2)
         duck = art.cairo("~", 2)
         art.stamp(f, duck, 160 + int(40 * np.sin(t * .5)), int(level + bob) - duck[0].shape[0] + 3)
@@ -187,7 +209,55 @@ class Well(Slides):
     # -- a click ----------------------------------------------------------------
 
     def more(self, n, age):
-        return self._months() if n == 0 else self._pool(age) if n == 1 else None
+        return self._on_this_date(age) if n == 0 else self._pool(age) if n == 1 and self.river else None
+
+    def _on_this_date(self, age):
+        """Today against every other year on this date: the best of them, what's usual, and the worst, down one well."""
+        usual, now = self.well["usual_ft"], self.depth
+        if not usual:
+            return None
+        when = lambda beaten: "before" if beaten else "ever"
+        marks = sorted([(f"Highest {when(now < usual['least'])}", usual["least"], 24), ("Usual", usual["mean"], 24), (f"Lowest {when(now > usual['most'])}", usual["most"], 24), ("Today", now, 36)], key=lambda m: m[1])
+        top, foot, a, b = 88, 316, 20, 134
+        lo, hi = marks[0][1], marks[-1][1]
+        there = lambda feet: top + (feet - lo) / max(hi - lo, .5) * (foot - top)
+        f = black()
+        fill(f, shape((0, 62, BESIDE, H), "rectangle"), "gravel"); f[62:, :BESIDE] ^= True
+        f[62:, a:b] = False
+        go = 1 - (1 - min(age / 2, 1)) ** 3
+        level = H - (H - there(now)) * go
+        x = np.arange(a, b)
+        wave = level + 1.6 * np.sin(x / 6 + age * 2)
+        gy = np.arange(H)[:, None]
+        part = f[:, a:b]
+        wet = gy >= wave
+        part[wet] = ~pattern("waves")[:, a:b][wet]; part[wet & (gy < wave + 4)] = True
+        ys, tall = [], [40 if size > 24 else 30 for *_, size in marks]                    # where the words go, never on top of each other
+        for (_, feet, _), h in zip(marks, tall):
+            ys.append(max(there(feet) - h / 2, ys[-1] + tall[len(ys) - 1] if ys else 64))
+        over = ys[-1] + tall[-1] - H + 4
+        for k in range(len(ys) - 1, -1, -1):
+            if over > 0:
+                ys[k] -= over
+                over = 0 if k == 0 else ys[k - 1] + tall[k - 1] - ys[k]
+        with pen(f) as d:
+            d.line((a - 2, 62, a - 2, H), 1, 4); d.line((b + 1, 62, b + 1, H), 1, 4); d.rectangle((BESIDE, 62, W, H), 0)
+            words(d, 14, 10, f"Every {dt.date.fromtimestamp(self.time):%B %-d}", font(36, "New York", "bold"))
+            for (what, feet, size), y, h in zip(marks, ys, tall):
+                at, bold = there(feet), what == "Today"
+                for q in range(a + 4, b - 6, 12) if not bold else ():
+                    d.line((q, at, q + 6, at), 0, 5); d.line((q, at, q + 6, at), 1, 3)
+                d.line([(b + 4, at), (b + 18, at), (BESIDE + 4, y + h / 2)], 1, 5 if bold else 2)
+                if not bold or age % 1 < .75 or age > 6:
+                    words(d, BESIDE + 12, y - 2, f"{what}: {feet:.1f} feet", font(size, "New York", "bold" if bold else ""))
+        return f
+
+    @staticmethod
+    def _drawn(page, t, long=2.5):
+        """A graph, drawn from the left."""
+        f = page.copy()
+        f[60:290, min(int(W * t / long), W):] = False
+        return f
 
     def _months(self):
         """Three months of the well, water at the bottom."""
@@ -196,14 +266,14 @@ class Well(Slides):
         if len(days) < 10:
             return None
         lo, hi = days.min(), days.max()
-        y = 92 + (days - lo) / max(hi - lo, .5) * 150
+        y = 112 + (days - lo) / max(hi - lo, .5) * 134
         x = np.linspace(0, W, len(days))
         under = shape([(0, H), *zip(x.tolist(), y.tolist()), (W, H)])
         f[under] = ~pattern("waves")[under]
         f[290:] = False
         with pen(f) as d:
             d.line(list(zip(x.tolist(), y.tolist())), 1, 5, "curve")
-            words(d, W / 2, 8, f"Highest: {lo:.0f} feet down", font(36, "New York"), 1, .5)
+            words(d, 14, 6, "The well", font(36, "New York")); words(d, 14, 48, f"Highest: {lo:.0f} feet down", font(36, "New York", "bold"))
             d.line((0, 290, W, 290), 1, 2)
             words(d, 12, 300, f"{dt.date.fromisoformat(past[0][0]):%B}", font(24, "New York")); words(d, W - 12, 300, "today", font(24, "New York"), 1, 1)
         return f

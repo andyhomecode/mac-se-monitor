@@ -776,6 +776,42 @@ class Scenes(WithFolder):
             up = Water(high, period).at(r.uniform(0, 9e4, 4000), r.uniform(0, 9e4, 4000), 3.)[0]
             self.assertAlmostEqual(4 * up.std() / high, 1, delta=.08)
 
+    def test_who_swims_by(self):
+        import creatures
+        s = show.SCENES["sea"](sample=True)
+        for who, _ in creatures.ALL:
+            s.turns[0] = [(who, 20)]
+            with self.subTest(who.__name__):
+                near = [s._draw(0, t) for t in (6, 7)]
+                s.turns[0] = [(lambda t: None, 0)]
+                self.assertTrue(any((a != s._draw(0, t)).any() for a, t in zip(near, (6, 7))))
+        self.assertFalse((s.pick(0, True, 2, 2) == s.pick(0, False, 2, 2)).all())
+        s.buoys[0]["past"] = []                             # no history: the map stays up
+        s.maps.clear()
+        self.assertTrue((s.pick(0, True, 12, 12) == s._where(0, 12)).all())
+
+    def test_the_well_beats_its_record(self):
+        s = show.SCENES["well"](sample=True)
+        for depth, wants in ((s.well["usual_ft"]["least"] - 1, {"Highest before", "Lowest ever"}), (s.well["usual_ft"]["mean"], {"Highest ever", "Lowest ever"}), (s.well["usual_ft"]["most"] + 1, {"Highest ever", "Lowest before"})):
+            s.depth = depth
+            with mock.patch("scenes.well.words") as said:
+                s.more(0, 9)
+            self.assertEqual({c.args[3].split(":")[0] for c in said.call_args_list} & {"Highest before", "Highest ever", "Lowest before", "Lowest ever"}, wants)
+
+    def test_somebody_walks_by_the_well(self):
+        import bigfoot
+        s, empty = bigfoot.Sighting(), np.zeros((H, W), bool)
+        with mock.patch("bigfoot.random.randrange", return_value=0):
+            frames = []
+            for t in np.arange(0, 9, .25):
+                f = empty.copy()
+                s.draw(f, t, 104, 0, 226, 9)
+                frames.append(f)
+        there = [f.any() for f in frames]
+        self.assertTrue(any(there) and not there[0] and not there[-1])
+        self.assertTrue((frames[18] == frames[19]).all())   # looking at you
+        self.assertFalse(any(f[:, 226:].any() for f in frames))
+
     def test_old_headlines_we_wont_put_up(self):
         from scenes.oldpaper import NOT_THESE
         self.assertTrue(NOT_THESE.search("REBECCA, COON SENT FOR PRESIDENT'S MEAL"))
@@ -1627,6 +1663,7 @@ class Scenes(WithFolder):
         self.assertEqual(tour.plan(many, tour.LONG, 80)[0].seconds, tour.MOST)       # never on for ages
         self.assertEqual([tour.about(s) for s in (3, 48, 89, 95, 151)], ["About 5 seconds", "About 50 seconds", "About 90 seconds", "About 1 1/2 minutes", "About 2 1/2 minutes"])
 
+    @mock.patch("scenes.moon.random.randrange", lambda *a: 1)    # nobody visits the moon, which would take longer
     def test_the_time_to_show_is_kept(self):
         s = show.Show(["moon", "numbers", "hiragana"], sample=True)
         s.times = dict(numbers="Short", hiragana="Long")

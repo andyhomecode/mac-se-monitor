@@ -5,10 +5,16 @@ from concurrent.futures import ThreadPoolExecutor
 import net
 from feeds import Feed
 
-URL = "https://www.ndbc.noaa.gov/data/realtime2/{}.txt"
-BUOYS = [("44025", "Long Island", "33 miles south of Islip"), ("44065", "New York Harbor", "Off the entrance"), ("41025", "Cape Hatteras", "Diamond Shoals"),
-         ("44013", "Boston", "16 miles east"), ("51201", "Waimea Bay", "Oahu, Hawaii"), ("46026", "San Francisco", "18 miles west"),
-         ("46089", "Tillamook", "Off Oregon"), ("46035", "Bering Sea", "Halfway to Russia")]
+URL = "https://www.ndbc.noaa.gov/data/5day2/{}_5day.txt"
+# Number, name, where, latitude, longitude, and how many degrees north to south make a good map of it
+BUOYS = [("44025", "Long Island", "33 miles south of Islip", 40.258, -73.175, 3),
+         ("44065", "New York Harbor", "Off the entrance", 40.368, -73.701, 2),
+         ("41025", "Cape Hatteras", "Diamond Shoals", 35.026, -75.38, 7),
+         ("44013", "Boston", "16 miles east", 42.346, -70.651, 4),
+         ("51201", "Waimea Bay", "Oahu, Hawaii", 21.671, -158.118, 4),
+         ("46026", "San Francisco", "18 miles west", 37.75, -122.838, 5),
+         ("46089", "Tillamook", "Off Oregon", 45.928, -125.815, 9),
+         ("46035", "Bering Sea", "Halfway to Russia", 57.034, -177.468, 28)]
 OLD = 4 * 3600
 WANTED = {"WVHT": "wave_m", "DPD": "period_s", "APD": "average_period_s", "MWD": "from_deg", "WTMP": "water_c", "WSPD": "wind_mps", "WDIR": "wind_from_deg"}
 
@@ -34,18 +40,33 @@ def readings(text):
     return out
 
 
+def past(text):
+    """[[time, wave_m]], oldest first, for the five days the buoy's file has. An hour apart, at least."""
+    rows = [r.split() for r in text.splitlines()]
+    heads, out = [h.lstrip("#") for h in rows[0]], []
+    for r in reversed(rows[2:]):
+        row = dict(zip(heads, r))
+        if len(r) != len(heads) or row["WVHT"] == "MM":
+            continue
+        t = int(dt.datetime(*map(int, r[:5]), tzinfo=dt.timezone.utc).timestamp())
+        if not out or t - out[-1][0] >= 3000:
+            out.append([t, float(row["WVHT"])])
+    return out
+
+
 class Sea(Feed):
     name, title, source = "sea", "The waves at a few buoys", "NOAA's National Data Buoy Center"
     every, keep = 900, 3 * 3600
 
     @staticmethod
-    def _buoy(number, name, where):
+    def _buoy(number, name, where, lat, lon, across):
         try:
-            found = readings(net.get(URL.format(number), headers={"Range": "bytes=0-6000"}).decode("latin-1"))
+            text = net.get(URL.format(number)).decode("latin-1")
+            found = dict(readings(text), past=past(text))
         except (OSError, ValueError, IndexError) as e:
             print(f"sea: nothing from {name}:", net.clean(e), flush=True)
             return None
-        return dict(number=number, name=name, where=where, **found) if {"wave_m", "period_s"} <= found.keys() else None
+        return dict(number=number, name=name, where=where, lat=lat, lon=lon, across=across, **found) if {"wave_m", "period_s"} <= found.keys() else None
 
     def fetch(self, store, when=None):
         with ThreadPoolExecutor(3) as pool:

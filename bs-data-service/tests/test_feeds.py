@@ -187,6 +187,19 @@ class Sea(unittest.TestCase):
         self.assertEqual(found["time"], dt.datetime(2026, 12, 24, 19, 10, tzinfo=UTC).timestamp())
 
 
+    def test_the_last_five_days(self):
+        rows = "\n".join(f"2026 12 24 {h:02} {m} 1 1 {w}" for h, m, w in ((3, 10, "MM"), (2, 40, 3.0), (2, 10, 2.5), (1, 40, 2.0), (0, 10, 1.0)))
+        found = sea.past("#YY MM DD hh mm WDIR WSPD WVHT\n#yr mo dy hr mn degT m/s m\n" + rows)
+        self.assertEqual([w for _, w in found], [1.0, 2.0, 3.0])                       # oldest first, and none closer than an hour
+
+
+class Icebergs(unittest.TestCase):
+    def test_biggest_first(self):
+        berg = lambda name, *sizes: dict(title="Iceberg " + name, geometry=[dict(type="Point", date=f"2026-12-0{n + 1}T00:00:00Z", coordinates=[-50, -60], magnitudeValue=s, magnitudeUnit="NM^2" if s else None) for n, s in enumerate(sizes)])
+        found = earth.bergs(dict(events=[berg("A1", 900, 100), berg("B2", 700, None), berg("C3", None)]))
+        self.assertEqual([(b["name"], b["square_miles"]) for b in found], [("B2", 927), ("A1", 132)])
+
+
 class Inspected(unittest.TestCase):
     def test_a_visit_put_back_together(self):
         row = lambda **k: dict(dict(camis="1", dba="JOE'S  PIZZA & BAR", boro="Manhattan", building="7", street="CARMINE STREET", inspection_date="2026-12-15T00:00:00.000", score="31",
