@@ -1,5 +1,8 @@
-"""The Notice Board: what's been sent to our ntfy topic in the last day, on a card in an engraved hand from an 1880s type foundry's catalog. Another hand
-makes sure you read it.
+"""The Notice Board: what's been sent to our ntfy topic in the last day, on a card in an engraved hand from an 1880s type foundry's catalog.
+
+The words get there one way or another: a hand writes them, or stamps them, or somebody comes to point at them. Between notices a handkerchief may wipe the card.
+The picture beside it arrives by any of a dozen odd ways, or it's stamped there, a bit crooked. If the words are small, a magnifying glass comes to help. Nobody
+knows which it'll be: it's dealt anew each time (engraved.py has the hands and the ways).
 
 The ones with priority come first and blink. Beside the card is what came with it: a picture, a QR code for its link, or its icon. Otherwise it's one of the
 foundry's engravings, the kind of thing everybody pasted into MacPaint around 1990. With no notices, the cards are about the moon.
@@ -9,7 +12,7 @@ docs/noticeboard.md is about sending them."""
 import datetime as dt
 import functools
 import os
-import zlib
+import random
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -17,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFilter
 import art
 import clip
 import emoji
+import engraved
 import feeds
 import macui
 import qr
@@ -31,7 +35,10 @@ CARD_CORNER = 41, 363                                       # its left-hand corn
 CORNER = 172, 86                                            # where that corner goes on the screen
 CARD, CARD_W, CARD_H, FINGER = (178, 71), 292, 166, 27      # so the card's there, this large. FINGER: how much of its right edge is under one
 BESIDE = 11, 52, 162, 276                                   # where what came with it goes
-HAND_W, HANDS_OFF = 190, 3.4                                # HANDS_OFF: seconds until the pointing hand has gone, and there's room for the rest
+HAND_W = 190
+WIPE, POINT, VISIT, THUMP, HIT, COME = 1.7, 3.4, 4.6, 1.3, .45, 2.1                             # seconds to wipe the card, for the pointing hand, for somebody who points, for the stamp, until it lands, and for a picture to get there
+PEOPLE = dict(gentleman=1, miss=-1, cupid=1, old_woman=1, grin=-1)                                  # who comes to point at it. Two of them have a hand for a head. -1: they point the other way, so they're turned round
+READ, GLASS, GROW = 2.5, 3.2, .8                            # seconds with the card before the glass comes, that it looks around for, and that it takes to fill the window
 FIRST = 6                                                   # how many come round by themselves
 PRIORITY = 4                                                # ntfy's: 4 is high and 5 is urgent
 
@@ -51,7 +58,7 @@ def asked(name):
     return next((e for e in engravings() if e.replace("_", "") == name), None)
 
 
-@functools.lru_cache(8)
+@functools.lru_cache(40)
 def engraving(name, wide, tall):
     """One of them, True where white."""
     im = _cut("cut_" + name)
@@ -73,6 +80,13 @@ def pointer():
     ImageDraw.floodfill(edge, (0, 0), 128)
     out = Image.fromarray(np.asarray(edge) == 128).convert("L").filter(ImageFilter.MaxFilter(3))
     return ink, np.asarray(out)[4:-4, 4:-4] == 0
+
+
+@functools.lru_cache(5)
+def visitor(who):
+    """One of the people who come to point, pointing to the right: (ink, mask)."""
+    ink = engraving(who, 190, 250)[:, ::PEOPLE[who]]
+    return ink, engraved.solid(ink)
 
 
 def sent(t):
@@ -102,39 +116,72 @@ class Notice(Slides):
         m = feeds.moon(when, sample)
         self.spare = [dict(id=None, priority=3, sent=None, click=None, picture=None, icon="moon", font=None, title=a, text=b) for a, b in
                         (("To-Night!", f"The Moon, {m['lit'] * 100:.0f}% lit."), ("Take Notice", f"Full moon {m['next_full'].astimezone():%A, %B %-d.}"))]
+        for thing, sway in [("pen", 0), ("stamp", 0), ("lens", 0)] + [("cloth", 3 * k) for k in range(-3, 4)]:
+            engraved.held(thing, sway)                      # these take a moment, the first time
         self._arrange()
 
     def _arrange(self):
         self.notices = self.notices or self.spare
-        self.cards = {}
+        self.cards, self.fresh = {}, False
+        self.begin()
+        for n in range(min(len(self.notices), FIRST)):      # now, and not when it's on its way
+            self._card(n), self._beside(n)
+        self.fresh = True
         self.lay_out([(lambda t, n=n: self._show(n, t), self._long(m)) for n, m in enumerate(self.notices[:FIRST])])
         self.flat = not any(m["id"] for m in self.notices)
         self.too = range(FIRST, len(self.notices))
         self.__dict__.pop("_extras", None)
 
+    deck = []                                               # engravings that haven't been seen lately, for all the boards to come
+
+    def _deal(self):
+        if not Notice.deck:
+            Notice.deck = random.sample(engravings(), len(engravings()))
+        return Notice.deck.pop()
+
+    def begin(self):
+        """Somebody's about to see it: how will everything get there this time?"""
+        if self.fresh:                                      # it's been dealt, and not seen
+            self.fresh = False
+            return
+        ways, words = [], []
+        self.plans = []
+        for n, m in enumerate(self.notices):
+            ways = ways or random.sample(sorted(engraved.WAYS), len(engraved.WAYS))
+            words = words or random.sample(("pen", "stamp", "point", "visit", "pen"), 5)
+            fixed = bool(m["click"] or m["picture"])
+            self.plans.append(dict(words=words.pop(), way="stamp" if not fixed and random.random() < .25 else ways.pop(), turn=random.choice((-1, 1)) * random.uniform(7, 19),
+                                   wipe=n > 0 and random.random() < .6, who=random.choice(sorted(PEOPLE)), cut=asked(m["icon"]) or ("" if fixed or m["icon"] else self._deal())))
+        self.cards = {k: v for k, v in self.cards.items() if k[0] != "beside"}
+
     @staticmethod
-    def _long(m):
-        """Seconds to read it, and to see what came with it."""
-        return min(7 + len(m["text"]) / 14 + 4 * bool(m["click"] or m["picture"]), 22)
+    def _write(m):
+        """Seconds to write it."""
+        return min(max((len(m["text"]) + len(m["title"])) / 15, 1.6), 5.5)
+
+    def _long(self, m):
+        """Seconds for it all to arrive, to read it, and to see what came with it."""
+        many = len(m["text"]) + len(m["title"])
+        return min(WIPE + max(self._write(m), 2.5) + COME + 5 + many / 13 + 4 * bool(m["click"] or m["picture"]), 42 if many > 60 else 24)
 
     # -- a notice ---------------------------------------------------------------
 
     def _card(self, n):
-        """(the hand with its card, the same with a frame round it, what goes beside it, and are all its words there?)"""
-        if n not in self.cards:
+        """(the hand with its card, the same with a frame round it, how tall its type is, and are all its words there?)"""
+        if ("card", n) not in self.cards:
             m, f = self.notices[n], self.page.copy()
-            whole = self._letter(f, m)
+            whole, tall = self._letter(f, m)
             framed = f.copy()
             with pen(framed) as d:
                 x, y = CARD
                 d.rectangle((x + 4, y + 4, x + CARD_W - 5, y + CARD_H - 5), None, 0, 4)
             finger = np.s_[y + 84:y + 126, x + CARD_W - 32:x + CARD_W]
             framed[finger] = f[finger]                      # it's in front
-            self.cards[n] = f, framed, self._beside(n), whole
-        return self.cards[n]
+            self.cards["card", n] = f, framed, tall, whole
+        return self.cards["card", n]
 
     def _letter(self, f, m):
-        """The words on the card, as large as they fit. Is that all of them?"""
+        """The words on the card, as large as they fit. (Is that all of them? How tall is a line?)"""
         face, width, mid = clip.typeface(m["font"]), CARD_W - FINGER - 18, CARD[0] + (CARD_W - FINGER) // 2 + 4
         edge = 18 if m["priority"] >= PRIORITY else 12      # room for its frame
         top, foot, whole = CARD[1] + edge, CARD[1] + CARD_H - edge, True
@@ -154,7 +201,7 @@ class Notice(Slides):
         for p in rows:
             art.stamp(f, (~p, p), mid - p.shape[1] // 2, y)
             y += len(p)
-        return whole
+        return whole, min(map(len, rows), default=99)
 
     @staticmethod
     def _fit(d, words, width, tall, face):
@@ -177,27 +224,28 @@ class Notice(Slides):
         return rows, False
 
     def _beside(self, n):
-        """What came with it, as a frame of its own: (white, where it covers what's behind it)."""
-        m, (x, y, w, h) = self.notices[n], BESIDE
-        f, mask, parts = np.ones((H, W), bool), np.zeros((H, W), bool), []
-        code = qr.picture(m["click"], w) if m["click"] else None
-        if m["picture"]:
-            parts.append(self._photo(m["picture"], w - 4, (h if code is None else h - len(code) - 8) - 4))
-        parts = [p for p in (*parts, code) if p is not None]
-        if not parts:
-            pic = clip.icon(m["icon"], w - 20, w - 20) if m["icon"] else None
-            if pic:
-                ink, cover = pic
-                parts.append(ink | ~cover)
-            else:
-                names = engravings()
-                parts.append(engraving(asked(m["icon"]) or names[zlib.crc32((m["id"] or m["title"]).encode()) % len(names)], w, h))
-        top = y + (h - sum(map(len, parts)) - 8 * (len(parts) - 1)) // 2
-        for p in parts:
-            at = np.s_[top:top + p.shape[0], x + (w - p.shape[1]) // 2:x + (w - p.shape[1]) // 2 + p.shape[1]]
-            f[at], mask[at] = p, True
-            top += len(p) + 8
-        return f, mask
+        """What came with it: ((white, where it covers what's behind it), where its middle goes)."""
+        if ("beside", n) not in self.cards:
+            m, (x, y, w, h), parts = self.notices[n], BESIDE, []
+            code = qr.picture(m["click"], w) if m["click"] else None
+            if m["picture"]:
+                parts.append(self._photo(m["picture"], w - 4, (h if code is None else h - len(code) - 8) - 4))
+            parts = [p for p in (*parts, code) if p is not None]
+            pic = None
+            if parts:                                       # one over the other
+                tall, wide = sum(map(len, parts)) + 8 * (len(parts) - 1), max(p.shape[1] for p in parts)
+                ink, top = np.ones((tall, wide), bool), 0
+                for p in parts:
+                    ink[top:top + len(p), (wide - p.shape[1]) // 2:(wide - p.shape[1]) // 2 + p.shape[1]] = p
+                    top += len(p) + 8
+                pic = ink, np.ones(ink.shape, bool)
+            elif m["icon"]:
+                pic = clip.icon(m["icon"], w - 20, w - 20)
+            if pic is None:
+                ink = engraving(self.plans[n]["cut"] or self._deal(), w, h)
+                pic = ink, engraved.solid(ink)
+            self.cards["beside", n] = pic, (x + w // 2, y + h // 2)
+        return self.cards["beside", n]
 
     @staticmethod
     def _photo(name, wide, tall, edge=2):
@@ -214,22 +262,184 @@ class Notice(Slides):
         return np.pad(atkinson(np.clip((g - low) / max(high - low, .2), 0, 1)), edge)
 
     def _show(self, n, t, hand=True):
-        """hand: the pointing one comes first, and what came with the notice takes its place."""
-        m = self.notices[n]
-        plain_, framed, (pic, mask), _ = self._card(n)
-        f = (framed if m["priority"] >= PRIORITY and t * 1.6 % 1 < .6 else plain_).copy()
-        if hand and t < HANDS_OFF:
-            away, near = -HAND_W - 4, CARD[0] - HAND_W + 4
-            go = np.clip(min((t - .2) / .5, (HANDS_OFF - t) / .4), 0, 1)
-            x = away + (near - away) * (1 - (1 - go) ** 2)
-            if 1. < t < 2.6:                                # two insistent little jabs
-                x -= 12 * abs(np.sin((t - 1.) * np.pi / .8))
-            layer = f.copy()
-            art.stamp(layer, pointer(), int(x), CARD[1] + 46)
-            f[self.inside] = layer[self.inside]
+        """hand: all of it, from a blank card. Without, for somebody at the knob, the words are there already."""
+        m, plan = self.notices[n], self.plans[n]
+        plain_, framed, tall, whole = self._card(n)
+        here = min(n, len(self.plans) - 1)
+        wipe = WIPE * plan["wipe"] if hand else 0
+        words = {"pen": self._write(m) + .7, "stamp": THUMP, "point": POINT, "visit": VISIT}[plan["words"]] if hand else 0
+        there = wipe + words                                # the words are, and now the picture comes
+        if t < wipe:
+            f = self._wiping(n, t / wipe)
+        elif t < there:
+            f = getattr(self, "_" + plan["words"])(n, t - wipe, words)
         else:
-            f[mask] = pic[mask]
+            f = (framed if m["priority"] >= PRIORITY and t * 1.6 % 1 < .6 else plain_).copy()
+            self._arriving(f, here, t - there)
+            glass = there + COME + READ
+            if (tall < 32 and len(m["text"]) > 40 and not m["click"] or not whole) and t > glass:
+                self._magnified(f, n, t - glass)
+        g = self.page.copy()
+        g[self.inside] = f[self.inside]
+        return g
+
+    def _arriving(self, f, n, t):
+        pic, (x, y) = self._beside(n)
+        plan = self.plans[n]
+        if plan["way"] != "stamp":
+            engraved.arrive(f, pic, x, y, plan["way"], t / COME)
+            return
+        if t >= HIT:
+            p, w, h = engraved.turned(pic, plan["turn"])
+            engraved.art.stamp(f, p, round(x - w), round(y - h))
+        self._thump(f, x, y + 40, t)
+
+    @staticmethod
+    def _thump(f, x, y, t):
+        """The stamp comes down hard, rests, and goes back up."""
+        if t < THUMP:
+            up = (1 - min(t / HIT, 1) ** 3) * 330 + max(t - HIT - .3, 0) ** 2 * 1100
+            engraved.put(f, "stamp", x + up * .35, y - up)
+        if HIT <= t < HIT + .12:                            # everything jumps
+            f[3:] = f[:-3].copy()
+
+    def _stamp(self, n, t, long):
+        f = (self._card(n)[0] if t >= HIT else self.page).copy()
+        self._thump(f, CARD[0] + CARD_W // 2 - 10, CARD[1] + CARD_H - 26, t)
         return f
+
+    def _pen(self, n, t, long):
+        """Line by line, as a clerk would."""
+        done, f = self._card(n)[0], self.page.copy()
+        new = done != f
+        busy = np.flatnonzero(np.diff(np.concatenate(([0], new.any(1).astype(int), [0]))))
+        rows = [(a, b, *np.flatnonzero(new[a:b].any(0))[[0, -1]]) for a, b in zip(busy[::2], busy[1::2])]
+        rows = [r for r in rows if r[1] - r[0] > 3] or [(CARD[1] + 60, CARD[1] + 80, CARD[0] + 40, CARD[0] + 60)]
+        come, go = .35, .35
+        left = np.clip((t - come) / (long - come - go), 0, 1) * sum(r[3] - r[2] + 1 for r in rows)
+        x, y = rows[0][2], sum(rows[0][:2]) / 2
+        for a, b, x0, x1 in rows:
+            wide = x1 - x0 + 1
+            if left <= 0:
+                break
+            x, y = x0 + min(left, wide), (a + b) / 2
+            f[a - 4:b + 4, :int(x)] = done[a - 4:b + 4, :int(x)]
+            left -= wide
+        y += (9 * np.sin(t * 31)) * (come < t < long - go)
+        away = max(1 - t / come, (t - long + go) / go, 0) ** 1.5
+        engraved.put(f, "pen", x + 260 * away, y + 230 * away)
+        return f
+
+    def _point(self, n, t, long):
+        """A hand that's insistent about it."""
+        f = self._card(n)[0].copy()
+        away, near = -HAND_W - 4, CARD[0] - HAND_W + 4
+        go = np.clip(min((t - .2) / .5, (long - t) / .4), 0, 1)
+        x = away + (near - away) * (1 - (1 - go) ** 2)
+        if 1. < t < 2.6:                                    # two little jabs
+            x -= 12 * abs(np.sin((t - 1.) * np.pi / .8))
+        art.stamp(f, pointer(), int(x), CARD[1] + 46)
+        return f
+
+    def _visit(self, n, t, long):
+        """Somebody walks on, and there's no doubt what they mean."""
+        f, who = self._card(n)[0].copy(), self.plans[n]["who"]
+        pic = visitor(who)
+        h, w = pic[0].shape
+        near = CARD[0] - w + 8
+        if t < 1.2:
+            x, step = -w + (near + w) * t / 1.2, t * 14
+        elif t > long - 1:                                  # and off again, walking backwards, as one does before royalty
+            x, step = near - (near + w) * (t - long + 1), t * 14
+        else:
+            x, step = near - 7 * abs(np.sin((t - 1.2) * 5)) * (t < 2.6), 0
+        p, pw, ph = engraved.turned(pic, 5 * np.sin(step))
+        art.stamp(f, p, round(x + w / 2 - pw), round((CARD[1] + 100 + 8 * np.sin(t * 3) if who == "cupid" else H - 12 - h / 2 - 5 * abs(np.sin(step))) - ph))
+        return f
+
+    def _wiping(self, n, k):
+        """A handkerchief takes off the last notice, in three strokes, and its picture drops away."""
+        f, was = self.page.copy(), self._card(n - 1)[0]
+        x0, x1 = CARD[0] + 14, CARD[0] + CARD_W - FINGER
+        q = np.clip((k - .12) / .74, 0, .9999) * 3
+        stroke, along = int(q), q % 1
+        way = 1 if stroke % 2 else -1                       # the first is from the right, where the hand is
+        x = x0 + (x1 - x0) * (along if way > 0 else 1 - along)
+        high = CARD_H / 3
+        for j in range(stroke, 3):                          # what it hasn't got to yet
+            band = np.s_[round(CARD[1] + j * high):round(CARD[1] + (j + 1) * high)]
+            side = np.s_[:] if j > stroke else np.s_[:int(x)] if way < 0 else np.s_[int(x):]
+            f[band, side] = was[band, side]
+        pic, (px, py) = self._beside(n - 1)
+        engraved.art.stamp(f, engraved.turned(pic, -50 * k * k)[0], round(px - pic[0].shape[1] / 2 - 60 * k * k), round(py - pic[0].shape[0] / 2 + 420 * k * k))
+        away = max(1 - k / .12, (k - .86) / .14, 0)
+        engraved.put(f, "cloth", x + 240 * away, CARD[1] + (stroke + .5) * high + 20 + 200 * away, round(-way * 3 * np.sin(np.pi * along)) * 3)
+        return f
+
+    # -- the magnifying glass ---------------------------------------------------
+
+    def _large(self, n):
+        """All of it, in the largest type that fits the window, or 24 point on a paper that's longer than that."""
+        if ("large", n) not in self.cards:
+            m, (x, y, w, h) = self.notices[n], self.box
+            wide, tall, face = w - 36, h - macui.TITLE_H - 24, clip.typeface(m["font"])
+            said = emoji.swap(m["text"], plain)
+            blank = black()
+            with pen(blank) as d:
+                for size in (48, 36, 24):
+                    f = emoji.Illustrated(font(size, face if size in clip.FONTS[face] else "New York"), 1)
+                    head = font(min(size, 36), "New York", "bold")
+                    rows = [f.picture(r) for r in wrap(d, said, f, wide, 99)]
+                    top = [r for r in wrapped(m["title"], head, wide)] if m["title"] else []
+                    long = sum(map(len, rows)) + len(top) * head.line + 10 * bool(top)
+                    if long <= tall and all(p.shape[1] <= wide for p in rows):
+                        break
+            paper = np.ones((max(long, tall) + 24, w - 2), bool)
+            at = 12 + max(tall - long, 0) // 2
+            for r in top:
+                im = Image.new("1", (w - 2, head.line), 1)
+                d = ImageDraw.Draw(im); d.fontmode = "1"
+                d.text(((w - 2 - int(head.getlength(r))) // 2, 0), r, 0, head)
+                paper[at:at + head.line] = np.asarray(im)
+                at += head.line
+            at += 10 * bool(top)
+            for p in rows:
+                p = p[:, :wide]
+                paper[at:at + len(p), 18:18 + p.shape[1]] = ~p[:len(paper) - at]
+                at += len(p)
+            self.cards["large", n] = paper
+        return self.cards["large", n]
+
+    def _magnified(self, f, n, t):
+        """A glass goes over the words, and then it's as large as the window."""
+        r = round(engraved.RING * engraved.SIZE["lens"])
+        q = np.clip((t - .7) / (GLASS - .7), 0, 1)
+        away = max(1 - t / .7, 0) ** 2
+        x, y = CARD[0] + 60 + 75 * (1 - np.cos(q * 3 * np.pi)) + 330 * away, CARD[1] + 44 + 74 * q + 120 * away
+        gy, gx = np.mgrid[0:H, 0:W]
+        if t < GLASS:                                       # twice the size
+            under = np.hypot(gx - x, gy - y) <= r
+            f[under] = f[np.clip((y + (gy[under] - y) / 2).astype(int), 0, H - 1), np.clip((x + (gx[under] - x) / 2).astype(int), 0, W - 1)]
+            engraved.put(f, "lens", x, y)
+            return
+        go = min((t - GLASS) / GROW, 1)
+        go = go * go * (3 - 2 * go)
+        mx, my = self.box[0] + self.box[2] / 2, self.box[1] + self.box[3] / 2
+        x, y, r = x + (mx - x) * go, y + (my - y) * go, r + (310 - r) * go
+        paper = self._large(n)
+        inside = self.inside
+        high = inside[0].stop - inside[0].start
+        far = max(len(paper) - high, 0)
+        down = int(np.clip((t - GLASS - GROW - 3) * 17, 0, far))
+        g = f[inside].copy()
+        part = paper[down:down + high, :g.shape[1]]
+        g[:len(part), :part.shape[1]] = part
+        away = np.hypot(gx - x, gy - y)
+        f[(away > r - 1) & (away < r + 8)] = False; f[(away > r + 1) & (away < r + 6)] = True
+        see = np.zeros((H, W), bool)
+        see[inside] = True
+        see &= away <= r - 1
+        f[see] = np.where(see[inside], g, False)[see[inside]]
 
     # -- by hand ----------------------------------------------------------------
 

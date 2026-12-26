@@ -814,6 +814,19 @@ class Scenes(WithFolder):
         s = show.SCENES["scotus"](sample=True)
         self.assertTrue(s._held(dict(question="Whether it may.", held="It may.")) == "It may.")            # the question isn't the answer
 
+    def test_every_room_and_every_note_fits(self):
+        from paint import wrapped
+        from scenes import quest
+        s = quest.Quest()
+        self.assertEqual(len({quest.SAID[k][0] for k in s.order[:quest.ROOMS]}), quest.ROOMS)
+        for n in range(s.stops()):
+            for t in (0, 3, 6.6, 12.9):
+                self.assertEqual(s.pick(n, False, t, t).shape, (H, W))
+            self.assertEqual(s.more(n, 1).shape, (H, W))
+        for room, said, who, where, book, note in quest.SAID:
+            self.assertLessEqual(len(wrapped(note, font(24, "New York"), 436)), 5, note)
+            self.assertLessEqual(font(12).getlength(where), 210)
+
     def test_trouble_is_a_notice_when_papers_agree(self):
         spot = dict(place="Finland", lat=61.5, lon=27.5, title="Missile shot down over Finland", words="", paper="BBC", time=time.time() - 600)
         for worth, papers, there in ((9.5, 4, True), (9.5, 1, False), (7, 5, False)):
@@ -1485,7 +1498,7 @@ class Scenes(WithFolder):
             for n in range(9):
                 for opened in (False, True):
                     self.assertEqual(s.pick(n, opened, 9, 6).shape, (H, W))
-            blinks = lambda n: len({s._show(n, 5 + k / 8).tobytes() for k in range(8)}) > 1
+            blinks = lambda n: len({s._show(n, 20 + k / 8).tobytes() for k in range(8)}) > 1
             self.assertEqual([blinks(n) for n in (0, 1, 2)], [True, True, False])
             more = [n for n in range(9) if s.more(n, 5) is not None]
             self.assertEqual([s.notices[n]["id"] for n in more], ["n1", "n3", "n4", "n6"])       # the long ones, the code and the picture. One address is too long for a code
@@ -1495,7 +1508,34 @@ class Scenes(WithFolder):
         with mock.patch("feeds.notices", return_value=[]):
             moon = show.SCENES["notice"](sample=True)
             self.assertEqual((len(moon.notices), moon.question(0), moon.more(0, 3)), (2, None, None))
-        self.assertGreater(len(notice.engravings()), 20)
+        self.assertGreater(len(notice.engravings()), 150)
+
+    def test_a_notice_arrives_every_way_there_is(self):
+        import engraved
+        from scenes import notice
+        long = "The boiler will be off on Tuesday from nine until three, while somebody replaces a valve. " * 2
+        with mock.patch("feeds.notices", return_value=self._notices(dict(), dict(text=long), dict(text="Lunch", title="Soon", priority=4))):
+            s = notice.Notice(sample=True)
+        ways = [*sorted(engraved.WAYS), "stamp"]
+        for k, way in enumerate(ways):
+            for n in range(3):
+                s.plans[n].update(way=way, words=("pen", "stamp", "point", "visit")[k % 4], who=sorted(notice.PEOPLE)[k % 5], wipe=n > 0)
+                for t in np.arange(k * .07, s.lasts[n] / s.fps, 1.3):
+                    self.assertEqual(s._show(n, t).shape, (H, W))
+        n = next(n for n, m in enumerate(s.notices) if len(m["text"]) > 90)
+        s.plans[n].update(words="pen", wipe=False, way="hop")
+        x, y = notice.CARD
+        words = [(~s._show(n, t)[y + 12:y + 150, x + 14:x + 100]).sum() for t in (0, s._write(s.notices[n]) + .69)]
+        self.assertGreater(words[1], words[0] + 300)        # they've been written
+        self.assertFalse((s._show(n, 40) == s._card(n)[0])[60:300, 180:460].all())         # and then the glass came
+        for way in engraved.WAYS.values():                  # everything ends up in its place, the right way up
+            x, y, turn, size = way(1.)
+            self.assertTrue(abs(x) < 1.5 and abs(y) < 1.5 and min(turn % 360, -turn % 360) < 1.5 and abs(size - 1) < .02, way)
+        plans = s.plans
+        s.begin()
+        self.assertIs(s.plans, plans)                       # not seen yet
+        s.begin()
+        self.assertIsNot(s.plans, plans)
 
     def test_a_notice_is_thrown_away(self):
         with mock.patch("feeds.notices", return_value=self._notices(dict(), dict(text="Lunch"))), mock.patch("feeds.throw_away", return_value=False) as gone:
@@ -1868,10 +1908,11 @@ class Scenes(WithFolder):
         self.assertTrue((a == s.frame(4)).all())             # not a reel, not a needle
         self.assertEqual(s.tape["song"][2], "B")             # but it's still in there
         s, _ = self.deck(dict(playing=self.SONG, paused=None))
-        a = s.frame(0)
-        time.sleep(.3)
-        b = s.frame(4)
-        self.assertTrue((a ^ b)[110:186].any() and (a ^ b)[262:290, 298:].any())
+        a, moved = s.frame(0), np.zeros((H, W), bool)
+        for _ in range(4):                                   # the needle can be back where it was, but not every time
+            time.sleep(.13)
+            moved |= a ^ s.frame(4)
+        self.assertTrue(moved[110:186].any() and moved[262:290, 298:].any())
         s, settle = self.deck(dict(playing=self.SONG, paused=None))
         with mock.patch("feeds.toggle", side_effect=lambda: self.put("sonos", dict(playing=None, paused=self.SONG)) or False) as toggle:
             s.pressed()

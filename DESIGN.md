@@ -238,6 +238,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Wildfires** (`scenes/wildfires.py`, `smokey.py`): Smokey's sign says how many are burning, not how dangerous it is today: the only sources for that ask programs to stay away. The map closes in on the four biggest. Clicks are the real outline of a fire next to Manhattan, and how many were started by people.
 - **Air Quality** (`scenes/air.py`): the view of midtown, or of the Gunks, with as much haze in front of it as there is outside, lit or dark by the hour. The canary sings up to 50, sits up to 100, hunches up to 150, and then it's on its back. A click is three months against what's usual.
 - **The Sea** (`creatures.py`): seven visitors take turns, 20 seconds each. **New Paltz** (`bigfoot.py`): one time in three, somebody walks by.
+- **Notice Board** (`scenes/notice.py`, `engraved.py`): nobody knows how a notice will arrive. The words are written by a hand with a pen, or stamped, or somebody walks on and points at them; the picture comes by one of a dozen odd ways, or is stamped a bit crooked; a handkerchief may wipe the card first; and small words get a magnifying glass, which grows into the whole window. It's one real hand, with its card taken away and other things put in it. No engraving comes back until all of them have been.
+- **Middle-earth** (`scenes/quest.py`): Dark Castle, 1986, with somebody else's heroes. One famous line at a time in Venice, over a room from the story that moves a little, with the game's strip along the bottom. Some lines are the movies' and some the book's; a click says whose it is and where it comes from.
 - **Astronauts** (`scenes/astronauts.py`): the crew floats by their station with their flags on their chests (`flags.py`), and then each has a page with their portrait in dots, or a suit with the visor down if there's no portrait. Their faces are only in their own portraits, never in the drawing. A click is everybody's days in space, as bars.
 - **Launch is a vector display from the 1970s** (`vector.py`): lines, and nothing filled in.
 - **Alerts are alert boxes,** a stack of them, with the talking Mac twice its size and a moving picture of the trouble. The menu bar blinks first, as it did with the sound off, and the arrow clicks through them. A real danger gets a picture but no joke button. An ntfy message is only its words, large. A critical alert is a plain box over whatever's on, with just the face, a title, the message in large type and Don't Panic: the whole screen blinks twice, slowly, and after 4 seconds the arrow comes over and clicks the button. It comes back every 2 minutes for an hour.
@@ -289,7 +291,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - The dogcow is the actual pixel design, `z` in Cairo. (A homemade one was tried and dropped 2026-12-22.)
 - 19th-century engravings suit the screen and the era: everyone pasted them into MacPaint
   around 1990. Take them from scans of the original books, which are out of copyright,
-  not from modern clip-art collections. They're in `bs-mac-display-service/data/cuts/`; list sources in the README.
+  not from modern clip-art collections, or a picture with somebody's watermark on it. They're in `bs-mac-display-service/data/cuts/`; list sources in the README.
 - The moon is NASA's map of it, lit for tonight's phase. Its libration and tilt
   aren't modelled; north is up.
 - Stars are real, in their real places (`bs-mac-display-service/sky.py`): around the moon, and
