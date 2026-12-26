@@ -790,6 +790,17 @@ class Scenes(WithFolder):
         s.maps.clear()
         self.assertTrue((s.pick(0, True, 12, 12) == s._where(0, 12)).all())
 
+    def test_wildfires_with_none_and_with_one_in_alaska(self):
+        d = samples.ALL["wildfires"]()
+        cold = dict(d["burning"][1], name="Tok", state="AK", lat=63.3, lon=-142.9, contained=None, cause=None)
+        for burning in ([], [cold], [cold, *d["burning"]]):
+            with mock.patch("scenes.wildfires.feeds.facts", return_value=(dict(d, burning=burning, how_many=len(burning), red_flags=2), time.time(), True)):
+                s = show.SCENES["wildfires"]()
+            for n in range(s.stops()):
+                for opened in (False, True):
+                    self.assertEqual(s.pick(n, opened, 3, 3).shape, (H, W))
+        self.assertAlmostEqual(len(s._jersey()), 1)
+
     def test_trouble_is_a_notice_when_papers_agree(self):
         spot = dict(place="Finland", lat=61.5, lon=27.5, title="Missile shot down over Finland", words="", paper="BBC", time=time.time() - 600)
         for worth, papers, there in ((9.5, 4, True), (9.5, 1, False), (7, 5, False)):

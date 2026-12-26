@@ -22,7 +22,7 @@ FOLDERS = {
                 ("word", icons.BOOK, "Word"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
     "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("lookup", icons.BINOCULARS, "Look Up"), ("iss", icons.STATION, "ISS"), ("astronauts", icons.HELMET, "Astronauts"),
               ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids")],
-    "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("well", icons.WELL, "New Paltz")],
+    "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("wildfires", icons.SMOKEY, "Wildfires"), ("well", icons.WELL, "New Paltz")],
     "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning")],
     "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("thoughts", icons.THOUGHT, "Deep Thoughts"), ("lottery", icons.BALLS, "Lottery"),
                 ("casino", icons.DICE, "Casino"), ("arithmetic", icons.OWL, "Arithmetic")],

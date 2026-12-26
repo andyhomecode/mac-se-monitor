@@ -86,6 +86,7 @@ from scenes.warroom import WarRoom
 from scenes.weather import Comfort, Weather
 from scenes.well import Well
 from scenes.wikipedia import Wikipedia
+from scenes.wildfires import Wildfires
 from scenes.word import Word
 
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
@@ -96,7 +97,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
-          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "astronauts": Astronauts, "air": Air, "sea": Sea, "iceberg": Iceberg, "well": Well,
+          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "lookup": LookUp, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "thoughts": Thoughts, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "sayit": SayIt, "phrases": Phrases,

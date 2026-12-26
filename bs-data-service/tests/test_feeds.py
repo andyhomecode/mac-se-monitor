@@ -213,6 +213,34 @@ class AirQuality(unittest.TestCase):
         self.assertEqual((p["days"], p["ahead"]), ([], [["2026-12-26", 50], ["2026-12-27", 102]]))
 
 
+class Fires(unittest.TestCase):
+    def test_whats_burning(self):
+        from feeds import wildfires as w
+        now = 1_800_000_000
+        fire = lambda name, acres, contained, days, k: dict(geometry=dict(x=-105.07, y=38.02), attributes=dict(IncidentName=name, IncidentSize=acres, PercentContained=contained, FireDiscoveryDateTime=(now - days * 86400) * 1000,
+                                                                                                          POOState="US-CO", POOCounty="Custer", FireCause="Human", TotalIncidentPersonnel=9, ResidencesDestroyed=None, IrwinID="{%08X-0}" % k))
+        ring = [[0, 0], [0, 2], [2, 2], [2, 0], [0, 0]]
+
+        def reply(url, *a):
+            if "weather.gov" in url:
+                raise OSError("down")
+            if "groupBy" in url:
+                return dict(features=[dict(attributes=dict(FireCause=c, acres=a, n=n)) for c, a, n in (("Human", 100, 3), ("Natural", 300, 1), (None, None, 6))])
+            if "Perimeters" in url:
+                return dict(features=[dict(attributes=dict(attr_IrwinID="{00000001-0}"), geometry=dict(rings=[[[5, 5], [5, 5.1], [5.1, 5]], ring]))])
+            if "YearToDate" in url:
+                return dict(features=[fire("0445 CROSSWHITE", 342923, 100, 100, 9)])
+            return dict(features=[fire("ASPEN ACRES (2)", 102004, 96, 180, 1), fire("5-4", 1318, None, 154, 2), fire("Chestnut", 25, None, 4, 3)])
+        with mock.patch("net.get_json", reply):
+            d = w.Wildfires().fetch(None, now)
+        self.assertEqual([(f["name"], f["contained"], f["cause"]) for f in d["burning"]], [("Aspen Acres", 96, "people"), ("Chestnut", None, "people")])          # nobody's heard of the 5-4 since the summer
+        self.assertEqual((d["how_many"], d["red_flags"], d["biggest"][0]["name"]), (2, None, "Crosswhite"))
+        self.assertEqual(d["burning"][0]["outline"], ring)
+        self.assertEqual(d["year"], dict(fires=10, acres=400, by_people=.75))
+        with mock.patch("net.get_json", return_value=dict(error=dict(message="busy"))), self.assertRaises(ValueError):
+            w.Wildfires().fetch(None, now)
+
+
 class Icebergs(unittest.TestCase):
     def test_biggest_first(self):
         berg = lambda name, *sizes: dict(title="Iceberg " + name, geometry=[dict(type="Point", date=f"2026-12-0{n + 1}T00:00:00Z", coordinates=[-50, -60], magnitudeValue=s, magnitudeUnit="NM^2" if s else None) for n, s in enumerate(sizes)])
