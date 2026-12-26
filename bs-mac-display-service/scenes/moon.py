@@ -1,4 +1,6 @@
-"""Tonight's moon in a window, with its Get Info box. Then it fills the screen.
+"""Tonight's moon. It fills the screen, or it's in a window with its Get Info box: hold the right knob to choose.
+
+Once in a while a trap door opens in it (visitors.plant).
 
 The moon is from NASA's map of it, in front of the stars that are really there.
 
@@ -6,13 +8,16 @@ The moon is drawn about 40 times too big for the sky behind it. North is up, and
 libration (its slight wobble) is ignored."""
 import datetime as dt
 import os
+import random
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, DATA, font, atkinson
 import art
 import feeds
 import macui
+import prefs
 import sky
+from scenes.visitors import PLANTS, plant
 
 R, CX, CY = 128, 166, 188          # radius, and centre on the screen, in the window
 BIG = 160, W // 2, H // 2     # and full screen
@@ -21,17 +26,19 @@ WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", 
 
 
 class Moon:
-    name, fps, frames = "moon", 1, 1
-    too, too_for = (1, 2), 10
+    name, title, fps, enter = "moon", "Moon", 12, "iris"
+    too_for = 10
     uses = needs = "moon",
-    box = 12, 30, 309, 303              # where its window is, for zooming
+    PLACE = 12, 30, 309, 303            # where its window is
+    SECONDS, RARE = 8, 12               # RARE: one visit in so many has a visitor
+    visit = None                        # its first frame, if this is one
 
     def __init__(self, sample=False, when=None):
         now = when or dt.datetime.now().astimezone()
         m = feeds.moon(when, sample)
         ra, dec = sky.moon_place(now)
-        self.windowed = f = macui.desktop(open="moon")
-        inside = macui.window(f, *self.box, "Moon")
+        self.window = f = macui.desktop(open="moon")
+        inside = macui.window(f, *self.PLACE, "Moon")
 
         f[inside] = self._night(ra, dec, m["elongation"], R, CX, CY)[inside]
         self._info(f, m, *sky.where_is(ra, dec, now))
@@ -40,7 +47,23 @@ class Moon:
         full = (m["next_full"].astimezone().date() - now.date()).days
         self.facts = [(m["name"].capitalize(), f"{m['lit'] * 100:.0f}% lit"), ("Full", "tonight" if full < 1 else "tomorrow") if full < 2 else ("Full in", f"{full} days"),
                       ("Look", WAYS[round(az / 45) % 8]) if alt > 0 else ("Not up", "right now")]
-        self.bare, self.im = self.im, self._say(self.im, 0)
+        self.bare, self.whole, self.side = self.im, self._say(self.im, 0), 1 if m["elongation"] % 360 < 180 else -1       # side: the one that's lit
+        self.begin()
+
+    def settings(self):
+        return [prefs.Check("full", "Full Screen")]
+
+    def begin(self):
+        """In the way that somebody wants it. And is anybody coming?"""
+        self.full = self.settings()[0].now(self.name)
+        self.box = None if self.full else self.PLACE
+        self.im = self.whole if self.full else self.window
+        self.visit = 2 * self.fps if self.full and random.randrange(self.RARE) == 0 else None
+        self.seconds = self.SECONDS if self.visit is None else self.SECONDS + PLANTS - 3
+        self.frames = round(self.seconds * self.fps)
+        self.too = (1, 2) if self.full else ()
+
+    chosen = begin
 
     def _say(self, f, n):
         """A fact in the corners, clear of the moon."""
@@ -58,7 +81,7 @@ class Moon:
     paged = flat = True
 
     def stops(self):
-        return len(self.facts)
+        return len(self.facts) if self.full else 0          # the window says it all
 
     def pick(self, n, opened, t, age):
         return self._say(self.bare, n)
@@ -124,4 +147,8 @@ class Moon:
         return disc, gray
 
     def frame(self, i):
-        return self.im
+        if self.visit is None or i < self.visit:
+            return self.im
+        f = self.im.copy()
+        plant(f, (i - self.visit) / self.fps, (BIG[1], BIG[2]), BIG[0], self.side)
+        return f

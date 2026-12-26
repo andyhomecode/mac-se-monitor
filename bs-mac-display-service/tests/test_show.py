@@ -24,6 +24,7 @@ import paint
 import samples
 import show
 import sky
+import tour
 import transitions
 import vector
 import cockpit
@@ -224,9 +225,8 @@ class Scenes(WithFolder):
                 if s.scene.name != name:
                     s.go_to(name)
                     self.assertTrue(wait(s, lambda: s.scene.name == name and not s.change))
-                many = s.scene.stops()
+                s.key("right"); first, many = s.wheel["n"], s.scene.stops()
                 self.assertGreater(many, 1)
-                s.key("right"); first = s.wheel["n"]
                 s.wheel["moved"] -= 1; one = s.tick()[0]         # not long enough to open
                 s.key("right")
                 self.assertEqual(s.wheel["n"], (first + 1) % many)
@@ -455,7 +455,7 @@ class Scenes(WithFolder):
         before = atc.pick(n, True, 2, 2)
         self.assertFalse(atc.printers)                      # turning past one doesn't ask
         atc.pick(n, True, 3.1, 3)
-        atc.printers[n].job.join(5)
+        atc.printers[atc.hand.planes[n]["id"]].job.join(5)
         atc.pick(n, True, 3.2, 3)
         out = atc.pick(n, True, 12, 12)
         self.assertGreater(out[200:, 274:500].mean(), .7)    # paper
@@ -463,11 +463,80 @@ class Scenes(WithFolder):
         self.assertGreater(atc.open_for, 15)
         atc.pick(private, True, 13, 1)
         atc.pick(private, True, 20, 8)
-        self.assertEqual((list(atc.printers), atc.open_for), ([n], 15))
+        self.assertEqual((list(atc.printers), atc.open_for), ([atc.hand.planes[n]["id"]], 15))
         with mock.patch("feeds.samples.messages", return_value=[dict(kind="wind", time=5)]):
             broken = cockpit.Printer("a44212", "UAL1", True)
             broken.job.join(5)
         self.assertIsNone(broken.paper)
+
+    def test_planes_are_picked_from_the_scope_thats_up(self):
+        s = show.Show(["atc", "numbers"], sample=True)
+        s.change, a = None, s.scene
+        at, look, stay = a.legs[0]
+        begins = at + look + transitions.STEPS                # near LaGuardia
+        from scenes import atc
+        talking = at + look + atc.ZOOM + atc.COUNT + 20       # about the first plane there
+        s.i = 40
+        s.key("right")
+        self.assertEqual((a.hand.mile, a.hand.title), (atc.MILE, "New York"))
+        self.assertGreater(a.stops(), len(a.close[0].planes))
+        for frame, key in ((begins, "right"), (talking, "down"), (talking, "right")):
+            s.wheel, s.i = None, frame
+            s.key(key)
+            here = a.hand.planes
+            self.assertEqual((a.hand.mile, a.hand.title), (a.close[0].mile, "LaGuardia"))
+            self.assertTrue(set(map(id, here)) <= set(map(id, a.close[0].planes)))
+            if frame == talking:                            # a click opens that one, a turn goes past it
+                k = next(k for k, p in enumerate(here) if p is a.close[0].shown[0])
+                self.assertEqual((s.wheel["n"], s.wheel["open"]), (k, True) if key == "down" else ((k + 1) % len(here), False))
+            self.assertEqual(a.pick(s.wheel["n"], s.wheel["open"], 4, 4).shape, (H, W))
+        was = a.hand
+        long = tour.plan(a, tour.LONG, a.seconds)[0]          # the long tour still has its own
+        extra = next(k for k in range(0, long.frames, 15) if long.frame_of(k) is None)
+        long.frame(extra + 30)
+        self.assertIsNot(a.hand, was)
+        s.wheel, s.tour, s.i = None, long, extra + 30
+        s.key("down")
+        self.assertEqual((a.hand.title, s.wheel["n"]), ("New York", long.first_stop(extra)))
+        s.wheel, s.i = None, long.frames - 1
+        s.key("left")
+        self.assertIsNotNone(s.wheel)
+
+    def test_the_antenna_goes_round(self):
+        import antenna
+        self.assertGreater(len({antenna.ping(k / 20).tobytes() for k in range(21)}), 18)
+
+    def test_which_signs_to_show(self):
+        with mock.patch.dict(prefs.KEPT, clear=True):
+            kind = show.SCENES["horoscope"]
+            with mock.patch.object(kind, "first", 6):
+                s = kind(sample=True)
+                self.assertEqual(s.stops(), 12)
+                for r in s.settings():
+                    prefs.put("horoscope", r.key, r.key in ("leo", "virgo"))
+                s.chosen()
+                self.assertEqual((s.signs, s._round(), s.seconds, kind.first), (["virgo", "leo"], ["leo", "virgo"], 40, 0))
+                for time in tour.TIMES:
+                    s.frame(0) if time == tour.MEDIUM else tour.plan(s, time, s.seconds)[0].frame(5)
+                self.assertEqual([s.first_stop(0), s.first_stop(20 * s.fps)], [1, 0])
+
+    def test_the_moon_in_its_window_or_not(self):
+        with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(show.SCENES["moon"], "RARE", 1):
+            m, other = show.SCENES["moon"](sample=True), show.SCENES["stereo"](sample=True)
+            self.assertEqual((m.box, m.stops()), (None, 3))
+            self.assertGreater(m.seconds, 15)
+            self.assertGreater(len({m.frame(i).tobytes() for i in range(0, m.frames, 6)}), 15)          # somebody's there
+            self.assertTrue((m.frame(0) == m.frame(m.frames - 1)).mean() < 1)                            # and has left a flag
+            for side in (1, -1):
+                m.side = side
+                self.assertTrue((m.frame(m.visit + 72) ^ m.im).any())
+            prefs.put("moon", "full", False)
+            m.chosen()
+            self.assertEqual((m.box, m.stops(), m.seconds, m.visit), (m.PLACE, 0, 8, None))
+            self.assertTrue((m.frame(50) == m.window).all())
+            last = list(transitions.change(other, other.frame(0), m, m.frame(0)))[-1]
+            self.assertEqual(last.shape, (H, W))
+            list(transitions.change(m, m.frame(0), other, other.frame(0)))
 
     def test_a_picked_airplanes_trail_blinks(self):
         atc = show.SCENES["atc"](sample=True)
@@ -1434,7 +1503,6 @@ class Scenes(WithFolder):
             self.assertEqual(show.Show(["numbers", "moon"]).scene.name, "numbers")     # all of them hidden: better than nothing
 
     def test_every_app_can_be_shorter_and_longer(self):
-        import tour
         for name in part(show.SCENES):
             if name in show.SAVERS:
                 continue

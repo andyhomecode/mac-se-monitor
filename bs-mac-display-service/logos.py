@@ -40,14 +40,13 @@ def nasa(t):
 
 
 def mta(t):
-    """The two-tone M of the 1980s, white on black, in from the left like a train, slowing down. From reference-docs/macicons/mta80s.png."""
+    """The two-tone M of the 1980s, white on black. From reference-docs/macicons/mta80s.png."""
     ink = _ink("mta")
     h, w = ink.shape
     y, x = np.mgrid[0:h, 0:w]
     disc = np.hypot(x - (w - 1) / 2, y - (h - 1) / 2) <= w / 2 - .5
     lit = np.pad(~ink & disc, 14)
-    lit = np.pad(lit, ((0, 0), (110, 110)))
-    return np.roll(lit, -round(360 * max(1 - t / .7, 0) ** 2), 1), np.ones_like(lit)
+    return lit, np.ones_like(lit)
 
 
 def big_apple(t):

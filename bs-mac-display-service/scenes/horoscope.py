@@ -1,5 +1,5 @@
 """Today's horoscope for every sign: its real stars, then what they say. The three signs in this house go first, and each visit has
-the next three. A click gives all of what they say."""
+the next three. A click gives all of what they say. Holding the right knob brings up which signs to show."""
 import csv
 import os
 
@@ -9,6 +9,7 @@ import art
 import feeds
 import glyphs
 import icons
+import prefs
 from paint import black, large, paragraph, pen, sentences, words, wrapped
 from screen import DATA, H, W, font
 
@@ -52,10 +53,23 @@ class Horoscope:
         d, _, _ = feeds.facts("horoscope", sample)
         self.sky = _sky()
         found = {s["sign"]: s["words"] for s in d["signs"]}
-        order = [s for s in (*HOUSE, *(g for g in glyphs.SIGNS if g not in HOUSE)) if s in found]
-        self.words, self.signs, self.pages = found, order, {}
-        self.frames = FPS * EACH * len(order)
-        self.seconds = EACH * min(VISIT, len(order))
+        self.words, self.pages = found, {}
+        self._choose()
+
+    def settings(self):
+        return [prefs.Check(s, s.title(), group="sign") for s in glyphs.SIGNS]
+
+    def _choose(self):
+        """Only the signs that somebody wants."""
+        want = [s.key for s in self.settings() if s.now(self.name) and s.key in self.words] or list(self.words)
+        self.signs = [s for s in (*HOUSE, *(g for g in glyphs.SIGNS if g not in HOUSE)) if s in want]
+        self.frames = FPS * EACH * len(self.signs)
+        self.seconds = EACH * min(VISIT, len(self.signs))
+        self.__dict__.pop("_extras", None)                  # tour.py's: which of them have more to say
+
+    def chosen(self):
+        Horoscope.first = 0
+        self._choose()
 
     def begin(self):
         """It's about to be shown: carry on with the signs after the last ones."""
@@ -140,12 +154,12 @@ class Horoscope:
                 d.polygon([(x, y - r), (x + 2, y - 2), (x + r, y), (x + 2, y + 2), (x, y + r), (x - 2, y + 2), (x - r, y), (x - 2, y - 2)], 1)
         return f
 
-    # -- by hand: all twelve, in order --------------------------------------------
+    # -- by hand: all of them, in order --------------------------------------------
 
     paged, settle = True, None
 
     def _round(self):
-        return [s for s in glyphs.SIGNS if s in self.words]
+        return [s for s in glyphs.SIGNS if s in self.signs]
 
     def stops(self):
         return len(self._round())

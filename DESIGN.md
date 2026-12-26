@@ -154,11 +154,10 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Every scene opens from one shared desktop.** Its icon blinks and something zooms open in flickering
   outlines. `bs-mac-display-service/transitions.py` does all of it; a scene picks a way in with one attribute:
   - *Window:* it stays in its window (News, Notice Board).
-  - *Zoom box:* a window opens, then the arrow clicks its zoom box and it fills the screen (moon).
   - *Dialog:* the Mac's face-and-"!" icon, a Full Screen check box and OK (weather radar).
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
-  - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters).
-  - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`).
+  - *Loading box:* a picture, a progress bar and the wristwatch (horoscope, Magic 8 Ball, gas).
+  - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`), and ATC its antenna (`antenna.py`).
 - **The desktop has eleven folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only News (the paper, `gazette`), the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
@@ -226,6 +225,9 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The Stereo works like one** (`scenes/stereo.py`): the knob skips songs, a press pauses, and the reels and meters stop with the music. It opens at once, over whatever's there, with no desktop The tape going from one reel to the other is how far the song is; there's no other bar, only an arrow for those who never had a cassette.
 - **What can be chosen inside an app is behind its own knob, held** (`prefs.py`, `macui.settings`): a dialog box with pop-up menus, check boxes and Done. An app only has to list them in `settings()`. It's kept with the show's other settings, and the app starts over with it.
 - **The Magic 8 Ball has somebody in it:** 98 of them, and everybody takes turns unless one's picked. Their name is in the corner of the ball. An answer that's too long for 36 pt on the triangle comes closer until it fills the screen. What they say is in `bs-data-service/data/magic8.txt`, made for editing by hand.
+- **The moon is in its window or it fills the screen,** by a check box. It used to go from one to the other.
+- **The horoscope shows only the signs that are checked** in its box: all twelve, unless somebody says otherwise.
+- **One moon in twelve has somebody in it** (`visitors.plant`): a trap door opens near the edge that's lit, an alien leans out and plants a flag, which flaps in a breeze that can't be there.
   or loading box (`straight`). Holding the knob opens the catalog, the household's Sonos
   playlists as tapes. One goes on in the living room, the dining room and at the desk together, each at its usual volume (`SONOS_ROOMS` in `settings.env`). Skips and pauses happen right away,
   but **starting something new in the house waits for a press** (`settle = None` in a scene): only going past it never does.
@@ -249,7 +251,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.
 - **The War Room is a vector screen** from a movie of 1983: only lines, capitals drawn stroke by stroke, a wire globe that swings round and locks on. It says what's known and how old it is. Trouble spots come from the `flashpoints` feed: a headline has to name a place and something military. The hottest for each place gets the globe, with its words under it.
 - **MTA is two things:** the board, and behind a click the signs, white on black with the stripe and the lines' own bullets, as they hang in the stations. The knob stays with whichever is up (`turn`, `jump`). Something wrong right now comes round by itself after the board.
-- **ATC has only the coast, the runways and triangles.** Rings and heading marks hid the map. Tails are two miles.
+- **ATC has only the coast, the runways and triangles.** Rings and heading marks hid the map. Tails are the last six miles. The knob picks from the scope that's up, the region or an airport, and begins with the plane it's talking about (`looking_at`). It opens with its antenna going round and a signal bouncing off an airliner (`antenna.py`).
 - **Deep Space has the Voyagers in it** (`scenes/voyagers.py` is only a part now): who's on the line, then the two farthest things there are.
 - **An alert's details are one long page** that goes up by itself (`scenes/reader.py`): its title again, large, how bad, how long, then every word.
 - **The lessons in the Japan folder teach beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, Japanese first in one app and English first in another, and two of

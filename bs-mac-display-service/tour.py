@@ -27,10 +27,11 @@ class Tour:
 
     def __init__(self, scene):
         self.scene, self.rate = scene, max(scene.fps, 10)   # the show never goes slower than that
-        self.starts, self.steps, self.frames = [], [], 0
+        self.starts, self.steps, self.firsts, self.frames = [], [], [], 0
 
-    def add(self, stop, seconds, draw):
-        """draw: the picture, from the seconds since this part began."""
+    def add(self, stop, seconds, draw, first=None):
+        """draw: the picture, from the seconds since this part began. first: the app's own frame that it begins with, if it's that."""
+        self.firsts.append(first)
         self.starts.append(self.frames)
         self.steps.append((stop, draw))
         self.frames += max(round(seconds * self.rate), 1)
@@ -38,7 +39,7 @@ class Tour:
 
     def part(self, stop, first, long, start=0):
         """Part of the app as it goes by itself, from that frame."""
-        self.add(stop, long / self.scene.fps, lambda t: self.scene.frame((first + int(t * self.scene.fps + .01)) % self.scene.frames))
+        self.add(stop, long / self.scene.fps, lambda t: self.scene.frame((first + int(t * self.scene.fps + .01)) % self.scene.frames), first)
 
     def _at(self, i):
         k = bisect(self.starts, i) - 1
@@ -47,6 +48,11 @@ class Tour:
     def frame(self, i):
         k, t = self._at(i % self.frames)
         return self.steps[k][1](t)
+
+    def frame_of(self, i):
+        """Which of the app's own frames that is, or None if it's something the usual tour leaves out."""
+        k, t = self._at(i % self.frames)
+        return self.firsts[k] if self.firsts[k] is None else (self.firsts[k] + int(t * self.scene.fps + .01)) % self.scene.frames
 
     def first_stop(self, i):
         return self.steps[self._at(i % self.frames)[0]][0]

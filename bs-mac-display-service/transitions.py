@@ -5,7 +5,6 @@ passes through the desktop, so any scene can follow any other.
 
 A scene says how it opens with a few attributes:
   box      where its window is, or None if it hasn't got one
-  windowed a picture of the window, if the arrow should click its zoom box and fill the screen
   title    its name, for dialogs. A full-screen scene needs one, to ask about quitting
   dialog   True: ask first, in a dialog with a Full Screen check box
   loading  (what it says, a picture): show a loading box first
@@ -13,7 +12,7 @@ A scene says how it opens with a few attributes:
   intro    (a function of 0 to 1, seconds): a short film first, all over the screen
   enter    the effect for filling the screen
   straight True: none of all that, just the effect, over whatever was there
-Without windowed, dialog, loading, splash or intro, a scene with a box stays in its window, and one without goes straight to full screen."""
+Without dialog, loading, splash or intro, a scene with a box stays in its window, and one without goes straight to full screen."""
 import numpy as np
 from PIL import Image, ImageDraw
 from screen import W, H, font
@@ -225,10 +224,10 @@ def opening(new, now, inside=False):
         yield from _folder(folder, False)
     start, home = macui.icon_box(name), macui.desktop(open=name)
     picked, plain = macui.desktop(picked=name), macui.desktop(folder=folder)
-    small, ask, load, logo, film = (getattr(new, a, None) for a in ("windowed", "dialog", "loading", "splash", "intro"))
+    ask, load, logo, film = (getattr(new, a, None) for a in ("dialog", "loading", "splash", "intro"))
     at = start[0] + 16, start[1] + 16
     for f in (picked, plain, picked):                      # double-click
-        yield from [_with(f, art.POINTER, at) if small is not None or ask else f] * 3
+        yield from [_with(f, art.POINTER, at) if ask else f] * 3
     if ask:
         yield from dialog(home, new.title, start)
     elif film:
@@ -243,19 +242,8 @@ def opening(new, now, inside=False):
         yield from loading(home, *load, start)
     elif new.box:
         yield from zoom(home, start, new.box)
-    if small is None:
-        if not new.box:
-            yield from _effect(new.enter, home, now)
-        return
-    zx, zy, zw, zh = macui.zoom_box(new.box)
-    to = zx + 5, zy + 5
-    yield from [_with(small, art.POINTER, at)] * 60        # a look at the window first
-    yield from _move(small, at, to)
-    f = small.copy()
-    f[zy + 1:zy + zh - 1, zx + 1:zx + zw - 1] ^= True
-    f = _with(f, art.POINTER, to)
-    yield from [f] * 5
-    yield from zoom(f, new.box, (0, 0, W, H))
+    if not new.box:
+        yield from _effect(new.enter, home, now)
 
 
 def closing(old, was, inside=False):
@@ -267,15 +255,10 @@ def closing(old, was, inside=False):
 
 
 def _closing(old, was, home):
-    small = getattr(old, "windowed", None)
     if not old.box:
         yield from quitting(was, old.title)
         yield from zoom(home, (0, 0, W, H), macui.icon_box(_icon(old)))
         return
-    if small is not None:                                  # back to its window first
-        yield from zoom(small, (0, 0, W, H), old.box)
-        yield from [small] * 8
-        was = small
     x, y, w, h = old.box
     f = was.copy()
     f[y + 5:y + 14, x + 10:x + 19] ^= True                 # the close box, clicked

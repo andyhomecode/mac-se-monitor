@@ -8,7 +8,9 @@ under 10,000 feet, the ones higher up count too.
 The data service gives each plane's position, speed and heading. From there they fly straight on, and each one only moves when the beam
 passes over it, as on a real scope.
 
-The wheel picks a plane, and says who it is. A click opens its details, and the cockpit's printer starts."""
+The wheel picks a plane from the scope that's up, the whole region or one airport, and says who it is. A click opens its details, and the
+cockpit's printer starts."""
+import copy
 import datetime as dt
 import itertools
 import json
@@ -18,10 +20,10 @@ import re
 import numpy as np
 from PIL import Image, ImageDraw
 
+import antenna
 import art
 import cockpit
 import feeds
-import icons
 import macui
 import transitions
 import world
@@ -40,7 +42,7 @@ TURN = 5                                                    # seconds for the be
 TAIL = np.radians(50)                                       # how far the glow trails behind it
 TOUR = (("LGA", "LaGuardia"), ("JFK", "Kennedy"), ("EWR", "Newark"))
 EMERGENCY = {"7500": "Hijacked", "7600": "Radio out", "7700": "Emergency"}
-FPS = 15
+FPS, HANDS = 15, 60                                         # HANDS: seconds the planes go on for somebody at the wheel
 # One leg of the tour, in frames: the region, the arrow, dragging the box, zooming in, the airport and some of its planes, zooming out.
 ZOOM = 7 + transitions.TRAIL
 FIRST, LOOK, REACH, DRAG = 7 * FPS, 3 * FPS, 12, 14         # FIRST: the first look at the region is longer
@@ -67,6 +69,8 @@ def fit(text, tall=18):
 class View:
     """A piece of the sky at one scale, for one stretch of time: its map, and the planes to show."""
 
+    title = "New York"
+
     def __init__(self, lon, lat, mile, start, end):
         self.lon, self.lat, self.mile, self.start, self.end = lon, lat, mile, start, end
 
@@ -81,7 +85,7 @@ class ATC:
     uses, needs = ("traffic", "airport_delays"), ("traffic",)
     nothing = "nobody is flying around New York right now."
     box, enter, title = None, "iris", "ATC"
-    loading = "Counting the airplanes\u2026", art.bigger(icons.ANTENNA)
+    intro = antenna.ping, antenna.LONG
 
     def __init__(self, sample=False, when=None):
         self.sample, sky = sample, feeds.traffic(sample)
@@ -317,12 +321,43 @@ class ATC:
     def stops(self):
         """The airliners on the scope, clockwise from north, as the beam finds them. After a minute with no news of them they stop where they are."""
         if not hasattr(self, "hand"):
-            v = self.hand = View(LON, LAT, MILE, 0, 60)
-            self.papers, self.printers, self.looked = {}, {}, None
-            v.planes = sorted(self._airliners(v) or [p for p in map(lambda p: self._plane(p, v), self.sky) if p],
-                              key=lambda p: np.arctan2(p["x"] - CX, CY - p["y"]) % (2 * np.pi))
+            v = self.whole = View(LON, LAT, MILE, 0, HANDS)
+            self.printers = {}
+            v.planes = self._airliners(v) or [p for p in map(lambda p: self._plane(p, v), self.sky) if p]
             self._map(v)
+            self._take(v, 0)
         return len(self.hand.planes)
+
+    def _take(self, v, since):
+        """These are the ones to pick from. since: how many seconds into the tour."""
+        v.planes = sorted(v.planes, key=lambda p: np.arctan2(p["x"] + p["dx"] * since - CX, CY - p["y"] - p["dy"] * since) % (2 * np.pi))
+        self.hand, self.since, self.papers, self.looked = v, since, {}, None
+
+    def looking_at(self, i, stop):
+        """The wheel starts with the scope that's up, and with the plane it's talking about, if there is one: a click opens that, and a turn goes on to the next."""
+        self.stops()
+        self.paged = i is None
+        if i is None:                                       # one of the extra ones, on the whole region
+            self._take(self.whole, 0)
+            return stop
+        leg = next((n for n, (at, look, stay) in enumerate(self.legs) if i < at + look + 2 * ZOOM + stay), None)
+        if leg is None:
+            v, who = self.region[-1], None
+        else:
+            at, look, stay = self.legs[leg]
+            k = i - at - look
+            near, k = ZOOM // 2 < k < ZOOM + stay + ZOOM // 2, k - ZOOM - COUNT
+            v = self.close[leg] if near else self.region[leg if k < 0 else leg + 1]
+            who = v.shown[k // EACH] if near and 0 <= k < EACH * len(v.shown) else None
+        v, since = copy.copy(v), i / FPS
+        v.end = since + HANDS
+        on = lambda p, t: EDGE + 8 < p["x"] + p["dx"] * t < W - 8 and 8 < p["y"] + p["dy"] * t < H - 8
+        v.planes = [p for p in v.planes if on(p, since) or p is who]
+        if not v.planes:                                    # nobody's there any more
+            v, since = self.whole, 0
+        self._take(v, since)
+        self.paged = who in v.planes
+        return v.planes.index(who) if self.paged else 0
 
     @property
     def short_for(self):
@@ -333,7 +368,13 @@ class ATC:
     def too(self):
         """A few planes that have something to say for themselves, for when there's a long time."""
         many = range(self.stops())
-        return sorted(many, key=lambda n: (not self.hand.planes[n]["alarm"], not self.hand.planes[n]["stops"]))[:3]
+        return sorted(many, key=lambda n: (not self.whole.planes[n]["alarm"], not self.whole.planes[n]["stops"]))[:3]
+
+    def look(self, n, t):
+        """One of those, whatever somebody has been picking from since."""
+        if self.hand is not self.whole:
+            self._take(self.whole, 0)
+        return self.pick(n, True, t, t)
 
     OPEN = 15                                               # seconds the details stay up, or longer if there's something to read
     open_for, ASK = OPEN, 1                                 # and seconds before we ask what it's been saying, so turning past one doesn't
@@ -342,20 +383,20 @@ class ATC:
     def pick(self, n, opened, t, age):
         """The scope with a box around one plane, and who it is. Open: its details."""
         v = self.hand
-        p = v.planes[n]
+        p, t = v.planes[n], self.since + t
         f = self._scope(v, round(t * self.fps), p, age)
         beam_at = min(self._last(p, t), v.end)
         x, y = round(p["x"] + p["dx"] * beam_at), round(p["y"] + p["dy"] * beam_at)
         towns = list(dict.fromkeys(city for _, city in p["stops"]))
         if not opened:
             self.looked = None
-            return self._who(f, p, "New York", age)
+            return self._who(f, p, v.title, age)
         if self.looked is None or self.looked[0] != n:
             self.looked = n, t, W - 254 if x < 270 else 8      # it stays on that side, wherever the plane gets to
             self.open_for = self.OPEN
             self.papers.pop(n, None)
-            if n in self.printers:                          # it's been open before: print it again
-                self.printers[n].began = None
+            if p["id"] in self.printers:                    # it's been open before: print it again
+                self.printers[p["id"]].began = None
         box = self.looked[2], 6, 246, 328
         if age < .3:
             macui.opening(f, (x - 9, y - 9, 18, 18), box, age / .3)
@@ -366,17 +407,17 @@ class ATC:
         bx, by, bw, bh = box
         f[by:by + bh + 1, bx:bx + bw + 1] = look[by:by + bh + 1, bx:bx + bw + 1]
         self._route_line(f, p, ways, m, age)
-        self._messages(f, n, p, 12 if bx > W / 2 - 10 else W - 240, t)
+        self._messages(f, p, 12 if bx > W / 2 - 10 else W - 240, t)
         return f
 
-    def _messages(self, f, n, p, x, t):
+    def _messages(self, f, p, x, t):
         """What this plane has been telling the ground comes out of the cockpit's printer, beside its details. Private planes don't have one."""
         since = self.looked[1]
         if t - since < self.ASK or not p["id"] or not re.fullmatch(r"[A-Z]{3}\d\w*", p["name"]):
             return
-        if n not in self.printers:
-            self.printers[n] = cockpit.Printer(p["id"], p["name"], self.sample)
-        printer = self.printers[n]
+        if p["id"] not in self.printers:
+            self.printers[p["id"]] = cockpit.Printer(p["id"], p["name"], self.sample)
+        printer = self.printers[p["id"]]
         printer.draw(f, x, t)
         if printer.began is not None:
             self.open_for = max(self.OPEN, printer.began - since + printer.long)

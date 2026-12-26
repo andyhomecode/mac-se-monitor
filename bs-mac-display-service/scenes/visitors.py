@@ -1,4 +1,4 @@
-"""What goes by the Planetarium now and then: a shooting star, and about every five minutes a flying saucer. One saucer in ten has come for the dogcow, and
+"""What goes by the Planetarium now and then, and what lives in the moon (plant): a shooting star, and about every five minutes a flying saucer. One saucer in ten has come for the dogcow, and
 one in twenty lands, builds a pyramid and signs it. One can also be called.
 
 The time that counts is time on the screen, however many visits that takes."""
@@ -273,3 +273,88 @@ class Visitors:
                 f = f.copy()
                 shooting_star(f, t, self.star, low)
         return f
+
+
+PLANTS = 13.5                                               # seconds somebody's out on the moon
+
+
+def plant(f, t, middle, r, side):
+    """A trap door opens near the edge of the moon, somebody leans out, and there's a new flag, which has a breeze of its own.
+
+    middle, r: where the moon is and how large. side: 1 on its right, -1 on its left. t: 0 to PLANTS, and after that there's only the flag."""
+    a = np.radians(47)
+    up, along = (side * np.sin(a), -np.cos(a)), (side * np.cos(a), np.sin(a))
+    base = middle[0] + up[0] * r, middle[1] + up[1] * r
+
+    def at(u, v):                                           # u along the ground, v above it
+        return base[0] + along[0] * u + up[0] * v, base[1] + along[1] * u + up[1] * v
+    if t < 0:
+        return
+    open_, rise = ease(t / .9) * (1 - ease((t - 12.3) / .8)), ease((t - 1) / 1.1) * (1 - ease((t - 11) / 1))
+    lean = ease((t - 2.3) / .8) * (1 - ease((t - 4.4) / .8))                  # out to the side with it, and back
+    pole, tall = 44, 76                                     # where it goes, and how high it is
+    down = 14 * (1 - ease((t - 3.3) / .25)) if t < 3.8 else 0                 # and in
+    wide, deep = 19, 26
+    if open_ > 0:                                           # what's under the door
+        f[shape([at(-wide, 3), at(wide, 3), at(wide, -deep), at(-wide, -deep)])] = False
+    g, back = black(), black()                              # what's white, and black around it
+    with pen(g) as d, pen(back) as m:
+        def line(points, w=2):
+            points = [at(*p) for p in points]
+            m.line(points, 1, w + 4); d.line(points, 1, w)
+
+        def blob(points, ink=1):
+            points = [at(*p) for p in points]
+            if ink:
+                m.polygon(points, 1, 1); m.line([*points, points[0]], 1, 4)
+            d.polygon(points, ink, ink)
+
+        def egg(u, v, a, b, ink=1):
+            blob([(u + a * np.cos(q), v + b * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 25)[:-1]], ink)
+        if t > 2.3 and lean > 0 or t > 3.3:                 # the flag goes over the side first
+            go = lean if t < 3.3 else 1
+            foot, top = (12 + (pole - 12) * go, down * go + 6 * (1 - go) - (6 if go == 1 else 0)), (6 + (pole - 6) * go, 50 + (tall - 50) * go + down)
+            line([foot, top], 3)
+            out = ease((t - 3.5) / .5)                      # unrolled
+            if out > 0:
+                n, long, high = 14, 58 * out, 36
+                wave = lambda k: 5 * (k / n) ** .7 * np.sin(k * .62 - t * 7)
+                edge = [(pole + 2 + long * k / n, tall - 2 + wave(k)) for k in range(n + 1)]
+                blob(edge + [(u, v - high) for u, v in edge[::-1]])
+                if out > .9:                                # it's their own face
+                    dip = lambda x: tall - 2 - high / 2 + wave((x + long / 2) * n / long)
+                    q, half = np.linspace(0, 2 * np.pi, 21)[:-1], pole + 2 + long / 2
+                    for s in (-1, 1):
+                        blob([(half + x, dip(x) + 3 + 9 * np.sin(b)) for b in q for x in [s * (11 + 3 * np.sin(b)) + 7 * np.cos(b)]], 0)
+                    blob([(half + x, dip(x) + v) for x, v in ((-7, -9), (0, -12), (7, -9), (0, -15))], 0)
+        if rise > 0:
+            v0 = -62 + 62 * rise
+            tip = lambda u, v: (u + 26 * lean * max(v, 0) / 60, v - 12 * lean * max(v, 0) / 60)       # it leans from the waist
+            limb = lambda ps, w=3: line([tip(u, v + v0) for u, v in ps], w)
+            if t < 5.2:                                     # both hands on it
+                hand = (12 + (pole - 12) * lean, 24 + down * lean)
+                line([tip(-6, 22 + v0), hand], 3); line([tip(6, 22 + v0), hand], 3)
+            else:                                           # hello!
+                w = 9 * np.sin(t * 9)
+                limb([(6, 22), (22, 24), (27 + w, 44)]); limb([(-6, 22), (-17, 14), (-12, 2)])
+            limb([(-7, 48), (-13, 62)], 2); limb([(7, 48), (13, 62)], 2)
+            for u in (-13, 13):
+                egg(*tip(u, 62 + v0), 3, 3)
+            blob([tip(u, v + v0) for u, v in ((-7, 26), (7, 26), (9, 2 - v0))] + [(9, -deep), (-9, -deep), tip(-9, 2)])
+            q = np.linspace(0, 2 * np.pi, 29)[:-1]
+            blob([tip(15 * np.cos(a) * (1 + .12 * np.sin(a)), 39 + v0 + 14 * np.sin(a)) for a in q])
+            if t % 3.1 > .15:                               # it blinks
+                for s in (-1, 1):
+                    blob([tip(s * 6.5 + 4.6 * np.cos(a) - s * 1.5 * np.sin(a), 39 + v0 + 6.5 * np.sin(a)) for a in q], 0)
+            blob([tip(u, v + v0) for u, v in ((-4, 29.5), (0, 28.5), (4, 29.5), (0, 27.5))], 0)
+        turn = np.radians(115 * open_)                      # the door
+        if open_ > 0:
+            blob([(-wide, 0), (-wide + 2 * wide * np.cos(turn), 2 * wide * np.sin(turn)), (-wide + 2 * wide * np.cos(turn) - 4 * np.sin(turn), 2 * wide * np.sin(turn) + 4 * np.cos(turn)), (-wide - 4 * np.sin(turn), 4 * np.cos(turn))])
+    y, x = np.mgrid[0:H, 0:W]
+    out = (x - base[0]) * up[0] + (y - base[1]) * up[1]     # how far above the ground, there
+    across = (x - base[0]) * along[0] + (y - base[1]) * along[1]
+    seen = np.hypot(x - middle[0], y - middle[1]) >= r - 2
+    if open_ > 0:
+        seen |= (abs(across) < wide) & (out > -deep) & (out < 6)
+    f[back & seen] = False
+    f[g & seen] = True
