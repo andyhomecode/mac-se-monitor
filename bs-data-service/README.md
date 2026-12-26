@@ -90,6 +90,7 @@ Weather and the sky:
 | Feed | Looks every | `data` |
 |---|---|---|
 | `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from`; `recent`: `time`, `temperature_f`, `dew_point_f` about every hour for the last day, oldest first |
+| `weather_map` | 2 h | The National Forecast Chart, east of 100° W: `days` (today and two more): `date`, `fronts`: `kind` (cold, warm, occluded, stationary, trough), `path` as [lon, lat] with its teeth on the left; `centers`: `kind` (high, low), `lon`, `lat`; `areas`: `kind` (rain, storms, mixed, snow), `rings` |
 | `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`. `severity` and `urgency` are the official ones: what's worth interrupting for is up to each display |
 | `city_alerts` | 3 min | Notify NYC, in English only. `alerts`, which the city takes down after two hours: `headline`, `words`, `text` (the same with its line breaks), `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last 30 of a month, for looking back, with any the list dropped too soon taken from their website |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |

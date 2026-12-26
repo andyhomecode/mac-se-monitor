@@ -27,7 +27,7 @@ import transitions
 import vector
 import cockpit
 import moods
-from scenes import alert, around, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
+from scenes import alert, around, fronts, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
 from scenes.planetarium import Planetarium
 from scenes.rooms import ROOMS
 from scenes.savers import HappyMac, NightLights
@@ -851,21 +851,52 @@ class Scenes(WithFolder):
         for now in (dict(temperature_f=-15, dew_point_f=-30), dict(temperature_f=112, dew_point_f=84)):       # off the graph
             self.put("weather", dict(w, now=dict(w["now"], **now), recent=[]))
             scene = show.SCENES["comfort"]()
-            self.assertEqual((scene.frame(90).shape, scene.stops()), ((H, W), 1))
+            self.assertEqual((scene.frame(90).shape, hasattr(scene, "stops")), ((H, W), False))                 # the knob does nothing here
         self.put("weather", dict(w, now=dict(w["now"], dew_point_f=None)))
         with self.assertRaises(feeds.Nothing):
             show.SCENES["comfort"]()
 
-    def test_a_click_returns_to_now(self):
+    def test_the_knob_in_comfort(self):
         s = show.Show(["comfort"], sample=True)
         s.change = None
-        for _ in range(3):
-            s.key("right")
-        self.assertEqual(s.wheel["n"], 3)
-        s.key("down")
-        self.assertEqual((s.wheel, s.i, s.note), (None, 0, None))
-        s.key("right")
-        self.assertEqual(s.wheel["n"], 1)                    # and starts from now again
+        for what in ("right", "down", "left"):
+            s.key(what)
+            self.assertEqual(s.tick()[0].shape, (H, W))
+        self.assertIsNone(s.wheel)
+
+    def test_the_weather_has_everything(self):
+        s = show.SCENES["weather"](sample=True)
+        self.assertEqual(s.about.count("map"), 3)
+        self.assertGreaterEqual(s.about.count("nothing"), 1)                           # the radar, which has nothing more to say
+        n = s.about.index("nothing")
+        self.assertTrue((s.pick(n, True, 1, 1) == s.pick(n, False, 1, 1)).all())
+        self.assertAlmostEqual(s.from_top[-1], s.seconds, 0)
+        only = {k: v for k, v in samples.ALL["weather"]().items()}
+        only["now"] = dict(only["now"], dew_point_f=None)
+        self.put("weather", only)                           # with nothing but the forecast, there's still a forecast
+        s = show.SCENES["weather"]()
+        self.assertEqual((s.about.count("map"), s.about.count("nothing")), (0, 0))
+        for n in range(s.stops()):
+            self.assertEqual(s.pick(n, True, 1, 1).shape, (H, W))
+
+    def test_the_weather_map(self):
+        today = dt.date(2026, 12, 26)
+        square = lambda w, s, e, n: [[[w, s], [e, s], [e, n], [w, n], [w, s]]]
+        day = lambda date, **k: dict(dict(date=date, fronts=[], centers=[], areas=[]), **k)
+        m = fronts.Fronts([day("2026-12-25"), day("2026-12-26", areas=[dict(kind="rain", rings=square(-76, 39, -72, 42)), dict(kind="snow", rings=square(-120, 30, -110, 40))]),
+                           day("2026-12-27", centers=[dict(kind="low", lon=-80., lat=41.), dict(kind="high", lon=-79.9, lat=41.), dict(kind="high", lon=-120., lat=41.)],
+                               fronts=[dict(kind=k, path=[[-84, 38 + n], [-70, 38.5 + n]]) for n, k in enumerate(("cold", "warm", "occluded", "stationary", "trough"))] + [dict(kind="cold", path=[[-75, 40], [-75, 40]])])], today)
+        self.assertEqual([m.title(n) for n in range(len(m.days))], ["Today\u2019s Map", "Sunday\u2019s Map"])                 # yesterday's is gone
+        for n, here in enumerate(("rain", "dry")):
+            f = m.look(paint.black(), n, 1.)
+            self.assertEqual((f.shape, m.here, f[:fronts.BOX[1]].any()), ((H, W), here, False))
+        self.assertTrue((m.look(paint.black(), 0, 1.) ^ m.look(paint.black(), 0, 1.2)).any())                                 # it falls
+        cold, warm = paint.black(), paint.black()
+        for f, kind in ((cold, "cold"), (warm, "warm")):
+            with paint.pen(f) as d:
+                fronts.teeth(d, [(100, 100), (300, 100)], kind)
+            self.assertGreater(f[:98].sum(), 200)            # going right, left is up
+            self.assertFalse(f[103:].any())
 
     def test_things_grow_and_shrink(self):
         from scenes import inflation

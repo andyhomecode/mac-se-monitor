@@ -171,7 +171,11 @@ def _again(name):
             if isinstance(v, list):
                 return [move(x) for x in v]
             return v + late if isinstance(v, (int, float)) and 1.6e9 < v < 2e9 else v
-        return move(copy.deepcopy(_captured()["feeds"][name]))
+        found = move(copy.deepcopy(_captured()["feeds"][name]))
+        if name == "weather_map":                           # always today's
+            for n, day in enumerate(found["days"]):
+                day["date"] = str(dt.date.today() + dt.timedelta(n))
+        return found
     make.__name__ = name
     return make
 

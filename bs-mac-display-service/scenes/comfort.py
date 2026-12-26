@@ -1,8 +1,6 @@
 """Is it nice out? Temperature across and dew point up, with a name for every part of the graph, and a cross that marks right now.
 
-The dew point can't be above the temperature, so the corner that leaves is where the answer goes. The knob goes back through the last day, and its click returns to now."""
-import datetime as dt
-
+The dew point can't be above the temperature, so the corner that leaves is where the answer goes. The Weather app has it, too."""
 import numpy as np
 
 import feeds
@@ -62,13 +60,13 @@ class Comfort:
         self.times = [dict(time=now, temperature_f=n["temperature_f"], dew_point_f=n["dew_point_f"]), *before[::-1]]              # the latest first
         self.desk = macui.desktop(("File", "Edit", "View", "Sweater", "Fan"), open="comfort")
         macui.window(self.desk, *MAIN, "Comfort in " + (w.get("place") or "New York"))
-        self.pages = {}
+        self.still = None
 
-    def _page(self, k):
-        """The graph, with the zone it was in then in black."""
-        if k in self.pages:
-            return self.pages[k]
-        r = self.times[k]
+    def _page(self):
+        """The graph, with the zone it's in in black."""
+        if self.still is not None:
+            return self.still
+        r = self.times[0]
         warm, damp = r["temperature_f"], r["dew_point_f"]
         here, f = zone(warm, damp), self.desk.copy()
         with pen(f) as d:
@@ -85,16 +83,15 @@ class Comfort:
                 d.line((RIGHT, y, RIGHT + 4, y), 0)
                 words(d, RIGHT + 6, y - 11, f"{t}\u00b0", font(18, "New York"), 0)
             large(d, LEFT + 8, TOP - 2, here, 215, (48, 36), 0, style="bold")
-            words(d, LEFT + 8, TOP + 48, f"{warm}\u00b0" + ("" if k else " outside"), font(24, "New York"), 0)
+            words(d, LEFT + 8, TOP + 48, f"{warm}\u00b0 outside", font(24, "New York"), 0)
             words(d, LEFT + 8, TOP + 74, f"Dew point {damp}\u00b0", font(24, "New York"), 0)
-            if k:
-                words(d, LEFT + 66, TOP + 48, "at " + f"{dt.datetime.fromtimestamp(r['time']):%-I %p}", font(24, "New York"), 0)
-        self.pages[k] = f
+        self.still = f
         return f
 
-    def _draw(self, k, t):
-        f = self._page(k).copy()
-        x, y = at(self.times[k]["temperature_f"], self.times[k]["dew_point_f"])
+    def look(self, t):
+        """How it is this many seconds after it came up."""
+        f = self._page().copy()
+        x, y = at(self.times[0]["temperature_f"], self.times[0]["dew_point_f"])
         x, y = round(min(max(x, LEFT + 8), RIGHT - 8)), round(min(max(y, TOP + 8), FLOOR - 8))
         go = min(t / 1.2, 1)
         go = go * go * (3 - 2 * go)                         # the two lines come in from the edges, and meet
@@ -102,7 +99,7 @@ class Comfort:
         a, b = round(FLOOR - (FLOOR - y) * go), round(RIGHT - (RIGHT - x) * go)
         f[a:FLOOR, x - 1:x + 1] ^= dots[a:FLOOR, None]
         f[y - 1:y + 1, b:RIGHT] ^= dots[None, b:RIGHT]
-        here, big = zone(self.times[k]["temperature_f"], self.times[k]["dew_point_f"]), font(24, "New York", "bold")
+        here, big = zone(self.times[0]["temperature_f"], self.times[0]["dew_point_f"]), font(24, "New York", "bold")
         with pen(f) as d:
             for name, _, middle in ZONES:                   # their names, over the lines
                 mx, my = at(*middle)
@@ -112,7 +109,7 @@ class Comfort:
                 words(d, mx, my - big.line // 2, name, big, int(name == here), .5)
         if go == 1:
             with pen(f) as d:
-                for r in self.times[k + 1:k + 1 + int((t - 1.2) * 12)]:                   # how it got here
+                for r in self.times[1:1 + int((t - 1.2) * 12)]:                   # how it got here
                     px, py = at(r["temperature_f"], r["dew_point_f"])
                     d.ellipse((px - 3, py - 3, px + 3, py + 3), 1, 0)
                 big = 10 if t % 1 < .5 else 7
@@ -121,14 +118,4 @@ class Comfort:
         return f
 
     def frame(self, i):
-        return self._draw(0, i / FPS)
-
-    # -- by hand ----------------------------------------------------------------
-
-    paged = flat = resets = True                            # a click comes back to now
-
-    def stops(self):
-        return len(self.times)
-
-    def pick(self, n, opened, t, age):
-        return self._draw(n, 1.2 + age)
+        return self.look(i / FPS)

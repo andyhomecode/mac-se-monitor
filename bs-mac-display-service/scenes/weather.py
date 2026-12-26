@@ -1,6 +1,7 @@
 """Local on the 8s: the forecast the way cable showed it in 1988, crawl and all, and large enough to read from the couch.
 
-Right now, tonight and tomorrow, three days, the chance of rain, the sun, how long the day is, the tide, and far away places. A click has the numbers behind each."""
+Right now, how comfortable that is, the radar, tonight and tomorrow, the weather map, three days, the chance of rain, the sun, how long the day is, the tide, and far away places.
+The knob goes through them. A click has the numbers behind each, or what the map's signs mean."""
 import datetime as dt
 
 import numpy as np
@@ -11,7 +12,10 @@ import wx
 from paint import bayer, black, fill, large, lines, paragraph, pattern, pen, sentences, shape, words, wrapped
 from alarms import serious
 from places import compass
+from scenes.comfort import Comfort
+from scenes.fronts import Fronts, key
 from scenes.gazette import plain
+from scenes.radar import Radar
 from scenes.slides import Slides
 from screen import H, W, font
 
@@ -30,8 +34,7 @@ def channel_logo(t):
     big[110:] = False
     with pen(big) as d:
         d.rounded_rectangle((52, 78, 248, 182), 10, 1, 0, 3)
-        for n, line in enumerate(("The", "Weather", "Channel")):
-            words(d, 66, 84 + n * 30, line, font(24, "Geneva", "bold"), 0)
+        words(d, 150, 106, "Weather", font(36, "Geneva", "bold"), 0, .5)
     f[:] = big[:190, :300]
     return f, np.ones_like(f)
 
@@ -42,7 +45,7 @@ def clock(t, zone=None):
 
 class Weather(Slides):
     name, fps = "weather", FPS
-    uses, needs = ("weather", "weather_alerts", "air", "tides", "sun", "tokyo", "south_pole"), ("weather",)
+    uses, needs = ("weather", "weather_alerts", "weather_map", "radar_newyork", "radar_us", "radar_japan", "air", "tides", "sun", "tokyo", "south_pole"), ("weather",)
     box, enter, title, splash = None, "wipe", "Local 8s", staticmethod(channel_logo)
 
     def __init__(self, sample=False, when=None):
@@ -52,11 +55,16 @@ class Weather(Slides):
         self.now, self.periods = w["now"], w["forecast"]
         self.day = not self.sun or self.sun["rises"] < self.time < self.sun["sets"]
         tokyo, pole = get("tokyo"), get("south_pole")
-        pages = [(self._now(), None)]                       # (its picture and what moves on it, what a click shows)
-        pages += [(self._period(p), p) for p in self.periods[:2]]
-        pages += [(p, None) for p in (self._days(), self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(tokyo, pole)) if p]
-        self.pages, self.about = [p for p, _ in pages], [a for _, a in pages]
-        self.lay_out([lambda t, n=n: self._show(n, t) for n in range(len(pages))], EACH)
+        still = lambda page, about=None, long=EACH: [(self._still(*page), about, long)] if page else []         # (how it looks after so many seconds, what a click shows, how long it's up)
+        pages = still(self._now()) + self._comfort(sample) + self._radar(sample)
+        for p in self.periods[:2]:
+            pages += still(self._period(p), p)
+        pages += self._maps(get("weather_map"))
+        for page in (self._days(), self._rain(), self._sun(), self._daylight(), self._tides(), self._travel(tokyo, pole)):
+            pages += still(page)
+        self.pages, self.about = [p for p, _, _ in pages], [a for _, a, _ in pages]
+        self.from_top = np.cumsum([0] + [long for _, _, long in pages]).tolist()                       # when each comes on, for the crawl to go on through
+        self.lay_out([(lambda t, n=n: self._show(n, t), long) for n, (_, _, long) in enumerate(pages)])
         alerts = sorted((get("weather_alerts") or dict(alerts=[]))["alerts"], key=lambda a: not serious(a))
         text = "     \u2022     ".join(a["headline"] for a in alerts) or \
             f"{w['place']} at {clock(self.time)}     \u2022     " + "     \u2022     ".join(f"{p['name']}: {p['sky']}, {p['temperature_f']}\u00b0" for p in w["forecast"][:6])
@@ -70,14 +78,51 @@ class Weather(Slides):
         f[:58] = bayer(np.clip(.3 - gy / 190, 0, 1))[:58]
         with pen(f) as d:
             d.rectangle((14, 6, 88, 54), 0); d.rectangle((17, 9, 85, 51), 1)
-            for n, line in enumerate(("The", "Weather", "Channel")):
-                words(d, 22, 10 + n * 13, line, font(12, "Geneva", BOLD), 0)
+            words(d, 51, 23, "Weather", font(12, "Geneva", BOLD), 0, .5)
             big = font(36, "New York", BOLD)
             for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2), (3, 3)):       # a black shadow, off the dots
                 words(d, 104 + dx, 6 + dy, title, big, 0)
             words(d, 104, 6, title, big)
             d.line((0, 60, W, 60), 1, 2)
         return f
+
+    # -- its pages: each a picture as a function of seconds, and whether that's the whole screen ---------------
+
+    def _still(self, f, moving):
+        """A page whose only moving parts are weather pictures."""
+        def look(t):
+            g = f.copy()
+            for x, y, what, size, day in moving:
+                wx.draw(g, x, y, what, t, size, day)
+            return g
+        return look, False
+
+    @staticmethod
+    def _comfort(sample):
+        """The graph from Comfort, as it is there."""
+        try:
+            return [((Comfort(sample).look, True), None, 10)]
+        except feeds.Nothing:
+            return []
+
+    @staticmethod
+    def _radar(sample):
+        """The maps from Radar, as they are there: each twice through."""
+        try:
+            radar = Radar(sample)
+        except feeds.Nothing:
+            return []
+        look = lambda n: lambda t: radar.pick(n, False, t, t)
+        once = lambda r: (len(r.shots) * radar.REPEAT + radar.HOLD) / radar.fps
+        return [((look(n), True), "nothing", min(max(2 * once(r), 6), 12)) for n, r in enumerate(radar.regions)]
+
+    def _maps(self, found):
+        fronts = Fronts((found or {}).get("days", ()))
+
+        def look(n):
+            page = self._page(fronts.title(n))
+            return lambda t: fronts.look(page.copy(), n, t)
+        return [((look(n), False), "map", 10) for n in range(len(fronts.days))]
 
     def _now(self):
         n, f = self.now, self._page("Right Now")
@@ -253,13 +298,12 @@ class Weather(Slides):
         return f, moving
 
     def _show(self, n, t):
-        f, moving = self.pages[n]
-        f = f.copy()
-        for x, y, what, size, day in moving:
-            wx.draw(f, x, y, what, t, size, day)
+        look, whole = self.pages[n]
+        f = look(t)
         if t < .4:                                          # each page wipes on from the left
-            f[63:CRAWL_Y, int(W * t / .4):] = False
-        return self._crawl(f, t + n * EACH)
+            f = f.copy()
+            f[0 if whole else 63:H if whole else CRAWL_Y, int(W * t / .4):] = False
+        return f if whole else self._crawl(f, t + self.from_top[n])
 
     def _crawl(self, f, t):
         f[CRAWL_Y - 2:] = False
@@ -272,8 +316,12 @@ class Weather(Slides):
         return f
 
     def more(self, n, age):
-        """The rest of the forecast for a page with one. For the others, the instruments in Central Park."""
+        """The rest of the forecast for a page with one, and the signs on the map. For the others, the instruments in Central Park."""
         p, w = self.about[n], self.now
+        if p == "nothing":
+            return None
+        if p == "map":
+            return self._crawl(key(self._page("The Signs"), age), self.from_top[n] + age)
         f = self._page(p["name"] if p else "Central Park")
         with pen(f) as d:
             if p:
@@ -285,4 +333,4 @@ class Weather(Slides):
                         ("Air quality", self.air and str(self.air["aqi"])), ("See for", w["visibility_mi"] is not None and f"{w['visibility_mi']:g} miles")]
                 for k, (what, value) in enumerate([r for r in rows if r[1]][:5]):
                     words(d, 14, 72 + k * 46, what, font(24, "New York")); words(d, W - 14, 64 + k * 46, value, font(36, "New York"), 1, 1)
-        return self._crawl(f, n * EACH + age)
+        return self._crawl(f, self.from_top[n] + age)

@@ -728,6 +728,16 @@ class AroundTown(unittest.TestCase):
         got, = city_alerts.posted(page)
         self.assertEqual((got["headline"], got["text"], got["words"], got["sent"]), ("Planned Flyover - 12/26 (MN)", "Seven F-16's.\n\nLook up.", "Seven F-16's. Look up.", 1798223776))
 
+    def test_the_weather_map(self):
+        from feeds import weather_map
+        f = lambda feat, kind, at, day="Sun Morning Dec 27 2026": dict(properties=dict(feat=feat, popupconte=f"{feat}: {day}<br>"), geometry=dict(type=kind, coordinates=at))
+        here, far = [[-74, 41], [-73, 42]], [[-120, 41], [-121, 42]]
+        got = weather_map.day({1: [f("High Valid", "Point", [-75, 42]), f("Low Valid", "Point", [-122, 42])], 2: [f("Cold Front Valid", "MultiLineString", [here, far]), f("Trough Valid", "LineString", here), f("Dryline Valid", "LineString", here)],
+                               3: [], 5: [f("Day 2 Rain/Snow Area Issued by WPC", "Polygon", [here])]})
+        self.assertEqual((got["date"], got["centers"], [(x["kind"], x["path"]) for x in got["fronts"]], [(a["kind"], a["rings"]) for a in got["areas"]]),
+                         ("2026-12-27", [dict(kind="high", lon=-75, lat=42)], [("cold", here), ("trough", here)], [("mixed", [here])]))
+        self.assertIsNone(weather_map.day({1: [], 2: []})["date"])
+
     def test_the_weekly_list_of_closures(self):
         page = """Citywide Events Calendar <h2>Weekly Traffic Advisory</h2><ul><li><a>Bronx</a></li></ul><h2>Bronx</h2><strong>A Bridge</strong><p>As of May 1st, 2026, through <strong>May 9, 2026</strong>, one lane.</p>
             <!-- <strong>Old</strong><p>x</p> --><h3>Festivals, Parades and Events</h3><h4>Fair</h4><p>Closed.</p><strong>Where</strong><ul><li>All over</li></ul><h2>Queens</h2><strong>B</strong><p>Shut.</p>"""
