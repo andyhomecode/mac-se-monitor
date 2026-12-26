@@ -159,7 +159,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (ATC, airport, toasters).
   - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`).
-- **The desktop has twelve folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only the Gazette, the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
+- **The desktop has eleven folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only the Gazette, the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
 - **It's 1987:** no words of ours mention AI, or sound like it: no "Thinking…", and no "Reticulating splines…" either. A loading message says what somebody with that job would be

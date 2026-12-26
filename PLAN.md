@@ -82,7 +82,7 @@ instead of fetching for itself: [how that would work](bs-data-service/README.md#
 (MTA buses need one) go in `settings.env`, ignored by git.
 
 The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). Since December 26 they're in
-twelve folders on the desktop, and a few are loose on it: the newspaper, the Notice Board, the stereo and the countdowns.
+eleven folders on the desktop, and a few are loose on it: the newspaper, the Notice Board, the stereo and the countdowns.
 
 | Folder | Scenes |
 |---|---|
@@ -94,8 +94,7 @@ twelve folders on the desktop, and a few are loose on it: the newspaper, the Not
 | Space | The moon, the Planetarium, Look Up, the Space Station, launches, Deep Space Network, the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the sea, the iceberg, the New Paltz well |
 | Control Room | The War Room, air traffic control, the airport, the Apocalypse Early Warning System |
-| Woo Woo | Horoscope, star charts, Magic 8 Ball, Deep Thoughts, the lottery |
-| Toys | The casino, arithmetic |
+| Woo Woo | Horoscope, star charts, Magic 8 Ball, Deep Thoughts, the lottery, the casino, arithmetic |
 | Japan | Tokyo, and beginner's Japanese: numbers, hiragana, vocabulary and phrases |
 | Screen Savers | Those |
 
