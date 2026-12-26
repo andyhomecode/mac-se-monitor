@@ -24,16 +24,16 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **horoscope**: Redone. The constellation fills the screen, then the first sentence or two. Click: all of it, a page at a time.
 - [x] **chart**: Redone, still in its window. One planet at a time, then the couple and a full-width Love-O-Meter. Gone: the busy wheel, small list, balloon. Click: every planet, or the couple's angles.
 - [x] **aurora**: Redone. Taller curtains and one phrase, then the week's best night. Click: the week in bars.
-- [ ] **iceberg**
-- [ ] **launch**
-- [ ] **asteroids**
+- [x] **iceberg**: Redone as three pictures: how much is under water, how many Manhattans, where it's drifted. Gone: square miles, sighting counts, balloon. Click: how long it'd take to walk around it.
+- [x] **launch**: Redone. A bigger rocket and press-site clock, a page for each of the next four, and one goes up if its time comes while it's on. Gone: the list and company names. Click: what it's carrying and a map.
+- [x] **asteroids**: Redone. Score-sized distance, bigger ship and rocks, then what it's as big as. Gone: small print, tags. Click: high scores (day, speed, moons away).
 - [ ] **wikipedia**
 - [ ] **gazette**
 - [ ] **news**
 - [ ] **word**
 - [ ] **complaints**
-- [ ] **volcanoes**
-- [ ] **co2**
+- [x] **volcanoes**: Redone. The mountain fills the screen, with its name and one phrase. Gone: color-code chart, elevation. Click: where it is.
+- [x] **co2**: Redone. The plotter fills the screen: the whole curve, the last two years breathing, then before coal and now. Gone: axes, small print, balloon. Click: 25 or 10 years.
 - [ ] **japan**
 - [ ] **arithmetic**
 - [ ] **plane**
