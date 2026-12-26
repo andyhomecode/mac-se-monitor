@@ -1,110 +1,107 @@
-"""American volcanoes the USGS is worried about: one erupting, in proportion to how worried, and where they are."""
-import datetime as dt
-
+"""American volcanoes the USGS is worried about, one at a time, erupting in proportion to how worried. A click says where it is."""
 import numpy as np
 
 import feeds
 import logos
-from paint import black, fill, pattern, pen, shape, words
+from paint import black, fill, large, pattern, pen, shape, words
+from scenes.slides import Slides
 from screen import H, W, font
 from world import Map
 
-FPS, EACH, MOST = 15, 8, 4
-SAYS = dict(red="Erupting, with ash in the air", orange="Restless, or erupting a little", yellow="Acting up")
+FPS, EACH, MOST, BASE, MID = 15, 9, 4, 246, W // 2          # BASE: where the words start
+SAYS = dict(red="Erupting, with ash in the air!", orange="Erupting a little", yellow="Grumbling")
 LAVA = dict(red=1.0, orange=.55, yellow=.15)
 
 
-class Volcanoes:
+class Volcanoes(Slides):
     name, fps = "volcanoes", FPS
-    seconds = EACH * 2
     uses = needs = "volcanoes",
     nothing = "all of the volcanoes are asleep."
     box, enter, title, splash = None, "iris", "Volcanoes", staticmethod(logos.usgs)
 
     def __init__(self, sample=False, when=None):
         d, self.time, _ = feeds.facts("volcanoes", sample)
-        self.all = d["volcanoes"]
-        self.top = self.all[:MOST]
-        self.frames = FPS * EACH * len(self.top)
-        rng = np.random.default_rng(1980)
-        self.bombs = rng.uniform((-1, .5, 0), (1, 1, 1), (26, 3))
-        m = Map((250, 12, 250, 150), 158, 262, 8, 76)       # the Aleutians to the Rockies, and Hawaii
-        f = black()
-        f[m.land] = pattern(.25)[m.land]; f[m.coast] = True
-        self.spots = [m.at(v["lon"], v["lat"]) if v["lat"] is not None and m.has(v["lon"], v["lat"]) else None for v in self.top]
-        with pen(f) as p:
-            for v in self.all:
-                if v["lat"] is not None and m.has(v["lon"], v["lat"]):
-                    x, y = m.at(v["lon"], v["lat"])
-                    p.polygon([(x, y - 5), (x - 5, y + 4), (x + 5, y + 4)], 1, 0)
-            p.rectangle((249, 11, 500, 162), None, 1)
-        # the mountain, a different one for each
-        self.stills = [self._still(f, v, n) for n, v in enumerate(self.top)]
+        self.top = d["volcanoes"][:MOST]
+        self.bombs = np.random.default_rng(1980).uniform((-1, .5, 0), (1, 1, 1), (26, 3))
+        self.stills = [self._still(v, n) for n, v in enumerate(self.top)]
+        self.lay_out([lambda t, k=k: self._volcano(k, t) for k in range(len(self.top))], EACH)
 
-    def _still(self, base, v, n):
-        f = base.copy()
-        rng = np.random.default_rng(n + 3)
-        flat = "Hawai" in v["region"]                       # Hawaii's are wide and low
-        self_top = 226 if flat else 176
-        wide = 150 if flat else 116
-        x = np.arange(-wide, wide + 1, 6)
-        steep = np.abs(x) / wide
-        y = self_top + (H - self_top + 20) * steep ** (.8 if not flat else 1.1) + rng.uniform(-2, 2, len(x))
-        y[np.abs(x) < 14] = self_top + 4
-        hill = shape([*zip((124 + x).tolist(), y.tolist()), (124 + wide, H + 30), (124 - wide, H + 30)])
+    def _still(self, v, n):
+        """The mountain, a different one for each."""
+        f, rng = black(), np.random.default_rng(n + 3)
+        flat, under = "Hawai" in v["region"], (v["elevation_ft"] or 0) < 0          # Hawaii's are wide and low
+        top = 168 if flat else 118
+        wide, bend = (330, 1.1) if flat else (210, .8)
+        x = np.arange(-wide, wide + 1, 8)
+        y = top + (BASE - top + 30) * (np.abs(x) / wide) ** bend + rng.uniform(-3, 3, len(x))
+        y[np.abs(x) < 24] = top + 6
+        hill = shape([*zip((MID + x).tolist(), y.tolist()), (MID + wide, H + 30), (MID - wide, H + 30)])
         fill(f, hill, .12, 1)
         gy, gx = np.mgrid[0:H, 0:W]
-        f[hill & (gx > 124 + (gy - self_top) * .12) & ((gx + 2 * gy) % 6 == 0)] = True       # light from the right
+        f[hill & (gx > MID + (gy - top) * .12) & ((gx + 2 * gy) % 6 < 2)] = True             # light from the right
         if v["lat"] and v["lat"] > 45:                      # snow on top
-            snow = hill & (gy < self_top + 34 + 7 * np.sin(gx / 5) + 4 * np.sin(gx / 2.3))
-            f[snow] = True
-        v["mouth"] = self_top + 3
-        v["side"] = lambda down: wide * (down / (H - self_top + 20)) ** (1 / (.8 if not flat else 1.1))        # how far out the slope is
-        with pen(f) as d:
-            words(d, 252, 172, v["name"], font(24, "New York", "bold"))
-            region = v["region"] + (f", {v['elevation_ft']:,} feet" if v["elevation_ft"] else "")
-            words(d, 254, 202, region, font(9, "Geneva"))
-            words(d, 254, 222, f"Code {v['color'].upper()}", font(12)); words(d, 254, 240, SAYS.get(v["color"], ""), font(12))
-            words(d, 254, 262, f"Latest notice {dt.datetime.fromtimestamp(v['since']):%B %-d}", font(9, "Geneva"))
-            codes = ("GREEN", "YELLOW", "ORANGE", "RED")
-            for k, c in enumerate(codes):
-                bx, on = 254 + k * 61, c.lower() == v["color"]
-                d.rectangle((bx, 290, bx + 58, 308), int(on), 1); words(d, bx + 30, 292, c, font(12), int(not on), .5)
-            words(d, 254, 318, f"{len(self.all)} volcano{'es' * (len(self.all) != 1)} on watch", font(9, "Geneva"))
+            f[hill & (gy < top + 40 + 10 * np.sin(gx / 8) + 6 * np.sin(gx / 3.6))] = True
+        if under:                                           # an island that hasn't come up yet
+            wave = np.rint(30 + 3 * np.sin(np.arange(W) / 14)).astype(int)
+            for n in range(4):
+                f[wave + n, np.arange(W)] = True
+        v["mouth"], v["side"] = top + 5, lambda down: wide * (max(down, 0) / (BASE - top + 30)) ** (1 / bend)       # how far out the slope is
+        f[BASE:] = False
         return f
 
-    def frame(self, i):
-        k, n = divmod(i, FPS * EACH)
-        v, t = self.top[k], i / FPS
-        f = self.stills[k].copy()
-        much, mouth = LAVA.get(v["color"], .1), v["mouth"]
-        gy, gx = np.mgrid[0:mouth, 0:248]
-        cloud, dark = np.zeros((mouth, 248), bool), np.zeros((mouth, 248), bool)
-        for m in range(16):                                 # smoke, rising and spreading
+    def _volcano(self, k, t):
+        v, f = self.top[k], self.stills[k].copy()
+        much, mouth, under = LAVA.get(v["color"], .1), v["mouth"], (v["elevation_ft"] or 0) < 0
+        gy, gx = np.mgrid[0:mouth, 0:W]
+        cloud, dark = np.zeros((mouth, W), bool), np.zeros((mouth, W), bool)
+        with pen(f) as d:
+            if under:                                       # bubbles
+                for m in range(14):
+                    age = (t * .2 + m / 14) % 1
+                    x, y, r = MID + 40 * age * np.sin(m * 2.4 + t), mouth - age * (mouth - 40), 4 + 9 * age
+                    d.ellipse((x - r, y - r, x + r, y + r), 0, 1, 3)
+        for m in range(0 if under else 16):                 # smoke, rising and spreading
             age = (t * .16 + m / 16) % 1
-            r = 6 + 34 * age * (.4 + much * .8)
-            cx = 124 + 34 * age * np.sin(m * 2.4 + t * .4) + 30 * age * age
-            cy = mouth - age * (mouth + 24) * (.55 + much * .5)
+            r = 9 + 52 * age * (.4 + much * .8)
+            cx = MID + 60 * age * np.sin(m * 2.4 + t * .4) + 60 * age * age
+            cy = mouth - age * (mouth + 24) * (.6 + much * .5)
             puff = (gx - cx) ** 2 + (gy - cy) ** 2 < r * r
             cloud |= puff
             dark |= puff & ((gx - cx + r * .3) ** 2 + (gy - cy - r * .3) ** 2 < r * r * .8)
-        part = f[:mouth, :248]
-        part[cloud] = pattern(.75)[:mouth, :248][cloud]
-        part[cloud & dark] = pattern(.4)[:mouth, :248][cloud & dark]
+        part = f[:mouth]
+        part[cloud] = pattern(.75)[:mouth][cloud]
+        part[cloud & dark] = pattern(.4)[:mouth][cloud & dark]
         with pen(f) as d:
             if much > .3:
                 for a, b, c in self.bombs[:int(26 * much)]:         # and lava, going up and over
                     age = (t * .55 + c) % 1
-                    x, y = 124 + a * 90 * age * much, mouth - (b * 190 * age - 230 * age * age) * (.5 + much * .5)
-                    d.rectangle((x - 1, y - 1, x + 1, y + 1), 1, 0)
+                    x, y = MID + a * 170 * age * much, mouth - (b * 230 * age - 270 * age * age) * (.5 + much * .5)
+                    d.rectangle((x - 3, y - 3, x + 3, y + 3), 1, 0, 1)
                 for a in (-1, 1, .2):                       # and down the sides
-                    pts = [(124 + a * 5 + a * .62 * v["side"](q * 11) + 2 * np.sin(q + a * 4), mouth + 2 + q * 11) for q in range(int(4 + 6 * much))]
-                    d.line(pts, 0, 5); d.line(pts, 1, 3)
-                    run = (t * 9) % 12
-                    for q in range(0, int(4 + 6 * much) * 11, 12):
-                        yy = q + run
-                        d.point((np.interp(yy + mouth, [p[1] for p in pts], [p[0] for p in pts]), mouth + 2 + yy), 0)
-            if self.spots[k] and i // 5 % 3:
-                x, y = self.spots[k]
-                d.ellipse((x - 10, y - 10, x + 10, y + 10), None, 1); d.ellipse((x - 11, y - 11, x + 11, y + 11), None, 1)
+                    pts = [(MID + a * 9 + a * .62 * v["side"](q * 12) + 3 * np.sin(q + a * 4), mouth + 2 + q * 12) for q in range(int(4 + 7 * much))]
+                    d.line(pts, 0, 13); d.line(pts, 1, 7)
+                    for q in range(0, int(3 + 7 * much) * 12, 18):
+                        yy = q + t * 14 % 18
+                        x = np.interp(yy + mouth, [p[1] for p in pts], [p[0] for p in pts])
+                        d.line((x - 3, mouth + yy, x + 3, mouth + yy + 4), 0, 2)
+            d.rectangle((0, BASE, W, H), 0); d.line((0, BASE, W, BASE), 1, 3)
+            large(d, 12, BASE + 4, v["name"], W - 24, (48, 36), style="bold")
+            words(d, 12, 308, SAYS.get(v["color"], "On watch"), font(24, "New York"))
+        return f
+
+    def more(self, n, age):
+        """Where it is, from the Aleutians to the Rockies, and Hawaii."""
+        v, f = self.top[n], black()
+        m = Map((0, 0, W, BASE), 134, 262, 4, 74)
+        f[m.land] = pattern(.3)[m.land]; f[m.coast] = True
+        with pen(f) as d:
+            if v["lat"] is not None and m.has(v["lon"], v["lat"]):
+                x, y = m.at(v["lon"], v["lat"])
+                r = 16 + age * 14 % 18
+                d.ellipse((x - r, y - r, x + r, y + r), 0, 1, 3); d.polygon([(x, y - 10), (x - 11, y + 8), (x + 11, y + 8)], 1)
+            d.rectangle((0, BASE, W, H), 0); d.line((0, BASE, W, BASE), 1, 3)
+            large(d, 12, BASE + 6, v["region"].split(" - ")[0], W - 24, (48, 36, 24), style="bold")
+            high = v["elevation_ft"]
+            if high:
+                words(d, 12, 308, f"{abs(high):,} feet {'high' if high > 0 else 'underwater'}", font(24, "New York"))
         return f
