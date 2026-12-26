@@ -417,8 +417,8 @@ class Scenes(WithFolder):
         atc.printers[n].job.join(5)
         atc.pick(n, True, 3.2, 3)
         out = atc.pick(n, True, 12, 12)
-        self.assertGreater(out[200:, 14:240].mean(), .7)    # paper
-        self.assertTrue((out[20:300, 270:495] ^ before[20:300, 270:495]).mean() < .05)          # and the details are still there
+        self.assertGreater(out[200:, 274:500].mean(), .7)    # paper
+        self.assertTrue((out[20:300, 14:240] ^ before[20:300, 14:240]).mean() < .05)          # and the details are still there
         self.assertGreater(atc.open_for, 15)
         atc.pick(private, True, 13, 1)
         atc.pick(private, True, 20, 8)

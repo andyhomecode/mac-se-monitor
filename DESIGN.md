@@ -156,8 +156,9 @@ Long, unshielded wires ruined the HDMI signals, so:
   a HyperCard stack, a cassette deck. Anything with a place gets a map (`world.py`).
 - Full-screen scenes arrive with HyperCard-style effects: iris, barn door, wipe, blinds, checkerboard. They leave as if
   someone hit Command-Q: a "Quit?" box, then outlines shrinking to the icon.
-- **ATC is a tour:** the region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn. One airport to a screen, and only airliners
-  under 10,000 feet, on their way in or out, as airplanes with short tails. No tags, no old paths and no replay: it was a tangle. The knob picks one and says who it is, and a click has its details.
+- **ATC is a tour, lettered like War Room** (`scenes/atc.py`): the region with how many are near each airport, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn, and
+  the scope zooms in and goes through a few planes on their way in or out, saying who each one is in the panel at the left. Airliners under 10,000 feet, or the higher ones too when there are fewer than four.
+  Words stay beside the scope, never on it, with no old paths and no replay: that was a tangle, and with no words at all it was too bare. The knob picks a plane, and a click has its details.
 - **Pick an airliner and the cockpit's printer starts** (`cockpit.py`): a second after its details open, a strip of paper comes up beside them
   with what the plane and its pilots have told the ground, in plain words. Five messages at most, with time to read each one.
 - **Warning is an application** (`scenes/apocalypse.py`), so any page says where you are: a palette of tools on the left with the current one picked, a window on the right,

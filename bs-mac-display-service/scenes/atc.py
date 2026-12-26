@@ -1,14 +1,15 @@
-"""The airliners coming and going at New York's airports, on an air traffic controller's radar scope.
+"""The airliners coming and going at New York's airports, on an air traffic controller's scope, lettered like the War Room's big board.
 
-First the whole region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn, and the scope zooms in. There's one airport
-to a screen, and only airliners under 10,000 feet: the ones on their way in or out. Each has a short tail, the last few miles it really flew.
-No tags: from the couch they were only clutter. An airport with nobody near it is left out, and late at night, when there's hardly anybody
+First the whole region, then the arrow drags a box around LaGuardia, Kennedy and Newark in turn, and the scope zooms in. There it goes through the
+airliners on their way in or out, one at a time: whose it is, where from or where to, and how high. Only those under 10,000 feet, each with
+a short tail, the last few miles it really flew. An airport with nobody near it is left out, and late at night, when there's hardly anybody
 under 10,000 feet, the ones higher up count too.
 
 The data service gives each plane's position, speed and heading. From there they fly straight on, and each one only moves when the beam
 passes over it, as on a real scope.
 
 The wheel picks a plane, and says who it is. A click opens its details, and the cockpit's printer starts."""
+import datetime as dt
 import itertools
 import json
 import os
@@ -23,15 +24,15 @@ import feeds
 import macui
 import transitions
 import world
-from paint import large, pen, words
-from places import compass
+from paint import pen
 from scenes.gazette import plain
-from screen import DATA, H, W, bayer, bits, canvas, font
+from vector import width, wrapped, write
+from screen import DATA, H, W, bayer, bits, canvas
 
 LON, LAT = -73.93, 40.74                                    # the middle: between LaGuardia and Newark
-MILE, CLOSER = 7.2, 2.8                                     # pixels per nautical mile, and how many times bigger that is up close
-STRIP = 290                                                 # the scope is above this, and the words below
-CX, CY = W // 2, STRIP // 2
+MILE, CLOSER = 5.6, 2.6                                     # pixels per nautical mile, and how many times bigger that is up close
+LEFT, EDGE = 12, 204                                        # where the words start, and the scope
+CX, CY, ROOM = (EDGE + W) // 2, H // 2, EDGE - 2 * 12
 LOW, FEW = 10000, 4                                         # feet. With fewer planes than this under it, the higher ones count too
 BEHIND, TRAIL = {False: 4, True: 2.5}, 40                   # miles of tail behind a plane, from afar and up close. TRAIL: seconds of one nobody's followed
 TURN = 5                                                    # seconds for the beam to go round
@@ -39,11 +40,10 @@ TAIL = np.radians(50)                                       # how far the glow t
 TOUR = (("LGA", "LaGuardia"), ("JFK", "Kennedy"), ("EWR", "Newark"))
 EMERGENCY = {"7500": "Hijacked", "7600": "Radio out", "7700": "Emergency"}
 FPS = 15
-# One leg of the tour, in frames: the region, the arrow, dragging the box, zooming in, the airport, zooming out.
+# One leg of the tour, in frames: the region, the arrow, dragging the box, zooming in, the airport and some of its planes, zooming out.
 ZOOM = 7 + transitions.TRAIL
-LOOK, REACH, DRAG, STAY = 6 * FPS, 12, 14, 12 * FPS
-LEG = LOOK + REACH + DRAG + ZOOM + STAY + ZOOM
-LAST = 4 * FPS                                              # one more look at the region
+FIRST, LOOK, REACH, DRAG = 7 * FPS, 3 * FPS, 12, 14         # FIRST: the first look at the region is longer
+COUNT, EACH, MOST = 5 * FPS, 5 * FPS, 4                     # how many are landing and leaving, then a few of them
 
 
 # What to call an airplane, by the start of its type code
@@ -58,10 +58,9 @@ def make(code):
     return name + code[3] if name in ("Airbus A31", "Airbus A32") else name
 
 
-def flight(p):
-    """"DAL2140" is Delta 2140."""
-    number = re.fullmatch(r"[A-Z]{3}(\d\w*)", p["name"])
-    return f"{p['airline']} {number[1]}" if number and p["airline"] else p["name"] or "No name"
+def fit(text, tall=18):
+    """How tall a line's letters can be, so its longest word fits beside the scope."""
+    return next((n for n in range(tall, 11, -1) if all(width(w, n) <= ROOM for w in text.split())), 11)
 
 
 class View:
@@ -76,8 +75,7 @@ class View:
 
 class ATC:
     name, fps = "atc", FPS
-    frames = LEG * len(TOUR) + LAST
-    seconds = frames // FPS
+    seconds = 90                                            # about, with all three airports
     uses, needs = ("traffic", "airport_delays"), ("traffic",)
     nothing = "nobody is flying around New York right now."
     box, enter, title = None, "iris", "ATC"
@@ -90,7 +88,7 @@ class ATC:
             self.data = json.load(f)
         gy, gx = np.mgrid[0:H, 0:W]
         self.bearing = np.arctan2(gx - CX, CY - gy) % (2 * np.pi)       # clockwise from north
-        self.scope = gy < STRIP
+        self.scope = gx > EDGE
         delays = {e["code"]: plain(e["what"]) for e in feeds.airport_delays([code for code, _ in TOUR], sample)}
 
         ends = {code: np.array([r[2:] for r in self.data["runways"] if r[0] == code]).reshape(-1, 2).mean(0) for code, _ in TOUR}
@@ -100,28 +98,40 @@ class ATC:
             planes = [p for p in self._airliners(v, True) if self._route(p, code)]
             if planes or code in delays:
                 found.append((code, name))
-        self.tour = found
-        self.frames = LEG * len(found) + LAST + (0 if found else LOOK)
-        self.seconds = self.frames / FPS
-        self.region, self.close, self.boxes = [], [], []
+        self.tour, self.region, self.close, self.boxes, self.legs, at = found, [], [], [], [], 0
+        self.busy = dict.fromkeys(dict(TOUR), 0)
         for k, (code, name) in enumerate(found):
-            zoomed = (k * LEG + LOOK + REACH + DRAG) / FPS
-            v = View(*ends[code], MILE * CLOSER, zoomed, zoomed + (2 * ZOOM + STAY) / FPS)
+            look = (LOOK if k else FIRST) + REACH + DRAG    # frames until it zooms in
+            v = View(*ends[code], MILE * CLOSER, (at + look) / FPS, 0)
+            v.end = v.start + (2 * ZOOM + COUNT + 2 * EACH) / FPS                  # near enough, to see who's there
             v.planes = [p for p in self._airliners(v, True) if self._route(p, code)]
-            coming = sum(p["place"].startswith("from") or not p["place"] and p["way"] != "up" for p in v.planes)
-            count = ", ".join(f"{n} {what}" for n, what in ((coming, "landing"), (len(v.planes) - coming, "leaving")) if n) or "nobody near"
-            self._map(v, name, delays.get(code) or count, count if code in delays else None)
+            v.shown = sorted(v.planes, key=lambda p: (not p["alarm"], not p["place"], p["alt"]))[:MOST]
+            stay = COUNT + EACH * len(v.shown)
+            v.end = v.start + (2 * ZOOM + stay) / FPS
+            v.title, v.trouble = name, delays.get(code)
+            v.landing = sum(self._coming(p) for p in v.planes)
+            self.busy[code] = len(v.planes)
+            self._map(v)
             self.close.append(v)
-            x, y = self._region(self.close[k - 1].end - ZOOM / FPS if k else 0, v.start + ZOOM / FPS).xy(v.lon, v.lat)
-            w, h = W / CLOSER, STRIP / CLOSER
+            r = self._region(self.close[k - 1].end - ZOOM / FPS if k else 0, v.start + ZOOM / FPS)
+            x, y = r.xy(v.lon, v.lat)
+            w, h = (W - EDGE) / CLOSER, H / CLOSER
             self.boxes.append((round(x - w / 2), round(y - h / 2), round(w), round(h)))
-        self._region(self.close[-1].end - ZOOM / FPS if self.close else 0, self.frames / FPS)       # as the tour ends
+            self.legs.append((at, look, stay))
+            at += look + 2 * ZOOM + stay
+        self.frames = at + (LOOK if found else FIRST + LOOK)
+        self.seconds = self.frames / FPS
+        self._region(self.close[-1].end - ZOOM / FPS if self.close else 0, self.seconds)       # as the tour ends
+
+    @staticmethod
+    def _coming(p):
+        """Is it landing here, not leaving?"""
+        return p["place"].startswith("from") or not p["place"] and p["way"] != "up"
 
     def _region(self, start, end):
         v = View(LON, LAT, MILE, start, end)
         v.planes = self._airliners(v)
-        n = len(v.planes)
-        self._map(v, "New York", f"{n} airliner{'s' * (n != 1)}")
+        self._map(v)
         self.region.append(v)
         return v
 
@@ -146,7 +156,7 @@ class ATC:
         x, y = x + dx * p["age"], y + dy * p["age"]
         half = (v.start + v.end) / 2
         mx, my = x + dx * half, y + dy * half
-        if not (8 < mx < W - 8 and 8 < my < STRIP - 8):
+        if not (EDGE + 8 < mx < W - 8 and 8 < my < H - 8):
             return None
         way = "up" if p["climb"] > 300 else "down" if p["climb"] < -300 else ""
         return dict(id=p["id"], x=x, y=y, dx=dx, dy=dy, path=p["path"], type=p["type"], alt=p["alt"], city="", way=way, spots=p["spots"], knots=p["knots"], track=p["track"],
@@ -170,8 +180,8 @@ class ATC:
             p["place"], p["city"] = " ".join(likely[0]), city[likely[0][1]]
         return True
 
-    def _map(self, v, title, note, other=None):
-        """Draw a view's map: the coast, the runways, and what it is. other: takes turns with the note."""
+    def _map(self, v):
+        """Draw a view's map: the coast, the runways, and rings every so many miles."""
         im, d = canvas()
         for line in self.data["lines"]:
             d.line([v.xy(*p) for p in line], 1, 1 if v.mile == MILE else 2)
@@ -179,29 +189,76 @@ class ATC:
         f = bits(im) & ((x + y) % 2 == 0)                   # gray, so the planes stand out
         near = v.mile != MILE
         with pen(f) as d:
+            for r in (50, 100, 150):
+                d.point([(CX + r * np.cos(a), CY + r * np.sin(a)) for a in np.arange(0, 2 * np.pi, 6 / r)], 1)
+            for a in np.radians(np.arange(0, 360, 10)):     # and marks around the edge, for the headings
+                d.line((CX + 150 * np.cos(a), CY + 150 * np.sin(a), CX + (142 if round(np.degrees(a)) % 30 else 134) * np.cos(a), CY + (142 if round(np.degrees(a)) % 30 else 134) * np.sin(a)), 1)
             for code, _, *at in self.data["runways"]:
                 if code in dict(TOUR):
                     d.line([v.xy(*at[:2]), v.xy(*at[2:])], 1, 7 if near else 3)
-            if not near:
-                for code, _ in TOUR:
-                    ends = [v.xy(*q) for r in self.data["runways"] if r[0] == code for q in (r[2:4], r[4:6])]
-                    ax, ay = int(np.mean([a for a, _ in ends])), int(max(b for _, b in ends))
-                    d.rectangle((ax - 27, ay + 5, ax + 27, ay + 27), 0)
-                    words(d, ax, ay + 2, code, font(24, "New York"), 1, .5)
-        v.maps = [self._strip(f.copy(), title, n) for n in dict.fromkeys((note, other or note))]
+            for code, _ in () if near else TOUR:
+                ends = [v.xy(*q) for r in self.data["runways"] if r[0] == code for q in (r[2:4], r[4:6])]
+                ax, ay = int(np.mean([a for a, _ in ends])), int(max(b for _, b in ends)) + 8
+                d.rectangle((ax - 27, ay - 3, ax + 27, ay + 21), 0)
+                write(d, ax, ay, code, 18, align=.5)
+        f[:, :EDGE] = False
+        f[:, EDGE:EDGE + 2] = True
+        v.map = f
+
+    # -- the words beside it ----------------------------------------------------
 
     @staticmethod
-    def _strip(f, title, note, second=None):
-        """The words under the scope."""
+    def _title(d, text):
+        write(d, LEFT, 14, text, fit(text, 24), wide=3)
+        d.line((0, 50, EDGE, 50), 1, 2)
+
+    def _counts(self, f, leg, t):
+        """The whole region: how many are near each airport. leg: the one that's next."""
         with pen(f) as d:
-            top = STRIP if second is None else STRIP - 34
-            d.rectangle((0, top, W, H), 0); d.line((0, top, W, top), 1, 2)
-            wide = min(font(36, "New York", "bold").getlength(plain(title)), 330)
-            large(d, 12, top + 3, title, 330 if second is None else W - 24, (36, 24), style="bold")
-            if second is None:
-                large(d, W - 12, top + (3 if font(36, "New York").getlength(plain(note)) < W - wide - 44 else 13), note, W - wide - 40, (36, 24), align=1)
-            else:
-                large(d, 12, top + 44, second, W - 24, (36, 24))
+            self._title(d, "New York")
+            for k, (code, _) in enumerate(TOUR):
+                y, on = 72 + k * 48, leg is not None and self.tour[leg][0] == code
+                if on:
+                    d.rectangle((4, y - 9, EDGE - 6, y + 32), 1)
+                write(d, LEFT, y, code, 24, int(not on), 3); write(d, EDGE - 14, y, str(self.busy[code]), 24, int(not on), 3, 1)
+            high = sum(p["alt"] >= LOW for p in self.region[0].planes) if self.region else 0
+            if high:
+                write(d, LEFT, 72 + 3 * 48, "High", 24, wide=3); write(d, EDGE - 14, 72 + 3 * 48, str(high), 24, wide=3, align=1)
+            when = dt.datetime.fromtimestamp(self.now + t)
+            write(d, LEFT, H - 34, f"{when:%a %H:%M}", 18)
+        return f
+
+    def _airport(self, f, v, age):
+        """One airport: how many are landing and leaving, and what's holding them up."""
+        with pen(f) as d:
+            self._title(d, v.title)
+            for k, (what, many) in enumerate((("Landing", v.landing), ("Leaving", len(v.planes) - v.landing))):
+                if age > .3 + k * .4:
+                    write(d, LEFT, 75 + k * 44, what, 18); write(d, EDGE - 14, 72 + k * 44, str(many), 24, wide=3, align=1)
+            if v.trouble:
+                if age * 2 % 1 < .7:
+                    write(d, LEFT, 180, "Delays", 18, wide=3)
+                for k, line in enumerate(wrapped(v.trouble, 16, ROOM)[:4]):
+                    write(d, LEFT, 210 + k * 26, line, 16, most=int(age * 20) - k * 10 if age * 20 > k * 10 else 0)
+        return f
+
+    def _who(self, f, p, title, age):
+        """One airliner: whose, its number, where from or to, and how high."""
+        place = p["city"] or next(iter([city for _, city in p["stops"]][-1:]), "")
+        number = re.fullmatch(r"[A-Z]{3}(\d\w*)", p["name"])
+        said = [(p["airline"] or "Flight", 18), (number[1] if number and p["airline"] else p["name"] or "No name", 24)]
+        said += [(p["alarm"], 18)] if p["alarm"] else [("to" if not p["place"] or p["place"].startswith("to") else "from", 18), (place, 18)] if place else []
+        said += [(f"{round(p['alt'], -2):,.0f} ft" if p["alt"] > 99 else "On the runway", 18)]
+        with pen(f) as d:
+            self._title(d, title)
+            y, typed = 66, int(age * 24)
+            for text, tall in said:
+                tall = fit(text, tall)
+                for line in wrapped(text, tall, ROOM):
+                    write(d, LEFT, y, line, tall, wide=3 if tall > 20 else 2, most=max(typed, 0))
+                    typed -= len(line)
+                    y += tall + 10
+                y += 8 if text != "from" and text != "to" else 0
         return f
 
     def _tail(self, v, p, x, y):
@@ -222,7 +279,7 @@ class ATC:
         """One plane as the beam found it at time t: an airplane, pointing where it's going, and its tail."""
         x, y = p["x"] + p["dx"] * t, p["y"] + p["dy"] * t
         d.line(self._tail(v, p, x, y), 1, 2 if v.mile == MILE and not big else 3)
-        s = 1.5 if v.mile != MILE else 1.35 if big else .95
+        s = 1.7 if big else 1.4 if v.mile != MILE else .95
         a = np.radians(p["track"])
         shape = [(0, -11), (2, -4), (11, 3), (11, 6), (2, 3), (1.6, 8), (5, 11), (5, 13), (0, 11.5)]
         at = lambda q, k: [(x + (u * k * np.cos(a) - w * k * np.sin(a)), y + (u * k * np.sin(a) + w * k * np.cos(a))) for u, w in q]
@@ -230,20 +287,34 @@ class ATC:
         d.line([*at(whole, s), at(whole, s)[0]], 0, 5)
         d.polygon(at(whole, s), int(not blink), 1)
 
-    def _scope(self, v, i):
-        """A view as it looks on frame i."""
+    def _scope(self, v, i, picked=None, age=0):
+        """A view as it looks on frame i, with a box around a plane that's picked."""
         t = i / self.fps
         beam = t / TURN * 2 * np.pi
         behind = (beam - self.bearing) % (2 * np.pi)
         glow = np.clip(1 - behind / TAIL, 0, 1) ** 2 * .3
-        ground = v.maps[int(t / 3) % len(v.maps)]
-        f = ground | bayer(glow) & self.scope
+        f = v.map | bayer(glow) & self.scope
         with pen(f) as d:
             d.line((CX, CY, CX + 400 * np.sin(beam), CY - 400 * np.cos(beam)), 1, 2)
             for p in sorted(v.planes, key=lambda p: bool(p["alarm"])):
-                self._draw(d, v, p, min(self._last(p, t), v.end), p["alarm"] and i // 7 % 2)
-        f[STRIP:] = ground[STRIP:]
+                if p is not picked:
+                    self._draw(d, v, p, min(self._last(p, t), v.end), p["alarm"] and i // 7 % 2)
+            if picked:
+                self._aim(d, v, picked, min(self._last(picked, t), v.end), age)
+        f[:, :EDGE] = False
+        f[:, EDGE:EDGE + 2] = True
         return f
+
+    def _aim(self, d, v, p, t, age):
+        """The one we're talking about, larger, with a box that closes in on it. Returns where it is."""
+        x, y = round(p["x"] + p["dx"] * t), round(p["y"] + p["dy"] * t)
+        r = 24 + round(40 * max(1 - age * 4, 0))
+        d.rectangle((x - 20, y - 20, x + 20, y + 20), 0)
+        self._draw(d, v, p, t, age * 3 % 1 > .6, True)
+        for a in (-1, 1):
+            for b in (-1, 1):
+                d.line((x + a * r, y + b * (r - 9), x + a * r, y + b * r, x + a * (r - 9), y + b * r), 1, 3)
+        return x, y
 
     # -- by hand ----------------------------------------------------------------
 
@@ -254,7 +325,7 @@ class ATC:
             self.papers, self.printers, self.looked = {}, {}, None
             v.planes = sorted(self._airliners(v) or [p for p in map(lambda p: self._plane(p, v), self.sky) if p],
                               key=lambda p: np.arctan2(p["x"] - CX, CY - p["y"]) % (2 * np.pi))
-            self._map(v, "New York", "")
+            self._map(v)
         return len(self.hand.planes)
 
     OPEN = 15                                               # seconds the details stay up, or longer if there's something to read
@@ -265,22 +336,15 @@ class ATC:
         """The scope with a box around one plane, and who it is. Open: its details."""
         v = self.hand
         p = v.planes[n]
-        f = self._scope(v, round(t * self.fps))
+        f = self._scope(v, round(t * self.fps), p, age)
         beam_at = min(self._last(p, t), v.end)
         x, y = round(p["x"] + p["dx"] * beam_at), round(p["y"] + p["dy"] * beam_at)
-        r = 22 + round(14 * max(1 - age * 5, 0))             # it closes in on the plane
-        with pen(f) as d:
-            self._draw(d, v, p, beam_at, age * 3 % 1 > .6, True)
-            for a in (-1, 1):
-                for b in (-1, 1):
-                    d.line((x + a * r, y + b * (r - 9), x + a * r, y + b * r, x + a * (r - 9), y + b * r), 1, 3)
         towns = list(dict.fromkeys(city for _, city in p["stops"]))
         if not opened:
             self.looked = None
-            going = dict(up="climbing", down="coming down").get(p["way"], f"headed {compass(p['track'])}")
-            return self._strip(f, flight(p), "", " to ".join(towns) or f"{round(p['alt'], -2):,.0f} feet, {going}")
+            return self._who(f, p, "New York", age)
         if self.looked is None or self.looked[0] != n:
-            self.looked = n, t, W - 254 if x < W / 2 else 8      # it stays on that side, wherever the plane gets to
+            self.looked = n, t, W - 254 if x < 270 else 8      # it stays on that side, wherever the plane gets to
             self.open_for = self.OPEN
             self.papers.pop(n, None)
             if n in self.printers:                          # it's been open before: print it again
@@ -321,7 +385,8 @@ class ATC:
         rows = [r for r in rows if r]
         with pen(f) as d:
             for k, text in enumerate(rows):
-                large(d, x + 10, y + 21 + k * 28, text, w - 18, (24,), 0, style="bold" if not k else "")
+                tall = next((q for q in range(18, 11, -1) if width(text, q) <= w - 22), 11)
+                write(d, x + 11, y + 27 + k * 28, text, tall, 0, 3 if not k else 2)
         top = y + 28 + len(rows) * 28
         lat = self.hand.lat - (p["y"] - CY) / self.hand.mile / 60                         # where it is, back from the scope
         lon = self.hand.lon + (p["x"] - CX) / self.hand.mile / 60 / np.cos(np.radians(LAT))
@@ -363,14 +428,16 @@ class ATC:
         f[m.inside] = np.asarray(im)[m.inside]
 
     def frame(self, i):
-        leg, k = divmod(i, LEG)
-        if leg >= len(self.tour):
-            return self._scope(self.region[-1], i)
-        near, box, full = self.close[leg], self.boxes[leg], (0, 0, W, STRIP)
+        t = i / FPS
+        leg = next((n for n, (at, look, stay) in enumerate(self.legs) if i < at + look + 2 * ZOOM + stay), None)
+        if leg is None:
+            return self._counts(self._scope(self.region[-1], i), None, t)
+        at, look, stay = self.legs[leg]
+        near, box, full, k = self.close[leg], self.boxes[leg], (EDGE, 0, W - EDGE, H), i - at
         x, y, w, h = box
-        if k < LOOK + REACH + DRAG:
-            f = self._scope(self.region[leg], i)
-            k -= LOOK
+        if k < look:
+            k -= look - REACH - DRAG
+            f = self._counts(self._scope(self.region[leg], i), leg if k >= 0 else None, t)
             if k >= REACH:                                  # dragging out the box
                 go = min((k - REACH + 1) / (DRAG - 4), 1)
                 x1, y1 = macui.glide((x, y), (x + w - 1, y + h - 1), go)
@@ -379,15 +446,20 @@ class ATC:
             elif k >= 0:
                 art.stamp(f, art.POINTER, *macui.glide((W - 60, H - 50), (x, y), k / (REACH - 2)))
             return f
-        k -= LOOK + REACH + DRAG
-        if ZOOM <= k < ZOOM + STAY:
-            return self._scope(near, i)
-        a, b, n, r = (box, full, k, leg) if k < ZOOM else (full, box, k - ZOOM - STAY, leg + 1)
-        under = self._scope(self.region[r], i)
+        k -= look
+        if ZOOM <= k < ZOOM + stay:
+            k -= ZOOM
+            if k < COUNT:
+                return self._airport(self._scope(near, i), near, k / FPS)
+            n, k = divmod(k - COUNT, EACH)
+            return self._who(self._scope(near, i, near.shown[n], k / FPS), near.shown[n], near.title, k / FPS)
+        a, b, n, r = (box, full, k, leg) if k < ZOOM else (full, box, k - ZOOM - stay, leg + 1)
+        under = self._counts(self._scope(self.region[r], i), leg if k < ZOOM else None, t)
         return next(itertools.islice(transitions.zoom(under, a, b, ZOOM - transitions.TRAIL), n, None))
 
     def _ants(self, f, x0, y0, x1, y1, i):
         """MacPaint's selection box: dashes that crawl along the edge."""
+        x0, y0, x1, y1 = max(x0, EDGE + 2), max(y0, 0), min(x1, W - 1), min(y1, H - 1)
         for y in (y0, y1):
             f[y, x0:x1 + 1] = (np.arange(x0, x1 + 1) + y + i) % 8 < 5
         for x in (x0, x1):
