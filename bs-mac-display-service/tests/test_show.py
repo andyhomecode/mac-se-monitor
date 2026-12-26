@@ -751,10 +751,13 @@ class Scenes(WithFolder):
             self.assertEqual((ends.hour, ends.minute), (show.MORNING, 0))
             self.assertTrue(0 < s.quiet - time.time() <= 90000)
             s = show.Show(["moon", "numbers"], skip=True)       # as after an update
-            self.assertTrue(s.quiet and s.muted)
+            self.assertTrue(s.quiet and s.muted and not s.silent)
+            s.press("quiet")
+            s = show.Show(["moon", "numbers"], skip=True)
+            self.assertTrue(s.quiet and s.silent)
             s.quiet = time.time() - 1
             s.tick()
-            self.assertEqual((s.quiet, s.muted), (None, True))
+            self.assertEqual((s.quiet, s.silent, s.muted), (None, False, True))
             self.assertIsNone(show.Show(["moon"], skip=True).quiet)
             for bad in ("", "[]", '{"quiet": "x"}'):
                 with open(show.KEEP, "w") as f:
@@ -2420,16 +2423,29 @@ class Choices(WithFolder):
         self.put("moon")
         with mock.patch.object(show, "LOOK", 0):
             s = show.Show(["numbers", "moon", "alert"], skip=True)
-            s.press("quiet")
+            s.press("quiet"); s.press("quiet")
+            self.assertEqual((s.silent, s.note[0]), (True, "No alerts"))
             self.assertTrue(wait(s, lambda: not s.change))
             now = int(time.time())
-            self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
-            for _ in range(60):
-                s.tick(); time.sleep(.002)
-            self.assertFalse(s.change or s.told)
-            self.assertEqual([s._next(k)[1].name for k in (0, 1)], ["moon", "numbers"])
-            s.press("quiet")                                # and now it comes
+            note = dict(id="n", title="", text="Lunch", priority=4, sent=now, until=now + 600, icon=None, font=None, click=None, picture=None)
+            self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600), notices=[note]))
+
+            def nothing():
+                for _ in range(60):
+                    s.tick(); time.sleep(.002)
+                self.assertFalse(s.change)
+            nothing()
+            self.assertEqual((s.told, [s._next(k)[1].name for k in (0, 1)]), (set(), ["moon", "numbers"]))
+            s.press("quiet")
+            self.assertEqual((s.quiet, s.silent, s.note[0]), (None, False, "Alerts are on"))
+            s.press("quiet")                                # now only the emergency comes
+            self.assertEqual((s.silent, s.note[0]), (False, "Only emergencies"))
             self.assertTrue(wait(s, lambda: s.change and s.told))
+            self.assertEqual(s.told, {f"message{now}"})
+            s.change = None
+            nothing()
+            s.press("quiet"); s.press("quiet")              # and then the other one
+            self.assertTrue(wait(s, lambda: s.change and "noticen" in s.told))
 
     def test_the_web_page_has_every_control(self):
         import serve
@@ -2577,9 +2593,9 @@ class Choices(WithFolder):
                 s.press(o)
             s.change, s.note = None, None
             corner = np.s_[:20, 400:]
-            s.quiet = None
+            s.silent = False
             without = s.tick()[0][corner].copy()
-            s.quiet = time.time() + 99
+            s.silent = True
             self.assertGreater((without & ~s.tick()[0][corner]).sum(), 40, others)     # it's drawn, and it's on nothing else
             self.assertFalse((~without & s.shown[corner] & s.tick()[0][corner]).any(), others)
 

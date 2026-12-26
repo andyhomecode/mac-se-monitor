@@ -169,7 +169,7 @@ class Show:
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
-        self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
+        self.off, self.quiet, self.silent, self.muted = False, None, False, False                   # quiet: only emergencies, until then. silent: and not even those. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
         self.pins, self.hidden, self.times = [], set(), {}  # what's pinned, in order; what never comes on by itself; {app: "Short" or "Long"}
         self.by_hand = self.opened = False                  # did somebody open the app that's on? And the one that's coming?
@@ -198,6 +198,7 @@ class Show:
                 self.recent = [n for n in kept.get("recent") or [] if n in SCENES][:FAVORITES]
                 self.mix.picks = Mix(self.names, [(str(n), float(t)) for n, t in kept.get("picks") or []]).picks
                 self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
+                self.silent = bool(self.quiet) and kept.get("silent") is True
                 self.pins = list(dict.fromkeys(n for n in kept.get("pins") or [] if n in self.names))[:PINS]
                 self.hidden = {n for n in kept.get("hidden") or [] if n in SCENES}
                 prefs.load({n: some for n, some in (kept.get("prefs") or {}).items() if n in SCENES})
@@ -213,7 +214,7 @@ class Show:
         if KEEP and not self.sample:
             try:
                 with open(KEEP + ".new", "w") as f:
-                    json.dump(dict(muted=self.muted, quiet=self.quiet, recent=self.recent, picks=self.mix.picks,
+                    json.dump(dict(muted=self.muted, quiet=self.quiet, silent=self.silent, recent=self.recent, picks=self.mix.picks,
                                    pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT, popped=self.popped), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
@@ -347,7 +348,7 @@ class Show:
 
     def _interrupt(self):
         """If something has come up that pops up, put a box about it over this scene, even a locked or paused one."""
-        if self.sample or self.quiet or "alert" not in self.names:
+        if self.sample or self.silent or "alert" not in self.names:
             self.looking = None
             return
         if self.looking and self.looking.done():
@@ -358,7 +359,7 @@ class Show:
                 traceback.print_exc()
                 found = []
             self.looking = None
-            found = [b for b in found if self._due(b[0], b[5]["rank"])]
+            found = [b for b in found if self._due(b[0], b[5]["rank"]) and (b[5]["rank"] >= EMERGENCY or not self.quiet)]
             if found and not self.steps:
                 name, now = found[0][0], time.time()        # one at a time. The next look finds the next one
                 self.told.add(name)
@@ -399,12 +400,12 @@ class Show:
             self._rest()
             self.off, self.saver = True, None
         elif what == "quiet":
-            self.quiet = None if self.quiet else morning(now)
+            self.quiet, self.silent = (morning(now), bool(self.quiet)) if not self.silent else (None, False)                # on, emergencies, none, and on again
             self._keep()
             if self.job and not self.steps:                 # it may have been getting an alert ready
                 self.job.cancel()
                 self.job = None
-            self.note = "No alerts" if self.quiet else "Alerts are on", now + NOTE
+            self.note = "No alerts" if self.silent else "Only emergencies" if self.quiet else "Alerts are on", now + NOTE
         elif what == "mute":
             self.muted = not self.muted
             self._keep()
@@ -895,7 +896,7 @@ class Show:
         if self.locked and time.time() > self.locked:
             self.lock()
         if self.quiet and time.time() > self.quiet:         # a new day
-            self.quiet = None
+            self.quiet, self.silent = None, False
             self._keep()
         if not self.change:
             self._interrupt()
@@ -949,7 +950,7 @@ class Show:
             f = macui.menu_lock(f)
         if self.muted:
             f = macui.menu_mute(f, bool(self.locked))
-        if self.quiet:
+        if self.silent:
             f = macui.menu_quiet(f, self.locked, self.muted)
         if self.asking:
             a = self.asking

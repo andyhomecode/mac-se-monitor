@@ -11,7 +11,7 @@
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
-                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet, mute and saver
+                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
@@ -135,7 +135,7 @@ async function look() {
     const say = (what, on, words) => { const b = document.querySelector(`[data-do=${what}]`); b.setAttribute("aria-pressed", on); if (words) b.textContent = words }
     say("power", s.off, s.off ? "Power: off" : "Power")
     say("lock", s.locked, s.locked ? `Locked, ${Math.ceil(s.lock_left / 60)} min` : "Lock")
-    say("quiet", s.quiet, s.quiet ? "No alerts till 4" : "Quiet")
+    say("quiet", s.quiet, s.silent ? "No alerts till 4" : s.quiet ? "Emergencies only till 4" : "Quiet")
     say("mute", s.muted, s.muted ? "Sound off" : "Mute")
     say("saver", s.saver)
   } catch { lost = true }                                   // the server's restarting, say
@@ -289,7 +289,7 @@ def handler(screen):
             elif self.path == "/status.json":
                 self.reply(200, dict(scene=show.scene.name, changing=show.change is not None, paused=show.paused, locked=bool(show.locked),
                                      lock_left=round(max(show.locked - time.time(), 0)) if show.locked else None,
-                                     off=show.off, quiet=bool(show.quiet), muted=show.muted, saver=show.saver is not None, asleep=screen.asleep, watching=screen.streams,
+                                     off=show.off, quiet=bool(show.quiet), silent=show.silent, muted=show.muted, saver=show.saver is not None, asleep=screen.asleep, watching=screen.streams,
                                      scenes=show.names, available=show.available()))
             elif self.path == "/screen.png":
                 self.reply(200, png(screen.after(-1)[0]), "image/png")
