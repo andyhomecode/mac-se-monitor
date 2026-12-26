@@ -1367,6 +1367,8 @@ class Scenes(WithFolder):
                     for i in {0, *(a for a in t.starts), *(max(a - 1, 0) for a in t.starts), t.frames - 1} if t else ():
                         self.assertEqual(t.frame(i).shape, (342, 512))
                         self.assertIn(t.first_stop(i), range(scene.stops()) if hasattr(scene, "stops") else (0,))
+        many = mock.Mock(spec=["fps", "frames", "frame", "long_for"], fps=15, frames=99999, long_for=1072)
+        self.assertEqual(tour.plan(many, tour.LONG, 80)[0].seconds, tour.MOST)       # never on for ages
         self.assertEqual([tour.about(s) for s in (3, 48, 89, 95, 151)], ["About 5 seconds", "About 50 seconds", "About 90 seconds", "About 1 1/2 minutes", "About 2 1/2 minutes"])
 
     def test_the_time_to_show_is_kept(self):

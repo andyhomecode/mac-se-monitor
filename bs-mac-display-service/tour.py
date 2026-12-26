@@ -132,7 +132,7 @@ def _long(scene, seconds):
     tour, more = Tour(scene), getattr(scene, "long_for", None)
     if more:
         last = scene.frames - 1
-        tour.add(0, more, lambda t: scene.frame(min(int(t * scene.fps), last) if getattr(scene, "stays", False) else int(t * scene.fps) % scene.frames))
+        tour.add(0, min(more, MOST), lambda t: scene.frame(min(int(t * scene.fps), last) if getattr(scene, "stays", False) else int(t * scene.fps) % scene.frames))
         if hasattr(scene, "first_stop"):
             tour.first_stop = lambda i: scene.first_stop(int(i / tour.rate * scene.fps) % scene.frames)
         return tour
