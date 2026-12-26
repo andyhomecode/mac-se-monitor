@@ -1294,6 +1294,24 @@ class Following(unittest.TestCase):
         self.assertIn("&lt;b&gt;", page)
         self.assertNotIn("not-really", page)
 
+    def test_a_new_one_is_up_at_once(self):
+        """ntfy may leave it off its list for a moment, so we go by its answer."""
+        os.environ["NTFY_TOPIC"] = "nor-this"
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        store, now = Store(folder.name), int(time.time())
+        said = lambda n, text: json.dumps(dict(id=n, time=now, event="message", topic="nor-this", message=text)).encode()
+        with mock.patch("post.net.get", return_value=said("x", "Dinner")):
+            post.notice(dict(text="Dinner"), store)
+        with mock.patch("feeds.message.net.get", return_value=b""):
+            self.assertEqual([n["text"] for n in message.Message().fetch(store)["notices"]], ["Dinner"])
+        day = post.today() + dt.timedelta(3)
+        with mock.patch("post.net.get", return_value=said("y", f"{day:%Y/%m/%d} UA131")):
+            post.flight(dict(date=day.isoformat(), flight="UA131"), store)
+        self.assertEqual([f["id"] for f in store.cache("tracker")["flights"]], ["y"])
+        with mock.patch("post.net.get", return_value=b"<html>"), mock.patch("builtins.print"):
+            self.assertEqual(post.notice(dict(text="Lunch"), store), dict(posted=True))         # it's gone out, whatever that was
+
     def test_taking_them_down(self):
         up = [dict(id=n, title="", text="<i>" + n, priority=4, sent=1801915200, click=None, picture=None, icon=None) for n in ("a", "b", "c")]
         page = post.page([], posted=up).decode()

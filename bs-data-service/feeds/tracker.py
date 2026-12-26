@@ -298,6 +298,14 @@ def done(f, now):
     return f["state"] in ("waiting", "ground") and now > max(f["starts"] + 30 * HOUR, (f["departs"] or 0) + 20 * HOUR)
 
 
+def hold(store, reply):
+    """Follow one that ntfy has only just taken, from its answer."""
+    with _mine:
+        ours = store.cache("tracker") or {}
+        gone = dict(ours.get("gone", {}))
+        store.cache("tracker", dict(ours, flights=wanted(reply, ours.get("flights", ()), gone, time.time()), gone=gone))
+
+
 def drop(store, name):
     """Stop following one, and delete its message at ntfy."""
     if not topic() or not ID.fullmatch(name):

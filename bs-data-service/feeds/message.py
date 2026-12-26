@@ -123,6 +123,14 @@ def hang(store, n):
         print("message: no picture yet,", net.clean(e), flush=True)
 
 
+def hold(store, reply):
+    """Put one on the board that ntfy has only just taken, from its answer."""
+    with _mine:
+        ours = store.cache("message") or {}
+        gone = dict(ours.get("gone", {}))
+        store.cache("message", dict(notices=board(reply, ours.get("notices", ()), gone, time.time()), gone=gone))
+
+
 def throw_away(store, name):
     """Delete a message, from ntfy and from here."""
     if not topic() or not ID.fullmatch(name):

@@ -135,12 +135,13 @@ class Service(unittest.TestCase):
         self.assertTrue(json.loads(ask("/v1/status.json")[1])["ok"])
         self.assertIn(b"Pretend &lt;b&gt;", ask("/")[1])
         self.assertIn(b"Follow a Flight", ask("/post")[1])
-        with mock.patch("web.post.flight", side_effect=lambda form: form) as follow:
+        with mock.patch("web.post.flight", side_effect=lambda form, store: form) as follow:
             code, body = ask("/v1/flights", data=b"date=2027-02-06&flight=UA131&note=Bee+Return")
             self.assertEqual((code, json.loads(body)), (200, dict(date="2027-02-06", flight="UA131", note="Bee Return")))
             self.assertEqual(follow.call_count, 1)
         self.store.write("feeds/message.json", dict(data=dict(notices=[dict(id=n, title=n, text="", priority=3, sent=1, until=time.time() + 99) for n in ("one", "two")])))
         self.assertIn(b"two", ask("/post")[1])
+        self.assertEqual(ask("/post?look=notices")[0], 200)     # there's no such feed here, and that's all right
         with mock.patch("web.throw_away") as away:
             self.assertEqual(json.loads(ask("/v1/notices/clear", data=b"ids=two")[1]), dict(gone=1))
             self.assertEqual(json.loads(ask("/v1/notices/clear", data=b"")[1]), dict(gone=2))

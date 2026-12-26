@@ -13,7 +13,7 @@ everything if you don't say (`./ntfybs --help`). `$TOPIC` is `NTFY_TOPIC` in `se
     curl -H "Attach: https://example.com/cat.jpg" -d "Look at this" ntfy.sh/$TOPIC           # a picture from the web
     curl -T cat.jpg -H "Filename: cat.jpg" -H "Message: Look at this" ntfy.sh/$TOPIC        # or a file from here
 
-It's on the board within half a minute. The same page, http://thinkcentre.local:8342/post, shows what's up, and takes down one or all of them.
+It's on the board within half a minute. The same page, http://thinkcentre.local:8342/post, shows what's up, keeps itself up to date, and takes down one or all of them.
 
 | What | How | What it does |
 |---|---|---|

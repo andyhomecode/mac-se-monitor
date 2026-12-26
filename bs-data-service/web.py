@@ -104,7 +104,11 @@ def handler(runner):
             if url.path == "/":
                 return self.reply(200, page(runner.status()), "html")
             if url.path == "/post":
-                return self.reply(200, self.form(TOLD.get(parse_qs(url.query).get("did", [""])[0], "")), "html")
+                asked = {k: v[0] for k, v in parse_qs(url.query).items()}
+                feed = dict(notices="message", flights="tracker").get(asked.get("look"))
+                if feed in runner.jobs:
+                    runner.refresh(feed)
+                return self.reply(200, self.form(TOLD.get(asked.get("did"), "")), "html")
             if url.path == "/healthz":
                 ok = runner.healthy()
                 return self.reply(200 if ok else 503, dict(ok=ok))
@@ -222,9 +226,9 @@ def handler(runner):
                 feed, away = dict(notices=("message", throw_away), flights=("tracker", drop))[every[1]]
                 return self.send(feed, "cleared", lambda: post.clear(have(feed, every[1]), lambda name: away(runner.store, name), self.said().get("ids", "")))
             if self.path == f"/{VERSION}/flights":
-                return self.send("tracker", "flight", lambda: post.flight(self.said()))
+                return self.send("tracker", "flight", lambda: post.flight(self.said(), runner.store))
             if self.path == f"/{VERSION}/notices":
-                return self.send("message", "notice", lambda: post.notice(self.said()))
+                return self.send("message", "notice", lambda: post.notice(self.said(), runner.store))
             flight = re.fullmatch(rf"/{VERSION}/flights/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
             if flight:
                 return self.send("tracker", "dropped", lambda: drop(runner.store, flight[1]))
