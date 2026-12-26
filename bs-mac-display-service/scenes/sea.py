@@ -59,7 +59,7 @@ class Sea:
         d, _, _ = feeds.facts("sea", sample, when)
         self.buoys = d["buoys"]
         self.water, self.maps = {}, {}
-        self.turns = [random.Random(b["number"] if sample else None).sample(creatures.ALL, len(creatures.ALL)) for b in self.buoys]
+        self.lineup = [random.Random(b["number"] if sample else None).sample(creatures.ALL, len(creatures.ALL)) for b in self.buoys]
         self.z = np.geomspace(9, 2500, 190)
         self.x = (np.arange(0, W, STEP) + STEP / 2 - W / 2) / FOCAL * self.z[:, None]
         self.dither = np.random.default_rng(3).random((H, W))
@@ -151,7 +151,7 @@ class Sea:
         self.high, self.now = b["wave_m"], t
         f, which, sea = self._paint(n, t)
         far = 44 + self.high * 2
-        self._visitor(f, which, sea, t, self.turns[n], far)
+        self._visitor(f, which, sea, t, self.lineup[n], far)
         self._afloat(f, which, sea, t, far * .155, far, self._buoy)
         feet = b["wave_m"] * FEET
         g = black()

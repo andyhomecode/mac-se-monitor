@@ -780,10 +780,10 @@ class Scenes(WithFolder):
         import creatures
         s = show.SCENES["sea"](sample=True)
         for who, _ in creatures.ALL:
-            s.turns[0] = [(who, 20)]
+            s.lineup[0] = [(who, 20)]
             with self.subTest(who.__name__):
                 near = [s._draw(0, t) for t in (6, 7)]
-                s.turns[0] = [(lambda t: None, 0)]
+                s.lineup[0] = [(lambda t: None, 0)]
                 self.assertTrue(any((a != s._draw(0, t)).any() for a, t in zip(near, (6, 7))))
         self.assertFalse((s.pick(0, True, 2, 2) == s.pick(0, False, 2, 2)).all())
         s.buoys[0]["past"] = []                             # no history: the map stays up
