@@ -91,7 +91,7 @@ Weather and the sky:
 |---|---|---|
 | `weather` | 10 min | `now`: `sky`, `temperature_f`, `feels_like_f`, `dew_point_f`, `humidity_pct`, `wind_mph`, `gust_mph`, `wind_from_deg`, `pressure_in`, `visibility_mi` (some can be null); `forecast`: `name`, `day`, `starts`, `temperature_f`, `sky`, `words`, `rain_pct`, `wind`, `wind_from`; `recent`: `time`, `temperature_f`, `dew_point_f` about every hour for the last day, oldest first |
 | `weather_alerts` | 2 min | `alerts`: `event`, `headline`, `words`, `severity`, `urgency`, `sent`, `until`. `severity` and `urgency` are the official ones: what's worth interrupting for is up to each display |
-| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`: `headline`, `words`, `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last dozen of a month, for looking back |
+| `city_alerts` | 3 min | Notify NYC, in English only. `alerts`, which the city takes down after two hours: `headline`, `words`, `text` (the same with its line breaks), `category`, `severity`, `urgency`, `sent`. The city calls nearly everything "Extreme". `recent`: the last dozen of a month, for looking back |
 | `air` | 30 min | `aqi`, `uv`, and `hours` with both |
 | `tides` | 1 h | `tides`: `time`, `feet`, `kind` (`high`, `low`), from yesterday on; `water_f` or null |
 | `sun` | 10 min | `rises`, `sets`, `next_rises`, `daylight_s`, `change_s` (since yesterday), `season` (the next one), `micro_season` and `tokyo_micro_season`: `number`, `of`, `name` |

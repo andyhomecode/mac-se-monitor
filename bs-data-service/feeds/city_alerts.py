@@ -39,6 +39,7 @@ def read(cap):
     head = re.sub(r"^Notify NYC - | \(NYC\)$", "", got.get("headline", "")).strip()
     return dict(headline=head or got.get("event", ""), event=got.get("event", ""), category=got.get("category", ""),
                 severity=got.get("severity", ""), urgency=got.get("urgency", ""), words=re.sub(r"\s+", " ", got.get("description", "")),
+                text="\n".join(re.sub(r"\s+", " ", line).strip() for line in got.get("description", "").splitlines()),
                 sent=unix(got["sent"]) if got.get("sent") else None)
 
 

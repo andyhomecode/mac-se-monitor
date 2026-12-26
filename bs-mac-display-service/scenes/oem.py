@@ -2,21 +2,29 @@
 
 What they're telling the city now, in Notify NYC's words, on the slide a television station would have put up. When there's nothing, the telephone
 on their desk, not ringing. Then the three things everyone wants to know: whether to move the car, whether the trash goes out, and whether there's school;
-and the next day that's different. A click reads the whole notice, or the week ahead."""
+and the next day that's different. A click reads the whole notice, in a window that scrolls down by itself, or the week ahead."""
 import datetime as dt
+import re
 import time
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 import art
 import feeds
-import icons
-from alarms import tidy, whole
-from paint import ago, black, clause, large, lines, paragraph, pattern, pen, plain, sentences, shape, words, wrapped
+import logos
+import macui
+from alarms import tidy
+from paint import ago, black, large, lines, pattern, pen, plain, sentences, shape, words, wrapped
 from scenes.slides import Slides
-from screen import H, W, font
+from screen import H, W, bits, font
 
 FPS, EACH, MOST = 15, 9, 3                                  # notices shown, at most
+NEWS = 24 * 3600                                            # seconds a notice stays up. The city takes them down after two hours
+PAPER = 5, 5, W - 12, H - 12                                # the window with the whole of one
+REST, OPEN = 4, 30                                          # seconds it waits before it scrolls, and after; and that anything opened stays open, at least
+BOROUGHS = dict(BK="Brooklyn", BX="the Bronx", MN="Manhattan", QN="Queens", SI="Staten Island")
+LABELS = r"What|Where|When|Hazards|Description|(?:Protective|Preparedness) Actions"
 KINDS = ("parking", "Alternate side parking", "\u00c5"), ("trash", "Trash", "l"), ("schools", "Schools", "a")
 # The city's word for it, and ours
 SAYS = {"IN EFFECT": "On", "NOT IN EFFECT": "Off", "SUSPENDED": "Off", "ON SCHEDULE": "On time", "DELAYED": "Late", "COLLECTION": "On time", "NO COLLECTION": "None", "OPEN": "Open", "CLOSED": "Closed", "NOT IN SESSION": "Closed",
@@ -34,19 +42,71 @@ def holiday(day):
     return " ".join(w for w in why.split() if not (w.isdigit() and len(w) == 4) and w.lower() not in ("suspended", "delayed"))
 
 
+DATE = r"(\d{1,2})([/-])(\d{1,2})(?:\3(\d{4}))?(?![\d/-])"
+
+
+def days(text, now, bare=False):
+    """The city's dates as people say them: "7:00 AM on 12/29" is "7 AM Tuesday". bare: the text is only a time, so every date in it is one of those."""
+    today = dt.date.fromtimestamp(now)
+
+    def said(m):
+        try:
+            day = dt.date(int(m[5] or today.year), int(m[2]), int(m[4]))
+        except ValueError:
+            return m[0]                                     # 24/7
+        if not m[5] and (day - today).days < -180:
+            day = day.replace(year=today.year + 1)
+        away = (day - today).days
+        if not -2 < away < 7 or (m[3] == "-" and not m[5]):
+            return m[0]
+        near = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+        if m[1][:2].lower() == "to":                        # "tomorrow, 7/4", which it won't be by then
+            return near.get(away, f"on {day:%A}")
+        return near[away] if away < 1 else m[1] + f"{day:%A}"
+    text = re.sub(r"\b(\d{1,2}):00 ([AP]M)\b", r"\1 \2", text)
+    text = re.sub(rf"\b(on |(?:today|tonight|tomorrow),? ){'?' if bare else ''}{DATE}", lambda m: said(m) if m[1] else said([m[0], "", *m.groups()[1:]]), text)
+    return re.sub(r"([AP]M) on (?=[A-Z])", r"\1 ", text)
+
+
+def called(headline):
+    """A headline without its codes: "Con Edison Power Outage - (QN)" is "Con Edison Power Outage, Queens"."""
+    text = re.sub(r"[\x00-\x1f]", "-", headline)
+    where = re.search(r"\s*-?\s*\(([A-Z./ ,]+)\)\s*$", text)
+    names = [BOROUGHS.get(c[:2]) for c in re.split(r"[/,] ?", where[1])] if where else []
+    if where and (all(names) or where[1] == "NYC"):
+        text = text[:where.start()]
+    parts = [p for p in re.split(r"\s+-+\s*|\s*-+\s+", text) if p and not re.fullmatch(r"[\d/ &,-]+", p)]
+    return ": ".join(parts[:2] or [headline]) + "".join(f", {p}" for p in [*parts[2:], *(names if all(names) else ())])
+
+
+def body(a):
+    """All of a notice, a line at a time, but for when it was sent and how to have it in Yiddish."""
+    text = a.get("text") or re.sub(rf"\s+(?=(?:{LABELS}):)|\s+(?=- [A-Z])", "\n", a["words"])
+    text = re.sub(r"(?:Notification|Silver Alert|Amber Alert) issued [\d/-]+ at [\d:]+ [AP]M\.?\s*", "", re.split(r"\s*To view this message", text)[0])
+    return re.sub(r"\n{3,}", "\n\n", text).strip().split("\n")
+
+
+def brief(a, now):
+    """(when, what to expect), for reading from the couch. The first is empty if the city didn't say it by itself."""
+    said = dict(m.groups() for m in (re.match(rf"({LABELS}):\s*(.+)", line) for line in body(a)) if m)
+    text = said.get("Hazards") if said.get("When") else " ".join(body(a))
+    text = re.sub(r"\bvisit (?:https?://|www\.)\S+ or ", "", text or " ".join(body(a)))
+    return days(said.get("When", ""), now, True), tidy(days(text, now))
+
+
 class OEM(Slides):
     name, fps = "oem", FPS
     uses, needs, any_of = ("city_alerts", "city_day"), (), ("city_alerts", "city_day")
     box, enter, title = None, "wipe", "Emergency Management"
-    loading = "Checking the batteries\u2026", art.bigger(icons.SIREN)
+    splash, splash_for = staticmethod(logos.big_apple), 1
 
     def __init__(self, sample=False, when=None):
         self.now = time.time()
         said = feeds.maybe("city_alerts", sample)
         days = (feeds.maybe("city_day", sample) or {}).get("days", ())
         self.days = [d for d in days if d["date"] >= str(dt.date.today())]
-        self.notices = (said or {}).get("alerts", [])[:MOST]
-        past = (said or {}).get("recent") or []
+        past = (said or {}).get("recent") or (said or {}).get("alerts") or []
+        self.notices = [a for a in past if self.now - a["sent"] < NEWS][:MOST]
         self.last = past[0] if past else None
         slides = [lambda t, n=n: self._notice(n, t) for n in range(len(self.notices))]
         if said and not slides:
@@ -73,18 +133,26 @@ class OEM(Slides):
     def _notice(self, n, t):
         a = self.notices[n]
         f = black()
-        head, text = plain(a["headline"]), tidy(a["words"])
+        when, text = brief(a, self.now)
         blink = t < 2.4 and int(t * 5) % 2                  # to make you look up
         self._slide(f, "Notify NYC")
         with pen(f) as d:
             if blink:
                 d.rectangle((0, 0, W, 47), 0, 1)
                 words(d, W / 2, 5, "Notify NYC", font(36, "New York", "bold"), 1, .5)
-            rows = lines(d, 16, 60, W - 32, head, font(36, "New York", "bold"), 1, 3)
-            small = font(24, "New York")
-            room = (H - 40 - rows) // small.line
-            first = clause(sentences(text, 2, small, W - 32, room), small, W - 32, room)
-            shown = "\n".join(wrapped(first, small, W - 32))[:max(int(t * 40), 0)]                    # it comes in over the teletype
+            head, small = called(a["headline"]), font(24, "New York")
+            for size in 36, 24:                             # the headline makes way for the first sentence, whose end can be "has been canceled"
+                big = font(size, "New York", "bold")
+                room = (H - 48 - 58 - big.line * len(wrapped(head, big, W - 32)[:3])) // small.line - bool(when)
+                fits = wrapped(sentences(text, 2, small, W - 32, room), small, W - 32)
+                if len(fits) <= room:
+                    break
+            rows = lines(d, 16, 58, W - 32, head, big, 1, 3)
+            if when:
+                rows = lines(d, 16, rows + 4, W - 32, when[0].upper() + when[1:], font(24, "New York", "bold"), 1, 1)
+            if len(fits) > room:
+                fits = fits[:room - 1] + [fits[room - 1].rstrip(",;:") + "\u2026"]
+            shown = "\n".join(fits)[:max(int(t * 40), 0)]    # it comes in over the teletype
             for k, r in enumerate(shown.split("\n")[:room]):
                 words(d, 16, rows + 8 + k * small.line, r, small)
             words(d, 16, H - 32, ago(a["sent"], self.now).capitalize(), font(24, "New York", "bold"))
@@ -122,7 +190,7 @@ class OEM(Slides):
                     words(d, 278, y, "Not a word from", font(24, "New York")); words(d, 278, y + 28, "Notify NYC", font(24, "New York"))
                 self.still["quiet"] = f
                 if self.last:
-                    large(d, W / 2, 302, self.last["headline"], W - 20, (24, 18), 1, .5)
+                    large(d, W / 2, 302, called(self.last["headline"]), W - 20, (24, 18), 1, .5)
         f = self.still["quiet"].copy()
         if t % 2 > 1.2:                                     # its message light, off and on
             f[262:270, 192:200] = False
@@ -185,17 +253,50 @@ class OEM(Slides):
     # -- by hand ----------------------------------------------------------------
 
     def more(self, n, age):
+        self.open_for = OPEN
         if n < self.first_day:
             a = self.notices[n] if self.notices else self.last
-            return a and self._whole(a)
+            return a and self._whole(a, age)
         return self._week()
 
-    def _whole(self, a):
-        f = ~black()
-        with pen(f) as d:
-            y = lines(d, 14, 8, W - 28, plain(a["headline"]), font(24, "New York", "bold"), 0, 2)
-            d.line((14, y + 3, W - 14, y + 3), 0, 2)
-            paragraph(d, 14, y + 10, whole(a["words"]), W - 28, H - y - 14, (24, 18, 14), 0)
+    def _paper(self, a, width):
+        """The whole notice, as long as it takes."""
+        rows, y = [], 10
+        for text, style, size in ((called(a["headline"]), "bold", 36), (f"Sent {ago(a['sent'], self.now)}", "", 18), ("", "", 0), *((line, "", 24) for line in body(a))):
+            if not text:
+                y += 12
+                continue
+            f, dot = font(size, "New York", style), text.startswith("- ")
+            for k, row in enumerate(wrapped(text[2:] if dot else text, f, width - 20 * dot)):
+                rows.append((20 * dot, y, row, f, dot and not k))
+                y += f.line
+            y += 4
+        im = Image.new("1", (width + 4, y + 10), 1)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        for x, top, row, f, dot in rows:
+            words(d, x, top, row, f, 0)
+            if dot:
+                d.ellipse((4, top + f.line // 2 - 3, 10, top + f.line // 2 + 3), 0)
+        return bits(im)
+
+    def _whole(self, a, age):
+        """It goes down by itself, a dot at a time, about as fast as it's read, and stops at the end."""
+        x, y, w, h = PAPER
+        left, top, high = x + 14, y + macui.TITLE_H, h - macui.TITLE_H - 1
+        key = a["headline"], a["sent"]
+        if key not in self.still:
+            self.still[key] = self._paper(a, w - macui.SCROLL_H - 28)
+        paper = self.still[key]
+        far = max(len(paper) - high, 0)
+        down = min(max(int((age - REST) * FPS), 0), far)
+        self.open_for = max(OPEN, far / FPS + 2 * REST + 2)
+        f = pattern(.5).copy()
+        macui.window(f, *PAPER, "Notify NYC")
+        if far:
+            macui.scroll_bar_down(f, x + w - macui.SCROLL_H, top - 1, high + 2, down / far)
+        part = paper[down:down + high]
+        f[top:top + len(part), left:left + part.shape[1]] = part
         return f
 
     def _week(self):

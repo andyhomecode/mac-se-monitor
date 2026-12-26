@@ -338,9 +338,10 @@ class Outdoors(unittest.TestCase):
 
     def test_city_alerts(self):
         cap = lambda who="English", head="Flooding", kind="Geo": (f'<alert xmlns="urn:x"><senderName>NYCEM [{who}]</senderName><sent>2026-12-24T12:00:00-05:00</sent>'
-            f"<info><category>{kind}</category><urgency>Immediate</urgency><severity>Severe</severity><headline>Notify NYC - {head} (NYC)</headline></info></alert>")
+            f"<info><category>{kind}</category><urgency>Immediate</urgency><severity>Severe</severity><headline>Notify NYC - {head} (NYC)</headline><description>Look  out.\n\n- Stay in.</description></info></alert>")
         got = city_alerts.read(cap())
         self.assertEqual((got["headline"], got["severity"], got["urgency"], got["category"], got["sent"]), ("Flooding", "Severe", "Immediate", "Geo", 1798131600))
+        self.assertEqual((got["words"], got["text"]), ("Look out. - Stay in.", "Look out.\n\n- Stay in."))
         self.assertIsNone(city_alerts.read(cap("Spanish")))
         item = lambda who, url: f'<item><title>x</title><author>NYCEM [{who}]</author><enclosure url="{url}"/></item>'
         ours = "https://feeds.everbridge.net/a"

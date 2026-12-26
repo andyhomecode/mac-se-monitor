@@ -510,6 +510,29 @@ class Scenes(WithFolder):
         self.put("city_day", dict(days=old))
         self.assertEqual(show.SCENES["oem"]().stops(), 1)                             # a calendar that ran out says nothing
 
+    def test_the_citys_notices(self):
+        now = dt.datetime(2026, 12, 26, 9).timestamp()
+        for said, ours in (("1:00 AM on 12/28 to 7:00 AM on 12/29", "1 AM Monday to 7 AM Tuesday"), ("Until 4:45 PM on 12/26", "Until 4:45 PM today"), ("9 PM on 1/1", "9 PM Friday"), ("24/7", "24/7")):
+            self.assertEqual(oem.days(said, now, True), ours)
+        for said, ours in (("a show tomorrow, 12/27, at 9:25 PM", "a show tomorrow, at 9:25 PM"), ("a show tomorrow, 12/26, at 9 PM", "a show today, at 9 PM"), ("in memory of 9/11, call 9-1-1 or 3-1-1", None), ("1/2 inch", None)):
+            self.assertEqual(oem.days(said, now), ours or said)
+        for said, ours in (("Flood Watch - 12/28 - 12/29", "Flood Watch"), ("Con Edison Power Outage - (QN)", "Con Edison Power Outage, Queens"), ("Fireworks Display - 7/4 - Coney Island Beach (BK)", "Fireworks Display: Coney Island Beach, Brooklyn"),
+                           ("Planned Flyover - 9/15 \x1a Hudson River (MN)", "Planned Flyover: Hudson River, Manhattan"), ("Risk of Rip Currents - 6/6 (BK/QN.S)", "Risk of Rip Currents, Brooklyn, Queens"), ("7/4", "7/4")):
+            self.assertEqual(oem.called(said), ours)
+        text = "Notification issued 12-26-2026 at 08:00 AM. The National Weather Service has issued the following: What: Flood Watch Where: NYC When: 1:00 AM on 12/28 Hazards: Rain. Protective Actions: - If wet, move. To view this message in American Sign Language (ASL): http://x"
+        flood = dict(headline="Flood Watch - 12/28", words=text, sent=now)
+        self.assertEqual(oem.brief(flood, now), ("1 AM Monday", "Rain."))
+        self.assertEqual(oem.body(flood)[-2:], ["Protective Actions:", "- If wet, move."])
+        self.assertEqual(oem.body(dict(flood, text="One.\n\n\n\nTwo.\n\nTo view this message in ASL")), ["One.", "", "Two."])
+        now = time.time()                                   # the city has taken it down, but it's still today's news. Yesterday's isn't
+        self.put("city_alerts", dict(alerts=[], recent=[dict(flood, sent=now - 5 * 3600, words=text.replace("move.", "move. " * 80)), dict(flood, sent=now - 30 * 3600)]))
+        s = show.SCENES["oem"]()
+        self.assertEqual(len(s.notices), 1)
+        first, going, end = (s.pick(0, True, t, t) for t in (0, 20, 900))
+        self.assertFalse((first == going).all() or (going == end).all())
+        self.assertTrue((end == s.pick(0, True, 999, 999)).all())                      # it stops at the end
+        self.assertGreater(s.open_for, 40)                  # and it's left open long enough to get there
+
     def test_gasoline(self):
         self.assertEqual([gas.tenths(p) for p in (3.379, 3.5, 4.0)], [(3.37, 9), (3.5, 0), (4.0, 0)])
         self.assertEqual([gas.cents(c) for c in (-.469, 1.2)], ["47\u00a2", "$1.20"])

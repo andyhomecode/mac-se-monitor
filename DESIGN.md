@@ -186,7 +186,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Gasoline is what you'd see at the station** (`scenes/gas.py`): the sign with its 9/10, and a pump with numbers on wheels. The arrows and the chart come after.
 - **What's on is posters on a construction fence** (`scenes/around.py`), pasted over the last ones. The city's list is mostly lawns being closed and weddings, so a poster takes a word that says it's for
   everybody (`SORTS`), and private things never get one (`NEVER`).
-- **Emergency Management** (`scenes/oem.py`) is a telephone that isn't ringing, most of the time. Its notices, when there are some, look like a station's emergency slide.
+- **Emergency Management** (`scenes/oem.py`) is a telephone that isn't ringing, most of the time. Its notices, when there are some, look like a station's emergency slide, and stay a day. A click opens the whole one in a window that scrolls down by itself. It starts with the 1984 apple (`reference-docs/fakenyclogo.jpeg`, without the year). A notice is never cut short without "…", since its last words can be "has been canceled".
 - **The VIX has a meter and two words** (`moods.py`): an unusual adverb and an unusual adjective, for how frightened Wall Street is.
 - **Fun about real buildings stays with the rat** (`scenes/rats.py`): its name and hat are ours. The address, the day and the finding are the city's, and nothing's added.
 - **Odd news is a supermarket tabloid** (`scenes/oddnews.py`): the shouting is ours, the headlines are UPI's as written.

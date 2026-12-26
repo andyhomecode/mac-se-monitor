@@ -34,3 +34,9 @@ def nasa(t):
     behind = (x >= edge - 60) & (x < edge)                  # thin lines just behind the edge
     out &= ~behind | (np.arange(h)[:, None] % 4 < 2)
     return ~out, np.ones_like(out)
+
+
+def big_apple(t):
+    """New York's skyline in an apple, white on black, as a television would have shown it. From reference-docs/fakenyclogo.jpeg."""
+    lit = np.pad(_ink("bigapple"), 14)
+    return lit, np.ones_like(lit)
