@@ -1382,12 +1382,27 @@ class Scenes(WithFolder):
         s.tick()
         s._switch(*s._find(2, 1)); s._switch(*s._find(0, 1))
         self.assertEqual(s._first_stop(), first + 2)         # on from where it was
-        s.steps = 1
         s._switch(*s._find(1, 1))
         self.assertGreater(s._seconds(), 44)
-        s.steps = 1
-        s._switch(*s._find(0, 1))                            # by hand, it's never short
-        self.assertEqual(s._seconds(), 40)
+
+        def wait():
+            for _ in range(200):
+                s.job and s.job.result()
+                s.tick()
+                if not s.steps:
+                    s.change = None
+                    return
+            self.fail()
+        s._open("numbers")                                  # by hand, it's always long
+        wait()
+        self.assertEqual((s.scene.name, s.by_hand), ("numbers", True))
+        self.assertGreater(s._seconds(), 70)
+        s.go(-1)                                            # not when it's only the next one
+        wait()
+        self.assertEqual((s.scene.name, s.by_hand, s._seconds()), ("moon", False, 8))
+        s.i = 50
+        s._open("moon")                                     # it's on already: now all of it
+        self.assertEqual((s.i, s.by_hand, s._seconds()), (0, True, 28))
 
     def test_the_mix_favors_habits_and_still_shows_everything(self):
         import datetime as dt

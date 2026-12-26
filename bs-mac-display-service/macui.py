@@ -278,7 +278,7 @@ def options(f, name, title, pins, hidden, time, at, held=None, to=0, can=OPTIONS
     d.text((x + 64, y + 14), title, 0, big)
     d.line((x + 14, y + 52, x + w - 15, y + 52), 0)
     place = next((k for k, (n, _) in enumerate(pins) if n == name), None)
-    rows = {"pin": (x + 10, y + 58, 150, 38), "place": (x + 268, y + 58, 158, 38), "hide": (x + 10, y + 98, w - 20, 38), "time": (x + 10, y + 142, w - 20, 104)}
+    rows = {"pin": (x + 10, y + 58, 150, 38), "place": (x + 268, y + 58, 158, 38), "hide": (x + 10, y + 98, 150, 38), "time": (x + 10, y + 142, w - 20, 104)}
 
     def check(what, words, on):                             # the box is as small as it always was; its name is for the couch
         rx, ry, _, rh = rows[what]
@@ -286,7 +286,6 @@ def options(f, name, title, pins, hidden, time, at, held=None, to=0, can=OPTIONS
         d.text((rx + 32, ry + 4), words, 0, big)
     check("pin", "Pin", place is not None)
     check("hide", "Hide", hidden)
-    d.text((x + 120, y + 107), "It only comes when it\u2019s picked" if hidden else "It comes on by itself, in turn", 0, small)
     rx, ry, rw, rh = rows["place"]                          # a pop-up menu, shut
     d.rectangle((rx + 8, ry + 5, rx + rw - 9, ry + rh - 6), 1, 0)
     d.line((rx + 11, ry + rh - 5, rx + rw - 8, ry + rh - 5, rx + rw - 8, ry + 8), 0)

@@ -165,6 +165,7 @@ class Show:
         self.off, self.quiet, self.muted = False, None, False                   # quiet: no alerts, until then. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
         self.pins, self.hidden, self.times = [], set(), {}  # what's pinned, in order; what never comes on by itself; {app: "Short" or "Long"}
+        self.by_hand = self.opened = False                  # did somebody open the app that's on? And the one that's coming?
         self.tour, self.turns = None, {}                    # the tour of this scene, if it isn't the usual one (tour.py). turns: {app: whose turn it is, in its next short one}
         self.mix, self.mixed = Mix(names), mixed
         self._remember()
@@ -464,6 +465,7 @@ class Show:
     def go(self, steps):
         """Change scene as soon as the new one's ready. Pressing again before then goes further."""
         self.wake()
+        self.opened = False
         self.steps += steps
         if self.steps:
             self._ask(self._find, self.k, self.steps)
@@ -473,7 +475,7 @@ class Show:
     def go_to(self, name):
         """Straight to one scene. If it has nothing to show, a box says why, and we stay here."""
         self.wake()
-        self.steps = 1
+        self.steps, self.opened = 1, True
         self._ask(self._only, self.names.index(name))
 
     def lock(self):
@@ -568,6 +570,9 @@ class Show:
         self._keep()
         if name != self.scene.name:
             self.go_to(name)
+        elif not self.by_hand:                              # it had come on by itself: now all of it, from the beginning
+            self._plan(self.scene, True, True)
+            self.wheel, self.i, self.start = None, 0, time.time()
 
     def _recent(self):
         """([(scene, what it's called)] for the last ones opened by hand, the first of those that isn't on now)"""
@@ -723,10 +728,8 @@ class Show:
     # -- the picture --------------------------------------------------------------
 
     def _plan(self, scene, by_hand=False, again=False):
-        """Get this scene ready to come on, for as long as it's to be on. Somebody who opened it gets at least the usual tour. again: it's on already."""
-        name, time_ = scene.name, self.times.get(scene.name, tour.MEDIUM)
-        if by_hand and time_ == tour.SHORT:
-            time_ = tour.MEDIUM
+        """Get this scene ready to come on, for as long as it's to be on. Somebody who opened it gets the long tour. again: it's on already."""
+        name, time_ = scene.name, tour.LONG if by_hand else self.times.get(scene.name, tour.MEDIUM)
         turn = self.turns.get(name, 0) if time_ == tour.SHORT else 0
         if not again and not turn:                          # a short one that goes on from the last begins when that one's done
             getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
@@ -748,7 +751,7 @@ class Show:
         return self.tour.frame(i) if self.tour else self.scene.frame(i % self.scene.frames)
 
     def _switch(self, k, scene):
-        old, was, by_hand = self.scene, self._frame(0) if self.change else self.shown, bool(self.steps)       # already changing: skip ahead
+        old, was, by_hand = self.scene, self._frame(0) if self.change else self.shown, bool(self.steps) and self.opened       # already changing: skip ahead
         self.resume = self.k if scene.name == "alert" and not self.steps and k != self.k else self.resume if k == self.k else None
         self.told |= getattr(scene, "urgent", set())
         self.job, self.steps, self.i, self.wheel = None, 0, 0, None
