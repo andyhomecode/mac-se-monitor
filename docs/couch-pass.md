@@ -15,10 +15,10 @@ size. No Balloon Help. It plays by itself; the inside knob goes through it; a cl
 - [x] **dsn**: Redone. The dish, a bigger spacecraft, its name and one fact. Click: dish, distance, bits a second.
 - [x] **weather**: Redone. One fact a page: now, tonight, tomorrow, three days, sun, tide, far away. Click: the whole forecast, or the instruments.
 - [x] **atc**: Redone. One airport at a time, airliners under 10,000 feet, short tails. Gone: tags, old paths, range rings, replay, balloons, delay box (it's in the strip). Wheel: who it is. Click: details and the cockpit's printer.
-- [ ] **stocks** (and **yen** and **bitcoin**)
-- [ ] **iss**
-- [ ] **voyagers**
-- [ ] **quakes**
+- [x] **stocks**: Redone, with **yen** and **bitcoin**. Name, price, how far it's come, and the shape. Gone: axes, highs and lows, cents. Click: the next market.
+- [x] **iss**: Redone. A bigger map and station, and one large fact at a time: what's under it, how far, day or night. Click: Mission Control's numbers.
+- [x] **voyagers**: Redone. The odometer, how long a hello takes, and a ruler. Gone: launch dates, small labels, balloon. Click: the golden record plays.
+- [x] **quakes**: Redone. The map jolts, and the magnitude is huge. Click: the seismograph, full screen.
 - [ ] **well**
 - [ ] **calendar**
 - [ ] **horoscope**
