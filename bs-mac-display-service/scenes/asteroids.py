@@ -1,15 +1,16 @@
 """This week's asteroids, as the 1979 arcade game. The names, sizes, speeds and distances are real; the shooting isn't needed,
-since they all miss. Then a map of the last few that didn't, but were small enough to burn up."""
+since they all miss. Then a map of the last few that didn't, but were small enough to burn up. A click gives the high scores."""
 import datetime as dt
 
 import numpy as np
 
 import feeds
-from paint import black, pattern, pen, words
+from paint import black, large, pattern, pen, words
+from scenes.slides import Slides
 from screen import H, W, font
 from world import Map
 
-FPS, EACH, MOST = 15, 7, 4
+FPS, EACH, MOST = 15, 8, 4
 SIZES = ((8, "a refrigerator"), (17, "a car"), (30, "a garbage truck"), (50, "a city bus"), (85, "a subway car"), (130, "a blue whale"), (200, "a jumbo jet"),
          (400, "a football field"), (700, "the Washington Monument"), (1400, "the Empire State Building"), (1e9, "a small mountain"))
 SHIP = ((12, 0), (-9, -7), (-6, 0), (-9, 7))
@@ -19,9 +20,8 @@ def like(feet):
     return next(name for most, name in SIZES if feet <= most)
 
 
-class Asteroids:
+class Asteroids(Slides):
     name, fps = "asteroids", FPS
-    seconds = EACH * (MOST + 1)
     uses, needs = ("asteroids", "fireballs"), ("asteroids",)
     nothing = "nothing is coming anywhere near us this week."
     box, enter, title = None, "iris", "Asteroids"
@@ -45,85 +45,88 @@ class Asteroids:
     def __init__(self, sample=False, when=None):
         d, self.time, _ = feeds.facts("asteroids", sample)
         self.rocks = d["asteroids"][:MOST]
-        balls = (feeds.maybe("fireballs", sample) or dict(fireballs=[]))["fireballs"]
-        self.pages = len(self.rocks) + bool(balls)
-        self.frames = FPS * EACH * self.pages
+        self.balls = (feeds.maybe("fireballs", sample) or dict(fireballs=[]))["fireballs"]
         rng = np.random.default_rng(1979)
         self.shapes = [[(np.cos(a) * r, np.sin(a) * r) for a, r in zip(np.arange(11) * 2 * np.pi / 11, rng.uniform(.68, 1.08, 11))] for _ in range(8)]
         self.drift = rng.uniform(-1, 1, (8, 5))
-        self.map = self._map(balls) if balls else None
+        self.map = self._map() if self.balls else None
+        self.lay_out([lambda t, k=k: self._game(k, t) for k in range(len(self.rocks))] + [self._over] * bool(self.balls), EACH)
 
     def _size(self, r):
-        return float(np.clip(14 + 20 * np.log10(max(r["feet_across"] or 30, 10) / 10), 14, 62))
+        return float(np.clip(24 + 26 * np.log10(max(r["feet_across"] or 30, 10) / 10), 24, 74))
 
-    def _map(self, balls):
+    def _map(self):
         f = black()
-        m = Map((0, 26, W, 240), -180, 180, -84, 84)
+        m = Map((0, 52, W, 240), -180, 180, -84, 84)
         f[m.land] = pattern(.2)[m.land]; f[m.coast] = True
         with pen(f) as d:
-            words(d, W / 2, 6, "GAME OVER FOR THESE", font(12), 1, .5)
-            for b in reversed(balls):
+            words(d, W / 2, 6, "GAME OVER FOR THESE", font(36, "Monaco"), 1, .5)
+            for b in reversed(self.balls):
                 x, y = m.at(b["lon"], b["lat"])
-                r = 3 + 3 * np.log10(1 + b["kilotons"] * 10)
+                r = 6 + 5 * np.log10(1 + b["kilotons"] * 10)
                 for a in np.arange(8) * np.pi / 4:
-                    d.line((x + 2 * np.cos(a), y + 2 * np.sin(a), x + r * 1.6 * np.cos(a), y + r * 1.6 * np.sin(a)), 1)
-                d.ellipse((x - 1, y - 1, x + 1, y + 1), 0)
-            b = balls[0]
+                    d.line((x + 3 * np.cos(a), y + 3 * np.sin(a), x + r * 1.6 * np.cos(a), y + r * 1.6 * np.sin(a)), 1, 3)
+            b = self.balls[0]
             self.last = m.at(b["lon"], b["lat"])
-            big = max(balls, key=lambda b: b["kilotons"])
-            day = lambda b: f"{dt.datetime.fromtimestamp(b['time']):%B %-d, %Y}"
-            words(d, 14, 278, f"Fireballs, the last {len(balls)} seen by satellite", font(12))
-            words(d, 14, 297, f"Newest: {day(b)}, {b['kilotons'] * 1000:,.0f} tons of TNT, {b['altitude_mi'] or '?'} miles up", font(9, "Geneva"))
-            words(d, 14, 311, f"Biggest here: {day(big)}, {big['kilotons'] * 1000:,.0f} tons of TNT", font(9, "Geneva"))
+            words(d, W / 2, 300, "They burned up in the air", font(24, "Monaco"), 1, .5)
         return f
 
-    def _rock(self, d, n, x, y, r, turn):
+    def _rock(self, d, n, x, y, r, turn, wide=3):
         c, s = np.cos(turn), np.sin(turn)
-        d.polygon([(x + (a * c - b * s) * r, y + (a * s + b * c) * r) for a, b in self.shapes[n % 8]], 0, 1)
+        pts = [(x + (a * c - b * s) * r, y + (a * s + b * c) * r) for a, b in self.shapes[n % 8]]
+        d.polygon(pts, 0); d.line(pts + pts[:2], 1, wide, "curve")
 
-    def frame(self, i):
-        k, n = divmod(i, FPS * EACH)
-        t = n / FPS
-        if k >= len(self.rocks):
-            f = self.map.copy()
-            with pen(f) as d:
-                x, y = self.last
-                r = n * 1.2 % 24
-                d.ellipse((x - r, y - r, x + r, y + r), None, 1)
-            return f
-        q = self.rocks[k]
-        f = black()
-        big, small, mono = font(24, "Monaco"), font(9, "Monaco"), font(12, "Monaco")
+    @staticmethod
+    def _ship(d, x, y, turn, size):
+        c, s = np.cos(turn), np.sin(turn)
+        pts = [(x + (a * c - b * s) * size, y + (a * s + b * c) * size) for a, b in SHIP]
+        d.polygon(pts, 0); d.line(pts + pts[:2], 1, 3, "curve")
+
+    def _over(self, t):
+        f = self.map.copy()
+        x, y = self.last
+        r = t * 24 % 40
         with pen(f) as d:
-            for m in range(4):                              # some little ones, for company
+            d.ellipse((x - r, y - r, x + r, y + r), None, 1, 3)
+        return f
+
+    def _game(self, k, t):
+        q, f = self.rocks[k], black()
+        with pen(f) as d:
+            for m in range(3):                              # some little ones, for company
                 dx, dy, a, b, c = self.drift[m]
-                self._rock(d, m + 4, (a * 256 + 256 + dx * i * 1.4) % (W + 40) - 20, (b * 110 + 130 + dy * i) % 250, 7 + 4 * abs(c), i * .05 * c)
-            r = self._size(q)
-            ax, ay = 350 - 14 * t, 96 + 9 * t
-            self._rock(d, k, ax, ay, r, t * .3)
-            d.line((ax + r * .6, ay - r * .6, ax + r * .6 + 14, ay - r * .6 - 14, ax + r * .6 + 60, ay - r * .6 - 14), 1)
-            words(d, ax + r * .6 + 17, ay - r * .6 - 26, q["name"], small)
-            sx, sy = 96, 170                                # the ship turns, then shoots
-            aim = np.arctan2(ay - sy, ax - sx)
-            turn = aim + .16 + 1.6 * max(1 - t / 2.2, 0)
-            c, s = np.cos(turn), np.sin(turn)
-            d.polygon([(sx + a * c - b * s, sy + a * s + b * c) for a, b in SHIP], 0, 1)
+                self._rock(d, m + 4, (a * 256 + 256 + dx * t * 21) % (W + 40) - 20, 110 + (b * 60 + 60 + dy * t * 15) % 160, 10 + 6 * abs(c), t * .75 * c, 2)
+            ax, ay = 372 - 12 * t, 150 + 7 * t
+            self._rock(d, k, ax, ay, self._size(q), t * .3)
+            sx, sy = 110, 208                               # the ship turns, then shoots
+            turn = np.arctan2(ay - sy, ax - sx) + .3 + 1.6 * max(1 - t / 2, 0)
+            self._ship(d, sx, sy, turn, 2.3)
             for shot in range(4):
-                go = (t - 2.6 - shot * .35) * 260
-                if 0 < go < 420:
-                    bx, by = sx + c * (14 + go), sy + s * (14 + go)
-                    d.rectangle((bx, by, bx + 1, by + 1), 1)
-            words(d, 16, 6, f"{q['miles']:,}", big); words(d, 16, 38, "MILES AWAY AT CLOSEST", small)
+                go = (t - 2.4 - shot * .35) * 260
+                if 0 < go < 440:
+                    bx, by = sx + np.cos(turn) * (28 + go), sy + np.sin(turn) * (28 + go)
+                    d.rectangle((bx - 2, by - 2, bx + 2, by + 2), 1)
+            words(d, 12, 0, f"{q['miles']:,}", font(48, "Monaco")); words(d, 14, 56, "MILES AWAY", font(24, "Monaco"))
             for life in range(len(self.rocks) - k):
-                lx = 24 + life * 16
-                d.polygon([(lx + b * .8, 64 - a * .8) for a, b in SHIP], 0, 1)
-            words(d, W - 16, 10, f"{k + 1} OF {len(self.rocks)}", mono, 1, 1)
-            if t > 4.4 and n // 4 % 3:
-                words(d, W / 2, 226, "IT WILL MISS", big, 1, .5)
-            at = dt.datetime.fromtimestamp(q["time"]).astimezone()
-            d.line((16, 268, W - 16, 268), 1)
-            moon = f"{q['moon_distances']:g} times as far as the Moon" if q["moon_distances"] >= 1 else "CLOSER THAN THE MOON"
-            y = 274
-            for line in (f"{at:%A, %B %-d, %-I:%M %p}", moon, f"{q['mph']:,} mph" + (f", about {q['feet_across']:,} feet across: like {like(q['feet_across'])}" if q["feet_across"] else "")):
-                words(d, 16, y, line, mono); y += 19
+                self._ship(d, W - 28 - life * 32, 30, -np.pi / 2, 1.4)
+            d.rectangle((0, 286, W, H), 0)
+            if t > 4 and q["feet_across"]:
+                large(d, W / 2, 292, f"AS BIG AS {like(q['feet_across']).upper()}", W - 8, (36, 24), align=.5, name="Monaco")
+            elif t > 1:
+                words(d, W / 2, 280, "IT WILL MISS" if t * 3 % 3 > 1 or t > 3 else "", font(48, "Monaco"), 1, .5)
+        return f
+
+    def more(self, n, age):
+        """How fast and when, or the biggest one that burned up."""
+        f = black()
+        with pen(f) as d:
+            if n >= len(self.rocks):
+                b = max(self.balls, key=lambda b: b["kilotons"])
+                rows = "THE BIGGEST", f"{dt.datetime.fromtimestamp(b['time']):%b %-d %Y}".upper(), f"{b['kilotons'] * 1000:,.0f} TONS", "OF TNT"
+            else:
+                q = self.rocks[n]
+                m = q["moon_distances"]
+                rows = q["name"], f"{dt.datetime.fromtimestamp(q['time']):%a, %b %-d}".upper(), f"{q['mph']:,} MPH", f"{m:.0f} MOONS AWAY" if m >= 1.5 else "PAST THE MOON" if m >= 1 else "INSIDE THE MOON"
+            for k, row in enumerate(rows[:int(age * 4) + 1]):
+                large(d, W / 2, 26 + k * 76, row, W - 16, (60, 48, 36), align=.5, name="Monaco")
         return f
