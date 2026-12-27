@@ -189,6 +189,7 @@ class Show:
             raise SystemExit("There's nothing to show.")
         self._plan(self.scene)
         self.mix.shown(self.scene.name)
+        self.stirred = time.time()                          # when this scene came on, or was locked, or last had a surprise
         self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away), or with an icon and more words
         self.i, self.paused, self.shown = 0, False, np.zeros((H, W), bool)
         self.change, self.start = transitions.opening(self.scene, self._frame(0)), time.time()
@@ -512,6 +513,7 @@ class Show:
 
         It runs out after an hour, to spare the tube."""
         self.locked = None if self.locked else time.time() + LOCK
+        self.stirred = time.time()
         self.note = "Locked" if self.locked else "Unlocked", time.time() + NOTE
         if self.job and not self.steps:                     # it was getting ready to move on, or to stay
             self.job.cancel()
@@ -532,7 +534,7 @@ class Show:
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
         open_for: how many seconds an open one stays open. hands: how many one that isn't stays after the last key. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
-        clicked(): what a click does instead, in the app's own frames from the first one on. resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
+        clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
@@ -584,8 +586,7 @@ class Show:
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
             if not way and hasattr(self.scene, "clicked"):
-                self.scene.clicked()
-                self.tour, self.wheel, self.i, self.start = None, None, 0, now
+                self._surprise()
             elif getattr(self.scene, "resets", False) and not (way and many):
                 getattr(self.scene, "begin", bool)()
                 self.wheel, self.i, self.start = None, 0, now
@@ -608,6 +609,12 @@ class Show:
                     w["moved"] = now - 9 if w["open"] else now      # its window's open already
                 else:
                     w["open"], w["turned"], w["moved"] = not w["open"], False, now      # closed by hand, it stays closed
+
+    def _surprise(self):
+        """What a click does in a scene with clicked(), whether or not there was one."""
+        self.scene.clicked()
+        self.tour, self.wheel, self.i = None, None, 0
+        self.start = self.stirred = time.time()
 
     # -- what can be chosen inside an app (prefs.py) ----------------------------------
 
@@ -930,7 +937,7 @@ class Show:
         elif scene is not old:
             self._plan(scene, by_hand)
             self.mix.shown(scene.name)
-            self.k, self.scene = k, scene
+            self.k, self.scene, self.stirred = k, scene, time.time()
             self.change = transitions.change(old, was, scene, self._frame(0))
         else:
             self.start = time.time()
@@ -978,6 +985,8 @@ class Show:
             self._plan(self.scene, self.by_hand, True)
             self.wheel, self.i, self.start = None, 0, time.time()
         hands = self._hands()
+        if self.locked and not (self.change or hands or self.paused or self.steps) and time.time() - self.stirred >= getattr(self.scene, "stirs", float("inf")):
+            self._surprise()
         left = self._seconds() - (time.time() - self.start)
         if not self.change and not self.paused and not hands and not self.job and (self.locked or len(self.names) > 1) and left < AHEAD:
             self._ask(*(self._stay, self.k) if self.locked else (self._next, self.k))

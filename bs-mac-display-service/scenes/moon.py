@@ -31,6 +31,7 @@ class Moon:
     uses = needs = "moon",
     PLACE = 12, 30, 309, 303            # where its window is
     SECONDS, RARE = 8, 12               # RARE: one visit in so many has a surprise in it
+    stirs = 1800                        # seconds from one surprise to the next, while it's locked on the screen
     AFTER = 15                          # seconds it stays after one that somebody asked for
     visit = None                        # the surprise's first frame, if there's one
 
@@ -50,18 +51,18 @@ class Moon:
         self.facts = [(m["name"].capitalize(), f"{m['lit'] * 100:.0f}% lit"), ("Full", "tonight" if full < 1 else "tomorrow") if full < 2 else ("Full in", f"{full} days"),
                       ("Look", WAYS[round(az / 45) % 8]) if alt > 0 else ("Not up", "right now")]
         self.bare, self.whole, self.side = self.im, self._say(self.im, 0), 1 if m["elongation"] % 360 < 180 else -1       # side: the one that's lit
-        self.begin()
+        self.begin(False)                                   # it may only be new data for a moon that's on already
 
     def settings(self):
         return [prefs.Check("full", "Full Screen")]
 
-    def begin(self):
+    def begin(self, surprises=True):
         """In the way that somebody wants it. And is anybody coming?"""
         self.full = self.settings()[0].now(self.name)
         self.box = None if self.full else self.PLACE
         self.im = self.whole if self.full else self.window
         self.visit, self.seconds = None, self.SECONDS
-        if self.full and random.randrange(self.RARE) == 0:
+        if surprises and self.full and random.randrange(self.RARE) == 0:
             self._deal(2, 1)
         self.frames = round(self.seconds * self.fps)
         self.too = (1, 2) if self.full else ()

@@ -537,7 +537,8 @@ class Scenes(WithFolder):
     def test_the_moon_in_its_window_or_not(self):
         with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(show.SCENES["moon"], "RARE", 1):
             m, other = show.SCENES["moon"](sample=True), show.SCENES["stereo"](sample=True)
-            self.assertEqual((m.box, m.stops()), (None, 3))
+            self.assertEqual((m.box, m.stops(), m.visit), (None, 3, None))
+            m.begin()
             self.assertGreater(m.seconds, 10)
             self.assertGreater(len({m.frame(i).tobytes() for i in range(0, m.frames, 6)}), 10)          # something's going on
             self.assertTrue((m.frame(0) == m.im).all() and m.visit is None)                              # and it's over
@@ -571,6 +572,30 @@ class Scenes(WithFolder):
         for k in range(4):                                  # every one of them before any comes again
             self.assertEqual(set(dealt[k * many:(k + 1) * many]), set(lunacy.EGGS))
         self.assertTrue(all(a != b for a, b in zip(dealt, dealt[1:])))
+
+    @mock.patch("scenes.moon.random.randrange", lambda *a: 1)
+    def test_a_locked_moon_stirs_every_half_hour(self):
+        s = show.Show(["moon", "numbers"], sample=True)
+        s.change = None
+        s.stirred -= 1801
+        s.tick()
+        self.assertIsNone(s.scene.visit)                    # not unless it's locked
+        s.lock()
+        s.tick()
+        self.assertIsNone(s.scene.visit)                    # and then it's half an hour from there
+        s.stirred -= 1790
+        s.tick()
+        self.assertIsNone(s.scene.visit)
+        s.stirred -= 11
+        s.tick()
+        self.assertEqual(s.scene.visit, 0)
+        self.assertLess(time.time() - s.stirred, 5)         # the next one's in another half hour
+        self.assertTrue(s.locked)
+        s.i = s.scene.frames - 1
+        s.tick()
+        self.assertIsNone(s.scene.visit)
+        s.tick()
+        self.assertIsNone(s.scene.visit)                    # only one
 
     @mock.patch("scenes.moon.random.randrange", lambda *a: 1)
     def test_a_click_on_the_moon(self):
