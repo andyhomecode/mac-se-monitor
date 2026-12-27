@@ -82,15 +82,15 @@ instead of fetching for itself: [how that would work](bs-data-service/README.md#
 (MTA buses need one) go in `settings.env`, ignored by git.
 
 The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). Since December 26 they're in
-eleven folders on the desktop, and a few are loose on it: the newspaper, the Notice Board, the stereo and the countdowns.
+eleven folders on the desktop, and a few are loose on it: alerts, the Notice Board, the stereo and the countdowns.
 
 | Folder | Scenes |
 |---|---|
-| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, alerts, hurricanes, aurora, air quality |
+| Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, hurricanes, aurora, air quality |
 | New York | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, the city's Emergency Management, events around town, the bus to New Paltz |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, inflation, the debt clock, the yen, gasoline, bitcoin, sports |
-| Reading | News, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |
+| Reading | The newspaper, news by modem, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |
 | Space | The moon, the Planetarium, the ISS, astronauts, launches, Deep Space Network with the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the sea, the iceberg, wildfires, the New Paltz well |
 | Control Room | The War Room, air traffic control, the Flight Tracker, the airport, the Apocalypse Early Warning System |

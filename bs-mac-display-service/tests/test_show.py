@@ -212,15 +212,15 @@ class Scenes(WithFolder):
     def test_keys_pick_an_app_and_go_through_whats_in_it(self):
         s = show.Show(["alert", "atc", "calendar", "moon"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        self.assertEqual(show.grouped(s.names), [("Weather", ["alert"]), ("Reading", ["calendar"]), ("Space", ["moon"]), ("Control Room", ["atc"])])
+        self.assertEqual(show.grouped(s.names), [("Desktop", ["alert"]), ("Reading", ["calendar"]), ("Space", ["moon"]), ("Control Room", ["atc"])])
         where = lambda: (s.list["groups"][s.list["folder"]][0], s.list["at"])
         s.key("pagedown")                                    # the first touch only brings it up, at what's on
         self.assertGreater((s.tick()[0] ^ s.shown).sum(), 5000)                    # it's over the picture
-        self.assertEqual(where(), ("Weather", 0))
+        self.assertEqual(where(), ("Desktop", 0))
         seen = []
         for _ in range(4):
             s.key("pagedown"); seen.append(where())
-        self.assertEqual(seen, [("Reading", 0), ("Space", 0), ("Control Room", 0), ("Weather", 0)])               # all the way through, and round
+        self.assertEqual(seen, [("Reading", 0), ("Space", 0), ("Control Room", 0), ("Desktop", 0)])               # all the way through, and round
         s.key("pageup")
         self.assertEqual(where(), ("Control Room", 0))       # back to the end of the folder before
         s.key("pageup"); s.key("pageup")

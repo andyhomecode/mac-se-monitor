@@ -9,11 +9,11 @@ import art
 import icons
 
 # The icons, in columns from the right. The first word is the scene each one opens.
-COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("gazette", art.NEWS, "News"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"),
+COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("alert", icons.ALERT, "Alerts"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"),
             ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("trash", art.original("trash"), "Trash")]]
 # The rest are in folders, which make the other columns, in the same order. Each opens a window of icons. In the list of apps, 12 fit.
 FOLDERS = {
-    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("radar", art.RADAR, "Radar"), ("alert", icons.ALERT, "Alerts"),
+    "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("radar", art.RADAR, "Radar"),
                 ("hurricanes", icons.HURRICANE, "Hurricanes"), ("aurora", icons.AURORA, "Aurora"), ("air", icons.CANARY, "Air Quality")],
     "New York": [("departures", icons.MTA, "MTA"), ("citibike", icons.BIKE, "Citi Bike"), ("streets", icons.BARRICADE, "Streets"),
                  ("oem", icons.SIREN, "OEM"), ("corner", icons.NO_TURN, "Clinton & Grand"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
@@ -21,8 +21,8 @@ FOLDERS = {
                          ("rats", icons.RAT, "Rat Patrol"), ("harbor", icons.PERISCOPE, "Harbor"), ("power", icons.BULB, "Power")],
     "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),
              ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
-    "Reading": [("news", art.as_icon(art.kermit()), "Modem"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
-                ("word", icons.BOOK, "Word"), ("scotus", icons.GAVEL, "Supreme Court"), ("philosophy", icons.TEMPLE, "Philosophy"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar")],
+    "Reading": [("gazette", art.NEWS, "News"), ("news", art.as_icon(art.kermit()), "Modem"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
+                ("word", icons.BOOK, "Word"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"), ("scotus", icons.GAVEL, "Supreme Court")],
     "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("iss", icons.STATION, "ISS"), ("astronauts", icons.HELMET, "Astronauts"),
               ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("wildfires", icons.SMOKEY, "Wildfires"), ("well", icons.WELL, "New Paltz")],
