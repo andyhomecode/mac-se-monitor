@@ -271,8 +271,6 @@ class Drive:
         self.loot, self.dead, self.fails = loot, None, self.rng.uniform(20, 31)
         self._aim()
         row = self.rng.randrange(1, len(m.YS) - 1)
-        if not loot:                                        # it's a long way
-            row = self.rng.choice(sorted(range(1, len(m.YS) - 1), key=lambda k: -abs(m.YS[k] - self.goal[1]))[:2])
         self.still, self.moved = 0., False                  # how long it's been parked, and if it's been anywhere
         way = self.rng.choice((NORTH, SOUTH))
         self.x, self.y = lane(way, (m.XS[-1], m.YS[row] - way[1] * 62))
