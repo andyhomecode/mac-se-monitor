@@ -3986,6 +3986,191 @@ class Choices(WithFolder):
         self.assertFalse(scene.party.live)
         self.assertTrue(s.list)
 
+    def _old_game(self, kind, live, seconds, seed):
+        """Somebody who turns and presses at random, or nobody."""
+        from minigames.kit import Pen
+        r = random.Random(seed)
+        g = kind(r, live)
+        for k in range(int(seconds * 30)):
+            if live and g.over is None and r.random() < .3:
+                g.turn(r.choice("LR"), r.choice((-1, 1))) if r.random() < .8 else g.press()
+            g.tick(1 / 30)
+            if k % 40 == 0:
+                p = Pen(0.)
+                g.draw(p)
+                self.assertEqual(p.dots().shape, (H, W))
+            if g.over is not None and g.t > g.over + 4:
+                g = kind(r, live)
+        return g
+
+    def test_old_games_by_anybody(self):
+        from oldgames import missiles, plumbers, tetris, trail
+        for kind in (tetris.Tetris, missiles.Missiles, plumbers.Plumbers, trail.Trail):
+            for live in (False, True):
+                for seed in range(2):
+                    with self.subTest(kind=kind.title, live=live, seed=seed):
+                        self._old_game(kind, live, 70, seed)
+
+    def test_tetris(self):
+        from oldgames import tetris
+        g = tetris.Tetris(random.Random(1), True)
+        g.kind, g.turns, g.x, g.y = "I", 0, 3, 0
+        for _ in range(20):
+            g.turn("L", -1)                                 # the left one moves it, as far as the wall
+        self.assertEqual(min(g.x + a for a, _ in tetris.cells("I", g.turns)), 0)
+        g.turn("R", 1)                                      # the right one turns it
+        self.assertEqual(len({a for a, _ in tetris.cells("I", g.turns)}), 1)
+        self.assertEqual(tetris.cells("T", 4), tetris.cells("T", 0))
+        g.grid[tetris.HIGH - 1] = ["O"] * 9 + [None]
+        g.grid[tetris.HIGH - 2] = ["O"] * 9 + [None]
+        for _ in range(20):
+            g.turn("L", 1)
+        before = g.score
+        g.press()                                           # and a press drops it, into the gap
+        self.assertEqual(g.gone, [tetris.HIGH - 2, tetris.HIGH - 1])
+        self.assertGreaterEqual(g.score - before, tetris.POINTS[2])
+        for _ in range(20):
+            g.tick(1 / 30)
+        self.assertEqual((g.lines, g.gone, sum(map(bool, sum(g.grid, [])))), (2, [], 2))
+        while g.over is None:                               # straight up
+            g.press(); g.tick(1 / 30)
+        self.assertLessEqual(g.score, tetris.Tetris.best)
+
+    def test_missile_command(self):
+        from oldgames import missiles
+        g = missiles.Missiles(random.Random(1), True)
+        g.press()
+        self.assertEqual(g.ammo, [10, 10, 10])              # not until it starts
+        g.step(2.)
+        x, y = g.x, g.y
+        g.turn("L", 1); g.turn("R", 1)
+        self.assertEqual((g.x > x, g.y < y), (True, True))
+        g.coming, g.foes = 0, [dict(x0=250, y0=26, x=250., y=140., vx=0., vy=10., tx=196, splits=False, n=.5)]
+        g.x, g.y = 250., 150.
+        g.press()
+        self.assertEqual(g.ammo, [10, 9, 10])
+        for _ in range(45):
+            g.tick(1 / 30)
+        self.assertEqual((g.foes, g.score, all(g.cities)), ([], 25, True))
+        g = missiles.Missiles(random.Random(1), True)       # nobody defends them
+        while g.over is None:
+            g.tick(1 / 30)
+            self.assertLess(g.t, 400)
+        self.assertEqual((any(g.cities), g.phase), (False, "end"))
+
+    def test_mario_bros(self):
+        from oldgames import plumbers
+        def turtle(**more):
+            return dict(dict(kind="turtle", hits=1, fast=1., x=100., y=244., vy=0., way=1, on=1, back=0., hop=0.), **more)
+        g = plumbers.Plumbers(random.Random(1), True)
+        me, luigi = g.bros
+        luigi.x, luigi.safe, g.waiting = 480., 99., []
+        me.x, g.pests = 104., [turtle(way=0)]
+        g.press()
+        for _ in range(12):
+            g.tick(1 / 30)
+        self.assertGreater(g.pests[0]["back"], 0)           # hit from below, it's on its back
+        me.x, me.y, me.on, me.vy = 60., 244., 1, 0.
+        g.turn("R", 1)
+        for _ in range(20):
+            g.tick(1 / 30)
+        self.assertEqual((g.pests, g.score, me.dead), ([], 800, None))
+        g.turn("L", -1)                                     # either knob, and the first click stops
+        self.assertEqual(me.go, 0)
+        g.coins, g.won, g.pests = [], None, [turtle(x=400., y=170., on=2), turtle(x=40., y=96., on=3)]
+        me.x, me.y, me.on, me.vx = 256., 318., 0, 0.
+        g.press()
+        for _ in range(8):
+            g.tick(1 / 30)
+        self.assertEqual((g.pow, all(e["back"] for e in g.pests)), (2, True))
+        me.x, me.y, me.on, me.safe, g.pests = 250., 318., 0, 0., [turtle(x=255., y=318., on=0)]
+        g.tick(1 / 30)
+        self.assertIsNotNone(me.dead)
+        for _ in range(120):
+            g.tick(1 / 30)
+        self.assertEqual((me.lives, me.dead), (2, None))
+
+    def test_oregon_trail(self):
+        from oldgames import trail
+        from paint import wrapped
+        g = trail.Trail(random.Random(3), True)
+        def press():
+            g.went = 1.
+            g.press()
+        press()                                             # the banker
+        self.assertEqual(g.money, 1600)
+        press(); press()
+        self.assertEqual((g.card["kind"], g.card["name"], g.card["n"]), ("count", "Oxen", 3))
+        g.turn("R", 1); press()
+        self.assertEqual((g.have["oxen"], g.money), (4, 1440))
+        for _ in range(4):
+            press()
+        press()
+        self.assertEqual(g.card["kind"], "road")
+        self.assertEqual((g.have["food"], g.have["bullets"]), (1000, 100))
+        press()                                             # stop, and go hunting
+        self.assertEqual(g.card["title"], "Now what?")
+        g.turn("R", 1); press()
+        self.assertEqual(g.card["kind"], "hunt")
+        g.card["got"], g.went = ["buffalo"], trail.HUNT + 2
+        food = g.have["food"]
+        g.step(.01)
+        self.assertLessEqual(g.have["food"] - food, trail.CARRY)
+        self.assertIn("could only carry 100", g.card["words"])
+        g.have["oxen"] = 0
+        g._leave()
+        self.assertIn("No oxen", g.card["words"])
+        said, dead = set(), 0
+        def heard(words, then=None, picture=None, own=trail.Trail.say):
+            said.add(words)
+            return own(g, words, then, picture)
+        for seed in range(6):                               # whole journeys. They end, and everything fits
+            g = trail.Trail(random.Random(seed), True)
+            g.say = heard
+            g.went, g.card["at"] = 1., seed % 3
+            g.press()
+            while g.over is None and g.t < 1500:
+                g.bot(1 / 15); g.tick(1 / 15)
+            self.assertIsNotNone(g.over)
+            self.assertEqual(g.score > 0, trail.STOPS[g.at][2] == "valley")
+            dead += 5 - len(g.alive)
+        self.assertGreater(len(said), 20)
+        self.assertGreater(dead, 0)
+        for words in said:
+            self.assertLessEqual(len(wrapped(words, trail.font(24, "Geneva", "bold"), W - 24)), 4, words)
+        for name, words in trail.GRAVES:
+            self.assertLessEqual(len(wrapped(words, trail.font(24, "Geneva", "bold"), 344)), 4, words)
+
+    def test_old_games_change_hands(self):
+        for name in ("tetris", "missiles", "mario", "oregon"):
+            with self.subTest(name=name):
+                s = show.Show([name, "numbers"], sample=True)
+                s.change = None
+                c = s.scene
+                c.frame(0); c.frame(4)
+                self.assertFalse(c.live or c.both)
+                s.key("right")                              # it was playing by itself. Now it's ours, and it says how
+                self.assertTrue(c.live and c.how)
+                self.assertTrue(c.frame(5).any())
+                c.how -= 1
+                s.key("down")
+                self.assertIsNone(c.how)
+                self.assertEqual(c.game.t, 0)
+                s.key("pagedown")                           # the left knob is for the game, or for the apps
+                self.assertEqual(bool(s.list), name == "oregon")
+                if name != "oregon":
+                    s.key("up")                             # and its button leaves
+                    self.assertFalse(c.live)
+                    self.assertTrue(s.list)
+                c._mine()
+                c.how, c.game.over = None, 0.
+                c.game.t, was = 9., c.game
+                c.pressed()                                 # again
+                self.assertIsNot(c.game, was)
+                c.touched -= 999
+                c.frame(6)                                  # and when they've gone, it plays by itself
+                self.assertFalse(c.live)
+
     def test_a_cat_does_everything_it_does(self):
         from scenes import catfacts as c
         s = show.SCENES["catfacts"](sample=True)
