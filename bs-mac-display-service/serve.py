@@ -13,7 +13,7 @@
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed: it goes from folder to folder, and left and right then go through the apps. left, right and down
-                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). In Etch A Mac both knobs draw, and up quits it. The buttons are power, lock, play (the stereo, or pause), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
+                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). In Etch A Mac both knobs draw, and up quits it. The buttons are power, lock, play (the stereo, or pause; held down, play-hold, it brings up the Stereo app), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
@@ -65,23 +65,29 @@ canvas{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/3
 .dial:active{background:#b9b297}
 #keys{display:grid;grid-template-columns:repeat(3,minmax(0,8.6em));gap:.6em}
 @media(max-width:760px){#pad{gap:1em 3em;padding:1em}#keys{order:3;width:100%;justify-content:center}}
-#keys button{font:inherit;height:3.1em;padding:0 .3em;background:#f4f1e4;color:#222;border:2px solid #222;border-radius:8px;cursor:pointer}
+#keys button{font:inherit;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:3.1em;padding:0 .3em;background:#f4f1e4;color:#222;border:2px solid #222;border-radius:8px;cursor:pointer}
 #keys [aria-pressed=true]{background:#222;color:#fff}
 button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
 <canvas width="512" height="342" role="img" aria-label="What the Mac SE is showing"></canvas>
 <div id="pad">
 <label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the folders, and the other knob for the apps in them, press to open one, hold for what's pinned, or in the list of apps, for the options of one"></button>Apps</label>
 <div id="keys">
-<button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="play">Play/Pause</button>
+<button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="play" data-hold="play-hold" title="Hold for the Stereo">Play/Pause</button>
 <button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
 <label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details, hold to go back"></button>Inside</label>
 </div>
 <script>
 let line = Promise.resolve()                                // one press after another, so they arrive in order
 const press = what => line = line.then(() => fetch("/key/" + what, {method: "POST"})).catch(() => {})
-for (const b of document.querySelectorAll("#keys button")) b.onclick = () => press(b.dataset.do).then(() => setTimeout(look, 150))
-
 const HOLD = 500                                            // milliseconds until a press is a hold
+for (const b of document.querySelectorAll("#keys button")) {
+  let timer = 0, held = false
+  b.onclick = () => { if (!held) press(b.dataset.do).then(() => setTimeout(look, 150)); held = false }
+  if (!b.dataset.hold) continue
+  b.onpointerdown = e => { held = false; if (!e.button) timer = setTimeout(() => { held = true; press(b.dataset.hold) }, HOLD) }
+  b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(timer)
+  b.oncontextmenu = e => e.preventDefault()                 // a long touch isn't a right click
+}
 const CLICK = 18                                            // degrees from one click of a knob to the next: 20 in a turn
 for (const dial of document.querySelectorAll(".dial")) {
   let at = 0, rolled = 0, last = 0, held = null, dragged = false, timer = 0

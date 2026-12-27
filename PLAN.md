@@ -156,6 +156,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |
+| Play/Pause, held | `play-hold` | Brings up the Stereo app, from anywhere: from another app, a dark screen or a screen saver |
 | Quiet | `quiet` | Once: only emergencies, until 4 AM. Twice: no alerts at all, and a crossed-out bell shows in the menu bar. A third time: all of them again |
 | Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. There's no sound yet, so it only remembers |
 | Screen Saver | `saver` | One of the Screen Savers folder, over whatever's on, from a shuffled deck. Another takes over every five minutes, or when the Inside knob is turned or pressed. Anything else wakes the screen. They never come round by themselves. Picking one in the folder starts it too |

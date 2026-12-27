@@ -368,7 +368,8 @@ def _places(f, name, pins, was, to):
 
 def _checks(rows):
     """How many columns the check boxes go in."""
-    return 1 if sum(hasattr(r, "group") for r in rows) < 5 else 2
+    many = sum(hasattr(r, "group") for r in rows)
+    return 1 if many < 5 else 2 if many < 9 else 3
 
 
 def settings(f, name, title, rows, at, held=False, to=0):
@@ -380,7 +381,7 @@ def settings(f, name, title, rows, at, held=False, to=0):
     menus = [r for r in rows if r not in checks and r not in slides]
     across = _checks(rows)
     down, deep = -(-len(checks) // across), 38 if len(checks) < 5 else 33
-    w, h = 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + 48
+    w, h = 500 if across > 2 else 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + 48
     x, y = (W - w) // 2, (H - h) // 2
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
@@ -409,10 +410,14 @@ def settings(f, name, title, rows, at, held=False, to=0):
         n = r.choices.index(r.now(name))
         _slider(d, top, n, r.about[n])
         top += 110
-    wide = (w - 20) // across
+    wide, left = (w - 20) // across, [x + 10 + n * ((w - 20) // across) for n in range(across)]
+    if across > 2:                                          # only as wide as what's in it, or they don't fit
+        longest = [48 + max(int(big.getlength(r.words)) for r in checks[n * down:(n + 1) * down]) for n in range(across)]
+        spare = (w - 20 - sum(longest)) // (across - 1)
+        left = [x + 10 + sum(longest[:n]) + n * spare for n in range(across)]
     for k, r in enumerate(checks):
-        rx, ry = x + 10 + k // down * wide, top + k % down * deep
-        places.append((rx, ry, wide if across > 1 else 48 + int(big.getlength(r.words)), deep))
+        rx, ry = left[k // down], top + k % down * deep
+        places.append((rx, ry, wide if across == 2 else 48 + int(big.getlength(r.words)), deep))
         check_box(d, rx + 10, ry + deep // 2 - 6, "", r.now(name))
         d.text((rx + 32, ry + deep // 2 - 15), r.words, 0, big)
     f[:] = np.asarray(im)

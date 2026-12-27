@@ -11,6 +11,7 @@ A scene says how it opens with a few attributes:
   splash   a logo, as a function of seconds, so it can move: show that first
   intro    (a function of 0 to 1, seconds): a short film first, all over the screen
   enter    the effect for filling the screen
+  curtain  a function of two pictures: every frame from one to the other. It opens with that and none of the above, and closes with it too
   straight True: none of all that, just the effect, over whatever was there
 Without dialog, loading, splash or intro, a scene with a box stays in its window, and one without goes straight to full screen."""
 import itertools
@@ -234,6 +235,9 @@ def opening(new, now, inside=False):
     at = start[0] + 16, start[1] + 16
     for f in (picked, plain, picked):                      # double-click
         yield from [_with(f, art.POINTER, at) if ask else f] * 3
+    if getattr(new, "curtain", None):
+        yield from type(new).curtain(home, now)
+        return
     if ask:
         yield from dialog(home, new.title, start)
     elif film:
@@ -261,6 +265,9 @@ def closing(old, was, inside=False):
 
 
 def _closing(old, was, home):
+    if getattr(old, "curtain", None):
+        yield from type(old).curtain(was, home)
+        return
     if not old.box:
         yield from quitting(was, old.title)
         yield from zoom(home, (0, 0, W, H), macui.icon_box(_icon(old)))

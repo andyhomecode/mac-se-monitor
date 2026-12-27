@@ -122,7 +122,7 @@ AHEAD = 6                                                   # seconds before a c
 
 STILL = 0, 0, 1                                             # a wheel in the list of apps that isn't turning: (how far it had to go, since when, for how many seconds)
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
-HOLDS = "up-hold", "down-hold"                              # and each of them held down: what's pinned, or in the list of apps, options for one; and back out one level
+HOLDS = "up-hold", "down-hold", "play-hold"                              # and each of them held down: what's pinned, or in the list of apps, options for one; and back out one level. And the Play button's: the Stereo
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
 NAP = 60                                                    # seconds of not being watched after which the show doesn't go on from where it was
@@ -393,6 +393,11 @@ class Show:
         now = time.time()
         if what == "play":
             return self.music()
+        if what == "play-hold":                             # and held, it brings that up
+            self.wake()
+            self._chosen()
+            self.list = None
+            return self._open("stereo") if "stereo" in self.names else None
         if self.saver and what in ("left", "right", "down"):
             self._deal(-1 if what == "left" else 1)
             self.saver["note"] = now + NOTE

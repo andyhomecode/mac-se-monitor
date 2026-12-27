@@ -534,6 +534,58 @@ class Scenes(WithFolder):
                     s.frame(0) if time == tour.MEDIUM else tour.plan(s, time, s.seconds)[0].frame(5)
                 self.assertEqual([s.first_stop(0), s.first_stop(20 * s.fps)], [1, 0])
 
+    def test_either_zodiac(self):
+        from scenes import horoscope
+        kind = show.SCENES["horoscope"]
+        self.assertEqual(set(horoscope.SIDEREAL), set(horoscope.SIGNS))
+        with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(kind, "first", 0):
+            s = kind(sample=True)
+            usual, says = s.frame(100), s.frame(12 * s.fps)
+            prefs.put("horoscope", "zodiac", "Sidereal")
+            s.chosen()
+            changed = np.argwhere(usual ^ s.frame(100))
+            self.assertGreater(changed[:, 0].min(), 296)    # only the dates, in their corner
+            self.assertGreater(changed[:, 1].min(), 300)
+            self.assertTrue((says == s.frame(12 * s.fps)).all())
+            f = macui.settings(s.frame(100), "horoscope", "Horoscope", s.settings(), 0)
+            self.assertTrue(f[60:300, 500].any() and f[100:300, 494:499].all())            # and all the signs fit in the box
+
+    def test_signs_turn_into_each_other(self):
+        import mystic
+        for way in mystic.WAYS:
+            with self.subTest(way):
+                a, b = np.zeros((H, W), bool), np.ones((H, W), bool)
+                self.assertTrue(mystic._field(way).min() == 0 and mystic._field(way).max() == 1)
+                self.assertGreater(b.sum(), mystic.change(a, b, .5, way).sum())
+                self.assertGreater(mystic.change(a, b, .7, way).sum(), mystic.change(a, b, .3, way).sum())
+                self.assertTrue(mystic.change(a, b, .9999, way).all())
+        s = show.SCENES["horoscope"](sample=True)
+        s.begin()
+        each = s.fps * 20
+        self.assertTrue((s.frame(0) == s._draw(s.on, 0)).all())                              # not the first one: there's the curtain
+        s.frame(each - 1)
+        self.assertFalse((s.frame(each + 8) == s._draw(s.on, 8 / s.fps)).all())
+        self.assertTrue((s.frame(each + 40) == s._draw(s.on, 40 / s.fps)).all())
+        one = s.pick(3, False, 0, 0)                        # by the knob, too
+        self.assertFalse((s.pick(4, False, .5, .5) == s._draw(s.on, .5)).all())
+        self.assertTrue((s.pick(4, False, 2, 2) == s._draw(s.on, 2)).all())
+        self.assertFalse((one == s.last).all())
+
+    def test_play_held_down_brings_up_the_stereo(self):
+        for before in ("", "power", "saver", "pageup"):
+            with self.subTest(before):
+                s = show.Show(["numbers", "stereo", "toasters"], sample=True)
+                s.change = None
+                if before:
+                    s.press(before)
+                s.press("play-hold")
+                self.assertFalse(s.off or s.saver or s.list)
+                self.assertTrue(wait(s, lambda: s.scene.name == "stereo" and not s.change))
+                self.assertTrue(s.by_hand)
+        s = show.Show(["numbers"], sample=True)
+        s.press("play-hold")                                # there isn't one
+        self.assertEqual(s.steps, 0)
+
     def test_the_moon_in_its_window_or_not(self):
         with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(show.SCENES["moon"], "RARE", 1):
             m, other = show.SCENES["moon"](sample=True), show.SCENES["stereo"](sample=True)

@@ -1,20 +1,21 @@
 """Today's horoscope for every sign: its real stars, then what they say. The three signs in this house go first, and each visit has
-the next three. A click gives all of what they say. Holding the right knob brings up which signs to show."""
+the next three. A click gives all of what they say. Holding the right knob brings up which signs to show, and which zodiac their dates are from.
+The curtain, and how it gets from one to the next, are in mystic.py."""
 import csv
 import os
 
 import numpy as np
 
-import art
 import feeds
 import glyphs
-import icons
+import mystic
 import prefs
 from paint import black, large, paragraph, pen, sentences, words, wrapped
 from screen import DATA, H, W, font
 
-FPS, STARS, READ, VISIT = 12, 8, 12, 3                       # seconds for the stars and for the words, and signs at a time
+FPS, STARS, READ, VISIT = 20, 8, 12, 3                       # seconds for the stars and for the words, and signs at a time
 EACH = STARS + READ
+TURN = 1.1                                                  # seconds from one sign to the next
 VIEW = 0, 0, W, 250                                         # where the stars go
 SIGNS = {                                                   # dates, stars (ra, dec) by letter, and the lines between them
     "virgo": ("Aug 23 \u2013 Sep 22", "a 201.30 -11.16 g 190.42 -1.45 n 184.98 -.67 b 177.67 1.76 v 176.46 6.53 d 193.90 3.40 e 195.54 10.96 z 203.67 -.60 "
@@ -35,6 +36,11 @@ SIGNS.update({
     "sagittarius": ("Nov 22 \u2013 Dec 21", "e 276.04 -34.38 d 275.25 -29.83 l 276.99 -25.42 f 281.41 -26.99 s 283.82 -26.30 t 286.74 -27.67 z 285.65 -29.88 g 271.45 -30.42 n 274.41 -36.76", "gedg dlfd fstzf zen", "Kaus,Australis e"),
     "pisces": ("Feb 19 \u2013 Mar 20", "a 30.51 2.76 o 26.35 9.16 n 22.87 15.35 f 18.44 24.58 t 17.92 30.09 u 19.87 27.26 v 25.36 5.49 e 15.74 7.89 d 12.17 7.59 w -.17 6.86 i -5.01 5.63 q -8.01 6.38 g -10.71 3.28 k -8.27 1.26 l -4.49 1.78", "tufnoavedwiqgkli", "Alrescha a")})
 
+# When the sun's really in front of those stars, or near enough: the equinoxes have slipped about 24 days since the usual dates were settled. By Lahiri's reckoning, as in India
+SIDEREAL = dict(aries="Apr 14 \u2013 May 14", taurus="May 15 \u2013 Jun 14", gemini="Jun 15 \u2013 Jul 15", cancer="Jul 16 \u2013 Aug 16", leo="Aug 17 \u2013 Sep 16", virgo="Sep 17 \u2013 Oct 16",
+                libra="Oct 17 \u2013 Nov 15", scorpio="Nov 16 \u2013 Dec 14", sagittarius="Dec 15 \u2013 Jan 13", capricorn="Jan 14 \u2013 Feb 12", aquarius="Feb 13 \u2013 Mar 13", pisces="Mar 14 \u2013 Apr 13")
+ZODIAC = prefs.Menu("zodiac", "Zodiac:", ("Traditional", "Sidereal"), "Traditional")
+
 
 def _sky():
     with open(os.path.join(DATA, "stars.csv")) as f:
@@ -45,23 +51,23 @@ class Horoscope:
     name, fps = "horoscope", FPS
     turns, short_for, extra_for = True, 20, 14
     uses = needs = "horoscope",
-    box, enter, title = None, "iris", "Horoscope"
+    box, enter, title, curtain = None, "iris", "Horoscope", mystic.curtain
     first = -VISIT                                          # which sign this visit starts with; kept when new data comes
-    loading = "Asking the stars\u2026", art.bigger(icons.STARS)
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("horoscope", sample)
         self.sky = _sky()
         found = {s["sign"]: s["words"] for s in d["signs"]}
         self.words, self.pages = found, {}
+        self.on = self.last = self.turning = None           # which sign's up, its latest picture, and what it's turning from: (that one's picture, how, since when)
         self._choose()
 
     def settings(self):
-        return [prefs.Check(s, s.title(), group="sign") for s in glyphs.SIGNS]
+        return [ZODIAC, *(prefs.Check(s, s.title(), group="sign") for s in glyphs.SIGNS)]
 
     def _choose(self):
         """Only the signs that somebody wants."""
-        want = [s.key for s in self.settings() if s.now(self.name) and s.key in self.words] or list(self.words)
+        want = [s.key for s in self.settings() if s is not ZODIAC and s.now(self.name) and s.key in self.words] or list(self.words)
         self.signs = [s for s in (*HOUSE, *(g for g in glyphs.SIGNS if g not in HOUSE)) if s in want]
         self.frames = FPS * EACH * len(self.signs)
         self.seconds = EACH * min(VISIT, len(self.signs))
@@ -69,17 +75,21 @@ class Horoscope:
 
     def chosen(self):
         Horoscope.first = 0
+        self.pages, self.on = {}, None
         self._choose()
 
     def begin(self):
         """It's about to be shown: carry on with the signs after the last ones."""
         Horoscope.first = (Horoscope.first + VISIT) % len(self.signs)
+        self.on = None
 
     def _page(self, sign):
         """The sky around it, and where its lines go."""
         f = black()
         x0, y0, w, h = VIEW
         dates, stars, joins, _ = SIGNS.get(sign, ("", "", "", ""))
+        if ZODIAC.now(self.name) == "Sidereal":
+            dates = SIDEREAL.get(sign, "")
         p = stars.split()
         spots = {p[k]: (float(p[k + 1]), float(p[k + 2])) for k in range(0, len(p), 3)}
         c = np.mean(list(spots.values()), 0) if spots else np.array([80., 20.])
@@ -109,7 +119,18 @@ class Horoscope:
 
     def frame(self, i):
         k, into = divmod(i, FPS * EACH)
-        return self._draw(self.signs[(max(self.first, 0) + k) % len(self.signs)], into / FPS)
+        sign = self.signs[(max(self.first, 0) + k) % len(self.signs)]
+        return self._turn(sign, self._draw(sign, into / FPS), into / FPS)
+
+    def _turn(self, sign, f, t):
+        """Its picture, but first it comes in over the last sign's, some mystical way. t: seconds that count up while it's on."""
+        if sign != self.on:
+            how = mystic.WAYS[(mystic.WAYS.index(self.turning[1]) + 1) % len(mystic.WAYS)] if self.turning else mystic.WAYS[0]
+            self.turning = (self.last if self.on else None), how, t
+            self.on = sign
+        was, how, since = self.turning
+        self.last = f
+        return mystic.change(was, f, (t - since) / TURN, how) if was is not None and 0 <= t - since < TURN else f
 
     def _draw(self, sign, t):
         return self._stars(sign, t) if t < STARS else self._says(sign)
@@ -169,4 +190,5 @@ class Horoscope:
 
     def pick(self, n, opened, t, age):
         sign = self._round()[n]
-        return self._says(sign, age) if opened else self._draw(sign, age if age < 3 else age + STARS - 3)      # sooner to the words
+        f = self._says(sign, age) if opened else self._draw(sign, age if age < 3 else age + STARS - 3)         # sooner to the words
+        return self._turn(sign, f, age)
