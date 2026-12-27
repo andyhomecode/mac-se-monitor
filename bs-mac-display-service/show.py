@@ -66,6 +66,7 @@ from scenes.moon import Moon
 from scenes.museum import Museum
 from scenes.news import News
 from scenes.notice import Notice
+from scenes.nycparty import NYCParty
 from scenes.oddnews import OddNews
 from scenes.oem import OEM
 from scenes.oldpaper import OldPaper
@@ -110,13 +111,13 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
-          "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "quest": Quest, "gta": Gta, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
+          "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
           "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
 PEEKS = 70                                                  # one scene in so many, somebody who's never been caught leans in (cryptids.py)
-ALONE = {"alert", "notice", "gta", "catfacts", "etch", "moon", "well", "wiremaze", "countdown", "quakes", "oem"}              # but not in these: they matter, or have their own
+ALONE = {"alert", "notice", "gta", "nycparty", "catfacts", "etch", "moon", "well", "wiremaze", "countdown", "quakes", "oem"}              # but not in these: they matter, or have their own
 SECONDS = {"radar": 29, "plane": 11,
            "notice": 10, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
@@ -552,7 +553,7 @@ class Show:
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
-        While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. Held, that knob still brings up what's pinned.
+        While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
         It hears who brought it on, with hands_on(did somebody open it?)."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
@@ -563,7 +564,9 @@ class Show:
             return self._choose(way)
         self._chosen()
         if not self.list and getattr(self.scene, "both", False) and (what in ("pageup", "pagedown") or what == "up" and hasattr(self.scene, "quit")):
-            if not way and not self.steps:
+            if not way and not self.change and getattr(self.scene, "pressed_left", bool)():
+                self._linger(now, getattr(self.scene, "hands", HANDS))                    # it was for a game
+            elif not way and not self.steps:
                 self.scene.quit()
                 self.go(1)
                 self._pick_apps()                           # back where it was opened, over whatever's next

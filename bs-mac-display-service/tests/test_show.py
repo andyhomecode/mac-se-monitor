@@ -3797,6 +3797,97 @@ class Choices(WithFolder):
                     break
             self.assertTrue(g.says and g.wears["Jason"])
 
+    def test_every_game_at_the_party(self):
+        """Played by itself, by nobody, and by somebody who only turns and presses."""
+        from minigames import GAMES
+        from minigames.kit import Pen
+        from paint import wrapped
+        from screen import font
+        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (23, 23))
+        big = font(24, "Geneva", "bold")
+        for G in part(GAMES):
+            with self.subTest(game=G.title):
+                self.assertLessEqual(font(36, "Geneva", "bold").getlength(G.title), W - 96)
+                self.assertLessEqual(len(wrapped(G.goal, big, W - 28)), 2)
+                self.assertTrue(G.left or G.right or G.push)
+                self.assertGreaterEqual(G.after, 1.5)       # there's time to see what one got
+                won = []
+                for seed in range(8):
+                    for how in ("bot", "nobody", "anything"):
+                        g, r = G(random.Random(seed)), random.Random(seed)
+                        for n in range(round((G.seconds + G.after) * 30) + 3):
+                            if how == "bot":
+                                for m in g.bot():
+                                    g.does(*m)
+                            elif how == "anything" and r.random() < .4:
+                                g.does("turn", r.choice("LR"), r.choice((-1, 1, 1)))
+                                if r.random() < .08:
+                                    g.does("press", r.choice(G.on))
+                            g.tick(1 / 30)
+                            if seed < 3 and n % 23 == 0:
+                                p = Pen()
+                                g.draw(p)
+                                f = p.dots()
+                                self.assertEqual((f.shape, f.dtype, f.all()), ((H, W), bool, False))
+                        self.assertIsNotNone(g.over)
+                        self.assertIn(g.tokens, range(-2, 11))
+                        self.assertTrue(g.says and big.getlength(g.says) < W - 8, g.says)
+                        if how == "bot":
+                            won.append(g.tokens)
+                self.assertGreater(sum(won) / len(won), 4)  # it's pretty good at it
+
+    def test_a_round_of_the_party(self):
+        from scenes import nycparty as n
+        s = show.SCENES["nycparty"]()
+        for _ in range(2):                                  # by itself: some games, and then the backpack
+            s.begin()
+            seen = [s.party.mode for i in range(s.frames) if s._catch_up() is None and not s.party.step(1 / n.FPS)]
+            self.assertEqual((seen[0], seen[-1]), ("title", "finale"))
+            self.assertGreaterEqual(len(s.party.scores), 3)
+            self.assertGreaterEqual(seen.count("finale"), 9 * n.FPS)
+            self.assertTrue(s.party.draw().any())
+        p = n.Party(True, s._deal)
+        p.turn("R", 1)
+        p.press("R")                                        # only the first one
+        self.assertEqual((p.mode, type(p.game)), ("splash", n.GAMES[0]))
+        for _ in range(30 * 20):
+            p.step(1 / 30)
+        self.assertEqual((p.mode, len(p.scores)), ("finale", 1))
+        p.press("R")
+        self.assertEqual(p.mode, "title")
+        p.at = 0
+        p.press("R")
+        for _ in range(30 * 150):
+            p.step(1 / 30)
+        self.assertEqual((p.mode, len(p.scores)), ("finale", n.ROUND))
+        for scores in ([("Bodega", 0)], [("Closing Doors", -2)], [("The Tourist", 10)] * 6):
+            p.scores, p.since = scores, 9.
+            self.assertTrue(p.draw().any())
+
+    def test_both_knobs_at_the_party(self):
+        from minigames import Honk, Pizza
+        s = show.Show(["nycparty", "numbers"], sample=True)
+        s.change = None
+        scene = s.scene
+        self.assertFalse(scene.both)
+        s.key("right")                                      # it was playing by itself. Now it's ours
+        self.assertEqual((scene.party.live, scene.party.mode, scene.both), (True, "title", False))
+        s.key("down")
+        self.assertEqual((scene.party.mode, scene.both), ("splash", True))
+        scene.party.game, scene.party.mode = Pizza(random.Random(1)), "play"
+        s.key("pagedown")
+        self.assertAlmostEqual(scene.party.game.f, .1)
+        s.key("up")                                         # the left button bites, too
+        self.assertIsNotNone(scene.party.game.over)
+        self.assertIsNone(s.list)
+        self.assertIs(s.scene, scene)
+        scene.party.game = Honk(random.Random(1))
+        s.key("pagedown")                                   # it does nothing in this one, but it isn't for the apps either
+        self.assertIsNone(s.list)
+        s.key("up")                                         # and this is how to leave
+        self.assertFalse(scene.party.live)
+        self.assertTrue(s.list)
+
     def test_a_cat_does_everything_it_does(self):
         from scenes import catfacts as c
         s = show.SCENES["catfacts"](sample=True)
