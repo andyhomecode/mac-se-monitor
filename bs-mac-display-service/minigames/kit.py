@@ -10,10 +10,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import art
+import cryptids
 from paint import plain, wrapped
 from screen import H, W, bayer, font
 
 LEAST, MOST = -2, 10                                        # tokens in one game
+GUESTS = .25                                                # how often somebody in a game isn't a person (cryptids.py)
 
 
 class Pen:
@@ -105,6 +107,11 @@ class Pen:
     def paste(self, ink, mask, x, y):
         self.im.paste(Image.fromarray(np.where(ink, 255, 0).astype(np.uint8)), (round(x), round(y)), Image.fromarray(mask))
 
+    def cryptid(self, who, x, foot, h, do="stand", t=0., way=1, outline=False):
+        """Somebody who was never there, as tall as a person of h would be. do: stand, walk or dance."""
+        ink, mask = _seen(who, do, int(t * (5 if do == "dance" else 6)) % cryptids.STEPS[do], max(round(h / 5) * 5, 20), way < 0)
+        self.im.paste(ink, (round(x - ink.width / 2), round(foot - ink.height + h * 2 / 86)), mask)
+
     def dots(self):
         return bayer(np.asarray(self.im, np.float32) / 255)
 
@@ -112,6 +119,17 @@ class Pen:
 @functools.lru_cache(200)
 def _cairo(char, times):
     return art.cairo(char, times)
+
+
+@functools.lru_cache(300)
+def _seen(who, do, k, h, flip):
+    ink, mask = cryptids.look(who, do, k)
+    if flip:
+        ink, mask = ink[:, ::-1], mask[:, ::-1]
+    size = round(ink.shape[1] * h / 86), round(ink.shape[0] * h / 86)
+    how = Image.NEAREST if h > 80 else Image.BOX
+    ink, mask = (Image.fromarray(np.where(a, 255, 0).astype(np.uint8)).resize(size, how) for a in (ink, mask))
+    return ink, mask.point(lambda v: 255 if v > 110 else 0)
 
 
 def ease(k):
@@ -133,6 +151,11 @@ def folk(rng, **have):
 
 def head(p, x, y, r, who, mood="ok", look=0., tip=0.):
     """A face, to us. r: half as tall as it is. mood: ok, glad, shout, mad, shut, wow. look: to the side, -1 to 1. tip: how far the head leans to one side."""
+    if who.get("cryptid"):                                  # from the chest up
+        ink, mask = _seen(who["cryptid"], "stand", 0, round(r * 6.4 / 5) * 5, look < 0)
+        low = round(ink.height * .52)
+        p.im.paste(ink.crop((0, 0, ink.width, low)), (round(x + tip * r - ink.width / 2), round(y + r * 1.75 - low)), mask.crop((0, 0, ink.width, low)))
+        return
     skin, hair, dye = who["skin"], who["hair"], who["dye"]
     w = 2 if r > 11 else 1
     line = 0. if skin > .45 else 0.
@@ -232,6 +255,9 @@ def front(p, x, foot, h, who, step=None, arms=None, mood="ok", look=0., sway=0.,
     """Somebody facing us, h tall. step: seconds of walking this way. arms: where their hands are, from the middle of the chest, in hundredths of h: ((left x, y), (right x, y)). sway: hips to one side."""
     u, w = h / 100, 2 if h > 80 else 1
     P = lambda a, b: (x + a * u, foot - b * u)
+    if who.get("cryptid"):
+        p.cryptid(who["cryptid"], x, foot, h, "stand" if step is None else "dance", step or 0.)
+        return hold(P, -12) if hold and who["cryptid"] in ("bigfoot", "yeti") else None                                     # they can carry things, and wear a hat
     a = 0 if step is None else math.sin(step * 7)
     bob = 0 if step is None else abs(a) * 1.2
     lift = max(a, 0) * 6, max(-a, 0) * 6
@@ -262,6 +288,9 @@ def side(p, x, foot, h, who, way=1, step=0., speed=7., arms=None, mood="ok", lea
     """Somebody from the side, walking (step: seconds of it). legs: how far each is ahead, -1 to 1, instead. arms: like front()'s, one hand or two."""
     u, w = h / 100, 2 if h > 80 else 1
     P = lambda a, b: (x + way * (a + lean * (b / 10)) * u, foot - b * u)
+    if who.get("cryptid"):
+        p.cryptid(who["cryptid"], x, foot, h, "walk", step * speed / 7, way)
+        return P
     a = math.sin(step * speed)
     legs = legs or (a, -a)
     ups = max(math.cos(step * speed), 0) * 7, max(-math.cos(step * speed), 0) * 7
@@ -374,9 +403,16 @@ class Mini:
         self.t, self.over, self.tokens, self.says = 0., None, 0, ""
         self.acted = 0.                                     # when the bot last did something
         self.setup()
+        self.visitor = cryptids.deal() if not cryptids.hiding and self.rng.random() < GUESTS else None
+        if self.visitor and self.guests():                  # one of these people isn't
+            self.rng.choice(self.guests())["cryptid"] = self.visitor
 
     def setup(self):
         pass
+
+    def guests(self):
+        """Whoever in here might be a cryptid, if there's one in tonight's game. With nobody, draw() can put the visitor somewhere."""
+        return []
 
     def turn(self, which, way):
         pass

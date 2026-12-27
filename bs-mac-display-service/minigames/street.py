@@ -30,6 +30,9 @@ class CitiBike(Mini):
             z += r.uniform(5.4, 7.4)
             lane = max(min(-lane * r.uniform(.2, 1.1) + r.uniform(-.4, .4), .75), -.75)
 
+    def guests(self):
+        return [h[2] for h in self.them]
+
     def turn(self, which, way):
         if which == "R":
             self.to = max(min(self.to + way * .15, .95), -.95)
@@ -156,6 +159,8 @@ class Honk(Mini):
         p.line([(256, 160), (256, H)], 1., 4)
         for k in range(5):
             p.box(120 + k * 58, 178, 150 + k * 58, 186, 1., None)
+        if self.visitor:                                    # always at the crosswalk, always slowly
+            p.cryptid(self.visitor, -40 + self.t * 70, 188, 84, "walk", self.t)
         # the light
         p.line([(W, 22), (300, 22)], 0., 7); p.line([(W, 22), (300, 22)], .5, 3); p.box(272, 14, 318, 122, .15, 0., 3, r=6)
         for k, lit in enumerate((not go, False, go)):
@@ -210,6 +215,9 @@ class SpeedWalk(Mini):
         self.who = folk(r, skirt=False, hair=r.choice(("short", "bun", "bob", "fedora", "afro")), top=.15, pants=.15, shades=True)
         self.slow = [(260 + n * 175 + r.randrange(60), folk(r, bag=True, top=r.choice(("I", "I", .8, "stripes"))), r.uniform(16, 38), n % 2) for n in range(16)]
         self.rate = r.uniform(.065, .11)
+
+    def guests(self):
+        return [s[1] for s in self.slow[:6]]
 
     def turn(self, which, way):
         if self.t - self.trip < self.TRIP:
@@ -337,6 +345,8 @@ class Parking(Mini):
         p.line([(0, 72), (W, 72)], .6, 1); p.box(0, 126, W, 134, 1.); p.box(0, 134, W, 300, .5, None); p.box(0, 300, W, 308, 1.); p.box(0, 308, W, H, .9, None)
         for x in range(-30, W, 70):
             p.box(x, 206, x + 36, 211, 1., None)
+        if self.visitor:
+            p.cryptid(self.visitor, W + 40 - self.t * 90, 134, 96, "walk", self.t, -1)
         y = 164
         for kind, a, b, g in self.slots:
             m = (a + b) / 2
@@ -515,6 +525,9 @@ class Route(Mini):
                     p.say(c, x, y - 24 + k * 13, 12, .0)
             else:
                 p.say(word, x, y - 9, 14, .0)
+        if self.visitor:                                    # in the park, or as near as they get
+            x, y = (self.parks[0][0] + 34, self.parks[0][3] - 8) if self.parks else (262, 176)
+            p.cryptid(self.visitor, x, y, 60, "dance", self.t)
         for e, kind in self.bad.items():
             a, b = (self.nodes[n] for n in e)
             self._trouble(p, kind, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
@@ -644,6 +657,8 @@ class Tourist(Mini):
             x = round(W / 2 + k * self.EACH - self.at - self.EACH / 2)
             if -self.EACH < x < W:
                 im.paste(_sight(name, int(self.t * 5) % 4), (x, 14))
+                if self.visitor and k == 2:                 # in somebody else's picture
+                    p.cryptid(self.visitor, x + 272, 276, 130, "dance", self.t)
         n = self._near()
         blur = abs(self.f - self.need[n]) * 26
         if blur > .5:

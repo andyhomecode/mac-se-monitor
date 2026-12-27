@@ -984,6 +984,7 @@ class Scenes(WithFolder):
         self.assertEqual(got(*map(e, ("Celebration", "Maria\u2019s Wedding Parade", "Lawn Closure", "2026 No Amplified Sound", "Two Private Names", "Tree Installation", "Construction"))), [])
         self.assertEqual(got(e("Owls", 40), e("Jazz", 20), e("OWLS", 60), e("Late Jazz", -3)), ["Jazz", "Owls"])
         self.assertEqual(len(got(*(e(f"Parade {'ABCDEFGHIJKL'[k]}") for k in range(12)))), 2)
+        now = dt.datetime.now()                             # the app goes by the real clock
         self.put("events", dict(events=[e("Celebration")]))
         with self.assertRaises(feeds.Nothing):
             show.SCENES["around"]()
@@ -3803,7 +3804,7 @@ class Choices(WithFolder):
         from minigames.kit import Pen
         from paint import wrapped
         from screen import font
-        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (26, 26))
+        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (29, 29))
         big = font(24, "Geneva", "bold")
         for G in part(GAMES):
             with self.subTest(game=G.title):
@@ -3840,6 +3841,81 @@ class Choices(WithFolder):
         from minigames import GAMES, SantaCon, in_season
         self.assertEqual([m for m in range(1, 13) if SantaCon in in_season(m)], [10, 11, 12])
         self.assertEqual(len(in_season(5)), len(GAMES) - 1)
+
+    def test_cryptids_come_to_the_party(self):
+        import cryptids
+        from minigames import GAMES, kit
+        came = []
+        for n, G in enumerate(GAMES):
+            who = sorted(cryptids.NAMES)[n % len(cryptids.NAMES)]
+            with self.subTest(game=G.title), mock.patch.object(cryptids, "hiding", False), mock.patch.object(kit, "GUESTS", 1), mock.patch.object(cryptids, "deal", return_value=who):
+                g = G(random.Random(n))
+                self.assertEqual(g.visitor, who)
+                self.assertEqual(sum(w.get("cryptid") == who for w in g.guests()), bool(g.guests()))
+                with mock.patch.object(kit, "_seen", wraps=kit._seen) as seen:
+                    while g.over is None or g.t < g.over + g.after:
+                        for m in g.bot():
+                            g.does(*m)
+                        g.tick(.2)
+                        g.draw(p := kit.Pen())
+                        self.assertTrue(p.dots().any())
+                came += [G.__name__] * bool(seen.call_count)
+        self.assertGreaterEqual(len(came), 22, came)
+        self.assertIsNone(GAMES[0](random.Random(1)).visitor)                                    # while they're hiding, nobody
+
+    def test_the_circle_in_washington_square(self):
+        from minigames.downtown import WashRotation
+        g = WashRotation(random.Random(3))
+        g.next = 99                                         # he stays where he is
+        way = 1 if g.next_to(1) != g.cop else -1
+        g.turn("R", way)
+        g.tick(.2)
+        self.assertEqual((g.puffs, g.over), (1, None))
+        for _ in range(4):                                  # back and forth between two doesn't count
+            way = -way
+            g.turn("R", way)
+            g.tick(.2)
+        self.assertLessEqual(g.puffs, 2)
+        while g.over is None:
+            g.turn("R", 1)
+            g.tick(.2)
+        self.assertEqual(g.has, g.cop)
+        self.assertIn("Then him", g.says)
+
+    def test_getting_the_door(self):
+        from minigames.downtown import Pardon
+        for quick, want in ((.1, 4), (.8, 3), (None, 1)):   # two quarters, one, and half of them gone
+            with self.subTest(quick=quick):
+                g = Pardon(random.Random(1))
+                first = g.them[0]
+                g.them = [first]
+                while first["state"] != "in":
+                    g.tick(1 / 30)
+                    if quick is not None and first["when"] is not None and g.t > first["when"] + quick and not g.open:
+                        g.does("press", "R")
+                self.assertEqual(g.coins, want)
+        g = Pardon(random.Random(1))
+        g.them = [dict(g.them[0], wants=False, x=g.DOOR - 40., at=0)]
+        g.tick(1 / 30)
+        g.does("press", "R")                                # in the face
+        self.assertEqual((g.coins, g.them[0]["state"]), (1, "ow"))
+
+    def test_buying_the_block(self):
+        from minigames.downtown import Gallerist
+        for seed in range(40):
+            g = Gallerist(random.Random(seed))
+            self.assertTrue(440 <= sum(g.price) / 5 <= 560)
+            k = min(range(5), key=lambda k: g.price[k])
+            g.to = k * g.EACH
+            need = -(-g.price[k] // 100)
+            for n in range(need):
+                self.assertIsNone(g.sold[k])
+                g.tick(.2)
+                g.does("press", "R")
+            self.assertIsNotNone(g.sold[k])
+            self.assertEqual(g.checks, 10 - need)
+            g.does("press", "R")                            # it's only art now
+            self.assertEqual(g.checks, 10 - need)
 
     def test_haggling(self):
         """Somebody sensible gets a good price about half of the time."""

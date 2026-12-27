@@ -29,6 +29,9 @@ class DJ(Mini):
         self.off, self.rate, self.way = r.uniform(.04, .2), r.uniform(.06, .085), [1, -1]
         self.flip = 0
 
+    def guests(self):
+        return self.crowd
+
     def _flash(self):
         """(which one's nearest, how long since it, or until it)"""
         n = max(round(self.t / self.BEAT), 1)
@@ -130,6 +133,9 @@ class Club(Mini):
         self.to = [0., 0.]
         self.nice = ("", -9)
         self.off = [(r.gauss(.02, .15), r.gauss(.02, .15), r.random() < .15) for _ in range(9)]
+
+    def guests(self):
+        return self.crowd
 
     def _beat(self):
         n = min(max(round((self.t - self.FIRST) / self.BEAT), 0), 6)
@@ -292,6 +298,8 @@ class Tag(Mini):
         g[np.asarray(self.paint.im) > 0] = 0
         g[H - 5:] = 127; g[:, W - 7:] = 127
         p.im.paste(Image.fromarray(g))
+        if self.visitor:                                    # just walking by a wall
+            p.cryptid(self.visitor, 110 + (self.t * 55) % 340, H - 8, 84, "walk", self.t)
         if self.over is None:
             x, y = self.x + 30, self.y + 34
             on = math.hypot(self.to[0] - self.x, self.to[1] - self.y) > 3
@@ -492,6 +500,8 @@ class Fighter(Mini):
 
     def draw(self, p):
         self._place(p)
+        if self.visitor:                                    # ringside
+            p.cryptid(self.visitor, 256, 268, 104, "dance", self.t)
         for k in (0, 1):                                    # how they're doing
             name = self.who[k][0]
             x0, x1 = (14, 230) if k == 0 else (282, 498)

@@ -3,8 +3,9 @@ import functools
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
+import cryptids
 import macui
 from minigames import goods
 from minigames.kit import Mini, Pen, ease, folk, front, head
@@ -26,6 +27,9 @@ class Elevator(Mini):
         self.takes = r.uniform(5., 6.2)
         self.rate = r.uniform(.12, .2)
         self.pushed = -9
+
+    def guests(self):
+        return [self.who]
 
     @staticmethod
     def spot(k):
@@ -155,7 +159,8 @@ class Office(Mini):
         for k in range(6):
             p.line([(x0 + 4, y0 + 5 + k * 2), (x1 - 4, y0 + 5 + k * 2)], 0., 1)
         p.box(x0 + 188, y0 + 3, x1 - 188, y0 + 18, 1., None); p.say("Memo", 256, y0 + 3, 12, 0., .5, "Chicago", ""); p.line([(x0, y0 + 20), (x1, y0 + 20)], 0., 1)
-        p.say(f"To: {self.to[self.sent % 9]}", x0 + 14, y0 + 26, 24, 0., 0); p.line([(x0, y0 + 58), (x1, y0 + 58)], 0., 2)
+        to = {1: f"{cryptids.NAMES[self.visitor]}, 4th Floor"}.get(self.sent) if self.visitor else None
+        p.say(f"To: {to or self.to[self.sent % 9]}", x0 + 14, y0 + 26, 24, 0., 0); p.line([(x0, y0 + 58), (x1, y0 + 58)], 0., 2)
         text = " ".join(self.words[:self.n])
         f = font(24, "Geneva", "bold")
         rows = wrapped(text, f, x1 - x0 - 30) if text else [""]
@@ -223,6 +228,7 @@ class Brunch(Mini):
         p.say("YOLK", x0 + 140, y0 + 2, 36, 0., .5, "New York"); p.line([(x0 + 12, y0 + 46), (x0 + 268, y0 + 46)], 0., 2)
         for n, (what, cost) in enumerate(self.items):
             y = y0 + 52 + n * 24
+            what = f"{cryptids.NAMES[self.visitor]}\u2019s half" if self.visitor and n == 1 else what
             p.say(what, x0 + 12, y, 14, 0., 0); p.say(cost, x0 + 268, y - 1, 18, 0., 1)
         y = y0 + 58 + len(self.items) * 24
         p.line([(x0 + 12, y), (x0 + 268, y)], 0., 2); p.say("TOTAL", x0 + 12, y + 4, 24, 0., 0); p.say(f"${self.sum}", x0 + 268, y + 4, 24, 0., 1)
@@ -442,6 +448,9 @@ class Cocktail(Mini):
         self.picks = [r.choice((0, 0, 0, 1, 1, 2)) for _ in self.asks]
         self.since = 0.
 
+    def guests(self):
+        return self.back
+
     def turn(self, which, way):
         if self.said is None:
             self.at = min(max(self.at + way, 0), 2)
@@ -549,7 +558,7 @@ class Landlord(Rolls, Mini):
             _fixture(a, k, x, y, False); _fixture(b, k, x, y, True)
         a.box(0, 316, W, H, .45, 0., 3); b.box(0, 316, W, H, 1., .6, 2)
         self.before, self.after_ = a.im, b.im
-        self.path, self.rate = 0, r.uniform(.05, .085)
+        self.path, self.rate, self.stood = 0, r.uniform(.05, .085), False
 
     def mark(self):
         self.pen.rectangle((self.x - 17, self.y - 40, self.x + 17, self.y + 40), 255)
@@ -574,6 +583,11 @@ class Landlord(Rolls, Mini):
         return [("turn", "R", 1)] * 2 if self.to[1] < self.edge[3] else []
 
     def draw(self, p):
+        if self.visitor and not self.stood:                 # against the wall, hoping not to be noticed
+            self.stood = True
+            x = 300 if abs(next(x for k, x, _ in self.things if k == "door") - 300) > 90 else 112
+            q = Pen(im=self.before), Pen(im=self.after_)
+            q[0].cryptid(self.visitor, x, 316, 170); q[1].im.paste(Image.composite(q[1].im, Image.new("L", (W, H), 150), _lump(self.visitor, x)))
         p.im.paste(Image.composite(self.after_, self.before, self.been))
         x, y = self.x, self.y
         for k in range(4):                                  # it's still wet
@@ -581,6 +595,17 @@ class Landlord(Rolls, Mini):
             p.box(x - 14 + k * 8, y + 36, x - 11 + k * 8, y + 38 + q, 1., .7, 1)
         p.box(x - 5, y - 47, x + 5, y + 47, .5, 0., 2)
         p.box(x - 17, y - 42, x + 17, y + 42, 1., 0., 3, r=8); p.line([(x - 6, y - 34), (x - 6, y + 34)], .7, 2); p.line([(x + 6, y - 34), (x + 6, y + 34)], .7, 2)
+
+
+def _lump(who, x):
+    """Black where the edge of somebody is who's been painted over."""
+    a = Pen(.5)
+    b = Pen(0.)
+    a.cryptid(who, x, 316, 170); b.cryptid(who, x, 316, 170)
+    there = np.asarray(ImageChops.lighter(a.im, b.im)) != 127
+    there |= np.asarray(a.im) == 0
+    edge = there & ~(np.roll(there, 2, 0) & np.roll(there, -2, 0) & np.roll(there, 2, 1) & np.roll(there, -2, 1))
+    return Image.fromarray(np.where(edge, 0, 255).astype(np.uint8))
 
 
 def _fixture(p, kind, x, y, over):
@@ -753,6 +778,8 @@ class ShapeUp(Rolls, Mini):
         p.box(18, 14, 50, H, None, 0., 4); p.box(96, 20, 416, 260, .97, 0., 4)
         for k in range(6):
             p.disc(462, 40 + k * 44, 11, 1., 0., 2)
+        if self.visitor:                                    # next, please
+            p.cryptid(self.visitor, 372, 260, 150, "stand" if self.t % 3 < 2 else "dance", self.t)
         done = self.over is not None
         mood = "ok" if not done else "glad" if self.tokens > 5 else "wow"
         p.poly([(x - 130, H), (x - 96, 286), (x - 30, 262), (x + 30, 262), (x + 96, 286), (x + 130, H)], 1., 0., 3)

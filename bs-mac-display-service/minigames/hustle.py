@@ -68,6 +68,9 @@ class SantaCon(Mini):
         self.said = 0
         self.rate, self.nerve = r.uniform(.07, .12), r.uniform(.2, .34)
 
+    def guests(self):
+        return [m["who"] for m in self.them]
+
     @staticmethod
     def lane(m, t):
         return min(max(m["x"] + m["a"] * math.sin(t * m["w"] + m["f"]) + .06 * math.sin(t * 7 + m["f"]), -1.05), 1.05)
@@ -268,6 +271,8 @@ class Confusion(Mini):
         for k in range(len(self.mess)):
             if gone > k * self.COVER / len(self.mess):
                 self._splat(p, k, gone - k * self.COVER / len(self.mess))
+        if self.visitor and gone > .5:                      # somebody's drawn what they saw
+            p.cryptid(self.visitor, 430, 334, 128)
         t = gone - self.COVER
         if t > 0:
             y0 = 58 + 300 * (1 - ease(t / .2))
@@ -428,6 +433,8 @@ class Haggle(Mini):
         p.box(0, 0, W, H, .3, None)
         for k in range(5):                                  # the other hundred dealers
             p.box(k * 112 - 20, 14, k * 112 + 78, 44, 1. if k % 2 else 0., 1., 2); p.say(("GOLD", "WE BUY", "CASH", "GOLD", "WE SELL")[k], k * 112 + 29, 18, 18, 0. if k % 2 else 1.)
+        if self.visitor:                                    # shopping
+            p.cryptid(self.visitor, 560 - self.t * 46 % 700, 230, 150, "walk", self.t, -1)
         t = self.t - self.since
         done = self.over is not None
         mood = ("glad" if self.paid and self.paid > self.secret * CLOSE else "wow" if self.paid else "shout") if done else "shout" if t < 1.6 and int(self.t * 7) % 2 else "ok" if not self.round or t > 1.6 else "mad"

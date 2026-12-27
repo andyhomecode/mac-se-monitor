@@ -198,6 +198,9 @@ class Bodega(Mini):
         self.coat, self.pest, self.when = r.choice(kitty.COATS), r.choice(("rat", "roach")), r.uniform(2, 9)
         self.rate = r.uniform(.12, .19)
 
+    def guests(self):
+        return self.them[:3]
+
     @property
     def wants(self):
         return self.orders[self.n % 6][1].split()

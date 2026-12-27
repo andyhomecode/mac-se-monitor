@@ -1,4 +1,4 @@
-"""NYC Party: 26 very small games about New York, a few seconds each, for one knob or both. Before each a subway sign says how, and points at the knob.
+"""NYC Party: 29 very small games about New York, a few seconds each, for one knob or both. Before each a subway sign says how, and points at the knob.
 The points are subway tokens. When the round's over they fall into a backpack.
 
 By itself it plays them, pretty well. A turn or a press of the right knob, and it's somebody's: they can pick one game, or have the whole party.

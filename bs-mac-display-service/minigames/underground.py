@@ -27,6 +27,9 @@ class Conductor(Mini):
         self.riders = [folk(self.rng) for _ in range(2)]
         self.aim = self.rng.gauss(52, 30)                   # how close the bot lets him get
 
+    def guests(self):
+        return [self.who, *self.riders]
+
     def turn(self, which, way):
         if which == "R":
             self.c = min(max(self.c + way * .125, 0), 1)
@@ -104,6 +107,9 @@ class Turnstile(Mini):
         self.clerk = folk(self.rng, glasses=True)
         self.aim = self.rng.gauss(88, 17)
         self.gone = 0.
+
+    def guests(self):
+        return [self.clerk]
 
     def press(self, which):
         if self.up is None:
@@ -205,6 +211,8 @@ SAYS = dict(lady="Young man!", bags="My eggs!", snake="Hisssss", box="Yo! My tap
 
 def seated(p, x, seat, who, mood="ok", look=0., knees=(-20, 20), h=190, hands=None):
     """Somebody on a bench, from the front. knees: where they are, to the left and right. Each foot's under its knee."""
+    if who.get("cryptid"):
+        return p.cryptid(who["cryptid"], x, seat + 92, h)
     u = h / 100
     top = who["top"]
     sleeve = 1. if isinstance(top, str) else top
@@ -243,6 +251,9 @@ class Manspread(Mini):
         self.aim = [int(self._room(k) // self.STEP) - (r.random() < .3) for k in (0, 1)]
         if r.random() < .12:
             self.aim[r.randrange(2)] += 2
+
+    def guests(self):
+        return [self.mid]
 
     def _room(self, k):
         """From where his knee is when it's shut, to whoever's there."""
