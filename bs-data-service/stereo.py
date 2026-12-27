@@ -259,7 +259,7 @@ LOUDEST = 60                                                # as far as the knob
 
 
 def volume(steps):
-    """That much louder, or softer if it's negative, in the rooms that play together. dict(volume, rooms={room: how loud}).
+    """That much louder, or softer if it's negative, in the rooms that play together. dict(volume, usual: what SONOS_ROOMS says, rooms={room: how loud}).
 
     The room that's the loudest in SONOS_ROOMS is the one that's counted. The others always follow from it, in the proportion they have there, so rounding never adds up."""
     with _turning:
@@ -285,4 +285,4 @@ def volume(steps):
                 if room == first:
                     raise
                 print(f"sonos: can't set {room},", net.clean(e), flush=True)
-        return dict(volume=now, rooms=out)
+        return dict(volume=now, usual=wanted[first], rooms=out)

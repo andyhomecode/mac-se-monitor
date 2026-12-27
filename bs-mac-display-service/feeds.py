@@ -183,9 +183,10 @@ def skip(songs):
 
 
 def volume(steps):
-    """Turn the real stereo up, or down if it's negative, with the balance between the rooms as it is. How loud it is now, or None if that didn't work."""
+    """Turn the real stereo up, or down if it's negative, with the balance between the rooms as it is. (how loud it is now, how loud it usually is), or None if that didn't work."""
     try:
-        return _ask(f"sonos/volume/{min(max(steps, -20), 20)}", 30, dict(volume=None), data=b"")["volume"]
+        d = _ask(f"sonos/volume/{min(max(steps, -20), 20)}", 30, {}, data=b"")
+        return d["volume"], d["usual"]
     except (OSError, ValueError, KeyError) as e:
         print(f"sonos: {e}", flush=True)
         return None

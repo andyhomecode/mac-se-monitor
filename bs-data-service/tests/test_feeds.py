@@ -743,7 +743,7 @@ class Playlists(unittest.TestCase):
 
     def test_volume_keeps_the_balance(self):
         self.LAYOUT, self.busy, self.loud = self.layout("Dining Desk Living", "Kitchen"), "10.0.0.2", {"1": 17, "2": 8, "3": 8, "4": 30}
-        self.assertEqual(stereo.volume(1), dict(volume=18, rooms={"Living Room": 18, "Dining Room": 8, "Desk": 8}))
+        self.assertEqual(stereo.volume(1), dict(volume=18, usual=17, rooms={"Living Room": 18, "Dining Room": 8, "Desk": 8}))
         for _ in range(16):
             stereo.volume(1)
         self.assertEqual(self.loud, {"1": 34, "2": 16, "3": 16, "4": 30})               # twice as loud, and nobody else's business

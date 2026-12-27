@@ -12,6 +12,7 @@ from PIL import Image, ImageOps
 import art
 import feeds
 import kanji
+import osd
 from paint import black, large, pen, plain, words
 from screen import atkinson, font
 
@@ -32,7 +33,7 @@ class Stereo:
     straight = True                                         # someone wants music: no desktop, no loading box
 
     both = True                                             # both knobs are ours, but for the left one's button (show.py)
-    level = None                                            # how loud it is, as far as we know
+    level = usual = None                                    # how loud it is, as far as we know, and how loud it is when we put something on
 
     by_hand = "sonos_playlists",                            # with the music off, it only comes on when someone asks
 
@@ -168,7 +169,12 @@ class Stereo:
             self.dial = threading.Thread(target=self._louder, args=(clicks,), daemon=True)
             self.dial.start()
         if now - self.dialed < DIALED:
-            self._volume(f)
+            level = self.level
+            if level is not None:
+                level = min(max(level + self.sent + self.clicks, 0), max(level, LOUDEST))
+            if self.rack is not None:
+                f[4 + 4 * ROW:] = False                     # not half a tape
+            osd.volume(f, level, Stereo.usual, LOUDEST)
         return f
 
     @staticmethod
@@ -180,20 +186,6 @@ class Stereo:
             d.rectangle((56, y, 455, y + tall), 0, 1); d.rectangle((59, y + 3, 452, y + tall - 3), None, 1, 2)
             for k, line in enumerate(said):
                 large(d, 256, y + 9 + k * 34, line, 376, (24, 18), 1, .5, style="bold")
-
-    def _volume(self, f):
-        """How loud it is, large, over the picture."""
-        level = self.level
-        with pen(f) as d:
-            d.rectangle((56, 108, 455, 232), 0, 1); d.rectangle((59, 111, 452, 229), None, 1, 2)
-            words(d, 76, 122, "Volume", font(48, "New York", "bold"))
-            if level is not None:
-                level = min(max(level + self.sent + self.clicks, 0), max(level, LOUDEST))
-                words(d, 436, 122, level, font(48, "New York", "bold"), 1, 1)
-            for k in range(30):                             # a light for every two
-                x = 76 + k * 12
-                on = level is not None and level > k * LOUDEST / 30
-                d.rectangle((x, 188, x + 8, 214), int(on), 1)
 
     def _run(self):
         """The deck, as it is by now."""
@@ -242,12 +234,12 @@ class Stereo:
         self.clicks = min(max(self.clicks + way, -20), 20)
 
     def _louder(self, clicks):
-        level = (17 if self.level is None else self.level) + clicks if self.sample else feeds.volume(clicks)
+        level, usual = ((17 if self.level is None else self.level) + clicks, 17) if self.sample else feeds.volume(clicks) or (None, None)
         if level is None:
             self.clicks = self.sent = self.dialed = 0
             self._say("The stereo", "isn\u2019t answering", long=4)
         else:
-            self.level, self.sent = min(max(level, 0), 100), 0
+            Stereo.usual, self.level, self.sent = usual, min(max(level, 0), 100), 0
 
     def pressed(self):
         self.touched = time.time()

@@ -2361,11 +2361,12 @@ class Scenes(WithFolder):
         def turn(n):
             gate.wait(5)
             level[0] += n
-            return level[0]
+            return level[0], 17
         with mock.patch("feeds.volume", side_effect=turn) as volume:
             plain = s.frame(0)
             s.turned_left(1); s.frame(0); s.dial.join(5)
-            self.assertGreater((plain ^ s.frame(0))[110:230, 60:450].sum(), 1000)
+            self.assertGreater((plain ^ s.frame(0))[216:330].sum(), 3000)
+            self.assertTrue((plain == s.frame(0))[80:110].all())                         # no box: only over the bottom
             self.assertEqual(s.level, 18)
             gate.clear()
             s.turned_left(1); s.frame(0)
@@ -2374,10 +2375,19 @@ class Scenes(WithFolder):
             gate.set(); s.dial.join(5); s.frame(0); s.dial.join(5)
             self.assertEqual(([c.args for c in volume.call_args_list], s.level), ([(1,), (1,), (2,)], 21))
             s.dialed -= 9
-            self.assertFalse((plain ^ s.frame(0))[112:228, 62:230].sum() > 3000)                        # and it goes away
+            self.assertTrue((plain == s.frame(0))[216:258, 12:200].all())                # and it goes away
         with mock.patch("feeds.volume", return_value=None):
             s.turned_left(1); s.frame(0); s.dial.join(5)
             self.assertIn("answering", s.sign[0][1])
+
+    def test_the_volume_shows_the_usual(self):
+        import osd
+        for level in (None, 0, 5, 17, 60, 100):
+            f = np.ones((H, W), bool)
+            osd.volume(f, level, 17, 60)
+            self.assertTrue(f[:216].all())
+            tall = [x for x in range(12, 500) if f[278, x] and not f[278, x - 1]]                        # above the row there's only that one
+            self.assertEqual(len(tall), 0 if level is None else 1, level)
 
     def test_the_left_button_is_as_ever_in_the_stereo(self):
         s = show.Show(["stereo", "numbers"], sample=True)
