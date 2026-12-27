@@ -661,16 +661,160 @@ def _ny1(p, x, y, f):
     p.box(x + 14, y + 31, x + 42, y + 39, .8, 0., 1); p.box(x - 34, y + 46, x - 22, y + 58, .1); p.box(x + 22, y + 46, x + 34, y + 58, .1)
 
 
+def _fdr(p, x, y, f):
+    """Closed. It rained."""
+    for s in (-1, 1):
+        p.box(x + s * 34 - 4, y + 10, x + s * 34 + 4, y + 58, .4, 0., 2)
+    p.box(x - 50, y - 66, x + 50, y + 18, .3, 0., 3, r=8); p.box(x - 46, y - 62, x + 46, y + 14, None, 1., 2, r=6); p.say("FDR", x, y - 61, 24, 1.); _mug(p, x, y - 16, f)
+    p.box(x - 48, y - 86, x + 14, y - 66, .1, 0., 2); p.say("EXIT 7", x - 17, y - 84, 14, 1.)
+    for r in range(3):                                      # it's always a little bit river
+        p.line([(x - 50 + k * 10, y + 34 + r * 10 + 4 * (k % 2)) for k in range(11)], (0., 1., .3)[r], 4)
+
+
+def _westsidehwy(p, x, y, f):
+    """There's a stop light on it, so it isn't one."""
+    p.poly([(x, y - 58), (x + 22, y - 66), (x + 42, y - 56), (x + 46, y - 20), (x + 38, y + 22), (x, y + 58), (x - 38, y + 22), (x - 46, y - 20), (x - 42, y - 56), (x - 22, y - 66)], 1., 0., 4); p.box(x - 40, y - 48, x + 40, y - 40, 0., None)
+    _mug(p, x, y - 22, f); p.say("9A", x, y + 6, 24, 0.); p.poly([(x - 18, y - 62), (x + 18, y - 62), (x + 5, y - 104), (x - 5, y - 104)], .5, 0., 3)
+    p.poly([(x - 14, y - 72), (x + 14, y - 72), (x + 10, y - 84), (x - 10, y - 84)], 1., None); p.box(x - 25, y - 64, x + 25, y - 57, .5, 0., 2)
+
+
+def _bkbridge(p, x, y, f):
+    """Yes, it's for sale."""
+    for s in (-1, 1):
+        for k in range(5):
+            p.line([(x + s * 38, y - 60), (x + s * 66, y - 40 + k * 18)], 0., 2)
+    p.box(x - 40, y - 68, x + 40, y + 58, .75, 0., 3); p.box(x - 45, y - 76, x + 45, y - 62, .85, 0., 3); p.line([(x, y - 76), (x, y - 104)], 0., 2); p.poly([(x, y - 104), (x - f * 24, y - 99), (x, y - 92)], 1., 0., 2)
+    for r in range(9):
+        p.line([(x - 38, y - 52 + r * 12), (x + 38, y - 52 + r * 12)], .55, 1)
+    for s in (-1, 1):
+        p.box(x + s * 19 - 11, y + 8, x + s * 19 + 11, y + 58, .1, 0., 2); p.poly([(x + s * 19 - 11, y + 9), (x + s * 19, y - 10), (x + s * 19 + 11, y + 9)], .1, 0., 2)
+    p.box(x - 58, y + 40, x + 58, y + 48, .4, 0., 2); _mug(p, x, y - 36, f)
+
+
+def _gwb(p, x, y, f):
+    """Two levels. Neither one's moving."""
+    for s in (-1, 1):
+        p.line([(x + s * 30, y - 82), (x + s * 66, y - 14)], 0., 5)
+        for k in range(3):
+            p.line([(x + s * (40 + k * 10), y - 62 + k * 18), (x + s * (40 + k * 10), y + 30)], 0., 1)
+    p.poly([(x - 34, y - 84), (x + 34, y - 84), (x + 42, y + 58), (x - 42, y + 58)], .9, 0., 3)
+    for r in range(6):                                      # they never put the stone on
+        a, b = y - 82 + r * 24, y - 58 + r * 24
+        for q in (-34, -11, 12):
+            p.line([(x + q, a), (x + q + 22, b)], .25, 2); p.line([(x + q + 22, a), (x + q, b)], .25, 2)
+    p.box(x - 20, y + 16, x + 20, y + 58, .1, 0., 2); p.cap(x - 20, y - 4, x + 20, y + 36, 180, 360, .1, 0., 2)
+    for q in (30, 44):
+        p.box(x - 62, y + q, x + 62, y + q + 6, .5, 0., 2)
+    p.box(x - 26, y - 50, x + 32, y - 4, .95, 0., 2); _mug(p, x, y - 30, f)
+
+
+def _wheel(p, x, y):
+    p.oval(x - 11, y - 34, x + 11, y + 34, .95, 0., 6)
+    for k in range(-2, 3):
+        p.line([(x - 8, y + k * 11), (x + 8, y - k * 11)], .4, 1)
+
+
+def _citibike(p, x, y, f):
+    """45 pounds of it. It's out of its dock."""
+    _wheel(p, x, y + 28); p.limb([(x - 44, y - 50), (x - 30, y - 60), (x + 30, y - 60), (x + 44, y - 50)], .1, 6); p.disc(x - 46, y - 48, 7, .1); p.disc(x + 46, y - 48, 7, .1)
+    p.poly([(x - 36, y - 46), (x + 36, y - 46), (x + 28, y + 2), (x - 28, y + 2)], .35, 0., 3); _mug(p, x, y - 26, f); p.box(x - 32, y + 2, x + 32, y + 20, 1., 0., 2); p.say("citi", x, y + 1, 18, 0.); p.disc(x, y - 62, 7, 1., 0., 2)
+
+
+def _walkman(p, x, y, f):
+    """She has the light. She didn't look."""
+    _body(p, x, y, .8, 32, 34); p.poly([(x - 12, y - 18), (x, y + 6), (x + 12, y - 18)], .97, 0., 1); head(p, x, y - 44, 26, dict(skin=.8, hair="bob", dye=.15, shades=True), "mad", f * .9)
+    p.arc(x, y - 46, 32, 195, 345, 0., 5)
+    for s in (-1, 1):
+        p.box(x + s * 31 - 7, y - 54, x + s * 31 + 7, y - 32, .5, 0., 2, r=5)
+    p.line([(x - f * 31, y - 32), (x - f * 24, y + 6), (x - f * 18, y + 24)], 0., 2); p.box(x - f * 18 - 13, y + 24, x - f * 18 + 13, y + 50, .3, 0., 2, r=3); p.disc(x - f * 18 - 5, y + 37, 4, 1.); p.disc(x - f * 18 + 6, y + 37, 4, 1.)
+
+
+def _suv(p, x, y, f):
+    """It has never seen a mountain."""
+    p.box(x - 40, y - 84, x + 40, y - 40, .3, 0., 3, r=8); p.box(x - 34, y - 78, x + 34, y - 44, .8, 0., 2, r=4); _mug(p, x, y - 62, f, False); p.box(x - 52, y - 42, x + 52, y + 40, .15, 0., 3, r=8)
+    for s in (-1, 1):
+        p.box(x + s * 38 - 10, y - 32, x + s * 38 + 10, y - 16, 1., 0., 2); p.box(x + s * 37 - 12, y + 36, x + s * 37 + 12, y + 58, .05, .6, 2); p.box(x + s * 48 - 8, y - 60, x + s * 48 + 8, y - 46, .3, 0., 2)
+    p.box(x - 24, y - 34, x + 24, y + 6, 1., 0., 2)
+    for k in range(6):
+        p.line([(x - 18 + k * 7, y - 32), (x - 18 + k * 7, y + 5)], 0., 3)
+    p.box(x - 48, y + 14, x + 48, y + 30, .8, 0., 2); p.say("HONK", x, y + 12, 18, 0.)
+
+
+def _ebike(p, x, y, f):
+    """The wrong way, on the sidewalk, with your soup."""
+    _wheel(p, x, y + 28); a = x - f * 30
+    p.box(a - 28, y - 62, a + 28, y - 8, .95, 0., 4, r=4); p.line([(a - 26, y - 48), (a + 26, y - 48)], 0., 2); p.disc(a, y - 28, 9, .5, 0., 2); p.limb([(x - 38, y - 6), (x - 20, y - 12), (x + 20, y - 12), (x + 38, y - 6)], .1, 6)
+    head(p, x, y - 38, 25, dict(skin=.7, hair="beanie", dye=.1, beard=True), "mad", f * .9)
+    for s in (-1, 1):                                       # those mitts that they have in winter
+        p.oval(x + s * 38 - 14, y - 16, x + s * 38 + 14, y + 12, .2, 0., 3)
+    p.disc(x, y - 4, 9, 1., 0., 3)
+    for k in range(-2, 3):
+        p.line([(x + k * 5, y + 7), (x + k * 9, y + 17)], 1., 2)
+
+
+def _walksign(p, x, y, f):
+    """It said WALK. It was about to."""
+    p.box(x - 46, y - 70, x + 46, y + 56, .7, 0., 3, r=5); p.box(x - 40, y - 64, x + 40, y - 10, .05, 0., 2); p.box(x - 40, y - 4, x + 40, y + 50, .05, 0., 2); _mug(p, x, y - 42, f); p.say("DONT", x, y - 4, 18, 1.); p.say("WALK", x, y + 20, 24, 1.)
+    for s in (-1, 1):
+        p.poly([(x - 48, y - 70), (x + 48, y - 70), (x + 54, y - 80), (x - 54, y - 80)], .4, 0., 2)
+
+
+def _offbway(p, x, y, f):
+    """Ninety-nine seats, and a cat."""
+    p.line([(x, y - 104), (x, y - 88)], 0., 2); p.disc(x, y - 82, 7, 1., 0., 2)
+    for a in range(5):
+        q = .5 + a * .54
+        p.line([(x + 11 * math.cos(q), y - 82 + 11 * math.sin(q)), (x + 17 * math.cos(q), y - 82 + 17 * math.sin(q))], 0., 2)
+    p.poly([(x - 34, y - 56), (x + 34, y - 56), (x + 32, y - 10), (x + 14, y + 18), (x - 14, y + 18), (x - 32, y - 10)], .97, 0., 3); _mug(p, x, y - 32, f, False); p.arc(x + f * 4, y + 6, 15, 205, 335, 0., 6)          # tragedy
+    p.poly([(x + f * 16, y - 22), (x + f * 20, y - 12), (x + f * 13, y - 12)], .5, 0., 1)
+    p.poly([(x - 38, y + 22), (x + 36, y + 18), (x + 38, y + 56), (x - 36, y + 58)], .85, 0., 3); p.say("PAY WHAT", x, y + 23, 12, 0.); p.say("YOU CAN", x, y + 38, 12, 0.)
+
+
+def _broadway(p, x, y, f):
+    """It was a movie first."""
+    p.box(x - 20, y - 100, x + 20, y - 60, .15, 0., 3); p.poly([(x + (15 if n % 2 == 0 else 7) * math.sin(n * math.pi / 5), y - 80 - (15 if n % 2 == 0 else 7) * math.cos(n * math.pi / 5)) for n in range(10)], 1., 0., 1)
+    p.box(x - 48, y - 62, x + 48, y + 34, .1, 0., 3); p.box(x - 36, y - 50, x + 36, y + 22, 1., 0., 2)
+    for k in range(9):                                      # the lights
+        for b in (y - 56, y + 28):
+            p.disc(x - 42 + k * 10.5, b, 4, 1., 0., 1)
+    for k in range(1, 8):
+        for s in (-1, 1):
+            p.disc(x + s * 42, y - 56 + k * 10.5, 4, 1., 0., 1)
+    _mug(p, x, y - 30, f); p.say("$289", x, y - 6, 24, 0.); p.box(x - 40, y + 34, x + 40, y + 58, .5, 0., 3)
+    for k in range(-1, 2):
+        p.box(x + k * 24 - 8, y + 38, x + k * 24 + 8, y + 58, .9, 0., 1)
+
+
+def _brunch(p, x, y, f):
+    """Bottomless. There's a line."""
+    p.oval(x - 56, y + 22, x + 56, y + 54, 1., 0., 3); p.oval(x - 44, y + 8, x + 44, y + 44, .6, 0., 3); p.oval(x - 40, y - 10, x + 40, y + 26, .45, 0., 3); p.oval(x - 38, y - 56, x + 38, y + 16, 1., 0., 3)
+    p.poly([(x - 36, y - 26), (x - 26, y - 50), (x, y - 60), (x + 26, y - 50), (x + 36, y - 26), (x + 30, y - 12), (x + 22, y - 24), (x + 12, y - 28), (x, y - 30), (x - 12, y - 28), (x - 20, y - 2), (x - 28, y - 14)], .75, 0., 2)
+    _mug(p, x, y - 24, f); a = x - f * 38
+    p.poly([(a - 9, y - 92), (a + 9, y - 92), (a + 4, y - 48), (a - 4, y - 48)], .7, 0., 2); p.line([(a, y - 48), (a, y - 20)], 0., 3); p.disc(a + 9, y - 92, 8, .9, 0., 2)
+
+
+def _bars(p, x, y, f):
+    """Till four."""
+    p.arc(x - f * 38, y + 6, 24, 0, 360, 0., 12); p.arc(x - f * 38, y + 6, 21, 0, 360, .95, 6); p.box(x - 34, y - 44, x + 34, y + 58, .6, 0., 3, r=5)
+    for k in (-1, 1):
+        p.line([(x + k * 22, y - 20), (x + k * 22, y + 48)], .9, 4)
+    for a, b, r in ((-26, -48, 15), (26, -48, 15), (-10, -58, 17), (12, -58, 16), (0, -46, 18)):
+        p.disc(x + a, y + b, r, 1., 0., 3)
+    p.oval(x - 36, y - 58, x + 36, y - 36, 1., None); p.limb([(x - f * 24, y - 40), (x - f * 24, y - 14)], 1., 9); _mug(p, x, y - 14, f); p.box(x - 26, y + 22, x + 26, y + 46, 0., 1., 2, r=4); p.say("BAR", x, y + 23, 18, 1.)
+
+
 FIGHTS = ((("RAT", _rat), ("PIGEON", _pigeon)), (("HOT DOG", _hotdog), ("HALAL", _halal)), (("UPTOWN", _uptown), ("DOWNTOWN", _downtown)), (("BROOKLYN", _brooklyn), ("QUEENS", _queens)), (("EMPIRE ST.", _empire), ("CHRYSLER", _chrysler)),
           (("BUS", _bus), ("SUBWAY", _train)), (("COFFEE", _cup), ("DIET COKE", _can)), (("UBER", _uber), ("TAXI", _taxi)), (("EXPRESS", _express), ("LOCAL", _local)), (("YANKEES", _yankees), ("METS", _mets)), (("NETS", _nets), ("KNICKS", _knicks)),
           (("JETS", _jets), ("GIANTS", _giants)), (("EAST SIDE", _eastside), ("WEST SIDE", _westside)),
           (("STATEN ISLAND", _ferry), ("EVERYONE", _everyone)), (("BIGGIE", _biggie), ("JAY-Z", _jayz)), (("CLASSICAL", _classical), ("PUNK ROCK", _punk)), (("BALLET", _ballet), ("BREAKDANCING", _breaker)), (("CENTRAL PARK", _central), ("PROSPECT PARK", _prospect)),
           (("LITTLE ITALY", _italy), ("CHINATOWN", _chinatown)), (("BODEGA CAT", _bodegacat), ("HEALTH INSPECTOR", _inspector)), (("KATZ\u2019S", _katz), ("RUSS & DAUGHTERS", _russ)), (("SCARR\u2019S", _scarrs), ("JOE\u2019S", _joes)), (("TRANSPLANTS", _transplant), ("LOCALS", _locals)),
           (("OLD MONEY", _oldmoney), ("NEW MONEY", _newmoney)), (("TRUST FUNDERS", _trust), ("MODELS", _models)), (("LANDLORD", _landlord), ("TENANT", _tenant)), (("GARBAGE", _garbage), ("TRASH CAN", _trashcan)), (("STREET SWEEPER", _sweeper), ("CAR", _car)),
-          (("DOORMAN", _doorman), ("DELIVERY GUY", _delivery)), (("THE TIMES", _times), ("THE POST", _post)), (("EWR", _ewr), ("JFK", _jfk)), (("1010 WINS", _wins), ("NY 1", _ny1)))
-TEAMS = "YANKEES", "METS", "NETS", "KNICKS", "JETS", "GIANTS", "TRANSPLANTS", "LOCALS", "TRUST FUNDERS", "MODELS"                                                               # more than one of them
+          (("DOORMAN", _doorman), ("DELIVERY GUY", _delivery)), (("THE TIMES", _times), ("THE POST", _post)), (("EWR", _ewr), ("JFK", _jfk)), (("1010 WINS", _wins), ("NY 1", _ny1)),
+          (("FDR", _fdr), ("WEST SIDE HWY", _westsidehwy)), (("BROOKLYN BRIDGE", _bkbridge), ("GW BRIDGE", _gwb)), (("CITI BIKE", _citibike), ("PEDESTRIANS", _walkman)), (("CITI BIKE", _citibike), ("CARS", _suv)), (("DELIVERY BIKES", _ebike), ("PEDESTRIANS", _walksign)),
+          (("OFF-BROADWAY", _offbway), ("BROADWAY", _broadway)), (("BRUNCH", _brunch), ("BARS", _bars)))
+TEAMS = "YANKEES", "METS", "NETS", "KNICKS", "JETS", "GIANTS", "TRANSPLANTS", "LOCALS", "TRUST FUNDERS", "MODELS", "PEDESTRIANS", "CARS", "DELIVERY BIKES", "BARS"                                                               # more than one of them
 
 
 def called(name):
     """As it's written when it isn't shouted."""
-    return name if name in ("EWR", "JFK", "NY 1", "1010 WINS") else "Jay-Z" if name == "JAY-Z" else " ".join(w.capitalize() for w in name.split())
+    return name if name in ("EWR", "JFK", "NY 1", "1010 WINS", "FDR") else " ".join("-".join(q.capitalize() for q in w.split("-")) if w != "GW" else w for w in name.split())

@@ -3980,6 +3980,36 @@ class Choices(WithFolder):
                         g.draw(Pen())
                         g.tick(.2)
 
+    def test_showtime(self):
+        """Now and then a punch is a flying kick, a spin or four punches."""
+        from minigames.kit import Pen
+        from minigames.nightlife import MOVES, Fighter
+        for word in sum(MOVES.values(), ()):
+            self.assertLess(font(36, "Geneva", "bold").getlength(word), W - 20)
+        for kind in MOVES:
+            with self.subTest(kind), mock.patch.object(Fighter, "COOL", 1), mock.patch.dict("minigames.nightlife.MOVES", {kind: MOVES[kind]}, clear=True):
+                g = Fighter(random.Random(1))
+                g.x = [200., 310.]
+                g.tick(1.3)
+                g.does("turn", "L", 1)
+                self.assertEqual((g.move[0][0], g.hp), (kind, [100, 100]))
+                g.does("turn", "L", 1)                      # he's busy
+                for _ in range(24):
+                    g.tick(1 / 30)
+                    g.draw(Pen())
+                self.assertTrue(80 < g.hp[1] < 90, g.hp)
+                self.assertGreater(g.x[1], 310)
+        many = 0
+        for seed in range(40):
+            g, was = Fighter(random.Random(seed)), -9.
+            while g.over is None:
+                for m in g.bot():
+                    g.does(*m)
+                g.tick(1 / 30)
+                many += max(m[2] for m in g.move) > was
+                was = max(m[2] for m in g.move)
+        self.assertTrue(40 < many < 160, many)              # one to four in a fight
+
     def test_the_bodega_waits_for_the_first_sandwich(self):
         from minigames.kitchen import ORDERS, STUFF, Bodega
         for a, b in ((.2, 15), (1.6, None), (None, 32)):    # quick, slow, and gone home

@@ -313,10 +313,14 @@ class Tag(Mini):
 # -- the fight -----------------------------------------------------------------------------------
 
 
+MOVES = {"kick": ("CROSSTOWN KICK!", "SHOWTIME!", "FLYING KNISH!", "MIND THE GAP!"), "spin": ("UPPER EAST CUT!", "THE CYCLONE!", "ALTERNATE SIDE!", "BRONX CHEER!"), "combo": ("4 HIT COMBO!", "THE LUNCH SPECIAL!", "RUSH HOUR!", "BUY 3 GET 1!")}
+
+
 class Fighter(Mini):
     letter, title, goal = "V", "Street Fight", "Turn toward them to hit. Turn away to block."
     left, right, seconds, after = "Player 1", "Player 2", 14., 2.4
     NEAR, REACH, HIT, WAIT = 104, 138, 7, .17
+    COOL, LONG = .13, .62                                   # how often a punch is something else, and how long that takes
     two = True                                              # one of them can be somebody, and the other not
     deck = []                                               # the fights that are still to come
 
@@ -333,6 +337,7 @@ class Fighter(Mini):
         self.next = [.6, .8]
         self.where = r.choice(("CORNER", "ROOFTOP", "PLATFORM"))
         self.down = None
+        self.move, self.later = [("", "", -9.)] * 2, []        # (which, what it's called, since when), and the hits that are on their way
 
     def turn(self, which, way):
         k = "LR".index(which)
@@ -341,23 +346,38 @@ class Fighter(Mini):
             gap = self.x[1] - self.x[0]
             if gap > self.REACH:
                 self.x[k] += (13 if k == 0 else -13)
-            elif self.t - self.punch[k] > self.WAIT:
+            elif self.t - self.punch[k] > self.WAIT and not self._busy(k):
                 self.punch[k], self.hand[k] = self.t, 1 - self.hand[k]
-                o = 1 - k
-                kept = self.t - self.block[o] < .35
-                self.hp[o] = max(self.hp[o] - self.HIT * (.2 if kept else 1), 0)
-                if not kept:
-                    self.hurt[o] = self.t
-                self.x[o] += (15 if o else -15) * (.5 if kept else 1)
-                if not self.hp[o]:
-                    self.down = o
-                    self._won(k)
-        else:
+                if self.t > 1.2 and self.t - max(m[2] for m in self.move) > 1.8 and self.rng.random() < self.COOL:
+                    kind = self.rng.choice(sorted(MOVES))
+                    self.move[k] = kind, self.rng.choice(MOVES[kind]), self.t
+                    self.later += [(self.t + a, k, 3.5, 8) for a in (.08, .2, .32, .44)] if kind == "combo" else [(self.t + .3, k, 12, 34)]
+                else:
+                    self._hit(k, self.HIT, 15)
+        elif not self._busy(k):
             self.block[k] = self.t
             self.x[k] += -9 if k == 0 else 9
+        self._apart(k)
+
+    def _busy(self, k):
+        return self.t - self.move[k][2] < self.LONG
+
+    def _apart(self, k):
         self.x[0], self.x[1] = min(max(self.x[0], 56), W - 56 - self.NEAR), max(min(self.x[1], W - 56), 56 + self.NEAR)
         if self.x[1] - self.x[0] < self.NEAR:
             self.x[1 - k] = self.x[k] + (self.NEAR if k == 0 else -self.NEAR)
+
+    def _hit(self, k, much, far):
+        o = 1 - k
+        kept = self.t - self.block[o] < .35
+        self.hp[o] = max(self.hp[o] - much * (.2 if kept else 1), 0)
+        if not kept:
+            self.hurt[o] = self.t
+        self.x[o] += (far if o else -far) * (.5 if kept else 1)
+        self._apart(k)
+        if not self.hp[o]:
+            self.down = o
+            self._won(k)
 
     def _won(self, k):
         self.finish(4 + self.hp[k] * .09, f"{called(self.who[k][0])} win{'s' * (self.who[k][0] not in TEAMS)}!")
@@ -369,6 +389,8 @@ class Fighter(Mini):
             self._won(0 if self.hp[0] > self.hp[1] else 1)
 
     def step(self, dt):
+        while self.over is None and self.later and self.later[0][0] <= self.t:
+            self._hit(*self.later.pop(0)[1:])
         for k in (0, 1):
             self.sx[k] += (self.x[k] - self.sx[k]) * min(dt * 15, 1)
 
@@ -404,6 +426,10 @@ class Fighter(Mini):
             p.loud("FIGHT!", 256, 120, 72, 1., 0., 6)
         elif self.down is not None:
             p.loud("K.O.!", 256, 96, 72, 1., 0., 6)
+        else:
+            for kind, word, at in self.move:                # everybody at the arcade says it
+                if self.t - at < 1.:
+                    p.loud(word, 256 + 3 * math.sin(self.t * 40), 78 - 10 * ease((self.t - at) / .2), 36, 1., 0., 5)
         for k in (0, 1):
             if self.t - self.hurt[k] < .22:
                 x, y = self.sx[k] - (30 if k else -30), 168
@@ -436,6 +462,42 @@ class Fighter(Mini):
         for k in range(8):
             p.line([(k * 78 - 20, H), (k * 62 + 40, 264)], .45, 2)
 
+    def _tipped(self, p, k, x, y, deg):
+        """One of them, turned around his middle."""
+        f = 1 if k == 0 else -1
+        q, m = Pen(1., 260, 260), Pen(0., 260, 260)
+        for pen in (q, m):
+            self.who[k][1](pen, 130, 130, f)
+        mask = ImageChops.lighter(m.im, ImageChops.invert(q.im)).point(lambda v: 255 if v else 0)
+        p.im.paste(q.im.rotate(deg), (round(x - 130), round(y - 130)), mask.rotate(deg))
+
+    def _air(self, p, k, x, y, f, q, kind):
+        """Nobody does this on Delancey Street. Not on purpose."""
+        up = math.sin(math.pi * min(q * 1.1, 1))
+        p.oval(x - 34, 296, x + 34, 310, .35, None)         # his shadow stays
+        x += f * 34 * up
+        y -= (84 if kind == "kick" else 74) * up
+        if kind == "kick":
+            for n in range(4):
+                p.line([(x - f * (52 + n % 2 * 14), y - 34 + n * 22), (x - f * (92 + n % 2 * 26), y - 26 + n * 26)], 0., 3)
+            p.limb([(x - f * 12, y + 44), (x - f * 34, y + 62), (x - f * 14, y + 78)], .95, 9, by=3); p.oval(x - f * 14 - 9, y + 72, x - f * 14 + 9, y + 88, .1, 0., 2)
+            p.limb([(x + f * 14, y + 40), (x + f * 54, y + 46), (x + f * 92, y + 44)], .95, 10, by=3); p.oval(x + f * 98 - 10, y + 28, x + f * 98 + 10, y + 58, .1, 0., 2)
+            self._tipped(p, k, x, y, f * 14)
+            for s, b in ((-1, -44), (1, -18)):
+                p.disc(x + s * 48, y + b, 15, .45, 0., 3)
+        else:
+            for r in (62, 76, 90):                          # it's a wind that he makes
+                a = q * 900 * f + r * 7
+                p.arc(x, y, r, a, a + 80, 0., 3); p.arc(x, y, r, a + 180, a + 260, 0., 3)
+            a = -f * q * 4 * math.pi
+            for s in (-1, 1):
+                p.disc(x + s * 58 * math.cos(a), y - s * 58 * math.sin(a), 16, .45, 0., 3)
+                p.limb([(x - s * 20 * math.sin(a), y - s * 20 * math.cos(a) + 30), (x - s * 30 * math.sin(a), y + 74)], .95, 9, by=3); p.oval(x - s * 30 * math.sin(a) - 12, y + 70, x - s * 30 * math.sin(a) + 12, y + 86, .1, 0., 2)
+            self._tipped(p, k, x, y, -f * q * 720)
+            p.disc(x + f * 30, y - 78, 17, .45, 0., 3)
+        for n in range(3 if q < .5 else 0):                 # dust
+            p.oval(self.sx[k] - 40 + n * 30 - 12 * q, 298 - 14 * q, self.sx[k] - 14 + n * 30 + 12 * q, 312, 1., .4, 1)
+
     def _one(self, p, k):
         f = 1 if k == 0 else -1
         x = self.sx[k]
@@ -445,18 +507,20 @@ class Fighter(Mini):
         fell = ease((self.t - self.over) / .5) if self.down == k and self.over is not None else 0
         won = self.over is not None and self.down == 1 - k
         if fell:
-            q = Pen(1., 260, 260)
-            m = Pen(0., 260, 260)
-            for pen in (q, m):
-                self.who[k][1](pen, 130, 130, f)
-            mask = ImageChops.lighter(m.im, ImageChops.invert(q.im)).point(lambda v: 255 if v else 0)
-            deg = 90 * fell * f
-            im, mask = q.im.rotate(deg), mask.rotate(deg)
-            p.im.paste(im, (round(x - 130), round(y - 130 + 72 * fell)), mask)
+            self._tipped(p, k, x, y + 72 * fell, 90 * fell * f)
             for n in range(4):
                 a = self.t * 4 + n * 1.57
                 p.cairo("8", x - f * 60 + 44 * math.cos(a), 214 + 10 * math.sin(a), 2)
             return
+        kind, _, at = self.move[k]
+        q = (self.t - at) / self.LONG
+        if 0 <= q < 1 and kind != "combo" and self.over is None:
+            return self._air(p, k, x, y, f, q, kind)
+        if 0 <= q < 1 and self.over is None:                # too fast to see
+            since, self.hand[k] = 0, int(q * 9) % 2
+            for n in range(4):
+                a, b = x + f * (76 + 13 * n % 30), y - 54 + (n * 29 + int(q * 9) * 17) % 74
+                p.line([(a - f * 34, b), (a, b)], 0., 4); p.disc(a, b, 13, .7, 0., 3)
         lean = -f * 9 if hurt or block else f * 9 if since < .14 else 0
         x += lean
         step = math.sin(self.sx[k] / 14)
