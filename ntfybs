@@ -7,8 +7,8 @@
 #       -t, --title "Clarus"      a heading
 #       -p, --priority high       usual, high (pops up) or urgent (an emergency). Or 1 to 5
 #       -l, --link https://...    a QR code beside it
-#       -i, --icon moof           a picture. The list's in docs/noticeboard.md
-#       -f, --font London         a typeface
+#       -i, --icon moof           a picture, or part of its name: loco. If a few have that, you pick. They're in docs/noticeboard.md
+#       -f, --font London         a typeface, the same way
 #       -a, --attach cat.jpg      a photo from here, or a web address of one
 #   ntfybs flight DATE [TIME] FLIGHT [note...]              follow a flight
 #       ntfybs flight 2027/02/06 UA131 Bee Return
@@ -70,6 +70,82 @@ ask() {                                                     # ask QUESTION VARIA
     read -r -e -p "$1 " "$2" || { echo; exit 1; }
 }
 
+like() {                                                    # like SECTION WORDS: how well it knows them (exact, part or near), then the names, the best first
+    LC_ALL=C SECTION=$1 WORDS=$2 awk '
+        function words(s) { s = tolower(s); gsub(/&/, "and", s); gsub(/[^a-z0-9]+/, " ", s); gsub(/^ | $/, "", s); return s }
+        function plain(s) { s = words(s); gsub(/ /, "", s); return s }
+        function least(a, b) { return a < b ? a : b }
+        function apart(a, b,    i, j, d) {                  # how many letters are wrong
+            for (i = 0; i <= length(a); i++) d[i, 0] = i
+            for (j = 0; j <= length(b); j++) d[0, j] = j
+            for (i = 1; i <= length(a); i++) for (j = 1; j <= length(b); j++)
+                d[i, j] = least(least(d[i-1, j], d[i, j-1]) + 1, d[i-1, j-1] + (substr(a, i, 1) != substr(b, j, 1)))
+            return d[length(a), length(b)]
+        }
+        function add(k, name) { some[k] = some[k] name "\n" }
+        BEGIN { said = words(ENVIRON["WORDS"]); want = plain(said); if (want == "") exit }
+        /^## / { section = substr($0, 4) }
+        /^`/ && (section == ENVIRON["SECTION"] || section == "Engravings" && ENVIRON["SECTION"] == "Icons") {
+            n = split($0, part, "`")
+            for (i = 2; i <= n; i += 2) {
+                name = part[i]
+                if (section == "Engravings" && (name in seen || want ~ /^engraved/)) name = "engraved " name
+                if (name in seen) continue
+                seen[name]
+                if (plain(name) == want) add(0, name)
+                bare = name                                 # "engraved" is only part of its name to somebody who says it
+                if (want !~ /^engraved/) sub(/^engraved /, "", bare)
+                p = plain(bare)
+                if (index(" " words(bare), " " said)) add(1, name)
+                else if (index(p, want)) add(2, name)
+                else if (length(want) > 3 && apart(p, want) <= 1 + (length(want) > 5)) add(3, name)
+            }
+        }
+        END {
+            if (some[0]) printf "exact\n%s", some[0]
+            else if (some[1] some[2]) printf "part\n%s%s", some[1], some[2]
+            else if (some[3]) printf "near\n%s", some[3]
+        }' "$here/docs/noticeboard.md"
+}
+
+pick() {                                                    # pick SECTION VARIABLE: turn what's in it into a name we have, or into nothing. Asks, if there's anyone to ask
+    local -n picked=$2
+    local found how typed i most=30
+    [[ -r $here/docs/noticeboard.md ]] || return 0
+    while [[ $picked ]]; do
+        mapfile -t found < <(like "$1" "$picked")
+        how=${found[0]:-} found=("${found[@]:1}")
+        if [[ $how == exact ]]; then
+            picked=${found[0]}
+            return
+        elif [[ $how == part ]] && ((${#found[@]} == 1)); then
+            picked=${found[0]}
+            echo "That's $picked."
+            return
+        elif [[ ! -t 0 ]]; then                             # better a notice without it than no notice
+            printf "ntfybs: there's no '%s' in the %s, so it goes without\n" "$picked" "${1,,}" >&2
+            picked=
+            return
+        fi
+        case $how in
+            part) echo "A few of the ${1,,} have that in them:" ;;
+            near) echo "There's no '$picked'. Is it one of these?" ;;
+            *) echo "There's nothing like '$picked' in the ${1,,}." ;;
+        esac
+        for ((i = 0; i < ${#found[@]} && i < most; i++)); do
+            printf '%4d  %-28s' $((i + 1)) "${found[i]}"
+            (((i + 1) % 3 && i + 1 < ${#found[@]} && i + 1 < most)) || echo
+        done
+        ((${#found[@]} <= most)) || echo "      and $((${#found[@]} - most)) more. Say more of its name to see them."
+        ask "Which one? (${found:+a number, or }another name, or just Return for none)" typed
+        if [[ $typed =~ ^[0-9]{1,2}$ ]] && ((10#$typed >= 1 && 10#$typed <= i)); then
+            picked=${found[10#$typed - 1]}
+            return
+        fi
+        picked=$typed
+    done
+}
+
 louder() {
     case ${1,,} in
         ''|usual|default|normal|3) echo 3 ;;
@@ -101,6 +177,8 @@ notice() {
     words=$*
     [[ $words || $attach ]] || die "it has to say something"
     [[ -z $link || $link =~ ^https?:// ]] || die "a link starts with http:// or https://"
+    pick Icons icon
+    pick Fonts font
     local more=()
     [[ -z $title ]] || more+=("Title: $title")
     ((loud == 3)) || more+=("Priority: $loud")
@@ -232,8 +310,10 @@ walk() {                                                    # ask for it all, on
             ask "A title:" title
             ask "How loud? (usual, high to pop up, urgent for an emergency)" loud
             ask "A link, for a QR code:" link
-            ask "An icon, such as moof or locomotive:" icon
+            ask "An icon, such as moof or locomotive. Part of its name will do:" icon
+            pick Icons icon
             ask "A font, such as London or San Francisco:" font
+            pick Fonts font
             loud=$(louder "$loud")
             notice -t "$title" -p "$loud" -l "$link" -i "$icon" -f "$font" -- "$words"
             ;;

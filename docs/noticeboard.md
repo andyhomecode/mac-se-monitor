@@ -39,6 +39,8 @@ Emoji in the message turn into the nearest picture in Cairo. Without a picture, 
 
 ## Icons
 
+`./ntfybs -i` takes part of a name, too, and lets you pick if a few have it. It reads the names from the lines here that start with one.
+
 All of these, and the engravings, can be seen at `http://<the thinkcentre>:8343/pictures`. The posting page has a link to pick one from there.
 
 Capitals and spaces don't matter. By Susan Kare, from Cairo:
