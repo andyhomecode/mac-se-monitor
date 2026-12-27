@@ -804,6 +804,7 @@ class Game:
         elif c["what"] == "paint":
             c["n"] += 1
             c["up"] += way
+            c["path"] = [*c.get("path", [m.rolled(0, 0)]), m.rolled(c["n"] / STROKES, c["up"])]
             if c["n"] >= STROKES:
                 self.coats += 1
                 self._quit(True)
@@ -842,8 +843,9 @@ class Game:
             if not self.dirt:
                 return self._quit(True)
         elif c["what"] == "paint":
-            x0, _, x1, _ = m.WALL
-            self.x += (x0 + (x1 - x0) * c["n"] / STROKES - 16 - self.x) * min(6 * dt, 1)
+            was, to = c.get("at", m.rolled(0, 0)), c.get("path", [m.rolled(0, 0)])[-1]
+            c["at"] = tuple(a + (b - a) * min(16 * dt, 1) for a, b in zip(was, to))
+            self.x += (to[0] - 18 - self.x) * min(6 * dt, 1)
             self.target, self.way = self.x, 1
         if self.t > c["next"]:
             c["nag"], c["next"] = ((Game.cheers if c["what"] == "workout" else Game.nags).deal(), self.t), self.t + random.uniform(4.5, 7)
@@ -1117,7 +1119,7 @@ class Game:
 
     def _home(self):
         c = self.chore or {}
-        return dict(coat=self.coats, dirt=self.dirt, using=c.get("what"), done=c["n"] / STROKES if c.get("what") == "paint" else 0)
+        return dict(coat=self.coats, dirt=self.dirt, using=c.get("what"), done=c.get("path", ()))
 
     def _toil(self, p, me):
         c, foot = self.chore, m.FLOOR + 1
@@ -1126,12 +1128,13 @@ class Game:
             m.person(p, self.x, foot, self.way, self.stride if moving else None, me, arm=(9, -14))
             m.vacuum(p, nose, foot + 1, self.x + self.way * 9, foot - 36, self.t)
         elif c["what"] == "paint":
-            y = 68 + 40 * math.sin(c["up"] * .8)
-            x = m.WALL[0] + (m.WALL[2] - m.WALL[0]) * c["n"] / STROKES
-            hand = (self.x + 9, foot - 44 + (y - 68) * .12)
-            m.person(p, self.x, foot, 1, None, me, arm=(9, 4 - (y - 68) * .12))
-            p.line([hand, (x, y)], 0, 3); p.line([hand, (x, y)], 1.)
-            p.d.rounded_rectangle((round(x) - 4, round(y) - 10, round(x) + 4, round(y) + 10), 2, 255, 0)
+            x, y = c.get("at", m.rolled(0, 0))              # it lies flat, with its handle down
+            hand = (self.x + 10, foot - 38 + (y - 68) * .16)
+            m.person(p, self.x, foot, 1, None, me, arm=(10, 2 - (y - 68) * .16))
+            r = m.ROLLER
+            for g, wide in ((0, 3), (1., 1)):
+                p.line([(x + r, y), (x + r + 3, y), (x + r + 3, y + 7), (x, y + 9), hand], g, wide)
+            p.d.rounded_rectangle((round(x) - r, round(y) - 4, round(x) + r, round(y) + 4), 2, 255, 0)
         else:
             up = c["up"]
             shake = math.sin(self.t * 30) * (up > .9)
@@ -1260,7 +1263,7 @@ def autopilot(g):
                     g.turn(sweep)
                 yield from wait(.12)
             elif c["what"] == "paint":
-                g.turn(-1 if c["n"] // 5 % 2 else 1)
+                g.turn(-1 if c["n"] // 4 % 2 else 1)
                 yield from wait(.32)
             else:
                 g.turn(1 if c["low"] else -1)

@@ -871,6 +871,13 @@ def _bank_moves(p, t):
 
 WALL = 88, 24, 164, 114                                     # the one that needs painting
 COATS = .95, .4, .85, .2                                    # what's on it, coat after coat
+ROLLER = 11                                                 # half as wide as it is
+
+
+def rolled(n, up):
+    """Where the roller is after n clicks of STROKES, when up of them more were up than down. It turns around at the top."""
+    x0, y0, x1, y1 = WALL
+    return x0 + ROLLER + (x1 - x0 - 2 * ROLLER) * min(n, 1), y1 - 5 - (y1 - y0 - 10) * (1 - math.cos(up * math.pi / 4)) / 2
 
 
 def _house():
@@ -888,12 +895,15 @@ def _house():
     return im
 
 
-def _house_moves(p, t, coat=0, done=0., dirt=(), using=None):
-    """coat: how many the wall's had. done: how much of the next one's on, 0 to 1. dirt: where it is. using: what's in somebody's hands, not where it's kept."""
+def _house_moves(p, t, coat=0, done=(), dirt=(), using=None):
+    """coat: how many the wall's had. done: where the roller's been with the next one. dirt: where it is. using: what's in somebody's hands, not where it's kept."""
     x0, y0, x1, y1 = WALL
     p.box(x0, y0, x1, y1, COATS[coat % len(COATS)], 0)
     if done:
-        p.box(x0, y0, x0 + (x1 - x0) * min(done, 1), y1, COATS[(coat + 1) % len(COATS)], 0)
+        for (a, b), (c, d) in zip(done, done[1:] or done):
+            for k in range(7):
+                x, y = a + (c - a) * k / 6, b + (d - b) * k / 6
+                p.box(max(x - ROLLER, x0 + 1), max(y - 4, y0 + 1), min(x + ROLLER, x1 - 1), min(y + 4, y1 - 1), COATS[(coat + 1) % len(COATS)], None)
     elif not coat:                                          # it needs it
         for a, b in ((100, 40), (140, 70), (118, 96)):
             p.line([(a, b), (a + 6, b + 5), (a + 4, b + 11), (a + 11, b + 16)], 0)

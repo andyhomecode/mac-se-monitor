@@ -5,7 +5,7 @@ import math
 from PIL import ImageFilter
 
 from minigames import sights
-from minigames.kit import Mini, Pen, ease, folk, front, head, side, toward
+from minigames.kit import Mini, Pen, ease, folk, front, head, nape, side, toward
 from screen import H, W
 
 HEYS = "HEY!", "I\u2019m walkin\u2019 here!", "Watch it!", "The STREET!", "My coffee!", "Moron!"
@@ -122,7 +122,8 @@ class CitiBike(Mini):
 
 class Honk(Mini):
     letter, title, goal = "4", "Honk the Horn", "The light\u2019s about to change. Let him know."
-    push, seconds, after = "HONK", 9., 2.1
+    push, seconds, after = "HONK", 9., 3.4
+    BACK = "WHAT?!", "I SEE IT!", "Yeah, yeah!", "Go around!", "You in a rush?", "I\u2019m WAITING here!", "Your mother!"
 
     def setup(self):
         self.green = self.rng.uniform(1.3, 4.2)
@@ -130,6 +131,7 @@ class Honk(Mini):
         self.early = False
         self.quick = min(max(self.rng.gauss(.27, .09), .16), .7)
         self.him = folk(self.rng, shades=False)
+        self.word = self.rng.choice(self.BACK)
         self.plate = self.rng.choice(("GO KNICKS", "I BRAKE", "FUHGEDDA", "MY TURN", "4 KIDS"))
 
     def press(self, which):
@@ -170,14 +172,18 @@ class Honk(Mini):
                     q = a * math.pi / 4 + self.t
                     p.line([(295 + 20 * math.cos(q), 32 + k * 34 + 20 * math.sin(q)), (295 + (30 + 3 * math.sin(self.t * 9)) * math.cos(q), 32 + k * 34 + 30 * math.sin(q))], 0., 3)
         # the one who's in the way
-        off = 0 if self.ms is None else max(self.t - self.over - .35, 0) ** 2 * 60
+        off = 0 if self.ms is None else max(self.t - self.over - 1.7, 0) ** 2 * 60
         k = 1 / (1 + off / 34)
         x, y, r = 256, 168 + 102 * k, lambda v: v * k
         p.box(x - r(104), y - r(18), x - r(66), y + r(12), 0.); p.box(x + r(66), y - r(18), x + r(104), y + r(12), 0.)
         p.poly([(x - r(86), y - r(74)), (x - r(66), y - r(124)), (x + r(66), y - r(124)), (x + r(86), y - r(74))], .85, 0., 3)
         p.poly([(x - r(72), y - r(78)), (x - r(56), y - r(116)), (x + r(56), y - r(116)), (x + r(72), y - r(78))], .3)
         if k > .5:
-            head(p, x - r(28), y - r(92), r(17), self.him, "mad" if self.early or self.ms is not None else "ok", 0 if self.early else .9 * math.sin(self.t))
+            u = self.t - self.over if self.early or self.ms is not None else -1
+            if u < .15:                                     # he's looking at something, and it isn't the light
+                nape(p, x - r(28) + 2 * math.sin(self.t * 1.3), y - r(92), r(17), self.him)
+            else:
+                head(p, x - r(28), y - r(92), r(17), self.him, "shout" if u % .5 < .28 else "mad", -1.4 * (1 - ease((u - .15) / .25)))
         p.box(x - r(112), y - r(76), x + r(112), y - r(8), .35, 0., 3, r=9)
         lit = 1. if not go or self.over is None else .5
         for s in (-1, 1):
@@ -186,6 +192,15 @@ class Honk(Mini):
         if k > .7:
             p.say(self.plate, x, y - r(46), 14, 0.)
         p.box(x - r(116), y - r(18), x + r(116), y - r(4), .8)
+        if self.over is not None and (self.early or self.ms is not None) and k > .6 and self.t - self.over > .35:
+            u = self.t - self.over - .35                    # and out of the window
+            out, shake = ease(u / .2), 9 * math.sin(self.t * 26)
+            fx, fy = x - r(84 + 44 * out) + shake * .4, y - r(84 + 44 * out) + shake
+            top = 1. if isinstance(self.him["top"], str) else self.him["top"]
+            p.limb([(x - r(76), y - r(82)), (x - r(76 + 40 * out), y - r(78)), (fx, fy + r(14))], top, r(13), by=3); p.disc(fx, fy, r(15), self.him["skin"], 0., 3)
+            for a in range(3):
+                p.line([(fx - r(8), fy - r(6 - a * 6)), (fx + r(5), fy - r(6 - a * 6))], 0., 2)
+            p.bubble(self.word, 150, 28, (x - r(34), y - r(114)), 24, 250)
         # our taxi
         p.poly([(-4, H), (-4, 290), (120, 268), (392, 268), (W + 4, 290), (W + 4, H)], .2, 0., 3); p.poly([(0, 0), (22, 0), (-2, 200)], .1); p.poly([(W, 0), (W - 22, 0), (W + 2, 200)], .1)
         p.box(396, 250, 500, 300, .1, 0., 3, r=5); p.say(f"${3.15 + int(self.t / 1.6) * .25:.2f}", 448, 258, 24, 1.)
@@ -196,9 +211,9 @@ class Honk(Mini):
         p.limb([(300, 380), (hx + 8, hy + 8)], .3, 30, by=3); p.disc(hx, hy, 19, .85, 0., 3)
         for a in range(3):
             p.limb([(hx - 6, hy - 9 + a * 9), (hx - 22, hy - 6 + a * 8)], .85, 7)
-        if self.over is not None and not self.says.startswith("They") and self.t - self.over < 1.3:
+        if self.over is not None and not self.says.startswith("They") and self.t - self.over < .75:
             j = 4 * math.sin(self.t * 70)
-            p.loud("HOOOONK!", 256 + j, 176, 48, 1., 0., 5)
+            p.loud("HOOOONK!", 256 + j, 206, 48, 1., 0., 5)
         elif self.says.startswith("They"):
             p.loud("HONK! HONK!", 256, 176, 48, 1., 0., 5)
 

@@ -239,6 +239,21 @@ def head(p, x, y, r, who, mood="ok", look=0., tip=0.):
         p.line([(x + q - r * .2, my), (x + q + r * .2, my)], lip, w)
 
 
+def nape(p, x, y, r, who):
+    """The same head from behind."""
+    skin, hair, dye = who["skin"], who["hair"], who["dye"]
+    w, a, b = 2 if r > 11 else 1, r * .82, r
+    head(p, x, y, r, dict(who, glasses=False, shades=False, beard=False), "shut")
+    if hair in ("bald", "mohawk"):
+        p.oval(x - a, y - b, x + a, y + b, skin, 0., w); p.arc(x, y + r * .3, r * .5, 40, 140, 0., 1)
+        if hair == "mohawk":
+            p.box(x - r * .22, y - r * 1.5, x + r * .22, y + r * .6, dye, 0., w)
+    elif hair in ("cap", "beanie", "fedora", "turban"):     # what comes out under it
+        p.cap(x - a, y - b, x + a, y + b, -14, 194, .15, 0., w)
+    else:
+        p.oval(x - a - 1, y - b - 1, x + a + 1, y + b * .86, dye, 0., w)
+
+
 def _shirt(p, pts, top, w, u, x, y):
     p.poly(pts, 1. if isinstance(top, str) else top, 0., w)
     if top == "stripes":

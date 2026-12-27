@@ -4010,6 +4010,29 @@ class Choices(WithFolder):
                 was = max(m[2] for m in g.move)
         self.assertTrue(40 < many < 160, many)              # one to four in a fight
 
+    def test_the_doors_slam_on_the_right_floor(self):
+        from minigames import Elevator, Honk, Landlord
+        from minigames.kit import HAIR, Pen, folk, nape
+        g = Elevator(random.Random(3))
+        g.tick(1.)
+        g.at = (g.want + 1) % 12
+        g.does("press", "R")
+        self.assertEqual((g.over, g.wrong), (None, 1))      # that's somebody else's
+        g.at = g.want
+        g.does("press", "R")
+        self.assertEqual((g.over, g.says), (1., "Yours, with 1 stop"))
+        g = Landlord(random.Random(3))                      # the roller lies flat, so a stroke up is wide
+        g.does("turn", "R", -1)
+        g.tick(1.)
+        self.assertTrue(all(g.been.getpixel((int(g.x) + a, int(g.y))) for a in (-36, 36)))
+        for hair in HAIR:                                   # who's in front, from behind
+            nape(Pen(), 90, 90, 20, folk(random.Random(1), hair=hair))
+        g = Honk(random.Random(3))
+        g.does("press", "R")
+        while g.t < g.over + g.after:
+            g.tick(.2)
+            g.draw(Pen())
+
     def test_the_bodega_waits_for_the_first_sandwich(self):
         from minigames.kitchen import ORDERS, STUFF, Bodega
         for a, b in ((.2, 15), (1.6, None), (None, 32)):    # quick, slow, and gone home

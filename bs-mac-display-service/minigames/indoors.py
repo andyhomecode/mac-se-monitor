@@ -15,7 +15,7 @@ from screen import H, W, font
 
 
 class Elevator(Mini):
-    letter, title, goal = "E", "Hold the Door", "Pick your floor, and shut the door on her."
+    letter, title, goal = "E", "Hold the Door", "Find your floor before she finds you."
     right, push, seconds, after = "Find a button", "Press it", 6.5, 2.
     OPEN, CLOSE = 12, 13
 
@@ -25,7 +25,7 @@ class Elevator(Mini):
         self.at = (self.want + r.choice((4, 5, 6, 7, 8, 9))) % 14
         self.lit, self.wrong, self.shut = set(), 0, None
         self.who = folk(r, bag=True, skirt=True, hair=r.choice(("curls", "bob", "long", "bun")), beard=False)
-        self.takes = r.uniform(5., 6.2)
+        self.takes = r.uniform(4.2, 5.4)
         self.rate = r.uniform(.12, .2)
         self.pushed = -9
 
@@ -44,9 +44,9 @@ class Elevator(Mini):
         if self.at < 12:
             self.lit.add(self.at)
             self.wrong += self.at != self.want
-        elif self.at == self.CLOSE and self.want in self.lit:
+        if self.at == self.want:                            # in her face
             self.shut = self.t
-            self.finish(max(12.5 - self.t * 1.9 - self.wrong * 2, 1), "All yours!" if not self.wrong else f"Yours, with {self.wrong} stop{'s' * (self.wrong > 1)}")
+            self.finish(max(12.5 - self.t * 2.2 - self.wrong * 2, 1), "All yours!" if not self.wrong else f"Yours, with {self.wrong} stop{'s' * (self.wrong > 1)}")
 
     def step(self, dt):
         if self.over is None and self.t >= self.takes:
@@ -55,7 +55,7 @@ class Elevator(Mini):
     def bot(self):
         if self.t < .5 or not self.every(self.rate):
             return []
-        goal = self.CLOSE if self.want in self.lit else self.want
+        goal = self.want
         if self.at == goal:
             return [("press", "R")]
         return [("turn", "R", 1 if (goal - self.at) % 14 <= 7 else -1)]
@@ -68,7 +68,8 @@ class Elevator(Mini):
         in_ = self.over is not None and self.shut is None
         h = 74 + 226 * k ** 1.7
         x, y = 158 + 14 * math.sin(self.t * 5) * k, 222 + 104 * k ** 1.7
-        shut = ease((self.t - self.shut) / .7) if self.shut is not None else 0
+        shut = min((self.t - self.shut) / .13, 1) ** 2 if self.shut is not None else 0
+        jolt = 5 * math.sin(self.t * 70) * max(1 - (self.t - self.shut - .13) / .4, 0) if shut == 1 else 0
         u = h / 100
 
         def bags(P, bob):
@@ -78,12 +79,14 @@ class Elevator(Mini):
                     p.poly([(bx - 10 * u, by), (bx + 10 * u, by), (bx + 12 * u, by + 28 * u), (bx - 12 * u, by + 28 * u)], (1., .6)[n]); p.arc(bx, by, 5 * u, 180, 360, 0., 2)
         front(p, x, y, h, self.who, None if in_ else self.t * 1.7, ((-24, 46), (24, 46)), "glad" if in_ else "shout", 0, 0, bags)
         for s in (0, 1):
-            q = 134 * shut
+            q = 134 * shut + (jolt if s else -jolt)
             p.box(*(24, 24, 24 + q, 306) if s == 0 else (292 - q, 24, 292, 306), .85, 0., 3)
         p.box(0, 0, 24, H, .55); p.box(292, 0, 320, H, .55); p.box(0, 0, 320, 24, .55); p.box(24, 306, 292, H, .35)
         if self.over is None and self.t > .4:
             p.bubble("Hold it!" if k < .5 else "HOLD IT!!", 90, 28, (x - 6, y - h * .97), 24 if k < .5 else 36, 250)
-        elif shut > .9:
+        elif shut == 1 and self.t - self.shut < .8:
+            p.loud("SLAM!", 158 + jolt, 120, 72, 1., 0., 6)
+        elif shut == 1:
             p.bubble("I saw that!", 158, 60, (158, 200), 24)
         # the panel
         p.box(324, 10, 508, H - 6, .9, 0., 3, r=10); p.box(340, 20, 492, 84, 0., 0., 3, r=5)
@@ -587,7 +590,7 @@ class Landlord(Rolls, Mini):
 
     def setup(self):
         r = self.rng
-        self.begins(24, 56, 30, (18, 42, W - 18, H - 44))
+        self.begins(46, 290, 30, (42, 18, W - 42, H - 40))
         spots = [(x, y) for y in (84, 206) for x in (64, 160, 256, 352, 448)]
         kinds = r.sample(THINGS, len(spots))
         if "door" not in kinds:
@@ -601,7 +604,7 @@ class Landlord(Rolls, Mini):
         self.path, self.rate, self.stood = 0, r.uniform(.05, .085), False
 
     def mark(self):
-        self.pen.rectangle((self.x - 17, self.y - 40, self.x + 17, self.y + 40), 255)
+        self.pen.rectangle((self.x - 40, self.y - 17, self.x + 40, self.y + 17), 255)
 
     def step(self, dt):
         self.stroke(dt)
@@ -612,15 +615,15 @@ class Landlord(Rolls, Mini):
         self.finish(pct / 7.6, f"{pct:.0f}% white!" if covered < 6 else f"{covered} things painted over!")
 
     def bot(self):
-        """Across, and down a little, and back."""
+        """Up, and over a little, and down."""
         if not self.every(self.rate):
             return []
         over = self.path % 2 == 0
-        goal = self.edge[2] if over else self.edge[0]
-        if abs(self.to[0] - goal) > 1:
-            return [("turn", "L", 1 if over else -1)]
+        goal = self.edge[1] if over else self.edge[3]
+        if abs(self.to[1] - goal) > 1:
+            return [("turn", "R", -1 if over else 1)]
         self.path += 1
-        return [("turn", "R", 1)] * 2 if self.to[1] < self.edge[3] else []
+        return [("turn", "L", 1)] * 3 if self.to[0] < self.edge[2] else []
 
     def draw(self, p):
         if self.visitor and not self.stood:                 # against the wall, hoping not to be noticed
@@ -632,9 +635,10 @@ class Landlord(Rolls, Mini):
         x, y = self.x, self.y
         for k in range(4):                                  # it's still wet
             q = (self.t * 40 + k * 23) % 30
-            p.box(x - 14 + k * 8, y + 36, x - 11 + k * 8, y + 38 + q, 1., .7, 1)
-        p.box(x - 5, y - 47, x + 5, y + 47, .5, 0., 2)
-        p.box(x - 17, y - 42, x + 17, y + 42, 1., 0., 3, r=8); p.line([(x - 6, y - 34), (x - 6, y + 34)], .7, 2); p.line([(x + 6, y - 34), (x + 6, y + 34)], .7, 2)
+            p.box(x - 32 + k * 19, y + 14, x - 29 + k * 19, y + 16 + q, 1., .7, 1)
+        p.line([(x + 40, y), (x + 54, y), (x + 54, y + 34), (x, y + 42), (x, y + 62)], 0., 9); p.line([(x + 40, y), (x + 54, y), (x + 54, y + 34), (x, y + 42), (x, y + 62)], .7, 4)
+        p.box(x - 9, y + 58, x + 9, y + 128, .35, 0., 3, r=8); p.line([(x - 3, y + 68), (x - 3, y + 118)], .8, 2)             # the handle's down, so that up and down is the way to go
+        p.box(x - 42, y - 17, x + 42, y + 17, 1., 0., 3, r=8); p.line([(x - 34, y - 6), (x + 34, y - 6)], .7, 2); p.line([(x - 34, y + 6), (x + 34, y + 6)], .7, 2)
 
 
 def _lump(who, x):
