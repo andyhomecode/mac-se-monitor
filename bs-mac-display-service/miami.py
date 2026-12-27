@@ -177,9 +177,109 @@ def shade(im, x0, y0, x1, y1, top, bottom):
 
 # -- who's in it ------------------------------------------------------------------------
 
+# From the shop: legs, sleeves and body, shoes, and whether it leaves their head as it is
+COSTUMES = {"tux": (.3, .3, .1, True), "suit": (1., 1., .2, True), "king": (1., 1., 1., True), "astronaut": (1., 1., .7, False), "pirate": (.25, 1., .1, True), "knight": (.7, .7, .5, False),
+            "ghost": (.5, 1., 1., False), "flamingo": (1., .8, .5, True), "gator": (.5, .5, .5, False), "bigfoot": (.35, .35, .35, False), "pineapple": (1., .7, 1., True), "disk": (.6, .6, 1., True), "police": (.4, .4, .1, True)}
+
+
+def _glasses(p, B, s):
+    p.poly([B(.5, 62.3), B(6, 62.3), B(5.5, 59.2), B(1.5, 59.2)], 0); p.line([B(-4, 61.8), B(3, 61.8)], 0, s * .7)
+    if s > 1.4:
+        p.line([B(2, 61.3), B(3.3, 61.3)], 1.)
+
+
+def _costume(p, B, s, what, layer, way, sway=0.):
+    """What a costume adds to somebody: behind them (back), over their body, on their head, or over all of it (front). The dark glasses stay on, whatever it is."""
+    poly = lambda pts, g=1., edge=0.: p.poly([B(*q) for q in pts], g, edge)
+    line = lambda pts, g=0., wide=1: p.line([B(*q) for q in pts], g, wide * s * .8)
+    oval = lambda a, b, c, d, g=1., edge=0.: p.oval(*B(a, b), *B(c, d), g, edge)
+    disc = lambda a, b, r, g=1., edge=0.: p.disc(*B(a, b), r * s, g, edge)
+    if layer == "back":
+        if what == "king":
+            poly([(-3, 51), (-8, 50), (-17 - sway, 20), (-5, 22)], .6)
+        elif what == "astronaut":
+            poly([(-5, 54), (-15, 54), (-15, 31), (-5, 31)], .75)
+        elif what == "gator":
+            poly([(-3, 38), (-12, 28), (-19 - sway, 14), (-28 - sway, 7), (-15, 10), (-3, 26)], .5)
+        elif what == "flamingo":
+            poly([(-6, 48), (-19, 52), (-16, 45), (-23, 43), (-17, 39), (-21, 34), (-8, 32)])
+    elif layer == "body":
+        if what == "tux":
+            poly([(1, 51), (6, 51), (7, 44), (5, 37)]); poly([(2, 51), (6, 52.5), (6, 48), (2, 49.5)], 0, 0)
+        elif what == "suit":
+            poly([(2, 51), (6, 50), (6, 39)], .1); line([(3, 45), (7, 38)])
+        elif what == "king":
+            poly([(1, 51), (6, 50), (6, 38)], .5); poly([(-7, 33), (7, 33), (7, 28), (-7, 28)], .3); disc(4, 30.5, 2.6)
+            for a, b in ((-4, 46), (-5, 41), (-2, 38), (-3, 25), (-4, 20), (-3, 14)):          # rhinestones
+                disc(a, b, .9, 0, None)
+        elif what == "astronaut":
+            poly([(0, 45), (7, 45), (7, 35), (0, 35)], .6); disc(3, 42, 1, 0); disc(5.5, 38, 1, 1.); line([(-7, 30), (7, 30)], .4, 2)
+        elif what == "pirate":
+            for b in (47, 42, 37):
+                line([(-8, b), (7, b)], .1, 2)
+            poly([(-8, 33), (7, 33), (7, 28), (-8, 28)], .3)
+        elif what == "knight":
+            line([(3, 51), (5, 40), (3, 30)]); line([(-8, 35), (7, 35)]); poly([(-8, 31), (7, 31), (9, 24), (-10, 24)], .85); line([(-1, 31), (-1, 24)])
+        elif what == "police":
+            disc(3.5, 45, 2); poly([(-7, 31), (7, 31), (7, 28), (-7, 28)], .1); line([(1, 51), (5, 48)], 1.)
+        elif what == "gator":
+            poly([(1, 51), (6, 51), (9, 42), (7, 28), (2, 28)])
+            for b in (46, 41, 36, 31):
+                line([(2, b), (8, b)])
+        elif what == "flamingo":
+            oval(-14, 54, 13, 26, .8); poly([(-11, 45), (4, 46), (6, 38), (-3, 31), (-14, 34), (-9, 37), (-15, 40)])
+        elif what == "pineapple":
+            oval(-13, 54, 13, 21, .7)
+            for k in (-2, -1, 0, 1, 2):                     # it's all diamonds
+                line([(k * 6 - 7 + abs(k), 49 - 3 * abs(k)), (k * 6 + 6 - abs(k), 26 + 2 * abs(k))]); line([(k * 6 + 7 - abs(k), 49 - 3 * abs(k)), (k * 6 - 6 + abs(k), 26 + 2 * abs(k))])
+        elif what == "bigfoot":
+            poly([(-6, 52), (6, 52), (10, 46), (8, 42), (11, 38), (8, 34), (10, 30), (7, 28), (8, 24), (4, 26), (0, 22), (-4, 26), (-8, 23), (-7, 29), (-11, 31), (-8, 36), (-11, 40), (-8, 45)], .35, 1.)
+    elif layer == "head":
+        if what == "king":                                  # there's a lot of hair, and a collar
+            poly([(-7, 57), (-8, 65), (-4, 71), (5, 72), (10, 68), (8, 64), (1, 64.5), (0, 56), (-2, 54)], .1, .1); _glasses(p, B, s)
+            poly([(-2, 51), (-9, 60), (-7, 50)])
+        elif what == "astronaut":
+            disc(0, 60, 10.5); oval(-3, 66.5, 9.5, 53.5, .1); line([(3, 64), (6, 63)], 1.); line([(-4, 70), (-6, 77)], 1.); disc(-6, 77, 1.5)
+        elif what == "pirate":
+            poly([(-13, 66), (-9, 73), (0, 77), (9, 73), (13, 66), (6, 68), (-6, 68)], .1, 1.); disc(0, 71.5, 2, 1.); line([(-3, 69), (3, 69)], 1.)
+        elif what == "knight":
+            poly([(-3, 70), (-8, 78), (-15 - sway, 76), (-13, 66), (-9, 70)], 1.)
+            poly([(-6.5, 52), (-7, 64), (-3, 71), (4, 70), (8, 64), (9, 58), (5, 52)], .85); line([(1, 61), (8, 61)], 0, 3); line([(3, 57), (3, 53)]); line([(6, 57), (6, 53)])
+        elif what == "police":
+            poly([(-7, 64), (-8, 70), (0, 72), (7, 70), (6, 65)], .4); poly([(3, 65.5), (10, 64), (10, 63), (3, 63.5)], 0); disc(4, 68, 1.4)
+        elif what == "flamingo":                            # the neck's a hat
+            q = [(-2, 66), (-6, 73), (-4, 80), (3, 83), (8, 81)]
+            line(q, 0, 7); line(q, .8, 5); disc(8, 80, 4.5, .8); poly([(11, 82), (17, 77), (15, 73), (11, 77)], .1, 1.); disc(8.5, 81.5, 1, 0)
+        elif what == "gator":                               # looking out of its mouth
+            disc(-1, 60, 8.5, .5); oval(-3, 66, 6.5, 53); poly([(5, 60), (7.5, 57.5), (5, 57)], 1., 1.); _glasses(p, B, s)
+            poly([(-9, 64), (-7, 72), (-1, 73), (4, 70), (19, 69), (20, 65), (4, 64)], .5)
+            for a in (6, 10, 14, 18):
+                poly([(a - 1.6, 65), (a + 1.6, 65), (a, 61.5)])
+            disc(-3, 73, 2.6); disc(-2.4, 73, 1, 0)
+        elif what == "bigfoot":
+            poly([(-8, 50), (-11, 54), (-8, 57), (-11, 61), (-8, 65), (-8, 70), (-3, 71), (0, 75), (3, 71), (7, 70), (7, 65), (9, 62), (7, 52), (3, 49), (-3, 48)], .35, 1.)
+            oval(-1, 65.5, 7.5, 53.5); _glasses(p, B, s); line([(2.5, 56), (6, 56)])
+        elif what == "pineapple":
+            for a, b in ((-13, 74), (13, 74), (-8, 82), (8, 82), (0, 86)):
+                poly([(-4, 66), (a, b), (4, 66)], .45, 1.)
+    elif what == "ghost":                                   # over all of it
+        hem = [(12, 9), (8, 12), (4, 8), (0, 12), (-4, 8), (-8, 12), (-13, 9)]
+        poly([(0, 71), (6, 69), (9, 62), (10, 50), (12, 30), *[(a + sway * .6, b) for a, b in hem], (-12, 30), (-10, 50), (-9, 62), (-6, 69)])
+        line([(-4, 44), (-6, 20)], .6); line([(3, 40), (4, 18)], .6)
+        _glasses(p, B, s)
+    elif what == "disk":                                    # it hangs from their shoulders
+        poly([(-15, 53), (15, 53), (15, 22), (-15, 22)], 0, 1.); poly([(-10, 51), (10, 51), (10, 37), (-10, 37)]); disc(0, 30, 3.5); poly([(-2, 27), (2, 27), (2, 22), (-2, 22)], .7)
+        big = text("6", 2 if s > 1.4 else 1, True)
+        x, y = B(0, 44)
+        p.im.paste(0, (round(x - big.shape[1] / 2), round(y - big.shape[0] / 2)), Image.fromarray(big))
+    elif what == "pirate":                                  # it isn't a parrot
+        flamingo(p, *B(-8, 50), -way, .34 * s)
+
+
 def person(p, x, foot, way, step=None, who="jason", s=1., arm=None, other=None, feet=None, bob=0.):
     """Somebody from the side. way: 1 looks right. step: how far into a stride, or None, standing. arm: where the near hand is, from the shoulder. other: the far one.
-    feet: where they are, the far one and the near one, if they're dancing. bob: how far down their knees have them. s: how big."""
+    feet: where they are, the far one and the near one, if they're dancing. bob: how far down their knees have them. s: how big. who: "lucia", or "lucia:pirate", in a costume."""
+    who, _, wear = who.partition(":")
     P = lambda a, b: (x + way * a * s, foot - b * s)
     lucia, stride = who == "lucia", 0 if step is None else math.sin(step)
     lift = 0 if step is None else abs(math.cos(step)) * 1.5
@@ -193,8 +293,13 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None, other=None, 
         shirt, legs = .3, 1.
     elif who == "guard":
         shirt = legs = .4
+    own, shoes = True, 1 if who != "guard" else .1
+    if wear:
+        legs, shirt, shoes, own = COSTUMES[wear]
     B = lambda a, b: P(a, b + lift)
-    if lucia:                                               # her ponytail, behind everything
+    if wear:
+        _costume(p, B, s, wear, "back", way, 2 * math.sin(step or 0))
+    if lucia and own:                                       # her ponytail, behind everything
         sway = 2 * math.sin(step or 0)
         p.poly([B(-3, 62), B(-8, 62), B(-12 - sway, 52), B(-10 - sway, 43), B(-7 - sway, 50), B(-4, 55)], .1, 0)
     for k in (-1, 1):                                       # legs, the far one first
@@ -205,10 +310,13 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None, other=None, 
             ankle, up = feet[k > 0]
             knee, bend = ankle * .5 + 2 + bob * .7, 0
         p.limb([B(0, 30), P(knee + 1.5, 16 + up - bob * .4), P(ankle - bend, 3 + up)], legs * (.7 if k < 0 else 1), 6.5 * s)
-        p.poly([P(ankle - bend - 3, 4 + up), P(ankle - bend + 2, 4 + up), P(ankle - bend + 7, 1 + up), P(ankle - bend + 7, up), P(ankle - bend - 3, up)], 1 if who != "guard" else .1)
+        p.poly([P(ankle - bend - 3, 4 + up), P(ankle - bend + 2, 4 + up), P(ankle - bend + 7, 1 + up), P(ankle - bend + 7, up), P(ankle - bend - 3, up)], shoes)
     far = [B(0, 48), B(-5 * stride - 1, 40), B(-8 * stride + 2, 32)] if other is None else [B(0, 48), B(other[0] * .5 + 2, 48 + other[1] * .5 - 3), B(other[0], 48 + other[1])]
-    p.limb(far, skin * .8, 3.5 * s)
-    if who == "jason":                                      # a loose shirt, open over a white one
+    p.limb(far, shirt * .85 if wear else skin * .8, 3.5 * s)
+    if wear:
+        p.poly([B(-7, 51), B(5, 51), B(8, 42), B(7, 27), B(-7, 27), B(-8, 40)], shirt)
+        _costume(p, B, s, wear, "body", way)
+    elif who == "jason":                                      # a loose shirt, open over a white one
         p.poly([B(-7, 51), B(5, 51), B(7, 44), B(7, 28), B(-7, 27), B(-8, 40)], shirt)
         p.poly([B(3, 51), B(6, 48), B(7, 40), B(7, 29), B(3, 29)], 1.)
         for a, b in ((-4, 46), (-1, 40), (-5, 35), (0, 32), (0, 47)):                    # it has palms on it, or something
@@ -222,6 +330,24 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None, other=None, 
             p.poly([B(2, 51), B(6, 50), B(6, 39)], .1); p.line([B(3, 45), B(7, 38)], 0)
     p.limb([B(0, 53), B(0, 49)], skin, 3.5 * s)
     # the head
+    if own:
+        _head(p, B, s, who, skin)
+    if wear:
+        _costume(p, B, s, wear, "head", way, 2 * math.sin(step or 0))
+    near = [B(-1, 48), B(5 * stride - 3, 39), B(9 * stride + 1, 31)] if arm is None else [B(-1, 48), B(arm[0] * .5 + 1, 48 + arm[1] * .5 - 4), B(arm[0], 48 + arm[1])]
+    sleeve = (near[0][0] + near[1][0]) / 2, (near[0][1] + near[1][1]) / 2
+    p.limb(near, skin, 3.5 * s)
+    if wear or not lucia:
+        whole = wear or who in ("barry", "guard")
+        p.limb([near[0], near[1], near[2]] if whole else [near[0], sleeve], shirt, 4.5 * s)
+        if whole:
+            p.disc(*near[2], 2 * s, 1.)
+    if wear:
+        _costume(p, B, s, wear, "front", way, 2 * math.sin(step or 0))
+
+
+def _head(p, B, s, who, skin):
+    lucia = who == "lucia"
     if who in ("disco", "perm"):                            # hair took an hour
         p.disc(*B(-1.5, 62), (9.5 if who == "disco" else 8) * s, .15 if who == "disco" else .75, 0)
         if who == "perm":
@@ -245,19 +371,9 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None, other=None, 
     if who == "guard":
         p.line([B(1.5, 60.5), B(4.5, 60.5)], 0)
     else:                                                   # dark glasses, even at night
-        p.poly([B(.5, 62.3), B(6, 62.3), B(5.5, 59.2), B(1.5, 59.2)], 0); p.line([B(-4, 61.8), B(3, 61.8)], 0, s * .7)
-        if s > 1.4:
-            p.line([B(2, 61.3), B(3.3, 61.3)], 1.)
+        _glasses(p, B, s)
     if s > 1.4:
         p.line([B(2.2, 55.6), B(4.8, 56.1)], 0, s * .5)
-    near = [B(-1, 48), B(5 * stride - 3, 39), B(9 * stride + 1, 31)] if arm is None else [B(-1, 48), B(arm[0] * .5 + 1, 48 + arm[1] * .5 - 4), B(arm[0], 48 + arm[1])]
-    sleeve = (near[0][0] + near[1][0]) / 2, (near[0][1] + near[1][1]) / 2
-    p.limb(near, skin, 3.5 * s)
-    if not lucia:
-        whole = who in ("barry", "guard")
-        p.limb([near[0], near[1], near[2]] if whole else [near[0], sleeve], shirt, 4.5 * s)
-        if whole:
-            p.disc(*near[2], 2 * s, 1.)
 
 
 MOVES = 6
@@ -363,7 +479,7 @@ def booked(t, me, you, flamingos=0):
             p.say(f"{2 + k // 2}'", 10, y - 9, 0); p.say(f"{2 + k // 2}'", w - 10, y - 9, 0)
     im.paste(int(.25 * 255), (0, 150, w, h))
     turned = t > 1.7                                        # and now the other side
-    for x, who, name in ((78, me, me.upper()), (178, you, you.upper())):
+    for x, who, name in ((78, me, me.partition(":")[0].upper()), (178, you, you.partition(":")[0].upper())):
         way = (1 if x < 128 else -1) * (-1 if turned else 1)
         person(p, x, 176, way, None, who, 1.55, (9, -17), (7, -17))
         p.box(x - 32, 112, x + 32, 138, 1., 0); p.box(x - 30, 114, x + 30, 136, None, 0)
@@ -650,6 +766,72 @@ def _mart_moves(p, t):
     gator(p, 116, 147, -1, t, .95)
 
 
+def _shop():
+    im = sheet(.8); p = Ink(im)
+    for x in range(6, w, 22):                               # the wallpaper
+        for y in range(10 + x % 4 * 4, 120, 24):
+            p.box(x, y, x + 1, y + 1, .3, .3)
+    im.paste(int(.45 * 255), (0, 122, w, h))
+    for x in range(-200, w + 200, 40):
+        p.line([(128 + (x - 128) * .8, 122), (128 + (x - 128) * 1.35, h)], .7)
+    p.box(52, 4, 204, 24, 0, 1.); p.say("RENT-A-DISGUISE", 128, 6); p.say("NOBODY WILL KNOW", 128, 15)
+    p.box(8, 34, 50, 124, .2)                               # the fitting room
+    p.box(94, 56, 158, 59, 1.)                              # a rack
+    p.box(96, 59, 98, 124, 1.); p.box(154, 59, 156, 124, 1.)
+    rng, x = np.random.default_rng(5), 101
+    while x < 148:
+        g, long = float(rng.choice([1., .35, .6, .15])), int(rng.integers(34, 48))
+        p.line([(x + 3, 58), (x + 3, 63)], 0); p.poly([(x + 3, 62), (x + 8, 67), (x + 7, 62 + long), (x - 1, 62 + long), (x - 2, 67)], g)
+        x += 8
+    p.box(60, 40, 84, 116, .3); p.box(63, 43, 81, 113, 1.); p.line([(66, 60), (74, 48)], .4); p.line([(68, 72), (78, 56)], .4)                 # the mirror
+    p.box(186, 104, w, 110, 1.); p.box(190, 110, w, 146, .3)
+    for k, y in enumerate((44, 66)):                        # hats, and a head or two
+        p.box(196, y + 16, 250, y + 18, 1.)
+        for x in (204, 222, 240):
+            if k:
+                p.disc(x, y + 9, 5, 1.); p.poly([(x + 1, y + 7), (x + 6, y + 7), (x + 5, y + 10), (x + 2, y + 10)], 0)
+            else:
+                p.oval(x - 8, y + 11, x + 8, y + 15, .2); p.box(x - 4, y + 3, x + 4, y + 12, .2)
+    return im
+
+
+def _shop_moves(p, t):
+    for x in range(56, 202, 8):                             # the bulbs go round its sign
+        for y in (2, 26):
+            p.disc(x, y, 1.6, 1. if (x // 8 + int(t * 4)) % 3 else .2)
+    for k in range(6):                                      # somebody's in there, and it's not going well
+        x = 9 + k * 7 + 1.5 * math.sin(t * 7 + k) * (t % 5 < 2)
+        p.poly([(x, 37), (x + 6, 37), (x + 7, 114), (x - 1, 114)], (.95, .65)[k % 2])
+    if t % 5 < 2:
+        p.limb([(28, 122), (28 + 4 * math.sin(t * 14), 116)], 1., 3)
+    p.line([(8, 36), (50, 36)], 1., 2)
+    person(p, 236, 139, -1, None, "perm", .95, (12, -10 + 2 * math.sin(t * 2)))
+    p.box(186, 104, w, 110, 1.); p.box(190, 110, w, 146, 0); p.say("ALL SALES", 224, 116); p.say("DISGUISED", 224, 128)
+    who = tuple(COSTUMES)[int(t / 6) % len(COSTUMES)]       # the one in the window changes when nobody's looking
+    p.box(158, 142, 186, 146, 1.); person(p, 172, 141, -1, None, "jason:" + who, .95, (9, 3), (-8, -8))
+
+
+def fitting(who, t, since):
+    """Trying it on. who: "jason:pirate". since: how long ago it changed, because there's a curtain."""
+    im = sheet(.55); p = Ink(im)
+    im.paste(int(.3 * 255), (0, 146, w, h))
+    p.box(10, 4, 118, 152, .8); p.box(15, 9, 113, 152, .92)
+    for y in range(12, 150, 15):
+        for x in (12, 115):
+            p.disc(x, y, 2.4, 1. if (y // 15 + int(t * 3)) % 4 else .5)
+    p.oval(24, 145, 104, 155, 1.)
+    way = 1 if int(t / 2.4) % 2 == 0 else -1                # both sides of it
+    person(p, 64, 151, way, None, who, 1.55, (10, 4 + 3 * math.sin(t * 2.6)), (-9, -9))
+    shut = max(1 - since / .45, 0)
+    if shut:
+        for side in (0, 1):
+            for k in range(5):
+                wide = 50 * shut / 5
+                x = 15 + k * wide if side == 0 else 113 - (k + 1) * wide
+                p.box(x, 9, x + wide, 146, (.35, .6)[k % 2])
+    return im
+
+
 def _bank():
     im = sheet(.55); p = Ink(im)
     im.paste(int(.8 * 255), (0, 122, w, h))
@@ -749,7 +931,7 @@ def vacuum(p, x, y, hx, hy, t, on=True):
     p.box(x + 4, y - 5, x + 6, y - 3, 1. if on else 0)
 
 
-SETS = {"house": (_house, _house_moves), "beach": (_beach, _beach_moves), "hotel": (_hotel, _hotel_moves), "lounge": (_lounge, _lounge_moves), "mart": (_mart, _mart_moves), "bank": (_bank, _bank_moves)}
+SETS = {"house": (_house, _house_moves), "beach": (_beach, _beach_moves), "hotel": (_hotel, _hotel_moves), "lounge": (_lounge, _lounge_moves), "shop": (_shop, _shop_moves), "mart": (_mart, _mart_moves), "bank": (_bank, _bank_moves)}
 
 
 @functools.lru_cache(None)

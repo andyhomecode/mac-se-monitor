@@ -1,8 +1,9 @@
 """Grand Theft Auto VI, as if it had been made for the Macintosh SE in 1987 and mailed on floppy disks: Leisure Suit Larry's manners, two people
 from Leonida, and one car. A parody. It has nothing to do with Rockstar Games or Sierra, who would both have done it better.
 
-Six sets to walk through, and Miami from above to drive in (miami.py). All of it's the right knob. On foot, turning walks, and a press asks what
-to do. In the car, turning steers, a press is the gas, on and off, and two are for backing up.
+Seven sets to walk through, and Miami from above to drive in (miami.py). All of it's the right knob. On foot, turning walks, and a press asks what
+to do. In the car, turning steers, a press is the gas, on and off, and two are for backing up. A job has one place to get to, and then it's
+MISSION COMPLETE, and they're back at the Flamingo, on foot. Whoever stops the car for a moment can get out, too.
 
 By itself, it plays itself: Autopilot turns the same knob. It does that too when whoever was playing has gone for a snack. It's always a new game,
 so there's always the loading screen, but a press skips that.
@@ -33,6 +34,7 @@ STEER, GAS, BACK = math.radians(15), 98, -46                # for each click, an
 NEAR = 34                                                   # that close, and they've arrived
 CAR = 176                                                   # where it's parked, in front of the hotel
 RUN, LAW, LEAD = 118, 116, 110                              # how fast they run, how fast the police do, and how far behind those start
+PARKED = 2.6                                                # seconds with the engine off, and it asks if they're getting out
 TANK = 300                                                  # seconds of gas, for a getaway that's going well
 LOOT, BRAWL = 3.4, 5.5                                      # seconds to hold it up, and to fight
 SAY, BIG = 3, 4                                             # how many of the screen's dots each of a letter's is
@@ -61,6 +63,12 @@ THINGS = {
         ("Play the jukebox", 214, ["It's Phil Collins. It's always Phil Collins. You wait for the drums."], 5, -.25, None),
         ("Dance", 146, ["You moonwalk into a table. The table gets more applause.", "Somebody asks if you're all right. You've never been better."], 20, 0, "dance"),
         ("Start a fight", 80, [""], 25, 0, "fight")],
+    "shop": [
+        ("Dress up {me}", 72, [""], 10, 0, "me"),
+        ("Dress up {you}", 72, [""], 10, 0, "you"),
+        ("Look in the mirror", 66, ["You look good. The mirror's from a carnival, but still."], 5, 0, None),
+        ("Talk to the dummy", 150, ["It's the best talk you've had all day.", "It's changed its clothes. You're sure it has."], 5, 0, None),
+        ("Look behind the curtain", 40, ["\"Occupied!\" says somebody with a deep voice. You can see a tail."], 5, 0, None)],
     "mart": [
         ("Talk to the alligator", 74, ["He's here for the chicken. There's a line behind him. It's not a close line."], 10, 0, None),
         ("Buy a hot dog", 176, ["It's been going around since 1983. You feel stronger. Then you don't."], 5, -.5, None),
@@ -75,6 +83,14 @@ THINGS = {
         ("Talk to the guard", 180, ["He's asleep. He's dreaming that he's in a game with colors."], 5, 0, None)]}
 TALK = "Talk to the tall guy", 48, ["\"I like it here,\" says Bigfoot. \"If you tell anybody, who'll believe you? You were in a disco.\"",
                                  "He's down from New Paltz for the weekend. He had to shave to get in.", "\"Everybody has a blurry picture of me,\" he says. \"I'm just blurry.\""], 50, 0, None
+# What there is to wear, how much, and what they say about it. miami.py knows what it looks like
+CLOTHES = [("", "Your own clothes", 0, "Back to normal, or what passes for it in Miami."), ("tux", "A tuxedo", 20, "A secret agent. Everybody can tell."),
+           ("suit", "A white suit", 12, "It's just like Barry's. He bought his new."), ("king", "The King", 18, "Thank you. Thank you very much."),
+           ("astronaut", "An astronaut", 25, "The right stuff. It's rented."), ("pirate", "A pirate", 10, "The flamingo on the shoulder bites."),
+           ("knight", "A knight", 15, "It's 94 degrees out. That's a baked potato."), ("ghost", "A ghost", 3, "It's a bedsheet. It says \"Property of the Flamingo Hotel.\""),
+           ("flamingo", "A flamingo", 14, "The plastic ones are impressed."), ("gator", "An alligator", 16, "Somebody on the beach will want a word."),
+           ("bigfoot", "Bigfoot", 15, "It itches. The real one would like it back."), ("pineapple", "A pineapple", 9, "All it needs is a drink to go in."),
+           ("disk", "Disk 6", 6, "You found Disk 6! No. It's a costume."), ("police", "The police", 19, "It's only a costume. No writing tickets.")]
 POWS = "Pow!", "Bam!", "Zowie!", "Oof!", "Crash!", "Bonk!", "My suit!", "My hair!", "Biff!", "Not the face!", "Kapow!", "Ow!"
 # how it ends. It always does
 ENDS = {"candy": "All that for a candy bar. It melted. It's still evidence.",
@@ -90,7 +106,7 @@ GROOVY = "Groovy!", "Far out!", "Smooth!", "Ouch!", "Work it!", "Whoa!", "Radica
 NAGS = "Missed a spot!", "Looking good!", "Faster!", "I did it last time.", "Oh, very nice.", "Is it lunch yet?", "And the corners!", "My hero!"
 CHEERS = "Is that all?", "Use your knees!", "My hero!", "Feel the burn!", "I lift that.", "Don't drop it!"
 REPS, STROKES = 8, 20                                       # how many times to lift it, and clicks of the knob to paint a wall
-ROOMS = "house", "beach", "hotel", "lounge", "mart", "bank"
+ROOMS = "house", "beach", "hotel", "lounge", "shop", "mart", "bank"
 EDGE = {-1: "The rest of Miami is on Disk 5. Disk 5 is on a boat.", 1: "The rest of Florida is on Disk 6. It's been delayed. Twice."}
 
 QUIZ = [("What do you do with a pencil and a cassette?", ["Wind the tape", "Take notes", "Call for help"]),
@@ -100,23 +116,23 @@ QUIZ = [("What do you do with a pencil and a cassette?", ["Wind the tape", "Take
         ("Who shot J.R.?", ["Kristin", "The alligator", "Jason"]),
         ("What's a collar for?", ["Turning up", "Dogs", "Soup"])]
 
-# (what for, [(where it says to go, the block it's on: its street's south of that, what happens there)], points, dollars, where they walk next)
-JOBS = [("Take 40 plastic flamingos to the swamp. Don't ask.", [("The Wig Shop", (3, 6), "Now they all have wigs. Nobody will suspect a thing."), ("The Gas Station", (5, 3), "One of the flamingos needed to stop."),
-                                                                ("The Swamp", (0, 3), "The flamingos are home. One of them was real.")], 200, 200, "beach"),
-        ("{me}'s fax has to make its flight. It's the whole machine.", [("The Fax Shop", (2, 5), "It weighs 60 pounds. It gets the front seat."), ("The Radio Station", (6, 1), "They read your fax on the air. It's a menu."),
-                                                                        ("The Airport", (2, 0), "The fax makes its flight. It has a window seat.")], 200, 150, "bank"),
-        ("Return a video. It isn't rewound, so drive fast.", [("The Gas Station", (5, 3), "You buy a map. It's of Cleveland."), ("The Cafe", (2, 3), "Four coffees. One's for the car."),
-                                                              ("The Video Store", (3, 1), "It's a day late. The fine is $3. This is why people turn to crime.")], 200, -3, "mart"),
-        ("Find Disk 6. Somebody in this town has it.", [("The Fax Shop", (2, 5), "They fax you a picture of it."), ("The Video Store", (3, 1), "They only have it on Beta."),
-                                                        ("The Disk Shop", (6, 4), "It isn't ready. They gave you a poster.")], 200, 0, "lounge"),
-        ("Deliver one Cuban sandwich while it's hot.", [("The Cafe", (2, 3), "One sandwich. Don't sit on it."), ("The Disk Shop", (6, 4), "Wrong address. They ate the pickle."),
-                                                        ("The Radio Station", (6, 1), "It's still hot. It was on the engine. You get a tip: \"Slow down.\"")], 200, 12, "hotel"),
-        ("Drive the alligator home. He has some errands.", [("The Video Store", (3, 1), "He rents the one about the crocodile. He roots for it."), ("The Wig Shop", (3, 6), "He looks wonderful."),
-                                                            ("The Alligator's", (0, 5), "He asks you in for dinner. You've already eaten. He hasn't.")], 200, 50, "mart"),
-        ("Find a parking place. Nobody ever has.", [("Parking", (7, 2), "It's full."), ("Parking", (3, 4), "It's full. One of them is a boat."),
-                                                    ("Parking", (1, 2), "You found one! They'll put up a statue.")], 300, 0, "hotel"),
-        ("It's {you}'s birthday. Get everything, and get to the disco.", [("The Wig Shop", (3, 6), "It's enormous. It's perfect."), ("The Cafe", (2, 3), "One cake, with an umbrella in it."),
-                                                                         ("The Disco", (8, 5), "Everybody's here. They all yell \"Surprise!\" It's a very small game.")], 200, 0, "lounge")]
+# (what for, [(where it is, the block it's on: its street's south of that, what happens there)], points, dollars)
+JOBS = [("Take 40 plastic flamingos to the swamp. Don't ask.", [("The Swamp", (0, 3), "The flamingos are home. One of them was real.")], 200, 200),
+        ("Get wigs for 40 plastic flamingos. Don't ask.", [("The Wig Shop", (3, 6), "Now they all have wigs. Nobody will suspect a thing.")], 200, -20),
+        ("{me}'s fax has to make its flight. It's the whole machine.", [("The Airport", (2, 0), "The fax makes its flight. It has a window seat.")], 200, 150),
+        ("Take {me}'s fax to the radio station. It's an emergency.", [("The Radio Station", (6, 1), "They read your fax on the air. It's a menu.")], 200, 40),
+        ("Return a video. It isn't rewound, so drive fast.", [("The Video Store", (3, 1), "It's a day late. The fine is $3. This is why people turn to crime.")], 200, -3),
+        ("You're lost. Buy a map.", [("The Gas Station", (5, 3), "You buy a map. It's of Cleveland.")], 200, -2),
+        ("Find Disk 6. Somebody in this town has it.", [("The Disk Shop", (6, 4), "It isn't ready. They gave you a poster.")], 200, 0),
+        ("They say there's a video of Disk 6. Get it.", [("The Video Store", (3, 1), "They only have it on Beta.")], 200, 0),
+        ("Deliver one Cuban sandwich while it's hot.", [("The Radio Station", (6, 1), "It's still hot. It was on the engine. You get a tip: \"Slow down.\"")], 200, 12),
+        ("Drive the alligator home. He's had a long day.", [("The Alligator's", (0, 5), "He asks you in for dinner. You've already eaten. He hasn't.")], 200, 50),
+        ("The alligator has a date tonight. He needs hair.", [("The Wig Shop", (3, 6), "He looks wonderful.")], 200, 50),
+        ("The alligator wants to rent a movie.", [("The Video Store", (3, 1), "He gets the one about the crocodile. He roots for it.")], 200, 25),
+        ("Find a parking place. Nobody ever has.", [("Parking", (1, 2), "You found one! They'll put up a statue.")], 300, 0),
+        ("It's {you}'s birthday. Get a cake.", [("The Cafe", (2, 3), "One cake, with an umbrella in it.")], 200, -8),
+        ("It's {you}'s birthday. Get to the disco. Act natural.", [("The Disco", (8, 5), "Everybody's here. They all yell \"Surprise!\" It's a very small game.")], 200, 0)]
+DONE = "MISSION COMPLETE"
 YELPS = "Hey!", "Watch it!", "My mangoes!", "I'm walking!", "Not again!", "My hat!", "Ay, Dios!", "Yikes!"
 CLONKS = "Clonk!", "Crunch!", "Boing!", "Sorry!", "Oops!", "Bonk!"
 
@@ -246,7 +262,7 @@ class Police:
 
 
 class Drive:
-    """Behind the wheel, with something to do, and two places to stop on the way."""
+    """Behind the wheel, with somewhere to be."""
 
     def __init__(self, job, seed=None, loot=None, flamingos=0):
         """loot: they're getting away with this, or trying to: five, candy, bag, or fight, which is nothing. It never works: after a while something happens to the car."""
@@ -255,6 +271,9 @@ class Drive:
         self.loot, self.dead, self.fails = loot, None, self.rng.uniform(20, 31)
         self._aim()
         row = self.rng.randrange(1, len(m.YS) - 1)
+        if not loot:                                        # it's a long way
+            row = self.rng.choice(sorted(range(1, len(m.YS) - 1), key=lambda k: -abs(m.YS[k] - self.goal[1]))[:2])
+        self.still, self.moved = 0., False                  # how long it's been parked, and if it's been anywhere
         way = self.rng.choice((NORTH, SOUTH))
         self.x, self.y = lane(way, (m.XS[-1], m.YS[row] - way[1] * 62))
         self.a = math.atan2(way[1], way[0])
@@ -378,6 +397,8 @@ class Drive:
         self.x, self.y = self.x + self.vx * dt, self.y + self.vy * dt
         self._bump()
         fast = self.speed()
+        self.moved = self.moved or fast > 30
+        self.still = self.still + dt if self.moved and not (self.gear or self.stars or self.loot) and fast < 4 else 0.
         for c in self.cars:
             c.step(dt, [self, *self.police, *self.cars] if abs(c.x - self.x) < 260 and abs(c.y - self.y) < 220 else [self])
             d = math.hypot(c.x - self.x, c.y - self.y)
@@ -607,11 +628,17 @@ class Game:
         self.alone = getattr(self, "alone", True)
         self.flamingos, self.chore, self.coats, self.dirt = 0, None, 0, self._dirt()
         self.dance, self.tall = None, random.randrange(TALL) == 0
+        self.wears, self.trying = dict(Jason="", Lucia=""), None
 
     @property
     def names(self):
         me = prefs.get("gta", "who", "Jason")
         return dict(me=me, you="Lucia" if me == "Jason" else "Jason")
+
+    def looks(self, whose):
+        """Me or you, for miami.py: who it is, and in what."""
+        name = self.names[whose]
+        return name.lower() + (":" + self.wears[name] if self.wears[name] else "")
 
     def _to(self, mode):
         self.mode, self.since = mode, self.t
@@ -627,6 +654,8 @@ class Game:
         elif self.says:
             if self.mode == "walk" and not self.then and self.t - self.says["since"] > .8:
                 self.says = None                            # they're walking off
+        elif self.trying:
+            self.trying.update(at=(self.trying["at"] + way) % len(CLOTHES), when=self.t)
         elif self.dance:
             self._groove(way)
         elif self.fight:
@@ -650,6 +679,8 @@ class Game:
             self._read()
         elif self.mode == "title":
             self._start()
+        elif self.trying:
+            self._wear()
         elif self.dance:
             self._sit()
         elif self.fight:
@@ -698,6 +729,24 @@ class Game:
         said, self.dance = self.dance["then"], None
         self.say(said)
 
+    def _wear(self):
+        """That's the one."""
+        (what, _, price, said), name, self.trying = CLOTHES[self.trying["at"]], self.names[self.trying["whose"]], None
+        if self.wears[name] == what:
+            price, said = 0, "It still fits."
+        if price > self.cash:
+            said += " You're short, so she takes what you've got."
+        self.wears[name], self.cash = what, max(self.cash - price, min(self.cash, 0))
+        self.say(said)
+
+    def _parked(self):
+        """The engine's off, and nobody's after them."""
+        def do(n):
+            if n == 0:
+                return self._walk("hotel", 120.)
+            self.drive.gear, self.drive.still = 1, 0.
+        self.menu = dict(head="", rows=["Get out and walk", "Keep driving"], at=1, do=do)
+
     def _ask(self):
         things = self.things()
         rows = [t[0].format(**self.names) for t in things] + ["Never mind"]
@@ -729,6 +778,9 @@ class Game:
         elif leads in ("five", "candy", "bag"):
             self.cash -= money                              # not until it's in their hands
             self.say(said[0], lambda: self._hold(leads, money))
+        elif leads in ("me", "you"):
+            now = self.wears[self.names[leads]]
+            self.trying = dict(whose=leads, at=next(k for k, c in enumerate(CLOTHES) if c[0] == now), when=self.t, since=self.t)
         elif leads == "dance":
             self.dance = dict(since=self.t, move=random.randrange(m.MOVES), then=said[many % len(said)], said=("", -9))
         else:
@@ -830,7 +882,7 @@ class Game:
 
     def _go(self):
         if self.flee:
-            self.job = "", random.sample(AWAYS, 3), 0, 0, "beach"
+            self.job = "", random.sample(AWAYS, 3), 0, 0
         self.drive, self.pressed = Drive(self.job, loot=self.flee["why"] if self.flee else None, flamingos=self.flamingos), -9.
         self._to("drive")
 
@@ -869,13 +921,17 @@ class Game:
             self.mate += (self.x + 34 - self.mate) * min(4 * dt, 1)
             if self.t - self.dance["since"] > DANCE:
                 self._sit()
+        elif self.trying:
+            pass
         elif self.mode == "walk" and not self.menu:
             self._stroll(dt)
-        elif self.mode == "drive" and not self.says:
+        elif self.mode == "drive" and not self.says and not self.menu:
             if self.big:
                 if self.t - self.big[1] > 2.4:
                     word, self.big = self.big[0], None
-                    if word == "SOGGY":
+                    if word == DONE:                        # and that's the driving done, until they steal another
+                        self.say(self.drive.done, lambda: self._walk("hotel", 120.))
+                    elif word == "SOGGY":
                         self.cash -= 20
                         self.say("It's a convertible, not a submarine. Drying off costs $20.", lambda: self._walk("beach"))
                     else:
@@ -885,10 +941,12 @@ class Game:
             what = self.drive.step(dt)
             self.cash, self.drive.owed = max(self.cash - self.drive.owed, 0), 0
             if what == "there":
-                self.score, self.cash, room = self.score + self.job[2], self.cash + self.job[3], self.job[4]
-                self.say(self.drive.done, lambda: self._walk(room))
+                self.score, self.cash = self.score + self.job[2], max(self.cash + self.job[3], min(self.cash, 0))
+                self.big = DONE, self.t
             elif what:
                 self.big = "SOGGY" if what == "wet" and not self.flee else "BUSTED", self.t
+            elif self.drive.still > PARKED:
+                self._parked()
 
     def _stroll(self, dt):
         gap = self.target - self.x
@@ -940,11 +998,14 @@ class Game:
             f = self.drive.draw()
             if self.big:
                 up = min((self.t - self.big[1]) * 5, 1)
-                m.loud(f, m.text(self.big[0], max(round(13 * up), 1), True), W / 2, 100, .5, 6)
+                if self.big[0] == DONE:
+                    self._complete(f, up)
+                else:
+                    m.loud(f, m.text(self.big[0], max(round(13 * up), 1), True), W / 2, 100, .5, 6)
         elif self.mode == "walk":
             f = self._scene()
         elif self.mode == "booked":
-            f = m.dots(m.booked(self.t - self.since, *(self.names[k].lower() for k in ("me", "you")), self.flamingos))
+            f = m.dots(m.booked(self.t - self.since, self.looks("me"), self.looks("you"), self.flamingos))
             if not self.says:
                 m.loud(f, m.text("BUSTED", 13, True), W / 2, 6, .5, 6)
         else:
@@ -982,6 +1043,8 @@ class Game:
                 with pen(f) as d:
                     for by, ink in ((5, 0), (0, 1)):
                         d.polygon([(x - by * 1.5, 26), (x + 20, 8 - by * 1.6), (x + 20, 20 - by), (x + 38 + by, 20 - by), (x + 38 + by, 32 + by), (x + 20, 32 + by), (x + 20, 44 + by * 1.6)], ink)
+        elif self.trying:
+            self._tag(f, help)
         elif self.dance:
             word, when = self.dance["said"]
             if self.t - when < .9:
@@ -989,19 +1052,40 @@ class Game:
             if help:
                 m.loud(f, m.text("Turn for another move.", SAY, True), W / 2, 6)
         elif help and self.mode in ("walk", "drive") and not self.big and not (self.drive and self.drive.dead):
-            for k, words in enumerate(("Turn to walk.", "Press to do something.") if self.mode == "walk" else ("Turn to steer. Press for gas.", "Press twice to back up.")):
+            for k, words in enumerate(("Turn to walk.", "Press to do something.") if self.mode == "walk" else ("Turn to steer. Press for gas.", "Press twice to back up.", "To get out, stop.")):
                 m.loud(f, m.text(words, SAY, True), W / 2, 12 + k * 32)
         return f
 
+    def _complete(self, f, up):
+        """They did it. Nobody's more surprised than they are."""
+        for k, words in enumerate(DONE.split()):
+            m.loud(f, m.text(words, max(round(9 * up), 1), True), W / 2, 52 + k * 88, .5, 6)
+        if self.t - self.big[1] > .7:
+            pay = self.job[3]
+            m.loud(f, m.text(f"Respect +{self.job[2]}" + (f"  {'+' if pay > 0 else ''}{dollars(pay)[:-3]}" if pay else ""), SAY, True), W / 2, 226)
+
+    def _tag(self, f, help):
+        """What it's called, and how much."""
+        _, name, price, _ = CLOTHES[self.trying["at"]]
+        rows = m.rows(name, 5, 250)
+        for k, r in enumerate(rows):
+            m.loud(f, m.text(r, 5, True), 373, 76 + 46 * k, .5, 4)
+        m.loud(f, m.text(f"${price}" if price else "Free", 4, True), 373, 86 + 46 * len(rows), .5, 4)
+        if help or self.t - self.trying["since"] < 4:
+            for k, r in enumerate(("Turn for more.", "Press to wear it.")):
+                m.loud(f, m.text(r, 2, True), 373, 246 + k * 24, .5, 3)
+
     def _scene(self):
+        if self.trying:
+            who, what = self.names[self.trying["whose"]].lower(), CLOTHES[self.trying["at"]][0]
+            return m.dots(m.fitting(who + (":" + what if what else ""), self.t - self.trying["since"], self.t - self.trying["when"]))
         d = self.dance
         im, p = m.on_set(self.room, self.t, **(dict(ours=bool(d), brawl=bool(self.fight)) if self.room == "lounge" else dict(gone=self.flamingos) if self.room == "beach" else self._home() if self.room == "house" else {}))
         if self.room == "lounge" and self.tall and not self.fight:             # it's really him
             m.tall_guy(p, 24, 151, self.t, bool(d))
-        me = self.names["me"].lower()
+        me, you = self.looks("me"), self.looks("you")
         mine = self.stride if abs(self.target - self.x) > .5 else None
         theirs = self.matestride if abs(self.x - self.mate) > BEHIND + 2 or mine is not None else None
-        you = "lucia" if me == "jason" else "jason"
         up = dict(arm=(9, 17), other=(-7, 17))
         if self.chore:
             m.person(p, self.mate, m.FLOOR - 8, self.mateway, self.matestride if abs(self.mate - 206) > 2 else None, you)
@@ -1162,20 +1246,20 @@ def autopilot(g):
         if g.menu:
             g.press()
 
-    rng, been, acted = random.Random(), set(), None
+    rng, been, acted, bound, sweep = random.Random(), set(), None, None, 1
     while True:
         if g.mode == "title" or g.mode == "booked" and not g.says or g.loot or g.fight or g.going:
             yield
         elif g.chore:
             c = g.chore
-            if c["what"] == "vacuum":                       # to the nearest of it
-                nose = g.x + g.way * 24
-                near = min(g.dirt, key=lambda at: abs(at[0] - nose))[0] if g.dirt else nose
-                aim = near - 24 if near - 24 > 22 and (near > g.x or near < 46) else near + 24
-                if abs(near - (g.x + g.way * 24)) < 14 or abs(aim - g.x) < 5:
-                    aim = g.x + math.copysign(30, near - g.x)
+            if c["what"] == "vacuum":                       # from one end of what's left to the other, and back, with room to turn around
+                where = [at[0] for at in g.dirt] or [g.x]
+                if g.x >= min(max(where) + 26, m.w - 24):
+                    sweep = -1
+                elif g.x <= max(min(where) - 26, 24):
+                    sweep = 1
                 if abs(g.target - g.x) < 12:
-                    g.turn(1 if aim > g.x else -1)
+                    g.turn(sweep)
                 yield from wait(.12)
             elif c["what"] == "paint":
                 g.turn(-1 if c["n"] // 5 % 2 else 1)
@@ -1190,6 +1274,14 @@ def autopilot(g):
             yield from read()
         elif g.menu:
             yield from choose(len(g.menu["rows"]) - 1)
+        elif g.trying:                                      # they can't decide
+            for _ in range(rng.randrange(3, 8)):
+                yield from wait(rng.uniform(.9, 1.5))
+                if g.trying:
+                    g.turn(1)
+            yield from wait(1.8)
+            if g.trying:
+                g.press()
         elif g.dance:
             yield from wait(rng.uniform(.8, 1.7))
             if g.dance:
@@ -1197,9 +1289,15 @@ def autopilot(g):
         elif g.mode == "drive":
             acted = None
             yield from _chauffeur(g)
+            if g.big and g.big[0] == DONE:                  # and then they stretch their legs
+                bound = rng.choice([r for r in ROOMS if r != "hotel" and r not in been] or [r for r in ROOMS if r != "hotel"])
+            while g.big:
+                yield
         elif g.flee:
             yield from _onward(g, wait)
-        elif acted == g.room or g.room != "hotel" and been and (g.room in been or rng.random() < .5):
+        elif bound and g.room != bound:
+            yield from _onward(g, wait, bound)
+        elif not bound and (acted == g.room or g.room != "hotel" and been and (g.room in been or rng.random() < .5)):
             acted = g.room                                  # they're done here, or just passing through
             yield from _onward(g, wait)
         else:
@@ -1210,6 +1308,7 @@ def autopilot(g):
             if g.room == "hotel" and (been or not g.tried["hotel", 0]):
                 n = 0
             been.add(g.room)
+            bound = None
             if g.room != "hotel":                           # they come in, and look around
                 spot = 60 + rng.random() * 90
                 while abs(g.target - spot) > CLICK and g.mode == "walk" and not g.says:
@@ -1225,8 +1324,8 @@ def autopilot(g):
         yield
 
 
-def _onward(g, wait):
-    room, way = g.room, 1 if ROOMS.index(g.room) < ROOMS.index("hotel") else -1
+def _onward(g, wait, to="hotel"):
+    room, way = g.room, 1 if ROOMS.index(g.room) < ROOMS.index(to) else -1
     while g.room == room and g.mode == "walk" and not g.says and not g.menu:
         if g.flee:
             way = -1 if ROOMS.index(room) > ROOMS.index("hotel") or room == "hotel" and g.x > CAR else 1
@@ -1244,7 +1343,7 @@ def _chauffeur(g):
     while g.t < until:
         yield
     ticked = g.t
-    while g.mode == "drive" and g.drive is d and not g.says and not g.big:
+    while g.mode == "drive" and g.drive is d and not g.says and not g.big and not g.menu:
         if d.sprayed is not None:
             stuck = 0.
             yield
@@ -1303,7 +1402,7 @@ class Gta:
     seconds, frames = 100, 100 * FPS
     hands, long_for = HANDS, 170
     touched = 0                                             # when somebody last did something in it
-    start = Deck(["beach", "lounge", "mart", "bank", "house", "house"])
+    start = Deck(["beach", "lounge", "shop", "shop", "mart", "bank", "house", "house"])
 
     def __init__(self, sample=False, when=None):
         self.live, self.last, self.ticked, self.helped = False, 0, 0, -99
