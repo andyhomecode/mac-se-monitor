@@ -333,7 +333,7 @@ class Scenes(WithFolder):
         self.put("flying"); self.put("early_warning", warn(9000))
         self.assertFalse([b for b in emergencies() if b[5].get("kind") == "jets"])                # old news
         self.assertRaises(feeds.Nothing, alert.Alert)
-        self.put("early_warning", warn(600))
+        self.put("early_warning", warn(5))                   # not ten minutes: that was yesterday, just after midnight
         found, = emergencies()
         self.assertIn("1,924", found[2])
         s = alert.Alert()
@@ -550,27 +550,38 @@ class Scenes(WithFolder):
             self.assertEqual(last.shape, (H, W))
             list(transitions.change(m, m.frame(0), other, other.frame(0)))
 
-    def test_what_can_happen_to_the_moon(self):
+    def _whatever_happens(self, elongation, side):
         from scenes import lunacy
         import numpy as np
         m = show.SCENES["moon"](sample=True)
-        for elongation, side in ((0, 1), (260, -1)):                 # a new moon too
-            m.elongation, m.side, m._stage = elongation, side, None
-            stage = m.stage()
-            for name, (long, draw) in lunacy.EGGS.items():
-                with self.subTest(name, elongation=elongation):
-                    seen = set()
-                    for t in np.arange(0, long, .9):
-                        draw(stage, f := m.sky.copy(), t)
-                        self.assertEqual((f.shape, f.dtype), ((H, W), bool))
-                        seen.add(f.tobytes())
-                    self.assertGreater(len(seen), 4)       # some hold still for a while
+        m.elongation, m.side, m._stage = elongation, side, None
+        stage = m.stage()
+        for name, (long, draw) in part(lunacy.EGGS.items()):
+            with self.subTest(name):
+                seen = set()
+                for t in np.arange(0, long, .9):
+                    draw(stage, f := m.sky.copy(), t)
+                    self.assertEqual((f.shape, f.dtype), ((H, W), bool))
+                    seen.add(f.tobytes())
+                self.assertGreater(len(seen), 4)            # some hold still for a while
+
+    def test_what_can_happen_to_a_new_moon(self):
+        self._whatever_happens(0, 1)
+
+    def test_what_can_happen_to_a_waning_moon(self):
+        self._whatever_happens(260, -1)
+
+    def test_what_happens_to_the_moon_comes_from_a_shuffled_deck(self):
+        from scenes import lunacy
+        self.assertEqual(len(lunacy.EGGS), 56)
+        self.assertEqual(set(lunacy.EGGS) - set(lunacy.in_season(7)), {"santa"})
+        self.assertEqual(set(lunacy.in_season(12)), set(lunacy.EGGS))
+        now = lunacy.in_season()
+        many = len(now)
         with mock.patch.multiple(lunacy.Deck, cards=[], last=None):
-            dealt = [lunacy.Deck.deal() for _ in range(4 * len(lunacy.EGGS))]
-        many = len(lunacy.EGGS)
-        self.assertEqual(many, 30)
+            dealt = [lunacy.Deck.deal() for _ in range(4 * many)]
         for k in range(4):                                  # every one of them before any comes again
-            self.assertEqual(set(dealt[k * many:(k + 1) * many]), set(lunacy.EGGS))
+            self.assertEqual(set(dealt[k * many:(k + 1) * many]), set(now))
         self.assertTrue(all(a != b for a, b in zip(dealt, dealt[1:])))
 
     @mock.patch("scenes.moon.random.randrange", lambda *a: 1)

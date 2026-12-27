@@ -1,8 +1,9 @@
-"""What can happen to the moon: thirty surprises, for the Moon app. A click there deals the next one, and now and then one comes by itself.
+"""What can happen to the moon: the surprises in the Moon app. There are more in menagerie.py. A click there deals the next one, and now and then one comes by itself.
 
 Each has a name, how many seconds it takes, and a function that draws it: (s, f, t), where s is the Stage, f is the picture so far (only the
 stars) and t is the seconds since it began. It starts and ends with the moon as it was. Most have the moon step back first, and be full
 for the occasion, so there's room around it and something to stand on whatever tonight's phase is."""
+import datetime as dt
 import functools
 import random
 
@@ -10,6 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import art
+import engraved
 import macui
 from creatures import smooth
 from engraved import turned
@@ -20,6 +22,7 @@ from screen import H, W, atkinson, bayer, font
 CX, CY, R = W // 2, H // 2, 160                             # the moon, filling the screen
 STEP = .9                                                   # seconds it takes to step back
 EGGS = {}                                                   # {name: (seconds, how it's drawn)}
+SEASONS = dict(santa=12)                                    # the ones that only come in one month
 TAU = 2 * np.pi
 _Y, _X = np.mgrid[0:H, 0:W]
 
@@ -31,6 +34,11 @@ def egg(seconds):
     return keep
 
 
+def in_season(month=None):
+    month = month or dt.date.today().month
+    return [n for n in EGGS if SEASONS.get(n, month) == month]
+
+
 class Deck:
     """All of them, shuffled. Each comes up before any comes up again, and never the same one twice in a row."""
     cards, last = [], None
@@ -38,7 +46,8 @@ class Deck:
     @classmethod
     def deal(cls):
         if not cls.cards:
-            cls.cards = random.sample(list(EGGS), len(EGGS))
+            now = in_season()
+            cls.cards = random.sample(now, len(now))
             if cls.cards[-1] == cls.last:
                 cls.cards.reverse()
         cls.last = cls.cards.pop()
@@ -211,15 +220,34 @@ def burst(d, x, y, a, b, n=9, w=3, ink=1, turn=0.):
         d.line((x + a * c, y + a * s, x + b * c, y + b * s), ink, w)
 
 
-def hand(d, x, y, turn=0, s=1., flip=1, long=400):
-    """A large white one that comes in from the right, holding on to something at x, y, and its sleeve. turn: degrees clockwise."""
-    b = Brush(d, x, y, turn, s, flip)
-    b.box(74, -30, long, 30, 0); b.box(62, -34, 80, 34)
-    b.blob([(10, -24), (30, -30), (64, -24), (64, 24), (30, 30), (10, 26)])
-    for k, v in enumerate((21, 7, -7, -21)):
-        b.line([(26, v), (-2 - 4 * (k in (1, 2)), v)], 11)
-    b.line([(40, 26), (22, 40), (6, 38)], 11)
-    b.box(28, -22, 60, 22, 1, 0)
+def fat(mask, by):
+    """A mask that reaches that many dots further."""
+    for _ in range(by):
+        p = np.pad(mask, 1)
+        mask = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return mask
+
+
+@functools.lru_cache(4)
+def _fingers(tall):
+    """The engraved hand that holds the notices, without anything in it: (ink, mask), and where the tips of its fingers are."""
+    im, hole = engraved._hand()
+    box = hole.getbbox()
+    k = tall / (box[3] - box[1])
+    size = round((box[2] - box[0]) * k), tall
+    white = np.asarray(im.crop(box).resize(size, Image.LANCZOS)) / 255.
+    mask = np.asarray(hole.crop(box).resize(size, Image.BOX)) > 128
+    ink, mask = np.pad(atkinson(np.where(mask, white, 1.)), 4, constant_values=True), np.pad(mask, 4)
+    big = fat(mask, 2)
+    return (ink & mask | big & ~mask, big), (round((engraved.HAND[0][0] + engraved.OFF[0] - box[0]) * k) + 4, round((engraved.HAND[0][1] + engraved.OFF[1] - box[1]) * k) + 4)
+
+
+def fingers(f, x, y, tall=150, turn=0):
+    """It comes in from the right, holding on to something at x, y. turn: degrees clockwise, about what it's holding."""
+    pic, (tx, ty) = _fingers(tall)
+    u, v, a = pic[0].shape[1] / 2 - tx, pic[0].shape[0] / 2 - ty, np.radians(turn)
+    p, w, h = turned(pic, -turn)
+    art.stamp(f, p, round(x + u * np.cos(a) - v * np.sin(a) - w), round(y + u * np.sin(a) + v * np.cos(a) - h))
 
 
 def spot(ellipse):
@@ -463,14 +491,14 @@ def lamp(s, f, t):
         for v in np.arange(y + r + 4, end, 9):
             d.ellipse((x - 3, v - 3, x + 3, v + 3), 1)
         Brush(d, x, end + 6).oval(0, 0, 7, 11)
-        reach = there(t, 1.4, 7.2, .9)
-        if reach > 0:
-            hand(d, x + 6 + 260 * (1 - reach), end + 20 + 60 * (1 - reach), 14, .9)
         for p in pulls:
             if p < t < p + .8:
                 says(d, 440, 60, "Click.", None, 36)
         if dim == 1 and pulls[1] < t < pulls[1] + .5:
             burst(d, x, y, r + 8, r + 34, 16)
+    reach = there(t, 1.4, 7.2, .9)
+    if reach > 0:
+        fingers(f, x + 4 + 300 * (1 - reach), end + 6 + 40 * (1 - reach))
 
 
 FACE = [(-56, 44), (56, 44)]                                # its eyes
@@ -612,8 +640,8 @@ def yoyo(s, f, t):
     else:
         low = drop(5.3) * (1 - go(t, 6.3, 6.9))
     r = R - 104 * k
-    x, y = CX + 30 * np.sin(t * 1.6) * low * k, CY + (102 + 172 * low - CY) * k
-    hx, hy = CX, 34 - 60 * (1 - k) + 9 * there(t, 1.3, 1.8, .2) - 9 * there(t, 4, 4.5, .2)
+    x, y = CX + 30 * np.sin(t * 1.6) * low * k, CY + (134 + 146 * low - CY) * k
+    hx, hy = CX, 62 - 60 * (1 - k) + 9 * there(t, 1.3, 1.8, .2) - 9 * there(t, 4, 4.5, .2)
     with pen(f) as d:
         if k > .6:
             d.line((hx, hy, x, y), 1, 3)
@@ -623,11 +651,8 @@ def yoyo(s, f, t):
         if k > .6:
             b = Brush(d, x, y, spin)
             b.oval(0, 0, 13, 13); b.oval(0, 0, 6, 6, 0, 0); b.line([(0, 0), (r - 6, 0)], 2, 0, 0)
-            h = Brush(d, hx, hy - 120 * (1 - k))
-            h.box(-30, 26, 30, 90, 0); h.box(-34, 16, 34, 30)
-            h.blob([(-28, 18), (28, 18), (26, -4), (-26, -4)])
-            for u in (-20, -7, 7, 20):
-                h.line([(u, 4), (u, -14 - 9 * (u == -7))], 11)
+    if k > .6:                                              # from above, by its string
+        fingers(f, hx, hy - 200 * (1 - k), 150, -40)
 
 
 # -- passing by -----------------------------------------------------------------------
@@ -1397,18 +1422,16 @@ def frisbee(s, f, t):
         s.orb(f, x, y, r, lit=k, tall=tall, still=k >= 1 and wind <= 0)
         reach = go(t, 1, grab)
         if reach > 0:
-            with pen(f) as d:
-                hand(d, x + r - 8 + 260 * (1 - reach), y + 60 * (1 - reach), 12, 1.05)
+            fingers(f, x + r - 14 + 300 * (1 - reach), y + 60 * (1 - reach), 170, 10)
         return
     if t < toss + 2.4:                                      # off it goes
         q = (t - toss) / 2.4
         e = 1 - (1 - q) ** 2.4
         x, y = 326 - 250 * e + 40 * np.sin(q * 5), 215 - 160 * e
         s.orb(f, x, y, max(100 * (1 - e) ** 1.25, 2), turn=t * 700 % 360, tall=.38 + .06 * np.sin(t * 9))
-        with pen(f) as d:
-            out = go(t, toss, toss + .5)
-            if out < 1:
-                hand(d, 330 + 300 * out, 215 + 30 * np.sin(out * 3), -14, 1.05)
+        out = go(t, toss, toss + .9)
+        if out < 1:                                         # and it follows through
+            fingers(f, 330 - 60 * np.sin(np.pi * min(out * 2, 1)) + 330 * max(out * 2 - 1, 0), 215 - 60 * out, 170, 10 + 36 * min(out * 2, 1))
         return
     if t < back:
         q = (t - toss - 2.4) / .6

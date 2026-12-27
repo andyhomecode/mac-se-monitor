@@ -1,6 +1,6 @@
 """Tonight's moon. It fills the screen, or it's in a window with its Get Info box: hold the right knob to choose.
 
-A click deals one of thirty surprises (lunacy.py), and once in a while one comes by itself.
+A click deals one of the surprises (lunacy.py and menagerie.py), and once in a while one comes by itself.
 
 The moon is from NASA's map of it, in front of the stars that are really there.
 
@@ -17,6 +17,7 @@ import feeds
 import macui
 import prefs
 import sky
+import scenes.menagerie                                     # more of what can be dealt
 from scenes.lunacy import EGGS, Deck, Stage
 
 R, CX, CY = 128, 166, 188          # radius, and centre on the screen, in the window
