@@ -3934,6 +3934,24 @@ class Choices(WithFolder):
         self.assertEqual(g.has, g.cop)
         self.assertIn("Then him", g.says)
 
+    def test_puff_puff_pass(self):
+        """It has to go all the way around."""
+        from minigames.downtown import WashRotation
+        def ends(many):
+            g = WashRotation(random.Random(4))
+            them = [k for k in range(g.n) if k != g.cop]
+            g.many = [0] * g.n
+            for k, n in zip(them, many * 9):
+                g.many[k] = n
+            g.puffs = 24
+            g.time_up()
+            return g.tokens, g.says, len(them)
+        self.assertEqual(ends([4])[:2], (8, "24 puffs! All fair!"))
+        tokens, says, n = ends([4, 4, 4, 4, 1, 4, 4][:7])
+        self.assertEqual((tokens, says), (7, "24 puffs! 1 got less") if n > 4 else (8, "24 puffs! All fair!"))
+        self.assertEqual(ends([0, 4, 4, 4, 4, 4, 4])[:2], (6, "24 puffs! 1 got none"))
+        self.assertEqual(ends([9, 0, 0, 0, 0, 0, 0])[0], max(8 - 2 * (n - 1), -2))
+
     def test_getting_the_door(self):
         from minigames.downtown import Pardon
         for quick, want in ((.1, 4), (1.2, 3), (None, 1)):   # two quarters, one, and half of them gone

@@ -48,8 +48,9 @@ def _park():
 
 
 class WashRotation(Mini):
-    letter, title, goal = "C", "Wash Rotation", "Pass it around the circle. Not to the cop."
-    right, seconds, after = "Pass it on", 14., 2.4
+    letter, title, goal = "C", "Wash Rotation", "Pass it around, and be fair. Not to the cop."
+    right, seconds, after = "Pass it on", 14., 3.4
+    FAIR = .5                                               # less than this much of what the others got isn't a fair share
     SLOW, AGAIN = .17, 1.5                                  # seconds it takes to pass, and until somebody's ready for another
     still = None
 
@@ -63,6 +64,7 @@ class WashRotation(Mini):
         self.order = list(range(self.n))                    # who's in each place, clockwise
         self.has = (self.cop + self.n // 2) % self.n
         self.had, self.from_ = [-9.] * self.n, self.has
+        self.many = [int(k == self.has) for k in range(self.n)]                                                                # puffs each
         self.coughs = [-9.] * self.n
         self.turned = r.uniform(0, 6.3)
         self.at = [self.turned + k * math.tau / self.n for k in range(self.n)]
@@ -76,6 +78,16 @@ class WashRotation(Mini):
 
     def turn(self, which, way):
         self.queue = min(max(self.queue + way, -2), 2)
+
+    def left_out(self):
+        """(who got none, who got less than their share)"""
+        them = [k for k in range(self.n) if k != self.cop]
+        share = sum(self.many[k] for k in them) / len(them) * self.FAIR
+        return [k for k in them if not self.many[k]], [k for k in them if 0 < self.many[k] < share]
+
+    def _end(self, says):
+        none, less = self.left_out()
+        self.finish(self.puffs / 3 - 2 * len(none) - len(less), says + (f" {len(none)} got none" if none else f" {len(less)} got less" if less else " All fair!" if self.has != self.cop else ""))
 
     def next_to(self, way):
         return self.order[(self.order.index(self.has) + way) % self.n]
@@ -92,9 +104,10 @@ class WashRotation(Mini):
             self.from_, self.has, self.moved = self.has, self.next_to(way), self.t
             x, y, h = self.spot(self.has)
             if self.has == self.cop:
-                return self.finish(self.puffs / 3, f"{self.puffs} puffs. Then him")
+                return self._end(f"{self.puffs} puffs. Then him.")
             if self.t - self.had[self.has] > self.AGAIN:
                 self.puffs, self.had[self.has] = self.puffs + 1, self.t
+                self.many[self.has] += 1
                 self.smoke.append((x, y - h * .84, self.t))
                 if self.puffs % 4 == 0:
                     self.words = self.said[self.puffs // 4 % len(self.said)], self.has, self.t
@@ -109,7 +122,7 @@ class WashRotation(Mini):
             self.words = self.lines[int(self.t) % len(self.lines)], self.cop, self.t
 
     def time_up(self):
-        self.finish(self.puffs / 3, f"{self.puffs} puffs!" if self.puffs > 1 else "What a waste")
+        self._end(f"{self.puffs} puffs!") if self.puffs > 1 else self.finish(0, "What a waste")
 
     def bot(self):
         if self.t < .7 or self.queue or not self.every(self.rate):
@@ -141,13 +154,16 @@ class WashRotation(Mini):
             p.oval(256 - 100 * q, 190 - 14 * q, 256 + 100 * q, 190 + 14 * q, None, .85, 1)
         busted = self.over is not None and self.has == self.cop
         k = ease((t - self.moved) / self.SLOW)
+        cross = set(sum(self.left_out(), [])) if t > 4.5 or self.over is not None else set()
         for i in sorted(range(self.n), key=lambda i: self.spot(i)[1]):
             x, y, h = self.spot(i)
             w, mine, cough = self.who[i], i == self.has and k > .6, t - self.coughs[i] < .5
-            mood = "shout" if cough or i == self.cop and busted else "wow" if busted else "shut" if t - self.had[i] < .8 else "glad" if mine else "ok"
+            mood = "shout" if cough or i == self.cop and busted else "wow" if busted else "shut" if t - self.had[i] < .8 else "glad" if mine else "mad" if i in cross else "ok"
             hx, hy = self._hand(self.has)
             look = min(max((hx - x) / 120, -1), 1)
             arms = ((-15, 46), (9, 80)) if mine else ((-15, 46), (15, 46))
+            if i in cross and not mine and not busted:      # over here!
+                arms = (-15, 46), (22 + 5 * math.sin(t * 13 + i), 104)
             if busted and i == self.cop:
                 arms = ((-15, 46), (28, 92))
 
@@ -166,7 +182,12 @@ class WashRotation(Mini):
             if 0 < d < 2.2:
                 for n in range(3):
                     p.disc(a + 12 * math.sin(d * 3 + n * 2) + (n - 1) * 9 * d, b - 34 * d - n * 6, max((7 + 8 * d) * (1 - d / 2.2), 1), 1., .45, 1)
-        if not busted:                                      # who's got it
+        if self.over is not None:                           # how it was shared
+            for i in range(self.n):
+                if i != self.cop:
+                    a, b, h = self.spot(i)
+                    p.loud(self.many[i], a, b - h * 1.12 - 34, 36, 1. if i not in cross or t % .4 < .25 else .5, 0., 4)
+        else:                                               # who's got it
             a, b, h = self.spot(self.has)
             b -= h * 1.3 + 4 + 5 * abs(math.sin(t * 6))
             p.poly([(a - 15, b - 18), (a + 15, b - 18), (a, b)], 0., 1., 3)
@@ -174,7 +195,7 @@ class WashRotation(Mini):
         if busted:
             a, b, h = self.spot(self.cop)
             p.bubble("You\u2019re all under arrest. Man.", 256, 3, (a, b - h * 1.1), 24, 460)
-        elif t - when < 1.3:
+        elif t - when < 1.3 and self.over is None:
             a, b, h = self.spot(i)
             p.bubble(said, min(max(a, 90), W - 90), max(b - h * 1.12 - 50, 4), (a, b - h * 1.02), 24, 260)
         p.box(436, 282, 504, 334, 0., 1., 2, r=6); p.say(self.puffs, 470, 286, 36, 1.)
