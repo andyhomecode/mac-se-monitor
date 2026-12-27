@@ -319,32 +319,39 @@ def loot(p, x, y, what):
         p.say("$", x + 1, y - 7, 0, 3)
 
 
+SWEARING = "!!*#!?!@!$!%"
+
+
 def brawl(p, x, y, t, tall=False):
-    """A cloud, with somebody's foot coming out of it."""
-    for k in range(6):                                      # what's coming out
-        a = k * 1.05 + math.sin(t * 5 + k * 2) * .5 + t * 1.1
-        r = 37 + 9 * math.sin(t * 13 + k * 2.4)
-        q, u = x + r * math.cos(a), y + r * .72 * math.sin(a)
-        p.limb([(x, y), (q, u)], (1., .35, .5)[k % 3], 6 if k % 2 else 4)
+    """Dust, in the same blobs as at the Pay 'n Spray, with somebody's fist or shoe coming out of it, and a lot of punctuation."""
+    n = int(t * 10)                                         # it moves in jerks
+    for k in range(4):                                      # what's coming out
+        a = k * 1.57 + n * .37
+        r = 42 + 7 * (-1) ** (n // 2 + k)
+        q, u = x + r * math.cos(a), y + r * .66 * math.sin(a)
+        p.limb([(x, y), (q, u)], .5 if k % 2 else 1., 8)
         if k % 2:
-            p.poly([(q - 3, u - 3), (q + 7, u - 1), (q + 7, u + 3), (q - 3, u + 3)], 1.)
+            p.box(q - 5, u - 4, q + 8, u + 4)
         else:
-            p.disc(q, u, 4, 1.)
+            p.box(q - 5, u - 5, q + 5, u + 5)
     if tall:                                                # he only wanted a quiet drink
         ink, mask = bigfoot.picture(bigfoot.STAND)
-        q, u = round(x - 26 + 5 * math.sin(t * 9)), round(y - 62 + 5 * math.cos(t * 7))
-        p.im.paste(Image.fromarray(np.where(ink, 255, 0).astype(np.uint8)), (q, u), Image.fromarray(mask))
-    puffs = [(x + 29 * math.cos(k * .7 + t * 1.7) * (.55 + .45 * (k % 3) / 2), y + 19 * math.sin(k * .7 + t * 1.7) * (.55 + .45 * (k % 3) / 2), 12 + 4 * math.sin(t * 11 + k * 1.9)) for k in range(12)]
-    for a, b, r in puffs:
-        p.disc(a, b, r + 1, 0, 0)
-    for a, b, r in puffs:
-        p.disc(a, b, r - 1, 1., 1.)
-    for a, b, r in puffs[::2]:
-        p.d.arc((round(a - r * .6), round(b - r * .6), round(a + r * .6), round(b + r * .6)), 200, 330, 0)
-    for k in range(4):                                      # stars
-        a = t * 3 + k * 1.57
-        q, u = x + 46 * math.cos(a), y - 24 + 12 * math.sin(a)
-        p.poly([(q + (6 if j % 2 == 0 else 2.5) * math.sin(j * math.pi / 5), u - (6 if j % 2 == 0 else 2.5) * math.cos(j * math.pi / 5)) for j in range(10)], 1.)
+        q, u = x - 28 + 5 * (-1) ** n, y - 64 + 4 * (-1) ** (n // 2)
+        p.im.paste(Image.fromarray(np.where(ink, 255, 0).astype(np.uint8)), (round(q), round(u)), Image.fromarray(mask))
+    puffs = [(x + 30 * math.cos(k * 2.4 + n * .13) * (.35 + k % 3 * .32), y + 19 * math.sin(k * 2.4 + n * .13) * (.35 + k % 3 * .32), 12 + 5 * math.sin(k * 2.3 + n * .9), (.6, 1., .3, .8)[k % 4]) for k in range(15)]
+    for a, b, r, _ in puffs:
+        p.disc(a, b, r + 2, 0, None)
+    for a, b, r, gray in puffs:
+        p.disc(a, b, r, gray, None)
+    for k in range(6):                                      # what they're saying, flying out
+        q = t * 1.1 + k / 6
+        turn, q = int(q), q % 1
+        a = -math.pi / 2 + (((k * 2 + turn) % 5 - 2) or (3 if tall else 0)) * .62        # not over his face
+        r = 14 + 56 * q
+        said = text(SWEARING[(k * 5 + turn * 7) % len(SWEARING)], 2 if q < .2 else 3)
+        at = round(x + r * 1.2 * math.cos(a) - said.shape[1] / 2), round(y - 4 + r * math.sin(a) - said.shape[0] / 2)
+        p.im.paste(0, (at[0] - 2, at[1] - 2), Image.fromarray(fatter(said, 2)))
+        p.im.paste(255, at, Image.fromarray(said))
 
 
 def booked(t, me, you, flamingos=0):

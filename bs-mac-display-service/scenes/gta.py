@@ -968,7 +968,9 @@ class Game:
                 m.loud(f, m.text({"vacuum": "Turn to push it.", "paint": "Turn to paint.", "workout": "Turn it up. Turn it down."}[c["what"]], SAY, True), W / 2 + 40, 6)
         elif self.fight and self.fight["word"]:
             a, since = self.fight, self.t - self.fight["when"]
-            m.loud(f, m.text(a["word"], 6 if since < .12 else 5, True), a["x"], a["y"] - 14 * since, .5, 4)
+            words = m.text(a["word"], 6 if since < .12 else 5, True)
+            half = words.shape[1] / 2 + 8
+            m.loud(f, words, min(max(a["x"], half), W - half), a["y"] - 14 * since, .5, 4)
         elif self.loot:
             words = m.text({"five": "$5!", "candy": "A candy bar!", "bag": "$100!"}[self.loot["what"]], 6, True)
             m.loud(f, words, W / 2, 8, .5, 5)
