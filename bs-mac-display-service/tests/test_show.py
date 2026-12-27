@@ -3940,6 +3940,55 @@ class Choices(WithFolder):
             self.assertIsNone(s.photo)
             self.assertTrue(s.frame(0).any())
 
+    def test_building_codes(self):
+        import building
+        from scenes import codes as c
+        s = show.SCENES["codes"]()
+        for n in range(len(s.pages)):
+            for t in (.1, 2.5, 6.5, 12.):
+                self.assertEqual(s.draw(n, t).shape, (H, W))
+        for x in building.LESSONS:                          # what she says fits
+            for text in x[3:5]:
+                self.assertLessEqual(len(c.rows(text)), 3, text)
+        for asked, some, right, why in building.QUIZ:
+            self.assertLessEqual(len(c.rows(why)), 3, why)
+            self.assertLessEqual(len(c.wrapped(asked, c.font(24, "New York", "bold"), 480)), 2, asked)
+            self.assertTrue(0 <= right < len(some) == 3)
+        self.assertEqual(sorted(k for what, k in s.pages if what == "quiz"), list(range(len(building.QUIZ))))
+        self.assertEqual(sorted(k for what, k in s.pages if what == "lesson"), list(range(len(building.LESSONS))))
+        seen = set()
+        for _ in range(14):                                 # and every lesson gets its turn
+            s.begin()
+            seen |= set(s.course)
+        self.assertGreaterEqual(sum(s.pages[n][0] == "lesson" for n in seen), len(building.LESSONS) - 3)
+
+    def test_answering_the_inspector(self):
+        import building
+        s = show.Show(["codes", "numbers"], sample=True)
+        s.change = None
+        c = s.scene
+        s.picture() if hasattr(s, "picture") else c.frame(0)
+        s.key("right")
+        self.assertEqual(c.hand["n"], 1)
+        s.key("down")                                       # she has more to say
+        self.assertTrue(c.hand["more"])
+        quiz = next(n for n, (what, _) in enumerate(c.pages) if what == "quiz")
+        while c.hand["n"] != quiz:
+            s.key("right")
+        right = building.QUIZ[c.pages[quiz][1]][2]
+        s.key("down")
+        for _ in range(right):
+            s.key("right")
+        self.assertEqual((c.hand["n"], c.hand["at"]), (quiz, right))
+        s.key("down")
+        self.assertEqual(c.hand["marks"], {c.pages[quiz][1]: True})
+        self.assertTrue(c.frame(0).any())
+        s.key("right")
+        self.assertEqual(c.hand["n"], quiz + 1)
+        c.hand["touched"] -= 999                            # and when they've gone, it goes on by itself
+        c.frame(0)
+        self.assertIsNone(c.hand)
+
     def test_geology_draws_everything(self):
         from scenes.geology import COME_BACK, Geology
         s = Geology()

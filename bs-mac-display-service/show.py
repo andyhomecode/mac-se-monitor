@@ -67,6 +67,7 @@ from scenes.museum import Museum
 from scenes.news import News
 from scenes.notice import Notice
 from scenes.nycparty import NYCParty
+from scenes.codes import Codes
 from scenes.oddnews import OddNews
 from scenes.oem import OEM
 from scenes.oldpaper import OldPaper
@@ -111,7 +112,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
-          "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
+          "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,

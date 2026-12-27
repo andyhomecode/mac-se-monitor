@@ -172,6 +172,9 @@ def head(p, x, y, r, who, mood="ok", look=0., tip=0.):
     elif hair == "fedora":
         p.poly([(x - a * .85, y - r * .5), (x - a * .7, y - r * 1.4), (x, y - r * 1.25), (x + a * .7, y - r * 1.4), (x + a * .85, y - r * .5)], dye, 0., w)
         p.oval(x - a * 1.6, y - r * .68, x + a * 1.6, y - r * .34, dye, 0., w)
+    elif hair == "hardhat":
+        p.cap(x - a * 1.08, y - b * 1.35, x + a * 1.08, y + b * .45, 180, 360, 1., 0., w); p.box(x - r * .13, y - b * 1.42, x + r * .13, y - b * .5, 1., 0., w)
+        p.oval(x - a * 1.35, y - r * .62, x + a * 1.35, y - r * .36, 1., 0., w)
     elif hair == "turban":
         p.oval(x - a * 1.2, y - r * 1.5, x + a * 1.2, y - r * .3, dye, 0., w); p.line([(x - a, y - r * .6), (x + a * .3, y - r * 1.4)], 1. - round(dye), w); p.line([(x + a, y - r * .6), (x - a * .3, y - r * 1.4)], 1. - round(dye), w)
     ex, ey, q = r * .36, y + r * .02, look * r * .17
