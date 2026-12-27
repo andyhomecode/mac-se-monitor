@@ -12,7 +12,7 @@
   GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
-  POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
+  POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed: it goes from folder to folder, and left and right then go through the apps. left, right and down
                         are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). In Etch A Mac both knobs draw, and up quits it. The buttons are power, lock, play (the stereo, or pause), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
@@ -70,7 +70,7 @@ canvas{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/3
 button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
 <canvas width="512" height="342" role="img" aria-label="What the Mac SE is showing"></canvas>
 <div id="pad">
-<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the apps, press to open one, hold for what's pinned, or in the list of apps, for the options of one"></button>Apps</label>
+<label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the folders, and the other knob for the apps in them, press to open one, hold for what's pinned, or in the list of apps, for the options of one"></button>Apps</label>
 <div id="keys">
 <button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="play">Play/Pause</button>
 <button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>

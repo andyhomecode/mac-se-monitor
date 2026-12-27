@@ -519,8 +519,8 @@ class Show:
         self._ask(self._again, self.k)
 
     def key(self, what):
-        """Page Up and Page Down go through all the apps, one at a time: the recent ones, those on the desktop, then each folder's. Up opens the one that's
-        picked. Held down there, it brings up that app's options. Held down anywhere else, it brings up what's pinned, and they go up and down that list instead. Left and Right are the wheel, for going
+        """Page Up and Page Down bring up the list of apps, and go from folder to folder there: the recent ones, those on the desktop, then each folder's. Left and Right go through
+        the apps, one at a time, and on into the next folder. Up or Down opens the one that's picked. Held down there, it brings up that app's options. Held down anywhere else, it brings up what's pinned, and they go up and down that list instead. Without the list, Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
 
@@ -566,7 +566,10 @@ class Show:
                 if not l["popup"]:
                     self.came = l["groups"][l["folder"]][0], apps[l["at"]][0]
                 self._open(apps[l["at"]][0])
-            elif l["popup"] or 0 <= l["at"] + way < len(apps):
+            elif what in ("pageup", "pagedown") and not l["popup"]:                           # the left knob: the next folder, at its first app
+                l["folder"], l["at"] = (l["folder"] + way) % len(l["groups"]), 0
+                l["slid"] = way * (len(l["groups"]) > 1)
+            elif l["popup"] or 0 <= l["at"] + way < len(apps):                                # the right one: the next app
                 l["at"] = (l["at"] + way) % len(apps)
             else:                                           # on to the next folder, or back to the end of the last one
                 l["folder"] = (l["folder"] + way) % len(l["groups"])

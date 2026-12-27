@@ -219,11 +219,11 @@ class Scenes(WithFolder):
         self.assertEqual(where(), ("Weather", 0))
         seen = []
         for _ in range(4):
-            s.key("pagedown"); seen.append(where())
+            s.key("right"); seen.append(where())
         self.assertEqual(seen, [("Reading", 0), ("Space", 0), ("Control Room", 0), ("Weather", 0)])               # all the way through, and round
-        s.key("pageup")
+        s.key("left")
         self.assertEqual(where(), ("Control Room", 0))       # back to the end of the folder before
-        s.key("pageup"); s.key("pageup")
+        s.key("left"); s.key("left")
         self.assertEqual(where(), ("Reading", 0))
         s.key("up")
         self.assertIsNone(s.list)
@@ -1640,8 +1640,13 @@ class Scenes(WithFolder):
         self.assertTrue(wait(s, lambda: not s.change))
         where = lambda: (s.list["groups"][s.list["folder"]][0], s._picked())
         s.key("pagedown")
-        while where() != ("Space", "iss"):
+        while where()[0] != "Space":                        # the left knob goes by folders
+            tab = where()[0]
             s.key("pagedown")
+            self.assertNotEqual(where()[0], tab)
+        while where() != ("Space", "iss"):                  # and the right one by apps
+            s.key("right")
+            self.assertEqual(where()[0], "Space")
         s.key("up")
         self.assertTrue(wait(s, lambda: s.scene.name == "iss" and not s.change))
         s.key("pagedown")
@@ -1906,7 +1911,7 @@ class Scenes(WithFolder):
                 for _ in range(40):
                     if s._picked() == name:
                         return
-                    s.key("pagedown")
+                    s.key("right")
                 self.fail(name)
 
             def on(what):
@@ -2339,7 +2344,7 @@ class Scenes(WithFolder):
         s.key("up")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon" and not s.change))
         self.assertTrue(s.list)                             # still up over the next app, and that knob's the one for apps again
-        s.key("pageup")
+        s.key("left")
         self.assertEqual(s._picked(), "moon")
 
     def test_by_itself_only_the_inside_knob_draws(self):

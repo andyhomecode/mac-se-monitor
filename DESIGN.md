@@ -232,7 +232,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The Inspector's restaurants are a shuffled deck** too: every one once, then a new shuffle.
 - **What comes on by itself is a mix** (`mix.py`): a shuffled deck of everything, so each app gets its turn, and in between, up to half the time, what's been opened by hand.
   Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.
-- **The app picker is one long walk** (`macui.chooser`): each click of the knob goes to the next app, through the recent ones, the desktop and then each folder, with all that's in it in sight. A press opens the black one.
+- **The app picker is one long walk** (`macui.chooser`): each click of the right knob goes to the next app, through the recent ones, the desktop and then each folder, with all that's in it in sight. The left knob skips from folder to folder, to the first app in each. A press of either opens the black one.
+  Two tabs that stick up from the bottom corners, Folders and Applications, say which knob does which (Andy, December 26, 2026).
   It opens at the folder the last app was opened from, with that app picked, as a Mac's folder is still open when a program quits (Andy, December 26, 2026). Before anything's been opened, it's at the recent ones. The open folder's tab is in front, on the left. The others are stacked behind it, smaller, with the starts of their names. At the next folder the front one slides out to the left and comes back at the far right.
   There's no going into folders and no Back: that took too many steps (Andy, December 26, 2026). Anywhere else, holding the knob brings up what's pinned, as a list (`macui.pick_list`).
 - **Each app has options** (`macui.options`, Andy, December 26, 2026), for the knob held down on it in the picker. All of them are kept in the settings file.

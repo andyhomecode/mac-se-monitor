@@ -164,13 +164,13 @@ def _tabs(names, folder, slid, w, h):
 
 
 def chooser(f, groups, folder, at, dim=(), slid=0, hidden=()):
-    """A copy of a frame with a window to pick an app from. The knob goes through every one of them, a folder at a time, each under its tab.
+    """A copy of a frame with a window to pick an app from. The left knob goes from folder to folder, and the right one through every app, a folder at a time, each under its tab. The bottom corners say so.
 
     groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it, which is the black one.
     dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go. hidden: scenes that never come on by themselves."""
     f = f.copy()
     x, y, w, h = 4, 7, 502, 326
-    tabs, cx = y + TITLE_H + 34, x + w // 2
+    tabs = y + TITLE_H + 34
     window(f, x, y, w, h, "Applications")
     pictures, small, big = _icons(), font(12), font(24)
     f[y + TITLE_H:tabs, x + 1:x + w - 1] = _tabs([name for name, _ in groups], folder, slid, w - 2, tabs - y - TITLE_H)
@@ -211,9 +211,30 @@ def chooser(f, groups, folder, at, dim=(), slid=0, hidden=()):
         d.line((x + 1 + TAB_X - 5, tabs, x + 1 + TAB_X + int(big.getlength(groups[folder][0])) + 26 + 5, tabs), 1, 2)
     name, words = groups[folder][1][at]
     words += " (hidden)" * (name in hidden)
-    d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
+    left = _bump(d, x + 1, y + h - 1, "Folders")
+    right = _bump(d, x + w - 2, y + h - 1, "Applications", True)
+    for big, low in ((font(24), 30), (font(18, "New York", "bold"), 26), (font(12), 21)):
+        long = int(big.getlength(words))
+        if long <= right - left - 6:
+            break
+    d.text(((left + right - long) // 2, y + h - low), words, 0, big)
     f[:] = np.asarray(im)
     return f
+
+
+def _bump(d, x, y, words, right=False):
+    """What a knob does here, on a tab that sticks up from the bottom of the window, on the knob's own side. Returns where its inner edge is."""
+    f = font(18, "New York", "bold")
+    w = int(f.getlength(words)) + 50
+    x0 = x - w if right else x
+    top, knob = y - 27, x0 + w - 22 if right else x0 + 22
+    d.polygon([(x0, y), (x0 if not right else x0 + 1, top + 6), (x0 + 6, top), (x0 + w - 6, top), (x0 + w, top + 6), (x0 + w, y)], 0)
+    d.ellipse((knob - 8, top + 6, knob + 8, top + 22), 1)
+    d.line((knob, top + 9, knob, top + 13), 0, 2)
+    for way in (-1, 1):                                     # it turns both ways
+        d.polygon([(knob + way * 16, top + 14), (knob + way * 11, top + 9), (knob + way * 11, top + 19)], 1)
+    d.text((x0 + 8 if right else x0 + 42, top + 2), words, 1, f)
+    return x0 if right else x0 + w
 
 
 MANY = 7                                                    # rows of apps that fit in a list
