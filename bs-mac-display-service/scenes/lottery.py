@@ -1,6 +1,7 @@
 """New York's last lottery drawings, on television at a quarter past eleven at night: a tank of ping-pong balls, and one after another comes up the pipe.
 
-A page for each game. A click gives the odds, and how long you'd have to keep at it, near enough."""
+A page for each game. A click gives the odds, and how long you'd have to keep at it, near enough. Anybody's tickets (feeds/tickets.py) come first, with a pencil going round
+what matched. When one wins, scenes/winner.py takes the whole screen."""
 import datetime as dt
 import math
 
@@ -9,13 +10,15 @@ import numpy as np
 import art
 import feeds
 import icons
+import slip
 from paint import black, large, pattern, pen, shape, words
 from scenes.slides import Slides
 from screen import H, W, font
 
 FPS, EACH, FIRST, NEXT = 15, 9, .5, .7                      # when the first ball comes, and each one after it
 # One ticket's chance at the top prize, as of 2026, and about what one costs
-ODDS = dict(powerball=292_201_338, mega_millions=290_472_336, lotto=45_057_474, take_5=575_757, numbers=1_000)
+ODDS = dict(powerball=292_201_338, mega_millions=290_472_336, lotto=45_057_474, take_5=575_757, numbers=1_000, millionaire=22_910_580, win_4=10_000)
+PAYS = dict(numbers="And it pays $500", win_4="And it pays $5,000")
 TANK, R = (256, 122), 70                                    # the glass ball they jump about in
 TRAY = 274                                                  # the middle of the balls, once they're out
 
@@ -23,7 +26,7 @@ TRAY = 274                                                  # the middle of the 
 class Lottery(Slides):
     name, fps = "lottery", FPS
     extra_for = 8
-    uses = needs = "lottery",
+    uses, needs = ("lottery", "tickets"), ("lottery",)
     box, enter, title = None, "venetian blinds", "Lottery"
     loading = "Buying one, just in case\u2026", art.bigger(icons.BALLS)
     holds = True
@@ -36,7 +39,30 @@ class Lottery(Slides):
         r = np.random.default_rng(1130)
         self.speed, self.phase = r.uniform(4, 9, (26, 2)), r.uniform(0, 6.28, (26, 2))
         self.still = self._studio()
-        self.lay_out([lambda t, g=g: self._draw(g, t) for g in self.games], EACH)
+        self.about, slides = [], []                         # (game, chances at the top prize) of each page
+        for t in (feeds.maybe("tickets", sample) or {}).get("tickets", ()):
+            chances = len(t["plays"]) * max(t["left"], 1)
+            for result, plays, say in self._pages(t):
+                slides.append((lambda age, t=t, plays=plays, result=result, say=say: slip.ticket(t, plays, result, age, say), EACH if result else 6))
+                self.about.append((t["game"], chances))
+        slides += [lambda t, g=g: self._draw(g, t) for g in self.games]
+        self.about += [(g["game"], 1) for g in self.games]
+        self.lay_out(slides, EACH)
+
+    @staticmethod
+    def _pages(t):
+        """What there is to see of a ticket: [(a drawing or None, which plays, the last line)]. Every win, the last drawing if it lost, and then what's coming."""
+        out = []
+        for r in t["results"]:
+            if r["won"]:
+                out += [(r, plays, f"{slip.total(r)[1]}!") for plays in slip.pages(t, r)[:1]]
+            elif r is t["results"][-1]:
+                out += [(r, plays, slip.lost(t, r)) for plays in slip.pages(t, r)[:1]]
+        if t["next"]:
+            more = len(t["plays"]) - slip.ROWS * slip.PAGES
+            for n, plays in enumerate(some := slip.pages(t)):
+                out.append((None, plays, f"And {more} more plays" if more > 0 and n + 1 == len(some) else f"Drawn at {slip.clock(t['next']['at'])}"))
+        return out
 
     @staticmethod
     def _studio():
@@ -90,19 +116,20 @@ class Lottery(Slides):
 
     def more(self, n, age):
         """Whether to."""
-        g = self.games[n]
-        odds = ODDS.get(g["game"])
+        game, chances = self.about[n]
+        odds = ODDS.get(game)
         if not odds:
             return None
+        odds = round(odds / chances)
         f = black()
         years = odds / 365.25
         long = f"{years:,.0f} years"
-        since = next((w for least, w in ((400_000, "Since before there were people"), (116_000, "Since before the last Ice Age"), (1_550, "Since the Romans"), (0, "And it pays $500")) if years >= least))
+        since = next((w for least, w in ((400_000, "Since before there were people"), (116_000, "Since before the last Ice Age"), (1_550, "Since the Romans"), (0, PAYS.get(game, "Since you were born, or so"))) if years >= least))
         with pen(f) as d:
             words(d, W / 2, 4, "Your chance: one in", font(36, "New York"), 1, .5)
             large(d, W / 2, 48, f"{odds:,}", W - 16, (96, 84, 72, 60, 48), 1, .5, style="bold")
             d.line((20, 166, W - 20, 166), 1, 2)
-            words(d, W / 2, 178, "A ticket every day would take", font(24, "New York"), 1, .5)
+            words(d, W / 2, 178, "A ticket every day would take" if chances == 1 else "One like it every day would take", font(24, "New York"), 1, .5)
             large(d, W / 2, 212, long, W - 16, (60, 48), 1, .5, style="bold")
             words(d, W / 2, 296, since, font(24, "New York"), 1, .5)
         return f

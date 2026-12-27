@@ -1114,6 +1114,56 @@ class Scenes(WithFolder):
         self.assertIsNone(s.more(0, 1))
         self.assertEqual(s.pick(0, False, 8, 8).shape, (H, W))
 
+    def test_lottery_tickets(self):
+        import slip
+        from scenes.winner import Winner
+        self.put("lottery", dict(games=[dict(game="numbers", name="Numbers", date="2026-12-24", numbers=[1, 2, 3], bonus=None)]))
+        some = samples.tickets()["tickets"]
+        self.put("tickets", dict(tickets=some))
+        s = show.SCENES["lottery"]()
+        self.assertEqual(s.stops(), 1 + 2 + 2 + 1)            # a win; two pages of plays; one that lost and is still good; and the drawing
+        for n in range(s.stops()):
+            for t in (.1, 2, 8):
+                self.assertEqual((s.pick(n, False, t, t).shape, s.pick(n, True, t, t).shape), ((H, W),) * 2)
+        self.put("tickets", dict(tickets=[]))
+        self.assertEqual(show.SCENES["lottery"]().stops(), 1)
+        won, now = some[0]["results"][0], time.time()
+        prize = lambda **k: dict(hits=[True] * 5, bonus=False, prize=dict(dict(words="5 of 5", amount=None, say="$1,000,000 a year for life", level=3), **k))
+        for name, plays, said, rank in (("Powerball", won["plays"], "$100", alarms.NOTICE), ("Millionaire for Life", [prize()] * 2, "$1,000,000 a year for life", alarms.EMERGENCY),
+                                        ("Mega Millions", [prize(amount=10, say="At least $10", level=1), prize(amount=20, say="$20", level=1)], "At least $30", alarms.NOTICE)):
+            t = dict(some[0], name=name, results=[dict(won, plays=plays, found=now)])
+            with mock.patch("alarms.feeds.maybe", lambda feed, *a: dict(tickets=[t]) if feed == "tickets" else None):
+                (_, _, words, _, serious, more), = found = alarms.bulletins()
+                self.assertEqual((words, more["rank"], serious, alarms.standing()), (f"{name}: {said}", rank, rank == alarms.EMERGENCY, []))
+            fuss = Winner(found[0], 3)
+            begin = 0
+            for act, long in fuss.acts:
+                for k in (0, .3, .6, .99):
+                    self.assertEqual(fuss.at(begin + long * k).shape, (H, W))
+                begin += long
+            over = fuss.over(np.zeros((H, W), bool))
+            self.assertEqual([next(over).shape for _ in range(20)][-1], (H, W))
+            with self.assertRaises(StopIteration):          # a click is enough
+                over.send(True)
+        self.assertEqual(alarms.wins([dict(t, results=[dict(won, found=now - 3 * 86400)])], now), [])
+        s = show.Show(["alert", "numbers"], skip=True)
+        s.looking = mock.Mock(done=lambda: True, result=lambda: found)
+        with mock.patch.object(s, "_keep"):
+            s._interrupt()
+        self.assertIn("Winner", s.change.__qualname__)
+        self.assertFalse(s._due(found[0][0], alarms.NOTICE))
+
+    def test_what_a_ticket_says(self):
+        import datetime as dt
+        import slip
+        today = dt.date(2026, 12, 27)
+        self.assertEqual([slip.day(d, today) for d in ("2026-12-26", "2026-12-27", "2026-12-28", "2026-12-30", "2027-01-05")], ["Yesterday", "Today", "Tomorrow", "Wednesday", "Tue, Jan 5"])
+        for t in samples.tickets()["tickets"]:               # nothing it says about losing runs off the paper
+            for r in t["results"]:
+                self.assertIn(slip.lost(t, r), slip.LOST + slip.CLOSE)
+        for text in slip.LOST + slip.CLOSE:
+            self.assertLess(font(36, "New York", "bold").getlength(paint.plain(text)), slip.X1 - slip.X0 - 36, text)
+
     def test_quiet_runs_out_and_mute_is_kept(self):
         import datetime as dt
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):

@@ -105,6 +105,7 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - Flight Tracker: flights posted to a topic of their own, `NTFY_FLIGHTS`. Where the planes are: [adsb.fi](https://adsb.fi/) and [adsb.lol](https://adsb.lol/) (ODbL). Airports' time zones:
   [OpenFlights](https://openflights.org/data.php) (ODbL), and airlines' codes: [standing-data](https://github.com/vradarserver/standing-data). Both are in `bs-data-service/data/airports.json`.
   Post one with `./ntfybs`, or from http://thinkcentre.local:8342/post. [How](docs/noticeboard.md#a-flight-to-follow)
+- Your lottery tickets: posted to one more topic, `NTFY_LOTTERY`, the same two ways. [How](docs/noticeboard.md#a-lottery-ticket). The winning numbers are from [data.ny.gov](https://data.ny.gov/)
 - Around New York: permits, rat inspections and lottery drawings from [NYC Open Data](https://opendata.cityofnewyork.us/) and [data.ny.gov](https://data.ny.gov/); parking, trash and schools from
   [NYC 311](https://portal.311.nyc.gov/)
 - Gasoline: the [Energy Information Administration](https://www.eia.gov/petroleum/gasdiesel/)'s weekly survey

@@ -87,6 +87,22 @@ def tracker():
             arrives_how="usual", **{"from": ewr, "to": hnd})])
 
 
+def tickets():
+    """One that won a little, one that didn't, and one that still might."""
+    now, today = int(time.time()), dt.date.today()
+    date = lambda n: f"{today + dt.timedelta(n)}"
+    one = lambda **k: dict(dict(last=k["first"], time=None, note="", power_play=False, sent=now, called="", results=[], left=0, next=None, won=False), **k)
+    lose = lambda *hits, bonus=False: dict(hits=[bool(h) for h in hits], bonus=bonus, prize=None)
+    return dict(tickets=[
+        one(id="sample1", game="powerball", name="Powerball", called="Powerball", first=date(-1), won=True, plays=[dict(numbers=[4, 8, 15, 16, 23], bonus=12), dict(numbers=[7, 19, 28, 41, 66], bonus=3)],
+            results=[dict(date=date(-1), time="", numbers=[8, 15, 23, 40, 61], bonus=12, won=True, found=now, plays=[
+                dict(hits=[False, True, True, False, True], bonus=True, prize=dict(words="3 of 5 and the Powerball", amount=100, say="$100", level=2)), lose(0, 0, 0, 0, 0)])]),
+        one(id="sample2", game="mega_millions", name="Mega Millions", called="Mega Ball", first=date(2), note="Office pool", left=1, next=dict(date=date(2), time="", at=now + 2 * 86400),
+            plays=[dict(numbers=[3, 11, 29, 45, 68], bonus=9), dict(numbers=[12, 24, 36, 48, 60], bonus=1), dict(numbers=[1, 2, 3, 5, 8], bonus=13), dict(numbers=[17, 22, 31, 54, 70], bonus=24)]),
+        one(id="sample3", game="win_4", name="Win 4", first=date(0), time="both", left=1, plays=[dict(numbers=[0, 4, 2, 7], type="box", bet=.5)], next=dict(date=date(0), time="evening", at=now + 3600),
+            results=[dict(date=date(0), time="midday", numbers=[9, 9, 1, 3], bonus=None, won=False, found=now, plays=[lose(0, 0, 0, 0)])])])
+
+
 def messages():
     """What a plane might say. Not a feed: it's only asked for when somebody picks one."""
     now = int(time.time())
@@ -245,5 +261,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *(_again(name) for name in _captured()["feeds"] if name != "countdowns"))}

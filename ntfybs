@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Post to the Macintosh: a notice for the Notice Board, or a flight to follow.
+# Post to the Macintosh: a notice for the Notice Board, a flight to follow, or a lottery ticket to watch.
 #
 #   ntfybs                                                  asks what you want to post
 #   ntfybs "Dinner's ready"                                 a notice
@@ -14,12 +14,18 @@
 #       ntfybs flight 2027/02/06 UA131 Bee Return
 #       ntfybs flight 2/6 6:45pm UA131 Bee Return           the day and time where it leaves, as on the ticket
 #       ntfybs flight tomorrow UA131
+#   ntfybs ticket GAME [DATE] [xDRAWINGS] NUMBERS...        watch a lottery ticket. The last number is the Powerball, or whatever that game calls it
+#       ntfybs ticket powerball 12/30 4 8 15 16 23 12
+#       ntfybs ticket "take 5" x7 both 3 9 21 30 38 \; 1 2 3 4 5         seven days, midday and evening, two plays
+#       ntfybs ticket win 4 12/30 box 0427
+#       ntfybs ticket tickets.json  a file of them. The posting page has the words to get one from a photo
 #   ntfybs --delete                                         shows each notice, and asks whether to delete it. Return is yes, and q stops
 #   ntfybs --delete all                                     deletes every notice, without asking
 #   ntfybs --dry-run ...                                    only say what would be posted, or deleted
 #
-# The topics are NTFY_TOPIC and NTFY_FLIGHTS, from the environment, from settings.env next to this script, or from ~/.config/ntfybs, which has the same lines.
+# The topics are NTFY_TOPIC, NTFY_FLIGHTS and NTFY_LOTTERY, from the environment, from settings.env next to this script, or from ~/.config/ntfybs, which has the same lines.
 # They're never printed. Anyone who knows one can post to it.
+# A ticket goes through the data service, which says if there's something wrong with it. If that doesn't answer, it goes to ntfy unread.
 # Deleting goes through the data service, at MAC_DATA or thinkcentre.local. If that doesn't answer, it's done at ntfy, which only remembers half a day.
 set -euo pipefail
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -237,6 +243,29 @@ flight() {
     [[ $dry ]] || echo "Following $number on $on${at:+ at $at}."
 }
 
+ticket() {
+    local service=${MAC_DATA:-http://thinkcentre.local:8342} words out code
+    [[ ${1:-} != -n && ${1:-} != --dry-run ]] || { dry=1; shift; }
+    (($#)) || die "that's: ntfybs ticket powerball 12/30 4 8 15 16 23 12"
+    words=$*
+    if (($# == 1)) && [[ -f $1 ]]; then
+        [[ -r $1 ]] || die "can't read $1"
+        words=$(<"$1")
+    fi
+    if [[ $dry ]]; then
+        send NTFY_LOTTERY "$words" ""
+        return
+    fi
+    if out=$(printf %s "$words" | curl --silent --connect-timeout 5 --max-time 90 --header 'Content-Type: text/plain' --data-binary @- --write-out '\n%{http_code}' "$service/v1/tickets"); then
+        code=${out##*$'\n'} out=${out%$'\n'*}
+        [[ $code == 200 ]] || die "$(jq -r '.error // "that did not go through"' <<<"$out" 2>/dev/null || echo "that did not go through")"
+        jq -r '.tickets[] | "Watching \(.game), \(.plays) play\(if .plays > 1 then "s" else "" end), \(.first)\(if .last != .first then " to " + .last else "" end)."' <<<"$out" 2>/dev/null || echo "Watching it."
+    else
+        send NTFY_LOTTERY "$words" ""
+        echo "The data service doesn't answer, so nobody has checked it, but it's posted."
+    fi
+}
+
 at_ntfy() {                                                 # at_ntfy PATH: ask ntfy about our topic
     local to
     to=$(topic NTFY_TOPIC) || exit 1
@@ -290,12 +319,25 @@ delete() {
 }
 
 walk() {                                                    # ask for it all, one thing at a time
-    local what words title loud link icon font on at number note
+    local what words title loud= link icon font on at= number note
     echo "What goes up on the Macintosh?"
     echo "  1  a notice"
     echo "  2  a flight to follow"
-    ask "1 or 2:" what
+    echo "  3  a lottery ticket to watch"
+    ask "1, 2 or 3:" what
     case ${what,,} in
+        3|l*|t*)
+            until ask "Which game? (Powerball, Mega Millions, Millionaire for Life, Lotto, Take 5, Numbers, Win 4)" words; [[ $words ]]; do :; done
+            until ask "What day is the first drawing? (12/30; just Return for the next one)" on; [[ -z $on ]] || on=$(day "$on"); do echo "That isn't a day."; done
+            ask "How many drawings is it good for? (just Return for one)" number
+            [[ $number =~ ^[0-9]{0,2}$ ]] || die "that isn't a number"
+            case ${words,,} in take*|num*|win*) ask "midday, evening or both?" at ;; esac
+            case ${words,,} in num*|win*) ask "straight, box or straight/box?" loud ;; esac
+            title=
+            while ask "The numbers, with the Powerball or the like at the end${title:+ (just Return if there are no more)}:" what; [[ $what ]]; do title+="${title:+; }$what"; done
+            [[ $title ]] || die "it needs numbers"
+            ticket "$words ${on:+$on }${number:+x$number }${at:+$at }${loud:+$loud }$title"
+            ;;
         2|f*)
             until ask "What day does it leave? (2027/02/06, or tomorrow)" on; day "$on" >/dev/null; do echo "That isn't a day."; done
             until ask "What time, where it leaves? (18:45 or 6:45pm; just Return if you don't know)" at; [[ -z $at ]] || hour "$at" >/dev/null; do echo "That isn't a time."; done
@@ -317,7 +359,7 @@ walk() {                                                    # ask for it all, on
             loud=$(louder "$loud")
             notice -t "$title" -p "$loud" -l "$link" -i "$icon" -f "$font" -- "$words"
             ;;
-        *) die "1 or 2, please" ;;
+        *) die "1, 2 or 3, please" ;;
     esac
 }
 
@@ -327,6 +369,7 @@ case ${1:-} in
     -h|--help|help) usage ;;
     notice) shift; notice "$@" ;;
     flight) shift; flight "$@" ;;
+    ticket) shift; ticket "$@" ;;
     --delete) shift; delete "$@" ;;
     *) notice "$@" ;;
 esac

@@ -8,9 +8,9 @@ They're the same names and the same bytes, so a display can use either.
     /v1/pictures/...             pictures a feed's answer points to
     /v1/messages/<plane>.json    what one plane has been saying. Only over HTTP, see below
 
-There's a page for people at `/`, and one at `/post` for posting notices and flights, seeing what's up and taking it down. The pictures it offers come from the
+There's a page for people at `/`, and one at `/post` for posting notices, flights and lottery tickets, seeing what's up and taking it down. The pictures it offers come from the
 display service, on port 8343. Everything is plain HTTP with no password, so keep it on the home network: anyone there can read, post and delete
-notices and flights, and use the music's buttons.
+notices, flights and lottery tickets, and use the music's buttons.
 
 ## What a plane has been saying
 
@@ -88,6 +88,7 @@ All times are Unix seconds, UTC. Units are in the names. The facts are under `da
 | `flashpoints` | 30 min | `spots`, up to 10 places with trouble, the most worrying first: `place`, `lat`, `lon`, `region`, `title`, `words`, `paper`, `papers` (how many have it), `time`, `worth`. How it's worked out is at the top of `feeds/flashpoints.py` |
 | `early_warning` | 1 h | Kyle McDonald's level 5 alerts. `latest`: null or `time`, `title`, `words`, `link` |
 | `tracker` | 30 s | `flights` somebody posted to `NTFY_FLIGHTS`, the next one first: `id`, `date`, `flight`, `callsign`, `airline`, `note`, `state` (`waiting`, `ground`, `air` or `landed`), `from` and `to` (null or `code`, `city`, `lat`, `lon`, `utc_offset_s` then), `departs` and `arrives` (or null) with `departs_how` and `arrives_how` (`given`, `usual`, `seen`, `guess`, or `plane` if it said so itself), `plane` (null or where it was `seen` last, `type`, `tail`, `altitude_ft`, `speed_kt`, `track_deg`, `climb_fpm`, `squawk`), `path` ([time, lat, lon, feet]), `trouble` (null, `hijack`, `radio`, `emergency`, `medical` or `fuel`), `diverted`, `elsewhere` (it came down in the wrong place), `gate`, `runway`. `POST /v1/flights` follows one, with `date`, `time`, `flight` and `note`, and `POST /v1/flights/delete/<id>` stops, as `/v1/flights/clear` does for all. `/post` is a page for people |
+| `tickets` | 30 s | Lottery `tickets` somebody posted to `NTFY_LOTTERY`, winners first and then by the next drawing: `id`, `game`, `name`, `first` and `last` (the drawings it's good for), `time` (`midday`, `evening`, `both` or null), `note`, `power_play`, `called` (what the last number is called), `plays` (`numbers`, and perhaps `bonus`, `multiplier`, `type`, `bet`), `results` (each drawing so far: `date`, `time`, `numbers`, `bonus`, `won`, `found` (when we first knew), and `plays` with `hits`, `bonus` and `prize`: null or `words`, `amount` in dollars or null, `say`, `level` 1 to 3), `left` (drawings to go), `next` (null or `date`, `time`, `at`), `won`. `POST /v1/tickets` adds some, as JSON or as words, `POST /v1/tickets/delete/<id>` deletes one, and `/v1/tickets/clear` all. `/post` is a page for people |
 | `squawks` | 2 min | `planes` in trouble within 150 miles: `squawk`, `kind` (`hijack`, `emergency`, `radio_failure`), `flight`, `type`, `miles`, `bearing_deg`, `altitude_ft` |
 | `history` | midnight | `date`, and `stories`: `year`, `title`, `text`, `picture` (null, except maybe the first) |
 | `radar_newyork`, `radar_us`, `radar_japan` | 5 min | `bbox`, `width`, `height`, `dbz`, and `frames`, oldest first: `time`, `picture` |

@@ -14,11 +14,13 @@
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
   POST /v1/sonos/volume/1         that much louder, or softer: -1. The rooms keep their balance. Up to 20 at once
   POST /v1/message/delete/<id>    throw away a message, here and at ntfy
-  GET  /post                      a page to post a notice or a flight from, and to see what's up and take it down
+  GET  /post                      a page to post a notice, a flight or a lottery ticket from, and to see what's up and take it down
   POST /v1/notices                put a notice on the board: title, text, priority, icon, font, click, as a form or as JSON
   POST /v1/flights                follow a flight: date, time, flight, note
   POST /v1/flights/delete/<id>    stop following one
-  POST /v1/notices/clear          throw away every notice, or with ids, those. /v1/flights/clear does the same for flights
+  POST /v1/tickets                keep an eye on lottery tickets: a block of JSON, or words such as powerball 12/30 4 8 15 16 23 12
+  POST /v1/tickets/delete/<id>    throw one away
+  POST /v1/notices/clear          throw away every notice, or with ids, those. /v1/flights/clear and /v1/tickets/clear do the same for those
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
@@ -35,6 +37,7 @@ import post
 import stereo
 from feeds.corner import camera
 from feeds.message import throw_away
+from feeds import tickets
 from feeds.tracker import drop
 from messages import PLANE, radio
 from runner import Busy
@@ -47,10 +50,10 @@ body{font:15px/1.4 Geneva,Verdana,sans-serif;margin:2em;color:#000;background:#f
 table{border-collapse:collapse}td,th{border-bottom:1px solid #000;padding:.4em 1em .4em 0;text-align:left;vertical-align:top}
 .bad{background:#000;color:#fff;padding:0 .4em}</style>
 <h1>Mac SE data service</h1><p>%s</p><table><tr><th>Feed<th>State<th>Last answer<th>Next look<th>Notes</tr>%s</table>
-<p><a href="/post">Post a notice, or follow a flight</a></p><p><a href="/v1/status.json">The same, as JSON</a></p></html>"""
+<p><a href="/post">Post a notice, a flight or a lottery ticket</a></p><p><a href="/v1/status.json">The same, as JSON</a></p></html>"""
 
 
-TOLD = dict(flight="Following it.", notice="Posted. It\u2019s on the board within half a minute.", dropped="Dropped.", deleted="Deleted.", cleared="All gone.")
+TOLD = dict(flight="Following it.", ticket="Good luck.", notice="Posted. It\u2019s on the board within half a minute.", dropped="Dropped.", deleted="Deleted.", cleared="All gone.")
 FORM = 40_000                                               # bytes in a form, at most
 
 
@@ -109,7 +112,7 @@ def handler(runner):
                 return self.reply(200, page(runner.status()), "html")
             if url.path == "/post":
                 asked = {k: v[0] for k, v in parse_qs(url.query).items()}
-                feed = dict(notices="message", flights="tracker").get(asked.get("look"))
+                feed = dict(notices="message", flights="tracker", tickets="tickets").get(asked.get("look"))
                 if feed in runner.jobs:
                     runner.refresh(feed)
                 return self.reply(200, self.form(TOLD.get(asked.get("did"), "")), "html")
@@ -186,14 +189,17 @@ def handler(runner):
 
         @staticmethod
         def form(told=""):
-            return post.page(have("tracker", "flights"), told, [n for n in have("message", "notices") if time.time() < n["until"]])
+            return post.page(have("tracker", "flights"), told, [n for n in have("message", "notices") if time.time() < n["until"]], have("tickets", "tickets"))
 
-        def said(self):
-            """What was filled in: {name: words}."""
+        def body(self):
             long = int(self.headers.get("Content-Length") or 0)
             if not 0 <= long <= FORM:
                 raise post.Wrong("That\u2019s too long.")
-            body = self.rfile.read(long).decode()
+            return self.rfile.read(long).decode()
+
+        def said(self):
+            """What was filled in: {name: words}."""
+            body = self.body()
             if "json" in (self.headers.get("Content-Type") or ""):
                 return {k: str(v) for k, v in json.loads(body).items() if v is not None}
             return {k: v[0] for k, v in parse_qs(body).items()}
@@ -239,17 +245,23 @@ def handler(runner):
             note = re.fullmatch(rf"/{VERSION}/message/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
             if note:
                 return self.send("message", "deleted", lambda: throw_away(runner.store, note[1]))
-            every = re.fullmatch(rf"/{VERSION}/(notices|flights)/clear", self.path)
+            every = re.fullmatch(rf"/{VERSION}/(notices|flights|tickets)/clear", self.path)
             if every:
-                feed, away = dict(notices=("message", throw_away), flights=("tracker", drop))[every[1]]
+                feed, away = dict(notices=("message", throw_away), flights=("tracker", drop), tickets=("tickets", tickets.drop))[every[1]]
                 return self.send(feed, "cleared", lambda: post.clear(have(feed, every[1]), lambda name: away(runner.store, name), self.said().get("ids", "")))
             if self.path == f"/{VERSION}/flights":
                 return self.send("tracker", "flight", lambda: post.flight(self.said(), runner.store))
             if self.path == f"/{VERSION}/notices":
                 return self.send("message", "notice", lambda: post.notice(self.said(), runner.store))
+            if self.path == f"/{VERSION}/tickets":          # what the page sends is a form, with a block of JSON in it. Anything else is only the block, or words
+                form = "urlencoded" in (self.headers.get("Content-Type") or "")
+                return self.send("tickets", "ticket", lambda: post.ticket(self.said().get("json", "") if form else self.body(), runner.store))
             flight = re.fullmatch(rf"/{VERSION}/flights/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
             if flight:
                 return self.send("tracker", "dropped", lambda: drop(runner.store, flight[1]))
+            ticket = re.fullmatch(rf"/{VERSION}/tickets/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
+            if ticket:
+                return self.send("tickets", "deleted", lambda: tickets.drop(runner.store, ticket[1]))
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))

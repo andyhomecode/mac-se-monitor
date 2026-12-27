@@ -218,7 +218,10 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The VIX has a meter and two words** (`moods.py`): an unusual adverb and an unusual adjective, for how frightened Wall Street is.
 - **Fun about real buildings stays with the rat** (`scenes/rats.py`): its name and hat are ours. The address, the day and the finding are the city's, and nothing's added.
 - **Odd news is a supermarket tabloid** (`scenes/oddnews.py`): the shouting is ours, the headlines are UPI's as written.
-- **The lottery is the drawing on television** (`scenes/lottery.py`), with the odds behind a click.
+- **The lottery is the drawing on television** (`scenes/lottery.py`), with the odds behind a click. Tickets somebody has posted come first, as paper (`slip.py`), and a pencil goes round
+  what matched.
+- **A winning ticket stops everything** (`scenes/winner.py`), whether it's four dollars or the jackpot: the word, a slot machine, money falling, the ticket, and fireworks with cryptids. It goes
+  through the same rules as an alert, but it's the whole screen and not a box. The top prizes count as emergencies, so they come back for an hour. It isn't in the Alarm Center: that's for trouble.
 - **Colors are patterns, with a key** (`scenes/tower.py`): the Empire State Building's lights, with the words next to them. An old friend climbs it now and then.
 - **Elevators** (`scenes/lifts.py`): the brass dial over the doors counts what's out of order, somebody's always stuck in the cab, and a broken escalator is stairs.
 - **The Planetarium is a HyperCard stack** (`scenes/planetarium.py`), but white on black and without the menu bar, since a planetarium is dark: cards with a Home button, arrows and HyperCard's own ways of turning them. Home is a card with five chapters:

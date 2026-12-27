@@ -5,11 +5,11 @@ Everything has a rank. Holding the right knob in Alerts picks which ranks pop up
 
   Emergency  somebody may have to do something now. The screen blinks, the box stays up for 20 seconds whatever's been picked, and it comes back every two minutes for an hour
              an urgent message; a big earthquake near Tokyo, or a tsunami; weather or a city alert that's extreme, or severe and happening; a hijacking nearby; the jets are up;
-             a flight we're waiting for that says something's wrong
+             a flight we're waiting for that says something's wrong; a lottery ticket that won the top prize, or five figures
   Notice     worth looking up for, once
              other severe weather and city alerts; an earthquake of 5 or more near Tokyo; another airplane emergency nearby; an aurora; a message with high priority;
              something in the world that a few papers agree is bad, such as a missile shot down over Finland: once a day for each place;
-             a flight we're waiting for: the day before, before it leaves, if it's late, and when it's up, almost there and down
+             a flight we're waiting for: the day before, before it leaves, if it's late, and when it's up, almost there and down; a lottery ticket that won anything at all
   Info       nice to know, once
              lesser weather advisories; smaller earthquakes near Tokyo; an airplane that's lost its radio; any other message;
              the space station going over New York or New Paltz where it can be seen, from the day before"""
@@ -19,6 +19,7 @@ import time
 
 import feeds
 import prefs
+import slip
 from paint import ago, plain
 from places import compass
 
@@ -31,6 +32,7 @@ MOST = 4                                                    # alerts at once
 NOT_NEWS = re.compile(r"restor|resum|reopen|delays|closure|parking|update|test\b|drill|exercise|ended|cancel|vulnerable", re.I)       # sent as emergencies all the same
 SQUAWK = {"7500": "Hijack Code", "7600": "Lost Radio", "7700": "Emergency in the Air"}
 NERVOUS, AGREE = 9, 3                                       # what a story has to be worth (feeds/flashpoints.py), and how many papers have to have it
+WON_FOR = 36 * 3600                                         # seconds that a winning ticket is, from when we heard: long enough for a quiet night to be over
 JETS_FOR = 2 * 3600                                         # seconds that a warning about the jets is news
 JAPAN = 24, 46, 122, 149                                    # south, north, west, east
 # Magnitudes: worth a mention, a notice, and an emergency, within 300 km of Tokyo and then anywhere in Japan
@@ -133,9 +135,21 @@ def flights(some, now, late=()):
     return out
 
 
+def wins(tickets, now):
+    """Somebody's lottery ticket that won (feeds/tickets.py), for as long as it's news. scenes/winner.py makes the fuss."""
+    out = []
+    for t in tickets:
+        for r in t["results"]:
+            if r["won"] and now - r["found"] < WON_FOR:
+                most = max(p["prize"]["level"] for p in r["plays"] if p["prize"])
+                out.append((f"win{t['id']}{r['date']}{r['time']}", "A Winner!", f"{t['name']}: {slip.total(r)[1]}", "New York Lottery", most > 2,
+                            dict(level=2 + most, rank=EMERGENCY if most > 2 else NOTICE, kind="win", ticket=t, result=r)))
+    return out
+
+
 def standing(sample=False):
-    """What's in the Alarm Center: those, without the everyday news about flights. That pops up, and that's all."""
-    return bulletins(sample, lambda b: b[5].get("kind") != "flight" or b[5]["level"] > 2)
+    """What's in the Alarm Center: those, without good news, or the everyday news about flights. That pops up, and that's all."""
+    return bulletins(sample, lambda b: b[5].get("kind") != "win" and (b[5].get("kind") != "flight" or b[5]["level"] > 2))
 
 
 def bulletins(sample=False, fits=lambda b: True):
@@ -186,6 +200,7 @@ def bulletins(sample=False, fits=lambda b: True):
         if serious(a) and a.get("category") != "Health" and not NOT_NEWS.search(a["headline"]):
             out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]),
                                                                                                 rank=min(official(a), NOTICE if a.get("category") == "Transport" else EMERGENCY))))
+    out += wins((feeds.maybe("tickets") or {}).get("tickets", ()) if not sample else (), now)
     ours = (feeds.maybe("tracker", sample) or {}).get("flights", ()) if not sample else ()                      # nobody's waiting for a made-up one
     if ours:
         ports = [s["code"] for f in ours for s in (f["from"], f["to"]) if s]

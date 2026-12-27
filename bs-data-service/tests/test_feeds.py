@@ -25,8 +25,10 @@ import net
 import stereo
 import places
 import post
+import ticketform
 from feeds import (air, airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
-                   reading, sea, sonos, space, sports, squawks, streets, sun, tracker, traffic, transit, water, weather, wisdom, zodiac)
+                   reading, sea, sonos, space, sports, squawks, streets, sun, tickets, tracker, traffic, transit, water, weather, wisdom, zodiac)
+from places import ZONE
 from store import Store
 
 UTC = dt.timezone.utc
@@ -1481,6 +1483,145 @@ class Following(unittest.TestCase):
         self.assertEqual((post.clear(up, gone.append, "a,c,not-ours"), gone), (dict(gone=2), ["a", "c"]))                  # not one that came since
         with self.assertRaisesRegex(OSError, "1 gone"):
             post.clear(up, mock.Mock(side_effect=[None, OSError("down")]))
+
+
+class Tickets(unittest.TestCase):
+    """Lottery tickets."""
+    TODAY = dt.date(2026, 12, 27)
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.store, self.now, self.said, self.rows, self.asked = Store(folder.name), dt.datetime(2026, 12, 27, 12, tzinfo=ZONE).timestamp(), [], {}, []
+
+        def table(url, *a, **k):
+            self.asked.append(url)
+            return next((rows for name, rows in self.rows.items() if name in url), [])
+        for what, how in (("feeds.tickets.net.get", self.ntfy), ("feeds.tickets.time.time", lambda: self.now), ("feeds.tickets.net.get_json", table), ("post.today", lambda: self.TODAY)):
+            p = mock.patch(what, side_effect=how)
+            p.start()
+            self.addCleanup(p.stop)
+        env = mock.patch.dict(os.environ, NTFY_LOTTERY="not-really")
+        env.start()
+        self.addCleanup(env.stop)
+
+    def ntfy(self, url, *a, body=None, **k):
+        if body:
+            self.said.append(dict(event="message", id=f"m{len(self.said)}", time=int(self.now), message=json.loads(body)["message"]))
+            return json.dumps(self.said[-1]).encode()
+        if url.endswith("/delete"):
+            self.deleted = url.split("/")[-2]
+            return b"{}"
+        return "\n".join(map(json.dumps, self.said)).encode()
+
+    def look(self):
+        return tickets.Tickets().fetch(self.store)["tickets"]
+
+    def one(self, text):
+        t, = tickets.read(text, self.TODAY)
+        return t
+
+    def test_what_somebody_wrote(self):
+        for text, want in (("Powerball 12/30 4 8 15 16 23 12", ("powerball", "2026-12-30", "2026-12-30", [([4, 8, 15, 16, 23], 12)])),
+                           ("pb 23 16 15 8 4 12", ("powerball", "2026-12-28", "2026-12-28", [([4, 8, 15, 16, 23], 12)])),
+                           ("mega millions x3 1 2 3 4 5 6", ("mega_millions", "2026-12-29", "2027-01-05", [([1, 2, 3, 4, 5], 6)])),
+                           ("take 5 both 1 2 3 4 5; 6 7 8 9 10", ("take_5", "2026-12-27", "2026-12-27", [([1, 2, 3, 4, 5], None), ([6, 7, 8, 9, 10], None)])),
+                           ("win 4 12/28/2026 box 0427", ("win_4", "2026-12-28", "2026-12-28", [([0, 4, 2, 7], None)]))):
+            t = self.one(text)
+            self.assertEqual((t["game"], t["first"], t["last"], [(p["numbers"], p.get("bonus")) for p in t["plays"]]), want)
+        self.assertEqual((self.one("win 4 box 0427")["plays"][0]["type"], self.one("take 5 both 1 2 3 4 5")["time"]), ("box", "both"))
+        for text in ("", "keno 1 2 3", "powerball", "powerball 1 2 3", "powerball 1 2 3 4 5 27", "powerball 1 1 3 4 5 6", "powerball 1 2 3 4 70 6", "powerball 12/29 1 2 3 4 5 6", "dinner at 7", "{", "[]x{",
+                     '{"game": "powerball", "plays": [{"numbers": [1, 2, null, 4, 5], "bonus": 6}]}', '{"game": "lotto", "plays": 3}', '{"tickets": [3]}', '{"game": "numbers", "plays": [{"numbers": [1, 2, 3], "bet": "NaN"}]}',
+                     '{"game": "lotto", "first_draw": "soon", "plays": [[1, 2, 3, 4, 5, 6]]}', '{"game": "lotto", "last_draw": "2036-01-02", "plays": [[1, 2, 3, 4, 5, 6]]}'):
+            with self.assertRaises(tickets.Unread, msg=text):
+                if not tickets.read(text, self.TODAY):
+                    raise tickets.Unread("nothing")
+
+    def test_json_from_a_phone(self):
+        said = 'Here you go!\n```json\n{\u201ctickets\u201d: [{"game": "Mega Millions", "first_draw": "2026-12-29", "last_draw": null, "time": null, "plays": [{"numbers": ["1", 2, 3, 4, 5], "bonus": 6, "multiplier": "3x"}]}]}\n```\nI couldn\'t read [one] line.'
+        t = self.one(said)
+        self.assertEqual((t["last"], t["plays"][0]["multiplier"]), ("2026-12-29", 3))
+        self.assertIn('"win_4" (Win 4): 4 digits', ticketform.prompt(self.TODAY))
+        shape = next(line for line in ticketform.prompt(self.TODAY).splitlines() if line.startswith('{"tickets"'))
+        self.assertEqual(self.one(shape)["game"], "powerball")                              # its own example can be read
+
+    def test_what_it_wins(self):
+        def win(text, numbers, bonus=None, **k):
+            t = self.one(text)
+            t.update({key: k.pop(key) for key in ("power_play",) if key in k})
+            t["plays"][0].update({key: k.pop(key) for key in ("bet", "multiplier") if key in k and "power_play" not in t})
+            p = tickets.score(t, t["plays"][0], dict(numbers=numbers, bonus=bonus, **k))["prize"]
+            return p and (p["say"], p["level"])
+        self.assertEqual(win("pb 1 2 3 4 5 6", [1, 2, 3, 4, 5], 6), ("The jackpot", 3))
+        self.assertEqual(win("pb 1 2 3 4 5 6", [1, 2, 3, 4, 5], 7), ("$1,000,000", 3))
+        self.assertEqual(win("pb 1 2 3 4 5 6", [1, 2, 3, 4, 5], 7, power_play=True, multiplier=10), ("$2,000,000", 3))
+        self.assertEqual(win("pb 1 2 3 4 5 6", [1, 2, 3, 40, 50], 6, power_play=True, multiplier=3), ("$300", 2))
+        self.assertEqual(win("pb 1 2 3 4 5 6", [10, 20, 30, 40, 50], 6), ("$4", 1))
+        self.assertIsNone(win("pb 1 2 3 4 5 6", [1, 2, 30, 40, 50], 9))
+        self.assertEqual(win("mega 1 2 3 4 5 6", [1, 2, 3, 40, 50], 9), ("At least $20", 1))
+        self.assertEqual(win("mega 1 2 3 4 5 6", [1, 2, 3, 40, 50], 9, multiplier=5), ("$50", 1))
+        self.assertEqual(win("millionaireforlife 1 2 3 4 5 1", [1, 2, 3, 4, 5], 1), ("$1,000,000 a year for life", 3))
+        self.assertEqual(win("lotto 1 2 3 4 5 6", [1, 2, 3, 40, 50, 51]), ("$1", 1))
+        self.assertEqual(win("take 5 1 2 3 4 5", [1, 2, 30, 31, 32]), ("A free play", 1))
+        self.assertEqual(win("win 4 box 1123", [3, 2, 1, 1], bet=.5), ("$200", 2))
+        self.assertEqual(win("win 4 straight/box 1234", [1, 2, 3, 4], bet=1), ("$2,600", 2))
+        self.assertEqual(win("win 4 1234", [1, 2, 3, 4]), ("A winner", 1))
+        self.assertIsNone(win("win 4 1234", [4, 3, 2, 1]))
+        self.assertIsNone(win("numbers box 777", [7, 7, 8]))
+
+    def test_from_the_store_to_the_drawing(self):
+        self.rows["d6yy"] = [dict(draw_date="2026-12-26T00:00:00.000", winning_numbers="01 02 03 04 05 06", multiplier="2")]
+        self.said = [dict(event="message", id="a", time=int(self.now), message="powerball 12/28 4 8 15 16 23 12"), dict(event="message", id="b", time=int(self.now), message="who wants pizza?")]
+        t, = self.look()
+        self.assertEqual((t["left"], t["results"], self.asked, t["next"]["date"]), (1, [], [], "2026-12-28"))
+        self.now += 86400 + 11 * 3600                        # it's been drawn, but nobody has published it
+        self.look(), self.look()
+        self.assertEqual(len(self.asked), 1)                 # and we don't keep asking
+        self.assertIn("2026-12-28", self.asked[0])
+        self.rows["d6yy"] = [dict(draw_date="2026-12-28T00:00:00.000", winning_numbers="04 08 15 40 50 12", multiplier="2"), dict(draw_date="2026-12-27", winning_numbers="?")]
+        self.now += 1000
+        t, = self.look()
+        self.assertEqual((t["won"], t["left"], t["results"][0]["plays"][0]), (True, 0, dict(hits=[True, True, True, False, False], bonus=True, prize=dict(words="3 of 5 and the Powerball", amount=100, say="$100", level=2))))
+        self.said.clear()                                    # ntfy forgets. We don't
+        self.now += 10 * 86400
+        self.look()
+        self.assertEqual((len(self.look()), len(self.asked)), (1, 2))
+        self.now += 30 * 86400
+        self.look()
+        self.assertEqual(self.look(), [])
+        self.assertEqual(self.store.cache("tickets")["results"], {})
+
+    def test_winning_twice_a_day(self):
+        self.rows["hsys"] = [dict(draw_date="2026-12-27T00:00:00.000", evening_daily="7", midday_daily="123", evening_win_4="42")]
+        self.said = [dict(event="message", id="a", time=int(self.now), message="numbers today both 007")]
+        self.now += 12 * 3600
+        t, = self.look()
+        self.assertEqual([(r["time"], r["numbers"], r["won"]) for r in t["results"]], [("midday", [1, 2, 3], False), ("evening", [0, 0, 7], True)])
+
+    def test_posting_and_throwing_away(self):
+        block = json.dumps(dict(tickets=[dict(game="lotto", plays=[[1, 2, 3, 4, 5, 6]]), dict(game="take_5", plays=[[1, 2, 3, 4, 5]], note="Office <b>")]))
+        self.assertEqual(post.ticket(block, self.store)["posted"], 2)
+        with self.assertRaises(post.Wrong):                  # those again
+            post.ticket(block, self.store)
+        with self.assertRaises(post.Wrong):
+            post.ticket("lotto 1 2 3", self.store)
+        some = self.look()
+        self.assertEqual(len(some), 2)
+        page = post.page([], held=some).decode()
+        self.assertIn("Office &lt;b&gt;", page)
+        self.assertNotIn("not-really", page)
+        tickets.drop(self.store, some[0]["id"])
+        self.assertEqual((self.deleted, len(self.look())), (some[0]["id"], 1))
+        self.said.append(dict(event="message", id="z", time=int(self.now), message=block))                                      # both in one, straight from a phone
+        self.assertEqual(sorted(t["id"] for t in self.look()), [some[1]["id"], "z__1", "z__2"])
+        self.deleted = None
+        tickets.drop(self.store, "z__1")
+        self.assertEqual((self.deleted, sorted(t["id"] for t in self.look())), (None, [some[1]["id"], "z__2"]))
+        self.now += 5
+        tickets.drop(self.store, "z__2")
+        self.assertEqual((self.deleted, len(self.look())), ("z", 1))
+        with self.assertRaises(KeyError):
+            tickets.drop(self.store, "../x")
 
 
 class Trouble(unittest.TestCase):

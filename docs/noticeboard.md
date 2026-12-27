@@ -79,3 +79,25 @@ at http://thinkcentre.local:8342/post. It pops up the day before, three hours be
 that's an Emergency.
 
 An airline's small planes often belong to somebody else and call themselves something else. If it can't find one, post it by the name it flies under, such as `RPA4412`.
+
+## A lottery ticket
+
+Tickets go to one more topic, `NTFY_LOTTERY`, and show in the Lottery. The easy way is the posting page: pick the numbers there, or copy its instructions into an app on your phone that can
+read photos, give it pictures of your tickets, and paste back what it says. There's also a line of words. The game, the first drawing, how many drawings, and the numbers:
+
+    ./ntfybs ticket powerball 12/30 4 8 15 16 23 12
+    ./ntfybs ticket take 5 x7 both 3 9 21 30 38 \; 1 2 3 4 5
+    ./ntfybs ticket win 4 12/30 box 0427
+    ./ntfybs ticket tickets.json
+
+The Powerball, Mega Ball or Millionaire Ball is the last number. Without a day it's the next drawing. The games are Powerball, Mega Millions, Millionaire for Life, Lotto, Take 5, Numbers and Win 4.
+
+As JSON, all but `game` and `plays` can be left out:
+
+    {"tickets": [{"game": "powerball", "first_draw": "2026-12-30", "last_draw": "2027-01-06", "power_play": true, "note": "Office pool",
+                  "plays": [{"numbers": [4, 8, 15, 16, 23], "bonus": 12}]}]}
+
+`time` is `midday`, `evening` or `both`, for the games that are drawn twice a day; `draws` can stand in for `last_draw`; a play can have a `multiplier` (Mega Millions), and a `type` and `bet` (Numbers and Win 4).
+
+It checks every drawing the ticket is good for, with the numbers New York State publishes, usually by the next morning. A winner takes over the whole screen, and a big one comes back every two minutes for
+an hour. A click ends it. It only names an amount when that's fixed: a jackpot, or a share of a pool, isn't. Always have the ticket itself checked at a store. A ticket goes three days after its last drawing, and a winner after a month.

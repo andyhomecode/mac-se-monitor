@@ -96,6 +96,7 @@ from scenes.weather import Comfort, Weather
 from scenes.well import Well
 from scenes.wikipedia import Wikipedia
 from scenes.wildfires import Wildfires
+from scenes.winner import Winner
 from scenes.word import Word
 
 # In the order they come round. Ones from the same folder come in twos and threes, so the folder isn't always opening and closing.
@@ -384,7 +385,7 @@ class Show:
                 self.popped[name] = self.popped.get(name, (now,))[0], now
                 self._keep()
                 self.back = now, self.start
-                self.change = Popup(found[0]).over(self.shown)
+                self.change = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0]).over(self.shown)
         elif not self.looking and time.time() - self.looked > LOOK:
             self.looked = time.time()
             self.looking = self.lookout.submit(popping)
