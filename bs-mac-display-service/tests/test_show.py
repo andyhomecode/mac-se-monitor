@@ -3960,6 +3960,25 @@ class Choices(WithFolder):
             self.assertFalse([m for m in g.them if m["state"] == "ow"], seed)
             self.assertGreaterEqual(g.tokens, 5)
 
+    def test_everybody_gets_into_the_street_fight(self):
+        from minigames.fighters import FIGHTS, TEAMS
+        from minigames.kit import Pen
+        from minigames.nightlife import Fighter
+        with mock.patch.object(Fighter, "deck", []):
+            seen = [Fighter(random.Random(n)).who for n in range(len(FIGHTS))]
+        self.assertEqual({tuple(n for n, _ in f) for f in seen}, {tuple(n for n, _ in f) for f in FIGHTS})
+        for n, pair in enumerate(FIGHTS):
+            for k in (0, 1):
+                with self.subTest(pair[k][0]), mock.patch.object(Fighter, "deck", [n]):
+                    g = Fighter(random.Random(1))
+                    while g.over is None:
+                        g.does("turn", "LR"[k], 1 - 2 * k)
+                        g.tick(.2)
+                    self.assertEqual(g.says, f"{pair[k][0].title()} win{'' if pair[k][0] in TEAMS else 's'}!")
+                    for _ in range(6):                      # the other one's going down
+                        g.draw(Pen())
+                        g.tick(.2)
+
     def test_the_bodega_waits_for_the_first_sandwich(self):
         from minigames.kitchen import ORDERS, STUFF, Bodega
         for a, b in ((.2, 15), (1.6, None), (None, 32)):    # quick, slow, and gone home
