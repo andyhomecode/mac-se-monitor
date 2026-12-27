@@ -47,9 +47,14 @@ def _park():
     return p.im
 
 
+BUSTS = (("You\u2019re all under arrest.", "Man."), ("Freeze! Far out!", "But freeze."), ("Hi. I\u2019m not Dave.", "I\u2019m OFFICER Dave."), ("Groovy.", "Hands up."), ("You have the right to remain mellow.", "Use it."), ("I practiced \u201cfar out\u201d for WEEKS!", "In a mirror!"),
+         ("This is evidence.", "I\u2019ll need the snacks, too."), ("Surprise, hippies!", "The flowers are glued on!"), ("Peace.", "And quiet. In a cell."), ("Do I smell a felony?", "I do. It\u2019s lovely."), ("I\u2019m telling your mothers.", "I have their numbers."), ("Nobody move!", "Wait. What was I saying?"),
+         ("Puff, puff\u2026", "PRECINCT!"), ("You passed it to a COP.", "It\u2019s on my HAT."), ("Anything you say can and will be\u2026", "Um\u2026 whoa."), ("Everybody in the van!", "Shotgun\u2019s mine."), ("My cover name was Moonbeam.", "I\u2019ll miss her."))
+
+
 class WashRotation(Mini):
     letter, title, goal = "C", "Wash Rotation", "Pass it around, and be fair. Not to the cop."
-    right, seconds, after = "Pass it on", 14., 3.4
+    right, seconds, after = "Pass it on", 14., 3.8
     FAIR = .5                                               # less than this much of what the others got isn't a fair share
     SLOW, AGAIN = .17, 1.5                                  # seconds it takes to pass, and until somebody's ready for another
     still = None
@@ -71,6 +76,7 @@ class WashRotation(Mini):
         self.puffs, self.queue, self.moved, self.next, self.last = 0, 0, 0., r.uniform(2., 3.2), 0.
         self.smoke, self.words, self.said = [], ("", 0, -9.), r.sample(MELLOW, len(MELLOW))
         self.lines = r.sample(SQUARE, len(SQUARE))
+        self.bust = r.choice(BUSTS)
         self.rate, self.way = r.uniform(.24, .4), r.choice((-1, 1))
 
     def guests(self):
@@ -194,7 +200,7 @@ class WashRotation(Mini):
         said, i, when = self.words
         if busted:
             a, b, h = self.spot(self.cop)
-            p.bubble("You\u2019re all under arrest. Man.", 256, 3, (a, b - h * 1.1), 24, 460)
+            p.bubble(self.bust[t - self.over > 1.7], 256, 3, (a, b - h * 1.1), 24, 480)
         elif t - when < 1.3 and self.over is None:
             a, b, h = self.spot(i)
             p.bubble(said, min(max(a, 90), W - 90), max(b - h * 1.12 - 50, 4), (a, b - h * 1.02), 24, 260)

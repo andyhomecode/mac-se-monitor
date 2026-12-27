@@ -13,6 +13,7 @@ usually hasn't time for. An app's parts are the runs of one stop, as first_stop(
               too_open: with what a click shows. look(n, t): their picture, if it isn't the one for somebody at the knob
   long_for    seconds for Long, if it's only more of the same. stays: it stops at the end, instead of starting again
   most        seconds that Long may take (MOST)
+  rounds      how many of something it plays by itself, for each Time to Show. round(n): something like a Tour, with that many
 
 An app with nothing more to say goes through it more slowly."""
 from bisect import bisect
@@ -175,6 +176,8 @@ def _long(scene, seconds):
 
 def plan(scene, time, seconds, turn=0):
     """(the Tour for that Time to Show, or None for the app as it is; whose turn it is the next time). seconds: how long it's on, usually."""
+    if hasattr(scene, "rounds"):
+        return scene.round(scene.rounds[time]), 0
     if time == SHORT:
         return _short(scene, seconds, turn)
     return (_long(scene, seconds) if time == LONG else None), 0

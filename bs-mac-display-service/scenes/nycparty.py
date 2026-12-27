@@ -1,7 +1,7 @@
-"""NYC Party: 29 very small games about New York, a few seconds each, for one knob or both. Before each a subway sign says how, and points at the knob.
+"""NYC Party: 30 very small games about New York, a few seconds each, for one knob or both. Before each a subway sign says how, and points at the knob.
 The points are subway tokens. When the round's over they fall into a backpack.
 
-By itself it plays them, pretty well. A turn or a press of the right knob, and it's somebody's: they can pick one game, or have the whole party.
+By itself it plays them, pretty well: one, two or three of them, by its Time to Show. A turn or a press of the right knob, and it's somebody's: they can pick one game, or have the whole party.
 While somebody's playing, both knobs are for the game, and a press of the left one goes on to the next app, unless the game wants it.
 The games are in minigames/."""
 import math
@@ -16,9 +16,14 @@ from paint import wrapped
 from scenes.catfacts import Deck
 from screen import H, W, font
 
-FPS, SECONDS = 30, 68
+FPS = 30
 TITLE, SPLASH, FINALE, READ = 2.4, 2.7, 9.5, 3.4            # seconds. READ: the splash, when somebody's to play
 ROUND = 6                                                   # games in one, for somebody
+GAMES = {"Short": 1, "Medium": 2, "Long": 3}                # and by itself (tour.py)
+ALL = 170                                                   # seconds that it's on when somebody opened it
+QUICK = 20                                                  # seconds that the only one may take
+EACH = 12                                                   # seconds for a game, about
+HOLD = 3                                                    # seconds that the backpack waits for the next app, if that's late
 AWAY = 45                                                   # seconds until they've gone
 WHOLE = "The Whole Party"
 RANKS = (.25, "Tourist"), (.45, "From New Jersey"), (.62, "Moved here in May"), (.78, "New Yorker"), (.9, "Born here"), (9, "The Mayor")
@@ -28,7 +33,7 @@ class Party:
     """One round, and what's before and after it."""
 
     def __init__(self, live, deal, only=None):
-        self.live, self.deal, self.only = live, deal, only
+        self.live, self.deal, self.only, self.many = live, deal, only, GAMES["Medium"]
         self.rng = random.Random(random.random())
         self.t = self.since = 0.                            # all of it, and what's on now
         self.mode, self.game, self.scores = "title", None, []
@@ -40,18 +45,19 @@ class Party:
     def _go(self, mode):
         self.mode, self.since = mode, 0.
 
+    def lasts(self):
+        """How many seconds it'll have taken by itself. Nobody knows until the last game's over."""
+        if self.mode == "finale":
+            return self.t - self.since + FINALE
+        return max(TITLE + self.many * (SPLASH + EACH) + FINALE, self.t + FINALE + 5)
+
     def next(self):
         """Another game, or that was the last one."""
-        if self.live:
-            more = len(self.scores) < (1 if self.only else ROUND)
-        else:
-            more = True
-        kind = self.only or (self.deal() if more else None)
-        fits = lambda g: self.t + SPLASH + (g.usual or g.seconds) + g.after + FINALE <= SECONDS
-        if more and not self.live and not fits(kind):       # a shorter one, if there's still time
-            kind = next((g for g in self.rng.sample(self.games, len(self.games)) if fits(g) and g.title not in [t for t, _ in self.scores]), None)
-            more = kind is not None
-        if more:
+        many = self.many if not self.live else 1 if self.only else ROUND
+        if len(self.scores) < many:
+            kind = self.only or self.deal()
+            while not self.live and many == 1 and (kind.usual or kind.seconds) + kind.after > QUICK:
+                kind = self.deal()
             self.game, self.touched = kind(self.rng), set()
             self._go("splash")
         else:
@@ -236,17 +242,54 @@ class Party:
                 p.say("Press to play again" if self.live and t % 3 > 1.5 else f"{total} token{'s' * (total != 1)}. That\u2019s ${total}." if total else "It\u2019s nice out.", 256, 304, 24, 1.)
 
 
+class Round:
+    """So many games by itself, for tour.py. How long it is changes as they're played."""
+    rate = FPS
+
+    def __init__(self, scene, many):
+        self.scene, self.many, self.base, self.last = scene, many, 0, 0
+        self.playing = False                                # until then, it's only what somebody wants to know
+
+    @property
+    def seconds(self):
+        p = self.scene.party
+        return ALL if self.playing and p.live else p.lasts() if self.playing else TITLE + self.many * (SPLASH + EACH) + FINALE
+
+    @property
+    def frames(self):
+        return self.base + round(self.seconds * FPS)
+
+    def frame(self, i):
+        if i < self.last:
+            self.base = 0
+        elif self.playing and i >= self.frames + HOLD * FPS:                    # nothing came: again
+            self.base = i
+        self.last, self.playing, self.scene.many = i, True, self.many
+        return self.scene.frame(i - self.base)
+
+    def frame_of(self, i):
+        return None
+
+    def first_stop(self, i):
+        return 0
+
+
 class NYCParty:
-    name, fps, seconds, frames = "nycparty", FPS, SECONDS, SECONDS * FPS
+    name, fps = "nycparty", FPS
+    seconds = TITLE + 2 * (SPLASH + EACH) + FINALE          # more or less
+    frames = round(seconds * FPS)
     uses = needs = ()
     box, enter, title = None, "iris", "NYC Party"
     loading = "Hopping the turnstile\u2026", art.bigger(icons.TOKEN)
-    short_for, long_for, hands = None, 170, 120
+    rounds, many, hands = GAMES, GAMES["Medium"], 120
     deck, touched = Deck(), 0.
 
     def __init__(self, sample=False, when=None):
         self.party, self.last, self.ticked = None, 0, 0.
         self.begin()
+
+    def round(self, many):
+        return Round(self, many)
 
     def _deal(self):
         return self.deck.deal(in_season())
@@ -312,6 +355,7 @@ class NYCParty:
         else:                                               # it goes by the show's frames, so it waits when that does
             if i < self.last:
                 self.begin()
+            self.party.many = self.many
             for _ in range(min(i - self.last, 4)):
                 self.party.step(1 / FPS)
             self.last = i

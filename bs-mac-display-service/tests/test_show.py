@@ -2541,7 +2541,7 @@ class Scenes(WithFolder):
 
     def test_every_app_can_be_shorter_and_longer(self):
         for name in part(show.SCENES):
-            if name in show.SAVERS:
+            if name in show.SAVERS or hasattr(show.SCENES[name], "rounds"):         # those count games
                 continue
             with self.subTest(name):
                 scene = show.SCENES[name](sample=True)
@@ -4211,11 +4211,29 @@ class Choices(WithFolder):
         s = show.SCENES["nycparty"]()
         for _ in range(2):                                  # by itself: some games, and then the backpack
             s.begin()
-            seen = [s.party.mode for i in range(s.frames) if s._catch_up() is None and not s.party.step(1 / n.FPS)]
+            seen = [s.party.mode for i in range(100 * n.FPS) if not s.party.step(1 / n.FPS)]
             self.assertEqual((seen[0], seen[-1]), ("title", "finale"))
-            self.assertGreaterEqual(len(s.party.scores), 3)
-            self.assertGreaterEqual(seen.count("finale"), 9 * n.FPS)
+            self.assertEqual(len(s.party.scores), 2)
             self.assertTrue(s.party.draw().any())
+        with mock.patch.object(n.Party, "draw", return_value=None):
+            for time_, many in (("Short", 1), ("Medium", 2), ("Long", 3)):               # by its Time to Show, and it's over when it's over
+                for _ in range(4):
+                    s.begin()
+                    r, i, games = tour.plan(s, time_, 50)[0], 0, []
+                    self.assertAlmostEqual(r.seconds, 12 + many * 14.7, delta=1)
+                    for again in range(2):                  # and again, if nothing else comes
+                        while not games or s.party is games[0] or i < r.frames:
+                            r.frame(i)
+                            i += 1
+                            if not games and i >= r.frames:
+                                break
+                            self.assertLess(i, 300 * n.FPS)
+                        self.assertEqual((s.party.mode, len(s.party.scores)), ("finale", many))
+                        self.assertAlmostEqual(s.party.since, n.FINALE, delta=.2)
+                        games.append(s.party)
+                    self.assertIsNot(*games)
+                    if many == 1:
+                        self.assertLess(r.seconds, 45)
         p = n.Party(True, s._deal)
         p.turn("R", 1)
         p.press("R")                                        # only the first one
