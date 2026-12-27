@@ -9,7 +9,7 @@
   GET  /v1/corner/live.json       the latest pieces of video from the camera at Clinton & Grand, oldest first. Asks when you do
   GET  /v1/corner/<piece>.jpg     one of them: its pictures, one under the other
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
-  POST /v1/sonos/play/fv76        put one of the playlists in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
+  POST /v1/sonos/play/fv76        put one of the playlists or albums in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
   POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
   POST /v1/message/delete/<id>    throw away a message, here and at ntfy

@@ -145,8 +145,17 @@ def _ask(name, timeout, otherwise, **options):
         return json.loads(r.read())
 
 
+def again(feed):
+    """Have a feed look again now, and wait for it. The answer's then in the usual place. Did it work?"""
+    try:
+        return bool(_ask(f"feeds/{feed}/refresh", 30, {}, data=b""))
+    except (OSError, ValueError) as e:
+        print(f"{feed}: {e}", flush=True)
+        return False
+
+
 def play(tape):
-    """Put a playlist on the real stereo. Where that is, such as "3 rooms", or None if it didn't work. It can take a while."""
+    """Put a playlist or an album on the real stereo. Where that is, such as "3 rooms", or None if it didn't work. It can take a while."""
     try:
         d = _ask(f"sonos/play/{urllib.parse.quote(tape, safe='')}", 90, dict(room=None), data=b"")
         return f"{len(d['rooms'])} rooms" if len(d.get("rooms") or ()) > 1 else d["room"] and f"the {d['room']}"

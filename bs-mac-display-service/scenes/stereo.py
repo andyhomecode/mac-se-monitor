@@ -1,7 +1,7 @@
 """What's playing on the stereo: the album's cover, and a cassette deck with real reels. The tape moves over as the song goes on, and stops when it does.
 
 Everything here is real. The knob skips songs, a press pauses the music or lets it go on, and holding it opens the catalog:
-the household's playlists, as tapes. There the knob goes through them, a press puts one on, and holding it goes back to the deck."""
+the household's playlists, as tapes, and its favorite albums, with a record on them. It looks for new ones each time. There the knob goes through them, a press puts one on, and holding it goes back to the deck."""
 import threading
 import time
 
@@ -33,7 +33,8 @@ class Stereo:
 
     def __init__(self, sample=False, when=None):
         self.sample = sample
-        self.tapes = [p for p in (feeds.maybe("sonos_playlists", sample) or {}).get("playlists", ()) if p["kind"] == "playlist"]
+        self.tapes = self._shelf()
+        self.fresh = self.looking = None                    # what's on the shelf now, if somebody's just looked, and the thread that does
         d, at, _ = feeds.facts("sonos", sample)
         if not d["playing"] and not d.get("paused") and not self.tapes:
             raise feeds.Nothing
@@ -41,6 +42,18 @@ class Stereo:
         self.job, self.skips, self.clicked = None, 0, 0     # the thread that's talking to the stereo; clicks of the knob it hasn't heard about, and the last one
         self.looked = time.time()
         self.tape = self._read(d, at)
+
+    def _shelf(self):
+        return [p for p in (feeds.maybe("sonos_playlists", self.sample) or {}).get("playlists", ()) if p["kind"] in ("playlist", "album")]
+
+    def _restock(self):
+        """Look for new ones, away from the show. frame() puts them on the shelf."""
+        def look():
+            if feeds.again("sonos_playlists"):
+                self.fresh = self._shelf()
+        if not self.sample and not (self.looking and self.looking.is_alive()):
+            self.looking = threading.Thread(target=look, daemon=True)
+            self.looking.start()
 
     def _read(self, d, at, old=None):
         """What's in the deck: dict(still, on, at, since, of, song). at: how far into the song, at the time since."""
@@ -124,6 +137,11 @@ class Stereo:
 
     def frame(self, i):
         now = time.time()
+        if self.fresh:                                      # the one that's pulled out stays out, if it's still there
+            mine = self.tapes[self.rack]["id"] if self.rack is not None else None
+            self.tapes, self.fresh = self.fresh, None
+            if mine:
+                self.rack = next((k for k, t in enumerate(self.tapes) if t["id"] == mine), min(self.rack, len(self.tapes) - 1))
         busy = self.job and self.job.is_alive()
         if self.skips and not busy and now - self.clicked > REST:
             songs, self.skips = self.skips, 0
@@ -210,7 +228,9 @@ class Stereo:
         self.touched = time.time()
         if self.rack is not None:
             self.rack = None
-        elif self.tapes:
+            return
+        self._restock()
+        if self.tapes:
             names, self.sign = [t["name"] for t in self.tapes], None
             self.rack = names.index(Stereo.last) if Stereo.last in names else 0
         else:
@@ -265,8 +285,13 @@ class Stereo:
                 y, mine = 6 + k * ROW, top + k == n
                 x = 8 if mine else 40
                 d.rounded_rectangle((x, y, x + 440, y + ROW - 5), 5, int(mine), 1)
-                d.rectangle((x + 6, y + 5, x + 12, y + ROW - 10), int(not mine))      # the stripe on its label
-                large(d, x + 24, y + 7, tape["name"], 406, (24, 18), int(not mine), style="bold")
+                record = tape["kind"] == "album"
+                if record:
+                    d.ellipse((x + 5, y + 5, x + 38, y + 38), int(not mine)); d.ellipse((x + 10, y + 10, x + 33, y + 33), None, int(mine))
+                    d.ellipse((x + 16, y + 16, x + 27, y + 27), int(mine)); d.ellipse((x + 20, y + 20, x + 23, y + 23), int(not mine))
+                else:
+                    d.rectangle((x + 6, y + 5, x + 12, y + ROW - 10), int(not mine))      # the stripe on its label
+                large(d, x + 24 + 22 * record, y + 7, tape["name"], 406 - 22 * record, (24, 18), int(not mine), style="bold")
             d.rectangle((494, 6, 503, 6 + ROWS * ROW - 5), 0, 1)                       # how far along the rack
             if many > 1:
                 y = 8 + (ROWS * ROW - 45) * n // (many - 1)

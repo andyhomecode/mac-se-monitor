@@ -2337,6 +2337,22 @@ class Scenes(WithFolder):
         settle()
         self.assertTrue(s.tape["on"])
 
+    def test_the_catalog_gets_new_ones_when_its_opened(self):
+        s, _ = self.deck(dict(playing=self.SONG, paused=None))
+        new = [dict(id="fv7", name="Abba", kind="album"), dict(id="fv0", name="Aloha", kind="playlist"), dict(id="fv1", name="Mod", kind="playlist"), dict(id="fv9", name="WNYC", kind="station")]
+        gate = threading.Event()
+        with mock.patch("feeds.again", side_effect=lambda feed: gate.wait(5) and (self.put(feed, dict(playlists=new)) or True)) as again:
+            s.held(); s.turned(1)
+            f = s.frame(0)                                  # it opens at once, with what it had
+            self.assertEqual((len(s.tapes), s.rack), (2, 1))
+            gate.set(); s.looking.join(5)
+            self.assertTrue((f ^ s.frame(0)).any())
+            self.assertEqual(([t["name"] for t in s.tapes], s.rack), (["Abba", "Aloha", "Mod"], 2))               # an album too, and still at Mod
+            again.assert_called_once_with("sonos_playlists")
+        with mock.patch("feeds.again", return_value=False):
+            s.held(); s.held(); s.looking.join(5); s.frame(0)
+            self.assertEqual(len(s.tapes), 3)               # no answer: what we had
+
     def test_the_knob_skips_songs(self):
         s, settle = self.deck(dict(playing=self.SONG, paused=None))
         with mock.patch("feeds.skip", side_effect=lambda n: self.put("sonos", dict(playing=dict(self.SONG, title="C"), paused=None)) or True) as skip:

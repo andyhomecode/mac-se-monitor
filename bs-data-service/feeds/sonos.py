@@ -95,7 +95,7 @@ class Sonos(Feed):
 
 class Playlists(Feed):
     name, title, source = "sonos_playlists", "What there is to play", "the Sonos at home"
-    every, keep, gap = 3600, 7 * 86400, 30
+    every, keep, gap = 900, 7 * 86400, 5                    # and whenever somebody opens the catalog
 
     def off(self):
         return "" if setup() else "no SONOS_ROOMS in settings.env"
