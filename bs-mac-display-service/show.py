@@ -16,6 +16,7 @@ import numpy as np
 
 from alarms import EMERGENCY, popping
 import art
+import cryptids
 import feeds
 import macui
 from mix import Mix
@@ -111,6 +112,8 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
           "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
+PEEKS = 70                                                  # one scene in so many, somebody who's never been caught leans in (cryptids.py)
+ALONE = {"alert", "notice", "gta", "etch", "moon", "well", "wiremaze", "countdown", "quakes", "oem"}              # but not in these: they matter, or have their own
 SECONDS = {"radar": 29, "plane": 11,
            "notice": 10, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
@@ -171,6 +174,7 @@ class Show:
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
         self.popped = {}                                    # {alert: (when it first popped up, when it last did)}
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
+        self.peek = None                                    # somebody who may lean in (cryptids.py)
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.came = None                                    # (the folder the last app was opened from in the list of apps, that app)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
@@ -946,6 +950,9 @@ class Show:
             self.mix.shown(scene.name)
             self.k, self.scene, self.stirred = k, scene, time.time()
             self.change = transitions.change(old, was, scene, self._frame(0))
+            self.peek = cryptids.Peek(PEEKS)
+            if not by_hand and scene.name not in ALONE:
+                self.peek.begin(self._seconds())
         else:
             self.start = time.time()
 
@@ -1021,6 +1028,9 @@ class Show:
                 f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
             else:
                 f = self._frame(self.i)
+                if self.peek and self.peek.who and not (self.paused or self.by_hand):
+                    f = f.copy()
+                    self.peek.draw(f, time.time() - self.start)
             if self.list and any(abs(k) > .001 for k in self._going()):                       # the wheels turn smoothly, and what's behind them waits
                 delay = 1 / 30
             elif not self.paused:

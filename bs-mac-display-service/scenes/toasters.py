@@ -4,7 +4,7 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import art
-import bigfoot
+import cryptids
 import icons
 from paint import pen, words
 from screen import W, H, DATA, font
@@ -15,7 +15,8 @@ FLAP_FRAMES = 4              # screen frames per wing position
 BOX_W, BOX_H = 60, 54        # the room each one takes up
 HURRY, VISIT = 23, 41        # seconds from one in a hurry to the next, and between visits from a friend
 SAYS = {"dogcow": "Moof!", "mac": "Hello."}
-FRIENDS = "dogcow", "alien", "bigfoot", "mac", "burger"
+FRIENDS = "dogcow", "alien", "cryptid", "mac", "burger"
+THIN = "bigfoot", "yeti", "flatwoods", "jackalope"          # the ones who fit between toasters
 
 
 def alien(t):
@@ -85,8 +86,9 @@ class Toasters:
             if kind in ("hurry", "friend"):                 # these come from the corner, to cross the whole screen
                 x, y = (W + 2, self.rng.uniform(-S, 60)) if self.rng.random() < .5 else (self.rng.uniform(W * .7, W), -S - 2)
             if not self._free(x, y):
+                who = FRIENDS[self.i // (VISIT * self.fps) % len(FRIENDS)]
                 speed = dict(hurry=2.9, friend=1.3).get(kind) or self.rng.choice((.8, 1.1, 1.6, 2.1))
-                self.flock.append(dict(kind=kind, x=x, y=y, speed=speed, phase=int(self.rng.integers(32)), stuck=0, shoved=0, side=1, patience=int(self.rng.integers(20, 75)), around=0, who=FRIENDS[self.i // (VISIT * self.fps) % len(FRIENDS)]))
+                self.flock.append(dict(kind=kind, x=x, y=y, speed=speed, phase=int(self.rng.integers(32)), stuck=0, shoved=0, side=1, patience=int(self.rng.integers(20, 75)), around=0, who=cryptids.deal(THIN) if who == "cryptid" else who))
                 return True
         return False
 
@@ -158,8 +160,8 @@ class Toasters:
         bob = round(3 * np.sin(i * .25))
         if who == "alien":
             art.stamp(f, alien(i / self.fps), x + 2, y - 6 + bob)
-        elif who == "bigfoot":                              # they notice you on the way
-            art.stamp(f, bigfoot.picture(bigfoot.STAND) if 190 < x < 290 else tuple(p[:, ::-1] for p in bigfoot.picture(i // 6 % 3)), x + 4, y - 4)
+        elif who in cryptids.WHO:                           # they notice you on the way
+            art.stamp(f, tuple(p[-66:, 20:80] for p in (cryptids.look(who) if 190 < x < 290 else cryptids.flipped(cryptids.walk(who, i / self.fps)))), x + 2, y - 4)
         elif who == "mac":
             ink, mask = self.mac
             art.stamp(f, (ink, mask), x + (60 - ink.shape[1]) // 2, y + 26 - ink.shape[0] // 2 + bob)

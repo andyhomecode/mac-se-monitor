@@ -7,6 +7,7 @@ import functools
 import numpy as np
 
 import art
+import cryptids
 import feeds
 import icons
 import macui
@@ -51,8 +52,8 @@ def pic(char, times=2):
 
 
 @functools.lru_cache(None)
-def _bus(turn, look):
-    """The bus, going right: (its picture, where it isn't see-through). turn: how far the wheels are. look: which way the dogcow's looking."""
+def _bus(turn, look, rider=None):
+    """The bus, going right: (its picture, where it isn't see-through). turn: how far the wheels are. rider: who has the seat behind the driver. look: which way the dogcow's looking."""
     w, h = 336, 122
     f, mask = np.ones((H, W), bool), np.zeros((H, W), bool)
     body = [(6, 34), (14, 26), (306, 26), (318, 32), (330, 76), (332, 106), (4, 106)]
@@ -65,6 +66,10 @@ def _bus(turn, look):
         inside = shape([(x, 34), (x + 50, 70)], "rounded_rectangle", 5)
         g = np.ones((H, W), bool)
         who = pic(("z", "o", "K", "m")[k])
+        if k == 3 and rider:                                # going home for the weekend
+            a, b = cryptids.look(rider)
+            top = np.flatnonzero(b.any(1))[0]
+            who = a[top:top + 36, 26:74], b[top:top + 36, 26:74]
         if k == 0 and look:
             who = tuple(a[:, ::-1] for a in who)
         art.stamp(g, who, x + 25 - who[0].shape[1] // 2, 71 - min(who[0].shape[0], 34) + (2 if k == 2 else 0))
@@ -104,7 +109,7 @@ SCENERY = [(20, "E", 3), (95, "R", 3), (170, "Q", 3), (215, "T", 3), (320, "E", 
 WORLD = 1960
 
 
-def cartoon(f, way, t):
+def cartoon(f, way, t, rider=None, walker=None):
     """The bus on its way, with the scenery going by: the city, the bridge over the Hudson, and up to the mountains."""
     speed = 118
     stop, go = 6.2, 9.2                                     # it waits for somebody to cross
@@ -142,7 +147,7 @@ def cartoon(f, way, t):
             d.rectangle((x - x0 % 60, 169, x - x0 % 60 + 30, 171), 1)
     going = not stop <= t < go
     bump = [0, 1, 0, 2][int(t * 9) % 4] if going else 0
-    ink, m = _bus(int(gone / 6) % 6, 7.6 < t < 9.4)
+    ink, m = _bus(int(gone / 6) % 6, 7.6 < t < 9.4, rider)
     x = 40 if way == "north" else 134
     if way == "south":
         ink, m = ink[:, ::-1], m[:, ::-1]
@@ -164,8 +169,8 @@ def cartoon(f, way, t):
     if q is not None:
         tx = 396 if way == "north" else 62
         cast = [("e", 2, 0)] if way == "north" else [("~", 2, 0), ("~", 1, 34), ("~", 1, 54)]
-        for char, times, late in cast:
-            ink, m = pic(char, times)
+        for char, times, late in cast if not walker else [(walker, 1, 0)]:
+            ink, m = pic(char, times) if not walker else cryptids.walk(walker, t) if way == "south" else cryptids.flipped(cryptids.walk(walker, t))
             wx = (W + 10 - (W + 60 - tx) * min(q * 2.2, 1) if q < .5 else tx) if way == "north" else (-60 + (tx + 60) * min(q * 2.2, 1) if q < .5 else tx)
             wy = 172 - ink.shape[0] - (abs(np.sin(t * 7 + late)) * 3 if char == "~" else 0) + max(q - .55, 0) * 90
             if char == "~" and way == "south":
@@ -196,6 +201,7 @@ class Trailways:
     def __init__(self, sample=False, when=None):
         self.d, self.as_of, _ = feeds.facts("trailways", sample, when)
         self.when = when
+        self.rider, self.walker = cryptids.Somebody(6), cryptids.Somebody(6, (*cryptids.WOODS, "tsuchinoko"))
         if not any(self._next(w) for w in END):
             raise feeds.Nothing
         self.picks = [(w, b) for w in END for b in self._next(w)[:AHEAD]]
@@ -249,9 +255,12 @@ class Trailways:
                             d.ellipse((x + k - 2, y + 1, x + k + 2, y + 5), 0)
             d.line((LEFT, 202, RIGHT, 202), 0)
 
+    def _cartoon(self, f, way, t):
+        cartoon(f, way, t, self.rider.now(t), self.walker.now(t))
+
     def _board(self, way, t):
         f = self._window(way)
-        cartoon(f, way, t)
+        self._cartoon(f, way, t)
         self._line(f, way)
         buses = self._times(way)
         with pen(f) as d:
@@ -288,7 +297,7 @@ class Trailways:
         if opened:
             return self._ticket(way, bus, n)
         f = self._window(way)
-        cartoon(f, way, t % EACH)
+        self._cartoon(f, way, t % EACH)
         self._line(f, way)
         rows = [k for k, (w, _) in enumerate(self.picks) if w == way]
         at = rows.index(n)

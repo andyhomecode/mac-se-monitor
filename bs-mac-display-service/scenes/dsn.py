@@ -5,6 +5,7 @@ Dishes are at Goldstone in the Mojave, near Canberra and near Madrid, so one of 
 import numpy as np
 
 import art
+import cryptids
 import craft
 import feeds
 import logos
@@ -47,6 +48,7 @@ class DSN(Slides):
                 pick.append(c)
         self.calls = pick[:MOST]
         self.stills = [self._still(c) for c in self.calls]
+        self.walker = cryptids.Sighting(12, cryptids.WOODS)
         self.far = Voyagers(sample) if far else None
         self.lay_out([(lambda t, k=k: self._call(k, t), EACH) for k in range(len(self.calls))] + (self.far.slides if far else []))
 
@@ -120,6 +122,7 @@ class DSN(Slides):
                     d.arc((x - r, y - r, x + r, y + r), a - 50, a + 50, 1, 3)
             craft.about(c["code"])[0](d, cx, cy + 4 * np.sin(t * .8), 1.5, t)
         self._thick(f, slice(0, GROUND - 40), slice(cx - 134, W))
+        self.walker.draw(f, t, GROUND - 2, 0, W, EACH)
         with pen(f) as d:
             large(d, 14, GROUND + 4, c["craft"], W - 24, (36, 24), style="bold")
             large(d, 14, GROUND + 52, craft.about(c["code"])[1] if t < EACH / 2 else self._far(c), W - 24, (36, 24) if t >= EACH / 2 else (24,))

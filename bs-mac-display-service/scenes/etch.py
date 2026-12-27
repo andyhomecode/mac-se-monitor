@@ -13,6 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import art
+import cryptids
 import icons
 import prefs
 from paint import black, pen, shape, words
@@ -25,6 +26,7 @@ KNOBS, ROUND = ((50, 301), (462, 301)), 33                  # their middles, and
 FAST, LOOK, SHAKE = 270, 4.5, 1.5                           # dots a second when it draws by itself, and seconds to look at the picture, and to shake
 TURNS = 1                                                   # degrees that a knob on the screen turns for each dot
 YOURS = "yours"
+VISITS = 5                                                  # one time in so many, somebody looks in
 MINE = 120                                                  # seconds after the last touch that it's still somebody's
 LINES = {"Fine": 1, "Medium": 3, "Bold": 5}
 CLICKS = {"A little": 2, "Some": 4, "A lot": 8}             # dots for each click of a knob
@@ -168,13 +170,14 @@ def walk(ink):
     return [(x, y) for y, x in path[:last]]                 # it needn't go back at the end
 
 
-def kare(pic):
-    """An icon, or a picture from Cairo, as large as fits."""
+def kare(pic, whole=True):
+    """An icon, or a picture from Cairo, as large as fits. whole: every dot of it the same size."""
     ink, mask = pic
     line = mask & ~ink
     line = line[np.ix_(line.any(1), line.any(0))]
     h, w = line.shape
-    k = min(int((HIGH - 26) / h), int((WIDE - 40) / w), 11)
+    k = min((HIGH - 26) / h, (WIDE - 40) / w, 11)
+    k = int(k) if whole else k
     x, y = (WIDE - w * k) / 2, (HIGH - h * k) / 2
     return [(x + (a + .5) * k, y + (b + .5) * k) for a, b in walk(line)], k
 
@@ -185,13 +188,14 @@ PICTURES = {"hello": hello, "New York": skyline, "a spiral": spiral, "a flower":
 CAIRO = {"z": "the dogcow", "#": "a leaf", "$": "a pear", "%": "a house", "&": "a clef", "*": "a cactus", "1": "a palm", "4": "a bottle", "6": "a glass", "7": "the moon", ":": "a pineapple",
          "<": "a watch", "?": "a bulb", "@": "the sun", "B": "a strawberry", "D": "a television", "H": "a caboose", "J": "an engine", "S": "a letter", "U": "a falcon", "O": "the eye of Horus",
          "V": "an ankh", "_": "a suitcase", "b": "glasses", "g": "Saturn", "i": "a brush", "p": "a hand", "t": "an anchor", "u": "a firecracker", "v": "a mitten", "~": "a duck"}
+PORTRAITS = {who: functools.partial(lambda w: kare(cryptids.line(w), False), who) for who in cryptids.WHO}           # by themselves
 PICTURES.update({name: functools.partial(lambda c: kare(art.cairo(c)), char) for char, name in CAIRO.items()})
 
 
 @functools.lru_cache(4)
 def drawing(name):
     """(every place the pen is, in even steps, and how wide the line is)"""
-    path, wide = PICTURES[name](), 3
+    path, wide = (PICTURES.get(name) or PORTRAITS[name])(), 3
     if isinstance(path, tuple):
         path, k = path
         wide = 3 if k < 7 else 5                            # odd, so there's a middle
@@ -366,14 +370,21 @@ class Etch:
             name = Etch.deck.pop()
             if name not in names:
                 names.append(name)
+        if not cryptids.hiding and random.randrange(VISITS) == 0:
+            names[-1] = cryptids.deal()                     # it looks in, sees nobody's drawing, and draws itself
         self.show(names)
 
     def show(self, names):
         self.names = names
-        self.lasts = [(2 * FPS * LOOK if n == YOURS else len(drawing(n)[1]) + FPS * LOOK) + FPS * SHAKE for n in names]
+        self.lasts = [(2 * FPS * LOOK if n == YOURS else len(drawing(n)[1]) + FPS * LOOK) + FPS * SHAKE + self._looks(n) for n in names]
         self.lasts = [round(n) for n in self.lasts]
         self.frames = sum(self.lasts)
         self.seconds = self.frames / FPS
+
+    @staticmethod
+    def _looks(name):
+        """How many frames somebody looks in for, before that picture."""
+        return round(FPS * (cryptids.PEEK + .4)) if name in PORTRAITS else 0
 
     def _drawn(self, name, k):
         """The sheet after k steps of that picture."""
@@ -401,12 +412,16 @@ class Etch:
         if name == YOURS:
             sheet, steps = Etch.sheet, 0
         else:
-            sheet, steps = self._drawn(name, k), len(drawing(name)[1])
+            wait = self._looks(name)
+            sheet, steps = self._drawn(name, max(k - wait, 0)), len(drawing(name)[1]) + wait
         t = (k - long) / FPS + SHAKE
         self.on = sheet if t < 0 else Sheet(sheet.at)
         if t >= 0:
             return shaken(sheet.dots(), sheet.at, self._turned(sheet.at), t, seed=i // long)
-        return toy(sheet.dots(), sheet.at, self._turned(sheet.at), cursor=k < steps)
+        f = toy(sheet.dots(), sheet.at, self._turned(sheet.at), cursor=k < steps)
+        if name in PORTRAITS and k < self._looks(name):
+            cryptids.peek(f, name, k / FPS, times=4, foot=H + 60)
+        return f
 
     # -- by hand --------------------------------------------------------------------
 

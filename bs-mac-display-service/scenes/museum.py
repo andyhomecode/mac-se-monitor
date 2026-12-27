@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 import art
+import cryptids
 import feeds
 import icons
 from paint import black, fill, large, lines, paragraph, pen, shape, words
@@ -40,6 +41,7 @@ class Museum:
         if not self.works:
             raise feeds.Nothing
         self.walls, self.close, self.small, self.rooms = {}, {}, {}, {}
+        self.visitor = cryptids.Somebody(10)
         self.frames, self.seconds = FPS * EACH * len(self.works), EACH * min(VISIT, len(self.works))
 
     def begin(self):
@@ -84,6 +86,10 @@ class Museum:
             d.rectangle((x - 9, y - 9, x + w + 13, y + h + 13), 0)
             d.rectangle((x - 12, y - 12, x + w + 9, y + h + 9), 1, 0); d.rectangle((x - 7, y - 7, x + w + 4, y + h + 4), 0); d.rectangle((x - 4, y - 4, x + w + 1, y + h + 1), 1)
         f[y - 1:y - 1 + h, x - 1:x - 1 + w] = dots
+        who = self.visitor.now(t)
+        if who:                                             # it's open late on Fridays, too
+            pic = art.bigger(cryptids.look(who) if t > 2.6 else cryptids.look(who, "walk", 1), 2)
+            art.stamp(f, pic if cx > W / 2 else cryptids.flipped(pic), (262 if cx > W / 2 else 250) - pic[0].shape[1] // 2, 338 - pic[0].shape[0])
         return f, (x - 12, y - 12, w + 22, h + 22)
 
     def _wall(self, n):

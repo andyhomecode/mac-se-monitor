@@ -9,7 +9,7 @@ import datetime as dt
 import numpy as np
 
 import art
-import bigfoot
+import cryptids
 import feeds
 import logos
 from paint import black, fill, large, paragraph, pattern, pen, shape, words
@@ -43,7 +43,7 @@ class Well(Slides):
         self.still = self._ground()
         if self.river:
             self.bank = self._bank()
-        self.sighting = bigfoot.Sighting()
+        self.sighting = cryptids.Sighting(3, cryptids.WOODS)
         months = self._months()
         self.lay_out([self._well] + [self._flow] * bool(self.river) + [lambda t: self._drawn(months, t)] * (months is not None) + [self._season] * bool(self.river and len(self.river.get("days_cfs") or []) > 20), EACH)
 

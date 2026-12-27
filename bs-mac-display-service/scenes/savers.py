@@ -11,6 +11,7 @@ import random
 import numpy as np
 
 import art
+import cryptids
 import icons
 from paint import black, fill, pen, shape, words
 from screen import H, W, font
@@ -271,7 +272,7 @@ class WireMaze(Saver):
     LENS = 380
 
     def __init__(self, sample=False, when=None):
-        self.walks, self.friend = [], art.cairo("\\", 1, night=True)
+        self.walks, self.hiding = [], {}
         self.across = (np.arange(W) - W / 2 + .5) / self.LENS
 
     def _dig(self, n):
@@ -317,7 +318,7 @@ class WireMaze(Saver):
         if len(look) > 1 and look[-1] != look[-2]:
             by = (look[-1] - look[-2] + np.pi) % (2 * np.pi) - np.pi
             poses += [(*a, look[-2] + by * s / self.TURN) for s in range(1, self.TURN + 1)]
-        return wall, way[-1], poses + [(*a, look[-1])] * 60
+        return wall, way[-1], poses + [(*a, look[-1])] * 110
 
     def _see(self, wall, pose):
         """For each column of the screen: how far the wall is, and which piece of it."""
@@ -348,6 +349,8 @@ class WireMaze(Saver):
             n += 1
         wall, goal, poses = self.walks[n]
         pose = poses[i]
+        if i == 0 or n not in self.hiding:                  # who it is this time
+            self.hiding[n] = cryptids.deal()
         far, side, cx, cy = self._see(wall, pose)
         tall = self.LENS / 2 / far
         bob = 3 * np.sin((pose[0] + pose[1]) * np.pi)
@@ -369,21 +372,21 @@ class WireMaze(Saver):
         gy, gx = goal[0] - pose[0], goal[1] - pose[1]
         ahead, aside = gx * np.cos(pose[2]) + gy * np.sin(pose[2]), gy * np.cos(pose[2]) - gx * np.sin(pose[2])
         if ahead > .3:                                      # what we came for
-            ink, mask = self.friend
-            size = self.LENS * .16 / ahead / ink.shape[0]
+            ink, mask = cryptids.dance(self.hiding[n], i / self.fps)
+            size = 2 / ahead
             high, wide = int(ink.shape[0] * size), int(ink.shape[1] * size)
             if high > 3:
-                x0, y0 = int(W / 2 + aside / ahead * self.LENS - wide / 2), int(H / 2 + self.LENS / 2 / ahead + bob - high)
-                hop = int(8 * abs(np.sin(i * .5))) if len(poses) - i < 55 else 0
-                ys, xs = np.mgrid[min(max(y0 - hop, 0), H):max(min(y0 - hop + high, H), 0), min(max(x0, 0), W):max(min(x0 + wide, W), 0)]
+                x0, y0 = int(W / 2 + aside / ahead * self.LENS - wide / 2), int(min(H / 2 + self.LENS / 2 / ahead + bob, H - 2) - high)
+                ys, xs = np.mgrid[min(max(y0, 0), H):max(min(y0 + high, H), 0), min(max(x0, 0), W):max(min(x0 + wide, W), 0)]
                 if ys.size:
-                    py, px = ((ys - y0 + hop) / size).astype(int).clip(0, ink.shape[0] - 1), ((xs - x0) / size).astype(int).clip(0, ink.shape[1] - 1)
+                    py, px = ((ys - y0) / size).astype(int).clip(0, ink.shape[0] - 1), ((xs - x0) / size).astype(int).clip(0, ink.shape[1] - 1)
                     show = mask[py, px] & (far[xs] > ahead)
                     f[ys[show], xs[show]] = ink[py, px][show]
-        if 10 < len(poses) - i < 50:
+        if 10 < len(poses) - i < 92:
             with pen(f) as d:
-                d.rounded_rectangle((326, 40, 460, 84), 12, 1); d.polygon([(342, 82), (296, 190), (366, 82)], 1)
-                words(d, 393, 47, "Coffee!", font(24, "New York", "bold"), 0, .5)
+                tip = [(286, 78), (268, 146 if self.hiding[n] not in ("jackalope", "tsuchinoko") else 190), (322, 78)]
+                d.line([*tip, tip[0]], 0, 5); d.rounded_rectangle((104, 14, 408, 82), 18, 0); d.polygon(tip, 1); d.rounded_rectangle((107, 17, 405, 79), 16, 1)
+                words(d, 256, 24, cryptids.FOUND, font(36, "New York", "bold"), 0, .5)
         left = min(i, len(poses) - 1 - i)                   # the lights go down between mazes
         if left < 10:
             f &= np.random.default_rng(5).random((H, W)) < left / 10

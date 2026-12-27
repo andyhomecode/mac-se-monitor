@@ -6,8 +6,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import art
-import bigfoot
 import creatures
+import cryptids
 import engraved
 from engraved import turned
 from paint import black, pattern, pen, shape, words
@@ -1184,57 +1184,27 @@ def bubblegum(s, f, t):
 # -- the eclipse ----------------------------------------------------------------------------
 
 
-def mothman(b, t, stop):
-    flap = 9 * np.sin(t * (5 if stop else 11))
-    for side in (-1, 1):
-        b.soft([(side * 8, 62), (side * 34, 86 + flap), (side * 66, 80 + flap), (side * 74, 44 + flap * .5), (side * 58, 30), (side * 50, 38), (side * 40, 18), (side * 30, 30), (side * 18, 12), (side * 8, 30)], 0)
-        b.line([(side * 12, 58), (side * 40, 74 + flap)], 1, 1, 0); b.line([(side * 12, 54), (side * 54, 52 + flap * .5)], 1, 1, 0); b.line([(side * 12, 46), (side * 40, 30)], 1, 1, 0)
-        b.line([(side * 6, 18), (side * 7, 1), (side * 13, 1)], 6, 0)
-        b.line([(side * 5, 88), (side * 14, 103)], 3, 0)
-    b.soft([(-13, 66), (-10, 26), (0, 14), (10, 26), (13, 66), (0, 72)], 0)
-    b.oval(0, 78, 16, 15, 0)
-    for side in (-1, 1):
-        b.oval(side * 7, 79, 5.5, 6.5, 1, 0); b.oval(side * 7, 79, 1.8, 2.4, 0, 0)
-
-
-@functools.lru_cache(8)
-def _yeti(n):
-    """Bigfoot's cousin, who's white, and has small horns."""
-    ink, mask = (np.pad(a, 6) for a in bigfoot.picture(n))
-    p = np.pad(mask, 1)
-    core = mask & p[:-2, 1:-1] & p[2:, 1:-1] & p[1:-1, :-2] & p[1:-1, 2:]
-    y, x = np.mgrid[:ink.shape[0], :ink.shape[1]]
-    white = core & ~((x * 3 + y * 5) % 11 == 0)
-    top = np.flatnonzero(mask.any(1))[0]
-    mid = round(np.flatnonzero(mask[top + 4]).mean())
-    head = np.zeros_like(mask)
-    head[top + 7:top + 14, mid - 4:mid + 5] = True
-    white[head & core] = False
-    for u in (-2, 2):
-        white[top + 9:top + 11, mid + u:mid + u + 2] = True
-    for u in (-6, 6):
-        for v in range(5):
-            white[top + 3 - v, mid + u + (v // 2) * (1 if u > 0 else -1):][:2] = True
-    return white, fat(white | mask, 1)
-
-
-WHO = ("bigfoot", "Oh! Sorry."), ("nessie", "Pardon me."), ("mothman", "My mistake."), ("yeti", "So sorry."), ("moof", "Moof.")
+SORRY = dict(bigfoot="Oh! Sorry.", nessie="Pardon me.", mothman="My mistake.", yeti="So sorry.", devil="Wrong state.", flatwoods="Excuse me.", jackalope="Oops.", tsuchinoko="Sumimasen!", moof="Moof.")
+_cast = dict(t=9e9, who=())
 CROSS = 3.4                                                 # seconds each of them takes
 
 
-@egg(2 + CROSS * len(WHO))
+@egg(2 + CROSS * 5)
 def eclipse(s, f, t):
     """Of a kind that isn't in the almanac. They hadn't seen you there."""
     long = EGGS["eclipse"][0]
+    if t < _cast["t"]:                                      # four of them, and then somebody we know
+        _cast["who"] = [cryptids.deal() for _ in range(4)] + ["moof"]
+    _cast["t"] = t
     k = there(t, 0, long, .9)
     if k <= 0:
         f[:] = s.bare
         return
     s.orb(f, lit=k, still=k >= 1)
     n = int((t - 1) // CROSS)
-    if t < 1 or n >= len(WHO):
+    if t < 1 or n >= 5:
         return
-    who, sorry = WHO[n]
+    who = _cast["who"][n]
     u = t - 1 - n * CROSS
     q = .5 * go(u, 0, 1) + .5 * go(u, CROSS - 1, CROSS)
     if u < 1:
@@ -1244,23 +1214,11 @@ def eclipse(s, f, t):
     stop = 1 <= u <= CROSS - 1
     reach = 480
     x = CX + reach * (2 * q - 1)
-    step = (0, 1, 2, 1)[int(u * 7) % 4]
-    if who in ("bigfoot", "yeti"):
-        look = bigfoot.picture if who == "bigfoot" else _yeti
-        put(f, art.bigger(look(bigfoot.STAND if stop else step), 4), x, 352 - 5 * (step == 1) * (not stop), foot=True)
-    elif who == "nessie":
-        ink, mask, _ = creatures.monster(t)
-        put(f, art.bigger((ink, mask), 2), x - 40, 372 + 5 * np.sin(t * 3), foot=True)
-        with pen(f) as d:                                   # she comes with some of the loch
-            d.rectangle((0, 318, W, H), 0)
-            for v in (318, 329):
-                d.line([(p, v + 4 * np.sin(p * .07 + t * 5 + v)) for p in range(0, W + 8, 8)], 1, 3)
-    elif who == "mothman":
-        with pen(f) as d:
-            mothman(Brush(d, x, 318 + 9 * np.sin(t * 5), 0, 2.7), t, stop)
+    if who != "moof":
+        put(f, art.bigger(cryptids.look(who) if stop else cryptids.walk(who, u), 3), x, 350, foot=True)
     else:
         pic = art.cairo("z", 8)
         put(f, pic if stop else flipped(pic), x, 334 - 24 * abs(np.sin(u * 9)) * (not stop), foot=True)
     if stop and u > 1.15:
         with pen(f) as d:
-            says(d, 400, 42, sorry, (330 if who != "nessie" else 352, 104), 36)
+            says(d, 400, 42, SORRY[who], (330 if who != "nessie" else 352, 104), 36)

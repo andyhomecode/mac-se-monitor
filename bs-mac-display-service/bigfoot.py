@@ -1,18 +1,14 @@
-"""Somebody who's been seen near New Paltz. Three pictures of a walk, and one of having noticed you."""
+"""Somebody who's been seen near New Paltz. Three pictures of a walk, and one of having noticed you. The others like him are in cryptids.py."""
 import functools
-import random
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-import art
 from screen import bayer
 
 TALL, WIDE, FINE = 64, 56, 4                                # FINE: how much larger it's drawn, before it's made this small
 FUR = .72
 STAND = 3                                                   # the picture where they've stopped
-ODDS = 3                                                    # one time in so many
-STARE = 2.2                                                 # seconds
 
 
 @functools.lru_cache(None)
@@ -69,27 +65,3 @@ def picture(n):
     ink &= mask
     p = np.pad(mask, 1)                                     # dark all round, to stand out from a hill
     return ink, mask | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
-
-
-class Sighting:
-    """Now and then they walk by, stop halfway, look at you, and go on."""
-
-    def __init__(self):
-        self.here = False
-
-    def draw(self, f, t, ground, left, right, long, times=1):
-        """t: seconds since this picture came on, for `long` of them. ground: where their feet are. They keep between left and right."""
-        if t < .15:
-            self.here = random.randrange(ODDS) == 0
-        if not self.here:
-            return
-        t -= 1
-        wide, going = WIDE * times, long - 2 - STARE
-        half = going / 2
-        if not 0 < t < long - 2:
-            return
-        done = t if t < half else half if t < half + STARE else t - STARE
-        n = STAND if half <= t < half + STARE else (0, 1, 2, 1)[int(done * 5) % 4]
-        x = left - wide + (right - left + wide) * done / going
-        part = f[:, left:right]
-        art.stamp(part, art.bigger(picture(n), times), round(x) - left, ground - TALL * times + 2 * times - (n == 1) * times)

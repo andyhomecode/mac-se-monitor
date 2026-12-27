@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 import art
+import cryptids
 import feeds
 import icons
 from paint import black, large, paragraph, pen, shape, words
@@ -65,6 +66,7 @@ class Harbor:
         self.show = sorted(range(len(show)), key=lambda n: show[n]["way"])
         self.seconds, self.frames = EACH * len(show), FPS * EACH * len(show)
         self.skyline = _skyline()
+        self.visitor = cryptids.Somebody(5, ("nessie",))
         self.lens = shape((CX - R, CY - R, CX + R, CY + R), "ellipse")
         self.rim = shape((CX - R - 6, CY - R - 6, CX + R + 6, CY + R + 6), "ellipse") & ~self.lens
 
@@ -171,6 +173,14 @@ class Harbor:
             with pen(g) as d, pen(m) as e:
                 self._boat(d, e, q["kind"], x, down + 1.5 * math.sin(t * 1.7 + far), min(s, 150 / long), math.sin(math.radians((q["heading_deg"] or 0) - way)) >= 0)
             f[m] = g[m]
+        who = self.visitor.now(t)
+        if who:                                             # not in the ferry's timetable
+            pic = cryptids.look(who) if t % 9 > 6.5 else cryptids.walk(who, t / 2)
+            x = CX + _off(self.boats[self.show[0]]["way"] + 6 + t * .15, look) * px
+            if abs(x - CX) < R + 50:
+                g, m = black(), black()
+                art.stamp(g, pic, round(x) - 50, HORIZON - 30); art.stamp(m, (pic[1], pic[1]), round(x) - 50, HORIZON - 30)
+                f[m] = g[m]
         f &= self.lens
         f |= self.rim
         with pen(f) as d:                                   # the marks in the eyepiece

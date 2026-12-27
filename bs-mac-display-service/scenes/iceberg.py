@@ -7,6 +7,7 @@ import datetime as dt
 import numpy as np
 
 import art
+import cryptids
 import feeds
 import icons
 from paint import black, fill, large, pen, shape, words
@@ -32,6 +33,7 @@ class Iceberg(Slides):
     def __init__(self, sample=False, when=None):
         d = feeds.facts("iceberg", sample)[0]
         self.berg, self.all = d["iceberg"], d.get("icebergs") or []
+        self.visitor = cryptids.Somebody(4, ("yeti",))
         self.stills = self._side(), self._above(), self._chart()
         slides = [(self._floating, EACH), (lambda t: self.stills[1], EACH), (self._drifting, EACH)]
         if len(self.all) > 2:
@@ -63,6 +65,9 @@ class Iceberg(Slides):
 
     def _floating(self, t):
         f = self.stills[0].copy()
+        who = self.visitor.now(t)
+        if who:                                             # nobody's looking, he thinks
+            art.stamp(f, cryptids.look(who) if t % 7 > 5 else cryptids.dance(who, t), 178, 20)
         gx = np.arange(W)
         wave = np.rint(SEA + 3 * np.sin(gx / 18 + t * 1.6) + 2 * np.sin(gx / 8 - t)).astype(int)
         for n in range(3):

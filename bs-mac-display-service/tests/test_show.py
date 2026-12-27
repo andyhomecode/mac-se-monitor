@@ -33,6 +33,7 @@ import tour
 import transitions
 import vector
 import cockpit
+import cryptids
 import moods
 from scenes import alert, around, etch, fronts, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
 from scenes.planetarium import Planetarium
@@ -41,6 +42,8 @@ from scenes.savers import HappyMac, NightLights
 from screen import H, W, font
 
 ZONE = ZoneInfo("America/New_York")
+
+cryptids.hiding = True                                      # pictures are compared here, so nobody drops in unless they're asked to
 
 
 def wait(s, done, most=20):
@@ -1362,18 +1365,64 @@ class Scenes(WithFolder):
             self.assertEqual({c.args[3].split(":")[0] for c in said.call_args_list} & {"Highest before", "Highest ever", "Lowest before", "Lowest ever"}, wants)
 
     def test_somebody_walks_by_the_well(self):
-        import bigfoot
-        s, empty = bigfoot.Sighting(), np.zeros((H, W), bool)
-        with mock.patch("bigfoot.random.randrange", return_value=0):
+        s, empty = cryptids.Sighting(3, cryptids.WOODS), np.zeros((H, W), bool)
+        with mock.patch.object(cryptids, "hiding", False), mock.patch("cryptids.random.randrange", return_value=0):
             frames = []
             for t in np.arange(0, 9, .25):
                 f = empty.copy()
                 s.draw(f, t, 104, 0, 226, 9)
                 frames.append(f)
+            self.assertIn(s.who, cryptids.WOODS)
+            s.now(0)                                        # and next time it's another chance
         there = [f.any() for f in frames]
         self.assertTrue(any(there) and not there[0] and not there[-1])
         self.assertTrue((frames[18] == frames[19]).all())   # looking at you
         self.assertFalse(any(f[:, 226:].any() for f in frames))
+        self.assertIsNone(s.now(-1))                        # while they're hiding, nobody comes
+
+    def test_everybody_who_was_never_caught(self):
+        self.assertEqual(set(cryptids.WHO), set(cryptids.NAMES))
+        for who in cryptids.WHO:
+            seen = set()
+            for do, many in cryptids.STEPS.items():
+                for k in range(many):
+                    ink, mask = cryptids.look(who, do, k)
+                    self.assertEqual((ink.shape, bool((ink & ~mask).any())), ((cryptids.TALL, cryptids.WIDE), False), (who, do, k))
+                    self.assertFalse(mask[0].any(), (who, do, k))              # not cut off
+                    seen.add(ink.tobytes())
+            self.assertGreater(len(seen), 7, who)
+            path, steps, _ = etch.drawing(who)              # and all of them can draw themselves
+            self.assertGreater(len(steps), 60)
+        self.assertEqual({cryptids.deal() for _ in range(3 * len(cryptids.WHO))}, set(cryptids.WHO))
+        self.assertEqual(cryptids.deal(("yeti",)), "yeti")
+
+    def test_somebody_looks_in(self):
+        with mock.patch.object(cryptids, "hiding", False), mock.patch("cryptids.random.randrange", return_value=0):
+            p = cryptids.Peek(9)
+            p.begin(20)
+            self.assertIn(p.who, cryptids.WHO)
+            shows = []
+            for t in np.arange(0, 20, .5):
+                f = np.zeros((H, W), bool)
+                p.draw(f, t)
+                shows.append(f.any())
+            self.assertTrue(0 < sum(shows) <= 2 * cryptids.PEEK + 1 and not shows[-1])
+            with mock.patch.object(etch.Etch, "theirs", False):
+                e = etch.Etch()
+                self.assertIn(e.names[1], cryptids.WHO)
+                at = e.lasts[0]
+                self.assertFalse((e.frame(at) == e.frame(at + 60)).all())
+                self.assertTrue(e._drawn(e.names[1], 0).dots().sum() < e._drawn(e.names[1], 90).dots().sum())
+            for name in ("iceberg", "harbor", "trailways", "rats", "museum", "aurora", "dsn"):
+                s = show.SCENES[name](sample=True)
+                there = [s.frame(i).copy() for i in range(0, 5 * s.fps, s.fps)]
+                s = show.SCENES[name](sample=True)
+                with mock.patch.object(cryptids, "hiding", True):
+                    self.assertTrue(any((a != s.frame(i)).any() for a, i in zip(there, range(0, 5 * s.fps, s.fps))), name)
+            s = show.SCENES["wiremaze"]()                   # at the end of the maze
+            s.frame(0)
+            f = s.frame(len(s.walks[0][2]) - 50)
+            self.assertGreater(f[20:78, 110:400].mean(), .6)
 
     def test_old_headlines_we_wont_put_up(self):
         from scenes.oldpaper import NOT_THESE

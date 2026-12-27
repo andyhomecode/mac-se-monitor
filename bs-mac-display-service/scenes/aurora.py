@@ -5,6 +5,7 @@ import datetime as dt
 import numpy as np
 
 import art
+import cryptids
 import feeds
 import sky
 from paint import black, large, pen, shape, words
@@ -54,7 +55,13 @@ class Aurora(Slides):
         with pen(front) as d:
             large(d, W / 2, 244, big, W - 20, (48, 36), align=.5, style="bold")
             words(d, W / 2, 302, small, font(24, "New York"), 1, .5)
-        return lambda t: self._lights(kp, t) | front
+        walker = cryptids.Sighting(5, cryptids.WOODS)
+
+        def draw(t):
+            f = self._lights(kp, t) | front
+            walker.draw(f, t, GROUND + 8, 0, W, TONIGHT)
+            return f
+        return draw
 
     def _lights(self, kp, t):
         strong = np.clip((kp - 1) / 8, .06, 1)

@@ -8,6 +8,7 @@ import hashlib
 import numpy as np
 
 import art
+import cryptids
 import feeds
 import icons
 from paint import black, fill, large, pattern, pen, shape, words, wrapped
@@ -94,6 +95,7 @@ class Rats(Slides):
             hat = n // 97 % 5
             self.hats.append((hat + 1) % 5 if self.hats[-1:] == [hat] else hat)
         self.wall = {}
+        self.visitor = cryptids.Somebody(6, ("jackalope",))
         self.lay_out([self._lineup] + [lambda t, n=n: self._poster(n, t) for n in range(len(self.rats))], EACH)
 
     def _still(self, n):
@@ -143,9 +145,12 @@ class Rats(Slides):
                 d.line((0, y, W, y), 0, 2)
                 words(d, 4, y - 26, f"{10 - k * 2}\u201d", font(24, "New York"), 0)
             d.rectangle((0, 326, W, H), 0)
+        other = self.visitor.now(t)                         # one of these isn't like the others
         for k in range(5):
             blink = (t + k * .7) % 3.3 > 3.1
             pic = rat(2, k, blink, 1.5 * np.sin(t * 9 + k) if (t + k) % 3 < .5 else 0)
+            if other and k == 3:
+                pic = art.bigger(cryptids.look(other), 2)
             h, w = pic[0].shape
             come = min(max((t - k * .15) / .4, 0), 1)      # they shuffle in
             x = 268 + (k - 2) * 86 - w // 2 - round((1 - come) * 560)
