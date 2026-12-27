@@ -6,6 +6,7 @@ All of it's to be read from across a room: 24 points or more, and one thing at a
 import functools
 import json
 import os
+import time
 
 import numpy as np
 
@@ -14,7 +15,8 @@ import icons
 import kanji
 import lessons
 import macui
-from paint import black, large, lines, paragraph, pen, words
+import prefs
+from paint import black, large, lines, paragraph, pen, words, wrapped
 from screen import DATA, H, W, font
 
 FPS = 15
@@ -386,29 +388,107 @@ class SayIt(Vocabulary):
 # -- phrases ------------------------------------------------------------------------
 
 class Phrases(Lesson):
-    name, title, each = "phrases", "Phrases", 10
+    """Small talk, one speech balloon at a time (Andy, December 27, 2026).
+
+    It asks in Japanese or in English, and the answer's in the other. By itself the answer comes after a moment, if answers are on. Once somebody's here,
+    the knob goes from balloon to balloon and on into the next card, and a press shows or hides the answers until they've gone. Two quick presses, or
+    holding it, bring up the options. When to say it is only in the Long version now: a press used to show that."""
+    name, title, each = "phrases", "Phrases", 12
     loading = "Clearing our throats\u2026", art.bigger(icons.PHRASES)
     cards = lessons.PHRASES
     opens = 10, 60, 492, 200
-    ANSWER = 4.6
+    ANSWER, GUESS = 5.8, 2.4                                # seconds until the other one talks, and until the answer
+    AWAY, DOUBLE, hands = 90, .45, 90                       # seconds until they've gone, and between two quick presses
+    ASKS = prefs.Menu("asks", "Ask me in", ("English", "Japanese"), "Japanese")
+    ANSWERS = prefs.Check("answers", "Show the answers", note="A press of the right knob shows or hides them, too, until you go.")
 
-    def _say(self, f, text, right, t):
+    def __init__(self, sample=False, when=None):
+        super().__init__(sample, when)
+        self.hand, self.on, self.pressed_at = None, (0, 0, False), 0.
+
+    def settings(self):
+        return [self.ASKS, self.ANSWERS]
+
+    def chosen(self):
+        """What they've just said goes, whatever they'd pressed before."""
+        if self.hand:
+            self.hand.update(shown=None, touched=time.time())
+
+    def begin(self):
+        super().begin()
+        self.hand = None
+
+    # -- by hand: at is which balloon, two to a card. shown: the answers, if they've said; since: when this balloon came up
+
+    def _touch(self):
+        now = time.time()
+        if not self.hand:
+            card, second, seen = self.on
+            self.hand = dict(at=card * 2 + second, since=now - 99, shown=None, seen=seen)
+        self.hand["touched"] = now
+        return self.hand, now
+
+    def _shown(self):
+        return self.ANSWERS.now(self.name) if self.hand["shown"] is None else self.hand["shown"]
+
+    def turned(self, way):
+        h, now = self._touch()
+        h.update(at=(h["at"] + way) % (2 * self.many), since=now, seen=None)
+
+    def pressed(self):
+        """Another one right after the first takes that back, and asks for the options."""
+        h, now = self._touch()
+        seen = self._shown() if h["seen"] is None else h["seen"]                            # what's on the screen now
+        if now - self.pressed_at < self.DOUBLE:
+            h["shown"], h["seen"], self.pressed_at = *self.before, 0.
+            return "options"
+        self.before, self.pressed_at = (h["shown"], h["seen"]), now
+        h["shown"], h["seen"] = not seen, None
+
+    def frame(self, i):
+        f = self._by_hand()
+        return super().frame(i) if f is None else f
+
+    def pick(self, n, opened, t, age):
+        f = self._by_hand()
+        return super().pick(n, opened, t, age) if f is None else f
+
+    def _by_hand(self):
+        h = self.hand
+        if not h:
+            return None
+        if time.time() - h["touched"] > self.AWAY:
+            self.hand = None
+            return None
+        shown = self._shown() if h["seen"] is None else h["seen"]
+        return self._balloon(h["at"] // 2, h["at"] % 2, time.time() - h["since"], shown, "" if shown else "Press for the answer")
+
+    # -- the picture
+
+    def _say(self, f, text, right, t, english=False):
         """A speech balloon, its words coming out one letter at a time."""
-        latin = font(24, "New York")
-        for size in (52, 46, 40, 34, 30):                   # as large as leaves room for whoever's talking
-            rows, said = broken(lessons.written(text), 448, size), broken_latin(lessons.romaji(text), 448)
-            tall = round(size * 1.16)
-            h = len(rows) * tall + len(said) * latin.line + 18
-            if h <= 166:
-                break
+        if english:
+            for size in (48, 36, 24):
+                latin = font(size, "New York")
+                rows, said, tall = [], wrapped(text, latin, 448), 0
+                if len(said) * latin.line + 18 <= 160:
+                    break
+        else:
+            latin = font(24, "New York")
+            for size in (52, 46, 40, 34, 30):               # as large as leaves room for whoever's talking
+                rows, said = broken(lessons.written(text), 448, size), broken_latin(lessons.romaji(text), 448)
+                tall = round(size * 1.16)
+                if len(rows) * tall + len(said) * latin.line + 18 <= 166:
+                    break
+        h = len(rows) * tall + len(said) * latin.line + 18
         top = 174 - h                                       # just over their heads
-        w = int(max(*(kanji.wide(r, size) for r in rows), *(latin.getlength(r) for r in said))) + 30
+        w = int(max(*(kanji.wide(r, size) for r in rows), *(latin.getlength(r) for r in said), 60)) + 30
         x = 500 - w if right else 12
         with pen(f) as d:
             tx = 440 if right else 72
             d.rounded_rectangle((x, top, x + w, top + h), 12, 1)
             d.polygon([(tx - 11, top + h - 1), (tx + 11, top + h - 1), (tx + (4 if right else -4), top + h + 16)], 1)
-        left = int(t * 14)
+        left = int(t * (24 if english else 14))
         for k, row in enumerate(rows):
             if left > 0:
                 japanese(f, x + 15, top + 6 + k * tall, row[:left], w, size, 0)
@@ -416,25 +496,36 @@ class Phrases(Lesson):
         if left > 0:
             with pen(f) as d:
                 for k, row in enumerate(said):
+                    if english:                             # the first letters stay where they are
+                        row, left = row[:max(left, 0)], left - len(row)
                     words(d, x + 15, top + 9 + len(rows) * tall + k * latin.line, row, latin, 0)
 
-    def _card(self, n, t):
+    def _balloon(self, n, second, t, shown, hint="", since=0.):
+        """Whoever's talking, and what they say. shown: the answer, too. since: how long after the balloon that came."""
         one, means, other, that, _ = self.cards[n]
+        said, meant = (other, that) if second else (one, means)
+        english = self.ASKS.now(self.name) == "English" and not shown                       # and the answer takes its place
+        t -= since if self.ASKS.now(self.name) == "English" and shown else 0
+        self.on = n, second, shown
         f = black()
-        talking = t < .4 + len(one) / 14 or self.ANSWER < t < self.ANSWER + len(other) / 14
-        for char, x, mine in (("o", 16, t < self.ANSWER), ("n", 0, t > self.ANSWER)):
+        talking = .1 < t < .4 + (len(meant) / 24 if english else len(said) / 14)
+        for char, x, mine in (("o", 16, not second), ("n", 0, second)):
             ink, mask = picture(char, 130, 108, True)
             hop = 4 if mine and talking and int(t * 7) % 2 else 0
             art.stamp(f, (ink, mask), x or 496 - ink.shape[1], 298 - ink.shape[0] - hop)
-        if t > self.ANSWER:                                 # one at a time, so each can be large
-            self._say(f, other, True, t - self.ANSWER)
-        elif t > .2:
-            self._say(f, one, False, t - .3)
-        english = that if t > self.ANSWER + 1.6 else means if 2.4 < t < self.ANSWER else ""
-        if english:                                          # as under a foreign film
+        if t > .1:
+            self._say(f, meant if english else said, bool(second), t - .1, english)
+        under = meant if shown else hint
+        if under:                                           # as under a foreign film
             with pen(f) as d:
-                large(d, W // 2, 300, english, 500, (36, 24), 1, .5)
+                large(d, W // 2, 300, under, 500, (36, 24) if shown else (24,), 1, .5)
         return f
+
+    def _card(self, n, t):
+        """Both of them, one after the other, so each can be large."""
+        second = t > self.ANSWER
+        t -= self.ANSWER * second
+        return self._balloon(n, int(second), t, self.ANSWERS.now(self.name) and t > self.GUESS, since=self.GUESS)
 
     def _more(self, f, n):
         one, means, *_, when = self.cards[n]

@@ -554,7 +554,7 @@ class Show:
         clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says, or if that's None, it opens as usual.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
-        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
+        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
         It hears who brought it on, with hands_on(did somebody open it?)."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
@@ -596,8 +596,10 @@ class Show:
             else:                                           # the right one: the next app, round and round in the same folder
                 self._spin(l["folder"], (l["at"] + way) % len(apps), way)
         elif not self.change and hasattr(self.scene, "turned"):
-            self.scene.turned(way) if way else self.scene.pressed()
+            said = self.scene.turned(way) if way else self.scene.pressed()
             self._linger(now, getattr(self.scene, "hands", HANDS))
+            if said == "options":                           # two quick ones, in an app that does that
+                self.ask()
         elif not self.change:
             first = self._first_stop()
             if not self.wheel and hasattr(self.scene, "looking_at"):

@@ -25,9 +25,9 @@ class Slide(Menu):
 
 
 class Check:
-    def __init__(self, key, words, usual=True, group=None):
-        """group: of those with the same one, at least one has to stay on."""
-        self.key, self.words, self.usual, self.group = key, words, usual, group
+    def __init__(self, key, words, usual=True, group=None, note=""):
+        """group: of those with the same one, at least one has to stay on. note: something to know about it, in small letters under the check boxes."""
+        self.key, self.words, self.usual, self.group, self.note = key, words, usual, group, note
 
     def now(self, app):
         return get(app, self.key, self.usual) is True

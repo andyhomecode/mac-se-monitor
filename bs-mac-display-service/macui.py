@@ -382,7 +382,10 @@ def settings(f, name, title, rows, at, held=False, to=0):
     menus = [r for r in rows if r not in checks and r not in slides]
     across = _checks(rows)
     down, deep = -(-len(checks) // across), 38 if len(checks) < 5 else 33
-    w, h = 500 if across > 2 else 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + 48
+    from paint import wrapped                               # paint.py needs this file first
+    small = font(18, "New York")
+    notes = [line for r in checks if r.note for line in wrapped(r.note, small, 410)]
+    w, h = 500 if across > 2 else 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + len(notes) * small.line + 48
     x, y = (W - w) // 2, (H - h) // 2
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
@@ -421,6 +424,8 @@ def settings(f, name, title, rows, at, held=False, to=0):
         places.append((rx, ry, wide if across == 2 else 48 + int(big.getlength(r.words)), deep))
         check_box(d, rx + 10, ry + deep // 2 - 6, "", r.now(name))
         d.text((rx + 32, ry + deep // 2 - 15), r.words, 0, big)
+    for k, line in enumerate(notes):
+        d.text((x + 42, top + down * deep + k * small.line - 2), line, 0, small)
     f[:] = np.asarray(im)
     art.stamp(f, _icons().get(name, art.original("floppy")), x + 18, y + 13)
     for r, (_, ry, _, _) in zip(rows, places):

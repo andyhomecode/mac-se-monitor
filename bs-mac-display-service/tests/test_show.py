@@ -1631,6 +1631,58 @@ class Scenes(WithFolder):
         for text in [v[3] for v in lessons.KANA.values()] + [p[4] for p in lessons.PHRASES] + [note for _, note in lessons.NUMBERS if note]:
             self.assertFalse(kanji.needed(text), text)
 
+    def test_small_talk_by_hand(self):
+        s = show.Show(["phrases", "numbers"], sample=True)
+        s.change = None
+        c = s.scene
+        with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(s, "_plan"):
+            drawn = lambda: (c.on, c.frame(0).tobytes())[1] and c.on
+            c._card(3, c.GUESS - .5)                        # by itself: first the one, and the answer after a moment
+            self.assertEqual(c.on, (3, 0, False))
+            c._card(3, c.GUESS + .5)
+            self.assertEqual(c.on, (3, 0, True))
+            c._card(3, c.ANSWER + .5)
+            self.assertEqual(c.on, (3, 1, False))
+            s.key("right")                                  # by hand: a balloon at a time, and on to the next card
+            self.assertEqual((drawn(), c.on), ((4, 0, True), (4, 0, True)))
+            s.key("left"); s.key("left")
+            self.assertEqual(drawn(), (3, 0, True))
+            s.key("down")                                   # the answers go away, on every one
+            self.assertEqual(drawn(), (3, 0, False))
+            s.key("right"); s.key("right")
+            self.assertEqual(drawn(), (4, 0, False))
+            self.assertTrue(prefs.get("phrases", "answers", True))                          # only until they've gone
+            c.pressed_at -= 9
+            s.key("down")
+            self.assertEqual((drawn(), s.asking), ((4, 0, True), None))
+            s.key("down")                                   # two quick ones: the options, and the answers are as they were
+            self.assertEqual(drawn(), (4, 0, False))
+            self.assertEqual([r.key for r in s.asking["rows"]], ["asks", "answers"])
+            s.key("down"); s.key("left"); s.key("down")     # in English
+            self.assertEqual(prefs.get("phrases", "asks"), "English")
+            s.key("right"); s.key("down")                   # and no answers
+            s.key("right"); s.key("down")
+            self.assertEqual((s.asking, prefs.get("phrases", "answers"), c.hand["at"]), (None, False, 8))
+            c.hand["since"] -= 9
+            with mock.patch("scenes.genki.japanese") as wrote:
+                self.assertEqual(drawn(), (4, 0, False))
+                wrote.assert_not_called()                   # it doesn't give it away
+                c._card(3, 5.)
+                wrote.assert_not_called()
+                c.pressed_at -= 9
+                s.key("down"); drawn()
+                self.assertTrue(wrote.called)
+            c.hand["touched"] -= 999
+            c.frame(0)
+            self.assertIsNone(c.hand)
+            s.press("down-hold")                            # held, as everywhere
+            self.assertTrue(s.asking)
+            for n in range(c.many):                         # all of it fits, in English
+                for t in (2., 5., 7.5, 11.):
+                    self.assertEqual(c._card(n, t).shape, (H, W))
+                for text in c.cards[n][1:4:2]:
+                    self.assertLessEqual(len(genki.wrapped(text, genki.font(36, "New York"), 448)), 3, text)
+
     def test_cards_both_ways_around(self):
         a, b = (show.SCENES[name](sample=True) for name in ("vocabulary", "sayit"))
         self.assertFalse(np.array_equal(a._side(0, False), b._side(0, False)))
