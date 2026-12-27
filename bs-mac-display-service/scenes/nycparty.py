@@ -47,7 +47,7 @@ class Party:
         else:
             more = True
         kind = self.only or (self.deal() if more else None)
-        fits = lambda g: self.t + SPLASH + g.seconds + g.after + FINALE <= SECONDS
+        fits = lambda g: self.t + SPLASH + (g.usual or g.seconds) + g.after + FINALE <= SECONDS
         if more and not self.live and not fits(kind):       # a shorter one, if there's still time
             kind = next((g for g in self.rng.sample(self.games, len(self.games)) if fits(g) and g.title not in [t for t, _ in self.scores]), None)
             more = kind is not None

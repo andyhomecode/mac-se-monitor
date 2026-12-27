@@ -182,7 +182,9 @@ CHAT = "Hey, beautiful", "Bossman!", "Deadass?", "Y\u2019all take cards?", "Is t
 
 class Bodega(Mini):
     letter, title, goal = "Z", "Bodega", "Make it in the order that it\u2019s written."
-    right, push, seconds, after = "Find it", "Add it", 15., 1.7
+    right, push, seconds, after = "Find it", "Add it", 32., 1.7
+    usual = SHIFT = 15.                                     # and as long as the first one takes, if that's longer
+    CHOICE = 6                                              # how many things there are to look through
 
     def setup(self):
         r = self.rng
@@ -191,15 +193,26 @@ class Bodega(Mini):
         if self.orders[0][1].count(" ") > 4:                # not the longest one first
             self.orders[0], self.orders[first or 1] = self.orders[first or 1], self.orders[0]
         self.them = [folk(r, shades=r.random() < .3) for _ in range(6)]
-        self.shelf = r.sample(list(STUFF), len(STUFF))
         self.at = self.shown = 0.
         self.n, self.made, self.done, self.wrong, self.right_n = 0, [], 0, 0, 0
         self.oops, self.ding, self.word = -9, -9, ""
         self.coat, self.pest, self.when = r.choice(kitty.COATS), r.choice(("rat", "roach")), r.uniform(2, 9)
-        self.rate = r.uniform(.12, .19)
+        self.rate = r.uniform(.2, .32)
+        self._stock()
 
     def guests(self):
         return self.them[:3]
+
+    def _stock(self):
+        """What goes on it, and a few things that don't."""
+        need = list(dict.fromkeys(self.wants))
+        rest = [s for s in STUFF if s not in need]
+        self.shelf = need + self.rng.sample(rest, max(self.CHOICE - len(need), 0))
+        self.rng.shuffle(self.shelf)
+
+    @property
+    def left_s(self):
+        return 2 * (self.SHIFT - self.t) if self.t < self.SHIFT else max(1.8 * (self.seconds - self.t), 0)
 
     @property
     def wants(self):
@@ -215,14 +228,17 @@ class Bodega(Mini):
             self.right_n += 1
             if len(self.made) == len(self.wants):
                 self.n, self.made, self.done, self.ding, self.word = self.n + 1, [], self.done + 1, self.t, self.rng.choice(CHAT)
+                self._stock()
         else:
             self.wrong, self.oops = self.wrong + 1, self.t
 
     def step(self, dt):
         self.shown += (self.at - self.shown) * min(dt * 16, 1)
+        if self.over is None and self.t >= self.SHIFT and self.done:
+            self.time_up()
 
     def time_up(self):
-        self.finish(self.done * 2.4 + len(self.made) * .4 - self.wrong, f"{self.done} sandwich{'es' * (self.done != 1)}!" if self.done else "They went to Subway")
+        self.finish((self.done and 3.5 + self.done * 1.5) + len(self.made) * .4 - self.wrong * .4, f"{self.done} sandwich{'es' * (self.done != 1)}!" if self.done else "They went to Subway")
 
     def bot(self):
         if self.t < .6 or not self.every(self.rate):
@@ -277,14 +293,24 @@ class Bodega(Mini):
         shake = 5 * math.sin(self.t * 60) if self.t - self.oops < .3 else 0
         p.box(210 + shake, 265, 302 + shake, 339, None, 0., 8, r=8); p.box(213 + shake, 268, 299 + shake, 336, None, 1., 3, r=6)
         wants = self.wants
-        p.box(392, 78, 506, 92 + 20 * len(wants), 1., 0., 3)                                                              # the ticket
+        p.box(376, 78, 506, 100 + 20 * len(wants), 1., 0., 3)                                                             # the ticket
+        y = 82
         for k, what in enumerate(wants):
-            y = 82 + k * 20
-            p.say(what, 410 if k != len(self.made) else 414, y, 18, .55 if k < len(self.made) else 0., 0)
+            now = k == len(self.made)
+            p.say(what, 394, y, 24 if now else 18, .55 if k < len(self.made) else 0., 0)
             if k < len(self.made):
-                p.line([(406, y + 12), (498, y + 12)], 0., 2)
-            elif k == len(self.made):
-                p.poly([(397, y + 4), (409, y + 11), (397, y + 18)], 0.)
+                p.line([(390, y + 12), (482, y + 12)], 0., 2)
+            elif now:
+                p.poly([(380, y + 7), (391, y + 15), (380, y + 23)], 0.)
+            y += 30 if now else 20
+        here = self.shelf[int(self.at) % n]                 # what's in the frame, in words
+        yes = here == wants[len(self.made)]
+        p.box(8, 226, 158, 258, 0. if yes else 1., 0., 3, r=6); p.say(here, 83, 227, 24, float(yes))
+        off = (self.shelf.index(wants[len(self.made)]) - int(self.at)) % n
+        off -= n if off > n / 2 else 0
+        if abs(off) > 2 and self.t % .5 < .32:              # it's around the corner
+            s = 1 if off > 0 else -1
+            p.poly([(256 + s * 250, 302), (256 + s * 228, 282), (256 + s * 228, 322)], 1., 0., 4)
         q = (self.t - self.when) / 1.5
         if 0 < q < 1:                                       # nobody saw that
             x, y = -40 + 600 * q, 206

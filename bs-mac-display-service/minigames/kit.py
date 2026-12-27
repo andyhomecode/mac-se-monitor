@@ -395,6 +395,7 @@ class Mini:
     left = right = ""                                       # what turning each does, in a word or two. Empty: nothing
     push = ""                                               # and what a press does. on: which knobs can be
     on = "R"
+    usual = None                                            # how long it nearly always takes, if that's a lot less
     clock = True                                            # whether the time that's left shows
     months = tuple(range(1, 13))                            # when it's in season
     seconds, lead, after = 5., 0., 1.8                      # how long it's on. lead: a look at it first. after: what became of it

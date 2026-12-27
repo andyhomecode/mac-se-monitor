@@ -16,10 +16,12 @@ def tiles(p, y0, y1, g=.94, wide=26, high=13, dx=0):
 
 class Conductor(Mini):
     letter, title, goal = "F", "Closing Doors", "He\u2019s running for the train. Shut the doors in his face."
-    right, seconds, after = "Close doors", 6., 2.2
+    right, seconds, after = "Close doors", 7.5, 2.2
+    PULL = (0, 0), (.35, .2), (.6, .02), (1., .4), (1.3, .16), (1.75, .62), (1.95, .45), (2.4, 1), (2.8, 1)                 # when, and how far he gets them open
     DOOR, HALF, RUNS = 196, 64, 250
 
     def setup(self):
+        self.grip = None                                    # when he got his hands in, and how far they were closed
         self.c, self.shut = 0., None                        # how far they're closed, and how far off he was
         self.x, self.speed = 640., self.rng.uniform(125, 215)
         self.who = folk(self.rng, skirt=False, hair=self.rng.choice(("short", "cap", "fedora", "afro", "side")))
@@ -31,7 +33,9 @@ class Conductor(Mini):
         return [self.who, *self.riders]
 
     def turn(self, which, way):
-        if which == "R":
+        if which == "R" and self.grip:                      # it's no use, but one can lean on it
+            self.lean = self.t
+        elif which == "R":
             self.c = min(max(self.c + way * .125, 0), 1)
             if self.c == 1:
                 far = self.x - self.DOOR
@@ -39,13 +43,25 @@ class Conductor(Mini):
                 self.finish(max(11 - far / 24, 1), "In his face!" if far < 75 else "So close!" if far < 150 else "He\u2019ll live" if far < 260 else "Too easy")
 
     def step(self, dt):
-        if self.over is None:
+        if self.over is None and self.grip:
+            t, c = self.t - self.grip[0], self.grip[1]
+            for (a, u), (b, v) in zip(self.PULL, self.PULL[1:]):
+                if a <= t < b:
+                    self.c = c * (1 - (u + (v - u) * ease((t - a) / (b - a))))
+            if self.t - self.lean < .15 and t < 2.2:
+                self.c = min(self.c + .08, .95)
+            if t >= self.PULL[-1][0]:
+                self.c, self.held = 0., True
+                self.finish(-2, "He pulled it open!")
+        elif self.over is None:
             rush = 1.25 if self.x - self.DOOR < 170 else 1
             self.x -= self.speed * rush * dt
             if self.x <= self.DOOR + 34:
-                held = self.c > .6
-                self.finish(-2, "He pulled it open!" if held else "He got on!")
-                self.held = held
+                if self.c > .4:
+                    self.grip, self.lean, self.x = (self.t, self.c), -9., self.DOOR
+                else:
+                    self.held = False
+                    self.finish(-2, "He got on!")
         elif self.shut is None:                             # he's on
             self.c = max(self.c - dt * 5, 0) if self.held else self.c
             self.x = max(self.x - dt * 70, self.DOOR + 4)
@@ -54,17 +70,42 @@ class Conductor(Mini):
 
     def bot(self):
         eta = (self.x - self.DOOR - 34 - max(self.aim, -4)) / self.speed / (1.25 if self.x < self.DOOR + 230 else 1)
+        if self.grip:
+            return [("turn", "R", 1)] if self.every(.3) else []
         return [("turn", "R", 1)] if eta < (1 - self.c) * 8 / 14 and self.every(1 / 14) else []
+
+    def _wrestle(self, p, t):
+        """Him against two tons of door. He's going to Coney Island."""
+        hard = 1 if t < 2.2 else 0
+        x = self.DOOR + hard * 3 * math.sin(t * 47)
+        foot, h = 316 - 44 * ease((t - 2.2) / .6), 200
+        wide = self.HALF * (1 - self.c) / h * 100
+        y = 80 + 4 * math.sin(t * 9)
+        sway = math.sin(t * 5) * hard
+        front(p, x, foot + 2 * hard * math.sin(t * 31), h, self.who, None, ((-max(wide, 9) - 2, y), (max(wide, 9) + 2, y - 5)), ("mad", "shut", "shout")[int(t * 3) % 3] if hard else "glad", .5 * math.sin(t * 7), sway)
+        if hard:
+            for k in range(5):                              # sweat
+                q = (t * 1.7 + k * .37) % 1
+                s = -1 if k % 2 else 1
+                a, b = x + s * (28 + 46 * q), foot - h * .93 - 34 * q + 74 * q * q + k * 5
+                p.poly([(a, b - 8), (a + 5, b + 1), (a, b + 6), (a - 5, b + 1)], 1., 0., 2)
+            for s in (-1, 1):                               # and the doors don't like it
+                u = x + s * (self.HALF * (1 - self.c) + 20)
+                for k in range(3):
+                    p.line([(u + s * 6, 176 + k * 12), (u + s * (16 + 7 * abs(math.sin(t * 20 + k))), 172 + k * 14)], 0., 3)
+            word = ("NNGH!", "HRRRK!", "GNNNN!")[min(int(t / .75), 2)]
+            p.loud(word, 380 + 3 * math.sin(t * 40), 190, 48, 1., 0., 5)
 
     def draw(self, p):
         p.box(0, 0, W, H, .35, None)
         p.box(-4, 34, W + 4, 262, .84); p.box(-4, 34, W + 4, 48, .1)
         for y in range(196, 258, 7):
             p.line([(0, y), (W, y)], .55, 1)
+        pull = self.t - self.grip[0] if self.grip and self.over is None else None
         a, b, top = self.DOOR - self.HALF, self.DOOR + self.HALF, 58
         p.box(a - 6, top - 6, b + 6, 270, .7); p.box(a, top, b, 268, 1., None)
         for n, w in enumerate(self.riders):
-            front(p, self.DOOR - 34 + n * 68, 262, 176, w, None, None, "wow" if self.over and self.shut and self.shut < 80 else "ok", .8)
+            front(p, self.DOOR - 34 + n * 68, 262, 176, w, None, None, "wow" if self.over and self.shut and self.shut < 80 or pull is not None else "ok", .8 if pull is None else (.8, -.8)[n])
         p.line([(self.DOOR, top), (self.DOOR, 100)], .3, 3)
         on = self.over is not None and self.shut is None and self.x < self.DOOR + 30
         him = "shout" if self.shut is None else "mad"
@@ -83,13 +124,18 @@ class Conductor(Mini):
         p.box(280, 76, 352, 166, .25, 0., 3, r=8); p.line([(290, 140), (318, 90)], .7, 3)
         p.box(372, 34, W + 4, 262, .84); p.box(384, 76, 500, 166, .25, 0., 3, r=8); p.line([(396, 140), (424, 90)], .7, 3)
         p.box(18, 66, 104, 160, .97, 0., 3, r=8)            # and somebody who's enjoying it
-        head(p, 62, 118, 34, self.boss, "glad" if self.shut is not None else "wow" if self.over else "ok", 1)
+        head(p, 62, 118, 34, self.boss, "glad" if self.shut is not None else "wow" if self.over else "mad" if self.grip else "ok", 1)
         p.box(388, 40, 496, 66, 0.); p.say("F CONEY I", 442, 43, 18, 1.); p.box(34, 152, 92, 160, .1); p.box(18, 160, 104, 168, .7)
         p.box(0, 262, W, H, .62, None); p.line([(0, 262), (W, 262)], 0., 3); p.box(0, 268, W, 282, 1.); p.line([(0, 275), (W, 275)], .5, 1)
-        if not on:
+        if pull is not None:
+            self._wrestle(p, pull)
+        elif not on:
             near = self.shut is not None and self.x <= self.DOOR + 60
             side(p, self.x, 330, 208, self.who, -1, self.t, 13 if not near else 0, [(20, 92), (22, 88)] if near and int(self.t * 8) % 2 else [(24, 96), (20, 78)] if near else None, him, .35 if not near else 0)
-        if self.over is None or self.shut is not None:
+        if pull is not None:
+            if pull > .5:
+                p.bubble("Sir! Let go of the doors!", 196, 14, (92, 96), 18, 250)
+        elif self.over is None or self.shut is not None:
             if self.t < 2.2 or self.over:
                 p.bubble("Stand clear of the closing doors, please" if self.over is None else "Another train is right behind us", 196, 14, (92, 96), 18, 250)
 

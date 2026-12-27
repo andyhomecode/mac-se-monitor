@@ -3960,6 +3960,48 @@ class Choices(WithFolder):
             self.assertFalse([m for m in g.them if m["state"] == "ow"], seed)
             self.assertGreaterEqual(g.tokens, 5)
 
+    def test_the_bodega_waits_for_the_first_sandwich(self):
+        from minigames.kitchen import ORDERS, STUFF, Bodega
+        for a, b in ((.2, 15), (1.6, None), (None, 32)):    # quick, slow, and gone home
+            with self.subTest(a=a):
+                g, last = Bodega(random.Random(4)), 0
+                while g.over is None:
+                    g.tick(1 / 30)
+                    self.assertLessEqual(set(g.wants), set(g.shelf))
+                    self.assertIn(len(g.shelf), (6, 7))
+                    self.assertTrue(0 <= g.left_s <= g.seconds)
+                    if a and g.t - last > a:
+                        last = g.t
+                        if g.shelf[int(g.at) % len(g.shelf)] == g.wants[len(g.made)]:
+                            g.does("press", "R")
+                        else:
+                            g.does("turn", "R", 1)
+                if b:
+                    self.assertAlmostEqual(g.over, b, delta=.1)
+                else:
+                    self.assertTrue(15 < g.over < 32 and g.done == 1, (g.over, g.done))
+                self.assertEqual(g.tokens > 0, a is not None)
+
+    def test_he_pulls_the_doors_open(self):
+        from minigames.underground import Conductor
+        g = Conductor(random.Random(2))
+        for _ in range(6):
+            g.turn("R", 1)
+        while not g.grip:
+            g.tick(1 / 30)
+        at, was, back = g.t, g.c, 0
+        while g.over is None:
+            c = g.c
+            g.tick(1 / 30)
+            back += g.c > c + .001
+        self.assertTrue(2.5 < g.t - at < 3.2)               # it's a struggle
+        self.assertGreater(back, 8)                         # the doors win some of it
+        self.assertEqual((g.tokens, g.c, g.says), (-2, 0, "He pulled it open!"))
+        g = Conductor(random.Random(2))                     # they were wide open
+        while g.over is None:
+            g.tick(1 / 30)
+        self.assertEqual((g.grip, g.says), (None, "He got on!"))
+
     def test_a_nap_on_the_subway(self):
         from minigames.kit import Pen
         from minigames.nap import LINES, Nap

@@ -263,7 +263,7 @@ class Pardon(Mini):
             self.fly += [(self.t + k * .13, self.DOOR, 150, 0) for k in range(n)]
             self.word = self.rng.choice(THANKS), self.t, self.DOOR + 40
         else:
-            lost = min(self.coins - self.coins // 2, 2)
+            lost = self.coins - self.coins // 2
             self.coins -= lost
             self.fly += [(self.t, 176, 214, (k - lost / 2 + .5) * 60 + 20) for k in range(min(lost, 8))]
             self.word = self.rng.choice(RUDE), self.t, self.DOOR + 40
