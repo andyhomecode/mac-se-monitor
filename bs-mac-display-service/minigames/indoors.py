@@ -534,11 +534,11 @@ THINGS = "switch", "outlet", "painting", "window", "bug", "door", "sconce", "the
 
 class Landlord(Rolls, Mini):
     letter, title, goal = "R", "Landlord Special", "Paint the wall. And whatever\u2019s on it."
-    left, right, seconds, after = "Left and right", "Up and down", 6., 2.2
+    left, right, seconds, after = "Left and right", "Up and down", 5., 2.2
 
     def setup(self):
         r = self.rng
-        self.begins(60, 60, 30, (40, 24, W - 40, H - 40))
+        self.begins(24, 56, 30, (18, 42, W - 18, H - 44))
         spots = [(x, y) for y in (84, 206) for x in (64, 160, 256, 352, 448)]
         kinds = r.sample(THINGS, len(spots))
         if "door" not in kinds:
@@ -552,7 +552,7 @@ class Landlord(Rolls, Mini):
         self.path, self.rate = 0, r.uniform(.05, .085)
 
     def mark(self):
-        self.pen.rectangle((self.x - 40, self.y - 17, self.x + 40, self.y + 17), 255)
+        self.pen.rectangle((self.x - 17, self.y - 40, self.x + 17, self.y + 40), 255)
 
     def step(self, dt):
         self.stroke(dt)
@@ -563,26 +563,24 @@ class Landlord(Rolls, Mini):
         self.finish(pct / 7.6, f"{pct:.0f}% white!" if covered < 6 else f"{covered} things painted over!")
 
     def bot(self):
-        """Up and down, and over a little, and up and down."""
+        """Across, and down a little, and back."""
         if not self.every(self.rate):
             return []
-        down = self.path // 1 % 2 == 0
-        goal = self.edge[3] if down else self.edge[1]
-        if abs(self.to[1] - goal) > 1:
-            return [("turn", "R", 1 if down else -1)]
+        over = self.path % 2 == 0
+        goal = self.edge[2] if over else self.edge[0]
+        if abs(self.to[0] - goal) > 1:
+            return [("turn", "L", 1 if over else -1)]
         self.path += 1
-        return [("turn", "L", 1)] * 2 if self.to[0] < self.edge[2] else []
+        return [("turn", "R", 1)] * 2 if self.to[1] < self.edge[3] else []
 
     def draw(self, p):
         p.im.paste(Image.composite(self.after_, self.before, self.been))
         x, y = self.x, self.y
         for k in range(4):                                  # it's still wet
             q = (self.t * 40 + k * 23) % 30
-            if self.been.getpixel((int(min(max(x - 34 + k * 22, 0), W - 1)), int(min(y + 14, H - 1)))):
-                p.box(x - 34 + k * 22, y + 14, x - 30 + k * 22, y + 16 + q, 1., .7, 1)
-        p.line([(x + 40, y), (x + 54, y), (x + 54, y + 34), (x, y + 40), (x, y + 62)], 0., 8); p.line([(x + 40, y), (x + 54, y), (x + 54, y + 34), (x, y + 40), (x, y + 62)], .8, 4)
-        p.box(x - 8, y + 58, x + 8, y + 140, .3, 0., 3, r=6)
-        p.box(x - 42, y - 17, x + 42, y + 17, 1., 0., 3, r=8); p.line([(x - 34, y - 6), (x + 34, y - 6)], .7, 2); p.line([(x - 34, y + 6), (x + 34, y + 6)], .7, 2)
+            p.box(x - 14 + k * 8, y + 36, x - 11 + k * 8, y + 38 + q, 1., .7, 1)
+        p.box(x - 5, y - 47, x + 5, y + 47, .5, 0., 2)
+        p.box(x - 17, y - 42, x + 17, y + 42, 1., 0., 3, r=8); p.line([(x - 6, y - 34), (x - 6, y + 34)], .7, 2); p.line([(x + 6, y - 34), (x + 6, y + 34)], .7, 2)
 
 
 def _fixture(p, kind, x, y, over):

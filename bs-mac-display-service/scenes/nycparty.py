@@ -1,4 +1,4 @@
-"""NYC Party: 23 very small games about New York, a few seconds each, for one knob or both. Before each a subway sign says how, and points at the knob.
+"""NYC Party: 26 very small games about New York, a few seconds each, for one knob or both. Before each a subway sign says how, and points at the knob.
 The points are subway tokens. When the round's over they fall into a backpack.
 
 By itself it plays them, pretty well. A turn or a press of the right knob, and it's somebody's: they can pick one game, or have the whole party.
@@ -10,7 +10,7 @@ import time
 
 import art
 import icons
-from minigames import GAMES
+from minigames import in_season
 from minigames.kit import Pen, bullet, ease, folk, front, hand, head, knob, token
 from paint import wrapped
 from scenes.catfacts import Deck
@@ -35,6 +35,7 @@ class Party:
         self.at = 0                                         # what's picked on the title. 0: everything
         self.dancers = [folk(self.rng) for _ in range(7)]
         self.touched = set()
+        self.games = in_season()
 
     def _go(self, mode):
         self.mode, self.since = mode, 0.
@@ -48,7 +49,7 @@ class Party:
         kind = self.only or (self.deal() if more else None)
         fits = lambda g: self.t + SPLASH + g.seconds + g.after + FINALE <= SECONDS
         if more and not self.live and not fits(kind):       # a shorter one, if there's still time
-            kind = next((g for g in self.rng.sample(GAMES, len(GAMES)) if fits(g) and g.title not in [t for t, _ in self.scores]), None)
+            kind = next((g for g in self.rng.sample(self.games, len(self.games)) if fits(g) and g.title not in [t for t, _ in self.scores]), None)
             more = kind is not None
         if more:
             self.game, self.touched = kind(self.rng), set()
@@ -84,7 +85,7 @@ class Party:
 
     def turn(self, which, way):
         if self.mode == "title" and which == "R":
-            self.at = (self.at + way) % (len(GAMES) + 1)
+            self.at = (self.at + way) % (len(self.games) + 1)
         elif self.mode == "play":
             self.touched.add(which)
             self.game.does("turn", which, way)
@@ -99,7 +100,7 @@ class Party:
         if which == "L":
             return False
         if self.mode == "title":
-            self.only = GAMES[self.at - 1] if self.at else None
+            self.only = self.games[self.at - 1] if self.at else None
             self.scores = []
             self.next()
         elif self.mode == "splash" and self.since > .4:
@@ -135,7 +136,7 @@ class Party:
             front(p, 40 + k * 72, 262 - 7 * abs(math.sin(a)), 138, w, None, ((-28, 88 + 12 * math.sin(a)), (28, 88 - 12 * math.sin(a))), "glad" if k % 2 else "shout", math.sin(a), math.sin(a))
         if self.live:
             p.box(0, 262, W, H, 0., None)
-            name = GAMES[self.at - 1].title if self.at else WHOLE
+            name = self.games[self.at - 1].title if self.at else WHOLE
             p.box(66, 268, 446, 308, 1., None, r=8); p.say(name, 256, 271, 24, 0.)
             for s in (-1, 1):
                 q = 4 * math.sin(t * 6)
@@ -143,7 +144,7 @@ class Party:
             p.say("Turn to pick. Press to play.", 256, 312, 24, 1.)
         else:
             p.box(0, 262, W, H, 0., None)
-            p.say("23 games. No parking.", 256, 282, 36, 1.)
+            p.say(f"{len(self.games)} games. No parking.", 256, 282, 36, 1.)
 
     def _splash(self, p):
         """How it's played, on a subway sign."""
@@ -247,7 +248,7 @@ class NYCParty:
         self.begin()
 
     def _deal(self):
-        return self.deck.deal(GAMES)
+        return self.deck.deal(in_season())
 
     def begin(self):
         self.party, self.last = Party(False, self._deal), 0

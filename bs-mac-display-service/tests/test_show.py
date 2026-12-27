@@ -3803,7 +3803,7 @@ class Choices(WithFolder):
         from minigames.kit import Pen
         from paint import wrapped
         from screen import font
-        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (23, 23))
+        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (26, 26))
         big = font(24, "Geneva", "bold")
         for G in part(GAMES):
             with self.subTest(game=G.title):
@@ -3836,6 +3836,28 @@ class Choices(WithFolder):
                             won.append(g.tokens)
                 self.assertGreater(sum(won) / len(won), 4)  # it's pretty good at it
 
+    def test_santa_con_is_only_in_season(self):
+        from minigames import GAMES, SantaCon, in_season
+        self.assertEqual([m for m in range(1, 13) if SantaCon in in_season(m)], [10, 11, 12])
+        self.assertEqual(len(in_season(5)), len(GAMES) - 1)
+
+    def test_haggling(self):
+        """Somebody sensible gets a good price about half of the time."""
+        from minigames.hustle import CLOSE, Haggle
+        good = 0
+        for seed in range(300):
+            g = Haggle(random.Random(seed))
+            g.mood = 0
+            while g.over is None:
+                self.assertEqual((len(set(g.offers)), sorted(g.offers)), (5, g.offers))
+                self.assertGreaterEqual(g.offers[0], 50)
+                self.assertGreaterEqual(g.offers[-1], g.secret)
+                for m in g.bot():
+                    g.does(*m)
+                g.tick(1 / 30)
+            good += g.paid is not None and g.paid <= g.secret * CLOSE
+        self.assertTrue(.4 < good / 300 < .7, good / 300)
+
     def test_a_round_of_the_party(self):
         from scenes import nycparty as n
         s = show.SCENES["nycparty"]()
@@ -3849,7 +3871,7 @@ class Choices(WithFolder):
         p = n.Party(True, s._deal)
         p.turn("R", 1)
         p.press("R")                                        # only the first one
-        self.assertEqual((p.mode, type(p.game)), ("splash", n.GAMES[0]))
+        self.assertEqual((p.mode, type(p.game)), ("splash", p.games[0]))
         for _ in range(30 * 20):
             p.step(1 / 30)
         self.assertEqual((p.mode, len(p.scores)), ("finale", 1))
