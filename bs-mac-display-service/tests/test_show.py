@@ -4033,6 +4033,23 @@ class Choices(WithFolder):
             g.tick(.2)
             g.draw(Pen())
 
+    def test_the_whole_bill_at_brunch(self):
+        from minigames import Brunch
+        for seed in range(20):
+            g = Brunch(random.Random(seed))
+            self.assertAlmostEqual(g.right_, g.sum + g.sum * g.pct / 100)
+            g.does("press", "R")                            # no tip at all
+            self.assertLessEqual(g.tokens, 0)
+            g = Brunch(random.Random(seed))
+            while g.left < g.right_ - g.step_ / 2:
+                g.does("turn", "R", 1)
+            g.does("press", "R")
+            self.assertEqual((g.tokens, g.says), (10, "Exactly right!"))
+            g = Brunch(random.Random(seed))
+            g.left = 0
+            g.does("press", "R")
+            self.assertEqual((g.tokens, g.says), (0, "That isn\u2019t even the bill!"))
+
     def test_the_bodega_waits_for_the_first_sandwich(self):
         from minigames.kitchen import ORDERS, STUFF, Bodega
         for a, b in ((.2, 15), (1.6, None), (None, 32)):    # quick, slow, and gone home
