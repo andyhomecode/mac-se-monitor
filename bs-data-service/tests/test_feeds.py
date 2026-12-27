@@ -741,6 +741,26 @@ class Playlists(unittest.TestCase):
         with self.assertRaises(ValueError):
             stereo.skip(1)
 
+    def test_volume_keeps_the_balance(self):
+        self.LAYOUT, self.busy, self.loud = self.layout("Dining Desk Living", "Kitchen"), "10.0.0.2", {"1": 17, "2": 8, "3": 8, "4": 30}
+        self.assertEqual(stereo.volume(1), dict(volume=18, rooms={"Living Room": 18, "Dining Room": 8, "Desk": 8}))
+        for _ in range(16):
+            stereo.volume(1)
+        self.assertEqual(self.loud, {"1": 34, "2": 16, "3": 16, "4": 30})               # twice as loud, and nobody else's business
+        for _ in range(33):
+            stereo.volume(-1)
+        self.assertEqual(self.loud, {"1": 1, "2": 1, "3": 1, "4": 30})
+        self.assertFalse([a for _, a, b in self.told[-6:] if a == "SetMute"])          # softer never makes a silent one speak up
+        stereo.volume(-5)
+        self.assertEqual(self.loud, {"1": 0, "2": 0, "3": 0, "4": 30})
+        stereo.volume(17)
+        self.assertEqual(self.loud, {"1": 17, "2": 8, "3": 8, "4": 30})                 # and back, just as it was
+        for _ in range(9):
+            stereo.volume(20)
+        self.assertEqual(self.loud["1"], stereo.LOUDEST)
+        self.loud["1"] = 80                                  # with a phone
+        self.assertEqual((stereo.volume(1)["volume"], stereo.volume(-1)["volume"]), (80, 79))
+
     def test_pause_and_go_on(self):
         self.LAYOUT = self.layout("Dining Desk Living", "Kitchen")
         self.busy = "10.0.0.2"
@@ -772,6 +792,8 @@ class Playlists(unittest.TestCase):
                     '<container id="SQ:7" parentID="SQ:"><dc:title>Mod</dc:title><res protocolInfo="f">file:///q#7</res><upnp:class>object.container.playlistContainer</upnp:class></container>']
             at = int(stereo.tag(body, "StartingIndex"))
             return f"<Result>{e(''.join(some[at:at + 3]))}</Result><NumberReturned>{len(some[at:at + 3])}</NumberReturned><TotalMatches>{len(some)}</TotalMatches>".encode()
+        if action == "GetVolume":
+            return f"<CurrentVolume>{self.loud[ip[-1]]}</CurrentVolume>".encode()
         if action == "GetZoneGroupState":
             return f"<ZoneGroupState>{e(self.LAYOUT)}</ZoneGroupState>".encode()
         if action == "GetTransportInfo":
@@ -783,6 +805,8 @@ class Playlists(unittest.TestCase):
         self.told.append((ip, action, body))
         if action == self.__dict__.get("broken"):
             raise net.Refused(500, {})
+        if action == "SetVolume":
+            self.__dict__.setdefault("loud", {})[ip[-1]] = int(stereo.tag(body, "DesiredVolume"))
         if action in ("Next", "Previous"):
             self.song = self.__dict__.get("song", 1) + (1 if action == "Next" else -1)
         if action == "Play":

@@ -12,6 +12,7 @@
   POST /v1/sonos/play/fv76        put one of the playlists or albums in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
   POST /v1/sonos/toggle           pause the music, or let it go on
   POST /v1/sonos/skip/1           the next song. -1 is the one before, and it goes up to 20
+  POST /v1/sonos/volume/1         that much louder, or softer: -1. The rooms keep their balance. Up to 20 at once
   POST /v1/message/delete/<id>    throw away a message, here and at ntfy
   GET  /post                      a page to post a notice or a flight from, and to see what's up and take it down
   POST /v1/notices                put a notice on the board: title, text, priority, icon, font, click, as a form or as JSON
@@ -171,7 +172,7 @@ def handler(runner):
             except (OSError, ValueError, KeyError) as e:
                 self.reply(502, dict(error=net.clean(e)))
 
-        def music(self, do, *what):
+        def music(self, do, *what, new=True):
             try:
                 done = do(*what)
             except KeyError:
@@ -179,7 +180,7 @@ def handler(runner):
             except (OSError, ValueError, TypeError) as e:
                 print("sonos: can't do that,", net.clean(e), flush=True)
                 return self.reply(502, dict(error=net.clean(e)))
-            if "sonos" in runner.jobs:
+            if new and "sonos" in runner.jobs:
                 runner.run("sonos")                         # so the display hears about the new song right away
             self.reply(200, done)
 
@@ -232,6 +233,9 @@ def handler(runner):
             skip = re.fullmatch(rf"/{VERSION}/sonos/skip/(-?(?:1?[1-9]|10|20))", self.path)
             if skip:
                 return self.music(stereo.skip, int(skip[1]))
+            loud = re.fullmatch(rf"/{VERSION}/sonos/volume/(-?(?:1?[1-9]|10|20))", self.path)
+            if loud:
+                return self.music(stereo.volume, int(loud[1]), new=False)
             note = re.fullmatch(rf"/{VERSION}/message/delete/([A-Za-z0-9_-]{{1,64}})", self.path)
             if note:
                 return self.send("message", "deleted", lambda: throw_away(runner.store, note[1]))

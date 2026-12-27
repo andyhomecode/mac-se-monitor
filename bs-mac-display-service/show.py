@@ -543,7 +543,7 @@ class Show:
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
-        While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(): the next app comes on. Held, that knob still brings up what's pinned.
+        While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. Held, that knob still brings up what's pinned.
         It hears who brought it on, with hands_on(did somebody open it?)."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
@@ -553,14 +553,14 @@ class Show:
         if self.asking and what in ("left", "right", "down"):
             return self._choose(way)
         self._chosen()
-        if not self.list and getattr(self.scene, "both", False) and what in ("pageup", "pagedown", "up"):
+        if not self.list and getattr(self.scene, "both", False) and (what in ("pageup", "pagedown") or what == "up" and hasattr(self.scene, "quit")):
             if not way and not self.steps:
                 self.scene.quit()
                 self.go(1)
                 self._pick_apps()                           # back where it was opened, over whatever's next
             elif way and not self.change:
                 self.scene.turned_left(way)
-                self._linger(now, self.scene.hands)
+                self._linger(now, getattr(self.scene, "hands", HANDS))
             return
         if self.list or what in ("pageup", "pagedown", "up"):
             if not self.list:                               # the first touch only brings it up

@@ -197,10 +197,10 @@ def play(which):
         return dict(room=room, rooms=together, name=it["name"])
 
 
-def _places():
+def _places(layout=None):
     """{address of the speaker that leads a group: (one of our rooms, what it's doing)}"""
     out = {}
-    for room, ip in leaders(rooms(os.environ.get("SONOS_IP") or find())):
+    for room, ip in leaders(layout or rooms(os.environ.get("SONOS_IP") or find())):
         if ip not in out:
             out[ip] = room, going(ip)
     if not out:
@@ -252,3 +252,37 @@ def skip(songs):
                 break
             time.sleep(.3)
         return dict(room=places[ip][0])
+
+
+_turning = threading.Lock()
+LOUDEST = 60                                                # as far as the knob goes, for the loudest room. A phone can go further
+
+
+def volume(steps):
+    """That much louder, or softer if it's negative, in the rooms that play together. dict(volume, rooms={room: how loud}).
+
+    The room that's the loudest in SONOS_ROOMS is the one that's counted. The others always follow from it, in the proportion they have there, so rounding never adds up."""
+    with _turning:
+        layout = rooms(os.environ.get("SONOS_IP") or find())
+        all_, wanted = speakers(layout), setup()
+        main = _main(_places(layout))
+        lead = next(who for who, ip, _ in all_.values() if ip == main)
+        here = [room for room in wanted if room in all_ and all_[room][2] == lead]
+        first = max(here, key=wanted.get)
+        control = lambda room, action, said="": ask(all_[room][1], "/MediaRenderer/RenderingControl/Control", "RenderingControl", action, f"<InstanceID>0</InstanceID><Channel>Master</Channel>{said}")
+        was = int(tag(control(first, "GetVolume"), "CurrentVolume"))
+        now = min(max(was + steps, 0), max(LOUDEST, was))
+        out = {}
+        for room in here:
+            out[room] = round(now * wanted[room] / (wanted[first] or 1)) if room != first else now
+            if now and wanted[room]:
+                out[room] = min(max(out[room], 1), 100)     # none of them drops out before the rest
+            try:
+                control(room, "SetVolume", f"<DesiredVolume>{out[room]}</DesiredVolume>")
+                if steps > 0:
+                    control(room, "SetMute", "<DesiredMute>0</DesiredMute>")
+            except (OSError, ValueError) as e:
+                if room == first:
+                    raise
+                print(f"sonos: can't set {room},", net.clean(e), flush=True)
+        return dict(volume=now, rooms=out)

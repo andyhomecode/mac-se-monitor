@@ -1,7 +1,8 @@
 """What's playing on the stereo: the album's cover, and a cassette deck with real reels. The tape moves over as the song goes on, and stops when it does.
 
 Everything here is real. The knob skips songs, a press pauses the music or lets it go on, and holding it opens the catalog:
-the household's playlists, as tapes, and its favorite albums, with a record on them. It looks for new ones each time. There the knob goes through them, a press puts one on, and holding it goes back to the deck."""
+the household's playlists, as tapes, and its favorite albums, with a record on them. It looks for new ones each time. There the knob goes through them, a press puts one on, and holding it goes back to the deck.
+The other knob, which goes through the apps everywhere else, is the volume here. Pressed or held, it's the same as ever."""
 import threading
 import time
 
@@ -18,6 +19,7 @@ FPS, SECONDS = 15, 24
 COVER, SIDE = (16, 32), 178                                 # its corner, and how big it is
 LEFT, RIGHT, REEL_Y = 284, 416, 148
 LOOK, REST, IDLE = 3, .45, 30                              # seconds between looks at the feed; until a skip is sent, for more clicks; and until the catalog closes
+DIALED, LOUDEST = 2.5, 60                                  # seconds the volume stays up, and how far it goes
 ROWS, ROW = 6, 49                                           # tapes on the screen at once, and how far apart
 
 
@@ -28,6 +30,9 @@ class Stereo:
     nothing = "the stereo is off."
     box, enter, title = None, "barn door", "Stereo"
     straight = True                                         # someone wants music: no desktop, no loading box
+
+    both = True                                             # both knobs are ours, but for the left one's button (show.py)
+    level = None                                            # how loud it is, as far as we know
 
     by_hand = "sonos_playlists",                            # with the music off, it only comes on when someone asks
 
@@ -41,6 +46,8 @@ class Stereo:
         self.rack, self.touched, self.sign = None, 0, None  # rack: which tape is pulled out, in the catalog. sign: (lines, until when)
         self.job, self.skips, self.clicked = None, 0, 0     # the thread that's talking to the stereo; clicks of the knob it hasn't heard about, and the last one
         self.looked = time.time()
+        self.dialed = self.clicks = self.sent = 0           # when the volume was last touched, clicks of it that aren't sent yet, and those that are on their way
+        self.dial = None                                    # the thread that sends them
         self.tape = self._read(d, at)
 
     def _shelf(self):
@@ -155,6 +162,13 @@ class Stereo:
         sign = self.sign
         if sign and now < sign[1]:
             self._sign(f, *sign[0])
+        if self.clicks and not (self.dial and self.dial.is_alive()):
+            clicks = self.sent = self.clicks                # all since the last time, so a quick turn doesn't lag behind
+            self.clicks = 0
+            self.dial = threading.Thread(target=self._louder, args=(clicks,), daemon=True)
+            self.dial.start()
+        if now - self.dialed < DIALED:
+            self._volume(f)
         return f
 
     @staticmethod
@@ -166,6 +180,20 @@ class Stereo:
             d.rectangle((56, y, 455, y + tall), 0, 1); d.rectangle((59, y + 3, 452, y + tall - 3), None, 1, 2)
             for k, line in enumerate(said):
                 large(d, 256, y + 9 + k * 34, line, 376, (24, 18), 1, .5, style="bold")
+
+    def _volume(self, f):
+        """How loud it is, large, over the picture."""
+        level = self.level
+        with pen(f) as d:
+            d.rectangle((56, 108, 455, 232), 0, 1); d.rectangle((59, 111, 452, 229), None, 1, 2)
+            words(d, 76, 122, "Volume", font(48, "New York", "bold"))
+            if level is not None:
+                level = min(max(level + self.sent + self.clicks, 0), max(level, LOUDEST))
+                words(d, 436, 122, level, font(48, "New York", "bold"), 1, 1)
+            for k in range(30):                             # a light for every two
+                x = 76 + k * 12
+                on = level is not None and level > k * LOUDEST / 30
+                d.rectangle((x, 188, x + 8, 214), int(on), 1)
 
     def _run(self):
         """The deck, as it is by now."""
@@ -208,6 +236,18 @@ class Stereo:
             self.skips, self.clicked = min(max(self.skips + way, -20), 20), self.touched
             n = abs(self.skips)
             self._say(("Next song" if self.skips > 0 else "The one before") if n == 1 else f"{n} songs {'on' if self.skips > 0 else 'back'}" if n else "Never mind", long=20 if n else 1)
+
+    def turned_left(self, way):
+        self.touched = self.dialed = time.time()
+        self.clicks = min(max(self.clicks + way, -20), 20)
+
+    def _louder(self, clicks):
+        level = (17 if self.level is None else self.level) + clicks if self.sample else feeds.volume(clicks)
+        if level is None:
+            self.clicks = self.sent = self.dialed = 0
+            self._say("The stereo", "isn\u2019t answering", long=4)
+        else:
+            self.level, self.sent = min(max(level, 0), 100), 0
 
     def pressed(self):
         self.touched = time.time()

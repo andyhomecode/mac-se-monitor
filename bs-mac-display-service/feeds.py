@@ -182,6 +182,15 @@ def skip(songs):
         return False
 
 
+def volume(steps):
+    """Turn the real stereo up, or down if it's negative, with the balance between the rooms as it is. How loud it is now, or None if that didn't work."""
+    try:
+        return _ask(f"sonos/volume/{min(max(steps, -20), 20)}", 30, dict(volume=None), data=b"")["volume"]
+    except (OSError, ValueError, KeyError) as e:
+        print(f"sonos: {e}", flush=True)
+        return None
+
+
 def messages(plane, flight, sample=False):
     """What a plane has told the ground, oldest first: [dict(time, kind, ...)]. Looked up when you ask, so it can take a few seconds.
 

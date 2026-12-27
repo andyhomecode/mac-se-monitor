@@ -2353,6 +2353,50 @@ class Scenes(WithFolder):
             s.held(); s.held(); s.looking.join(5); s.frame(0)
             self.assertEqual(len(s.tapes), 3)               # no answer: what we had
 
+    def test_the_left_knob_is_the_volume_in_the_stereo(self):
+        s, _ = self.deck(dict(playing=self.SONG, paused=None))
+        gate, level = threading.Event(), [17]
+        gate.set()
+
+        def turn(n):
+            gate.wait(5)
+            level[0] += n
+            return level[0]
+        with mock.patch("feeds.volume", side_effect=turn) as volume:
+            plain = s.frame(0)
+            s.turned_left(1); s.frame(0); s.dial.join(5)
+            self.assertGreater((plain ^ s.frame(0))[110:230, 60:450].sum(), 1000)
+            self.assertEqual(s.level, 18)
+            gate.clear()
+            s.turned_left(1); s.frame(0)
+            for way in (1, 1, 1, -1):                       # more, while it's still telling the speakers
+                s.turned_left(way); s.frame(0)
+            gate.set(); s.dial.join(5); s.frame(0); s.dial.join(5)
+            self.assertEqual(([c.args for c in volume.call_args_list], s.level), ([(1,), (1,), (2,)], 21))
+            s.dialed -= 9
+            self.assertFalse((plain ^ s.frame(0))[112:228, 62:230].sum() > 3000)                        # and it goes away
+        with mock.patch("feeds.volume", return_value=None):
+            s.turned_left(1); s.frame(0); s.dial.join(5)
+            self.assertIn("answering", s.sign[0][1])
+
+    def test_the_left_button_is_as_ever_in_the_stereo(self):
+        s = show.Show(["stereo", "numbers"], sample=True)
+        s.change = None
+        s.key("pagedown"); s.tick(); s.scene.dial.join(5)
+        self.assertIsNone(s.list)
+        self.assertEqual(s.scene.level, 18)
+        s.key("up")
+        self.assertTrue(s.list)
+        self.assertEqual((s.steps, s.scene.name), (0, "stereo"))
+        folder = s.list["folder"]
+        s.key("pagedown")                                   # then it's for the folders
+        self.assertNotEqual(s.list["folder"], folder)
+        self.assertEqual((s.scene.level, s.scene.clicks), (18, 0))
+        s.list = None
+        s.pins = ["numbers"]
+        s.press("up-hold")
+        self.assertTrue(s.list["popup"])
+
     def test_the_knob_skips_songs(self):
         s, settle = self.deck(dict(playing=self.SONG, paused=None))
         with mock.patch("feeds.skip", side_effect=lambda n: self.put("sonos", dict(playing=dict(self.SONG, title="C"), paused=None)) or True) as skip:
