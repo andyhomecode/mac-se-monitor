@@ -129,6 +129,7 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
   screenshot. The rest were drawn for this project in their spirit.
 - Elevators, and what's wrong with the F: the MTA's [live feeds](https://www.mta.info/developers)
 - The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
+- The photographs of cats: the Library of Congress, by [Harry Whittier Frees](https://www.loc.gov/photos/?q=harry+whittier+frees), Harris & Ewing and the National Photo Company, and [Eadweard Muybridge's cat](https://www.loc.gov/item/98514094/). No known restrictions. `getcats.py` cut them out. The facts are ours
 - The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
 - Space View: [NOAA STAR](https://www.star.nesdis.noaa.gov/GOES/)'s GOES pictures, Himawari's from [NICT](https://himawari8.nict.go.jp/), [NASA EPIC](https://epic.gsfc.nasa.gov/) and the
   [NASA Image and Video Library](https://images.nasa.gov/). The comet is by ESA/Rosetta/MPS for the OSIRIS team. A few are in `bs-mac-display-service/data/sample/`

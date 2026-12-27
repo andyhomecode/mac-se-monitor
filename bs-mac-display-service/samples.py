@@ -261,5 +261,14 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+def cat_facts():
+    facts = ("A group of cats is a clowder. A group of kittens is a kindle.", None), ("A slow blink from a cat is a kind of smile. Blink back.", None), \
+        ("The black-footed cat of Africa catches more than half of what it hunts. A tiger gets about one in ten.", None), \
+        ("In 1887 Eadweard Muybridge took 24 pictures of a cat running. This is that cat.", "running"), ("Dogs have owners. Cats have staff.", None), \
+        ("A cat that sits with its back to you trusts you. It isn\u2019t rude. It\u2019s a little rude.", "pair")
+    pictures = dict(pair=("Two Cats", 1923), wedding=("The Wedding", 1914), acrobats=("The Acrobats", 1914))
+    return dict(facts=[dict(words=w, picture=p) for w, p in facts], pictures={n: dict(title=t, year=y, who="", width=400, height=300, picture=f"sample/cat_{n}.jpg") for n, (t, y) in pictures.items()})
+
+
+ALL = {f.__name__: f for f in (cat_facts, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *(_again(name) for name in _captured()["feeds"] if name != "countdowns"))}

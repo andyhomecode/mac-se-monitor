@@ -3797,6 +3797,58 @@ class Choices(WithFolder):
                     break
             self.assertTrue(g.says and g.wears["Jason"])
 
+    def test_a_cat_does_everything_it_does(self):
+        from scenes import catfacts as c
+        s = show.SCENES["catfacts"](sample=True)
+        for n, act in enumerate(c.ACTS):
+            with self.subTest(act=act.__name__):
+                s._put(n)
+                s.act, s.coat, s.chance = act, c.kitty.COATS[n % 5], n * .37 % 1
+                still = s.frame(round((c.PHOTO + c.ZOOM) * c.FPS) + 200)
+                shown = [s.frame(i) for i in range(round((c.PHOTO + c.ZOOM) * c.FPS), s.frames, 7)]
+                self.assertTrue(all(f.shape == (H, W) and f.dtype == bool for f in shown))
+                self.assertGreater(len({f.tobytes() for f in shown}), 15)
+                self.assertEqual(still.tobytes(), s.frame(round((c.PHOTO + c.ZOOM) * c.FPS) + 200).tobytes())
+        for pose in c.kitty.POSES:                          # and it's all there, in every pose
+            for k in range(0, 24, 5):
+                _, mask = c.kitty.look(pose, k, "tabby")
+                self.assertFalse(mask[0].any() or mask[-1].any() or mask[:, 0].any() or mask[:, -1].any(), pose)
+
+    def test_cat_facts_one_at_a_time(self):
+        from paint import wrapped
+        from scenes import catfacts as c
+        s = show.SCENES["catfacts"](sample=True)
+        self.assertEqual(s.act is c.running, s.facts[s.n]["picture"] == "running")
+        first = s.n
+        s.turned(1)
+        second = s.n
+        self.assertNotEqual(first, second)
+        act = s.act
+        s.pressed()
+        self.assertEqual((s.n, s.act is act), (second, False))
+        s.turned(-1)
+        self.assertEqual(s.n, first)
+        seen = set()
+        for _ in s.facts:                                   # none comes again until they all have
+            s.begin(); seen.add(s.n)
+        self.assertGreaterEqual(len(seen), len(s.facts) - 2)
+        self.assertFalse(s.hand)
+        here = os.path.join(os.path.dirname(show.__file__), "..", "bs-data-service", "data", "catfacts.txt")
+        if os.path.exists(here):                            # the real ones all fit at 36 points
+            with open(here, encoding="utf-8") as f:
+                for line in f:
+                    if line.strip() and line[0] != "#":
+                        words = line.strip().split("] ", 1)[-1]
+                        self.assertLessEqual(len(wrapped(words, c.font(36, "New York"), c.ROOM)), c.ROWS, words)
+
+    def test_cat_facts_without_photographs(self):
+        from unittest import mock
+        with mock.patch("feeds.picture", side_effect=OSError("gone")):
+            s = show.SCENES["catfacts"](sample=True)
+            s._put(0)
+            self.assertIsNone(s.photo)
+            self.assertTrue(s.frame(0).any())
+
     def test_geology_draws_everything(self):
         from scenes.geology import COME_BACK, Geology
         s = Geology()

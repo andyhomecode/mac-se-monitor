@@ -26,7 +26,7 @@ import stereo
 import places
 import post
 import ticketform
-from feeds import (air, airport_delays, all_feeds, calendar, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
+from feeds import (air, airport_delays, all_feeds, calendar, cats, city, city_alerts, earth, faraway, flying, harbor, history, inspections, message, moon, museum, old_paper, plane, quotes, radar, radar_japan, readiness,
                    reading, sea, sonos, space, sports, squawks, streets, sun, tickets, tracker, traffic, transit, water, weather, wisdom, zodiac)
 from places import ZONE
 from store import Store
@@ -706,6 +706,20 @@ class Reading(unittest.TestCase):
             self.assertTrue(v["positive"] and v["uncertain"] and v["negative"], v["name"])
             self.assertEqual(len(said), len(set(said)), v["name"])
             self.assertLess(max(map(len, said)), 100, v["name"])
+
+    def test_cat_facts(self):
+        kept = {}
+        store = mock.Mock(has_picture=lambda p: p in kept, picture=kept.__setitem__)
+        got = cats.FEEDS[0].fetch(store)
+        said = [f["words"] for f in got["facts"]]
+        self.assertGreater(len(said), 200)
+        self.assertEqual(len(said), len({w.lower() for w in said}))
+        self.assertLessEqual(max(map(len, said)), cats.LONGEST)
+        self.assertFalse([w for w in said if w.startswith("[") or w != w.strip()])
+        self.assertEqual({f["picture"] for f in got["facts"]} - {None, "running"}, set(got["pictures"]))
+        self.assertEqual(set(kept), {p["picture"] for p in got["pictures"].values()})
+        self.assertTrue(all(b[:2] == b"\xff\xd8" for b in kept.values()))
+        self.assertEqual(cats.facts("# no\n\n[pair] Two of them.\nJust one.\n"), [dict(words="Two of them.", picture="pair"), dict(words="Just one.", picture=None)])
 
     def test_sums_are_right(self):
         for seed in range(60):
