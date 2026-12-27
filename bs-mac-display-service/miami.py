@@ -8,6 +8,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw
 
+import bigfoot
 from screen import H, W, bayer
 
 w, h = W // 2, H // 2                                       # what there is to draw on
@@ -176,14 +177,20 @@ def shade(im, x0, y0, x1, y1, top, bottom):
 
 # -- who's in it ------------------------------------------------------------------------
 
-def person(p, x, foot, way, step=None, who="jason", s=1., arm=None):
-    """Somebody from the side. way: 1 looks right. step: how far into a stride, or None, standing. arm: where the near hand is, from the shoulder. s: how big."""
+def person(p, x, foot, way, step=None, who="jason", s=1., arm=None, other=None, feet=None, bob=0.):
+    """Somebody from the side. way: 1 looks right. step: how far into a stride, or None, standing. arm: where the near hand is, from the shoulder. other: the far one.
+    feet: where they are, the far one and the near one, if they're dancing. bob: how far down their knees have them. s: how big."""
     P = lambda a, b: (x + way * a * s, foot - b * s)
     lucia, stride = who == "lucia", 0 if step is None else math.sin(step)
     lift = 0 if step is None else abs(math.cos(step)) * 1.5
+    lift -= bob
     skin, legs, shirt = 1., .5 if lucia else 1., .85 if lucia else .35
     if who == "barry":
         shirt = legs = 1.
+    elif who == "disco":
+        shirt, legs = 1., .25
+    elif who == "perm":
+        shirt, legs = .3, 1.
     elif who == "guard":
         shirt = legs = .4
     B = lambda a, b: P(a, b + lift)
@@ -194,9 +201,12 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None):
         knee, ankle = 7 * stride * k + (1.5 if step is None else 0) * k, 10 * stride * k + (3 if step is None else 0) * k
         bend = 3 if step is not None and stride * k < 0 else 0
         up = 3 * max(-math.cos(step) * k, 0) if step is not None else 0
-        p.limb([B(0, 30), P(knee + 1.5, 16 + up), P(ankle - bend, 3 + up)], legs * (.7 if k < 0 else 1), 6.5 * s)
+        if feet:
+            ankle, up = feet[k > 0]
+            knee, bend = ankle * .5 + 2 + bob * .7, 0
+        p.limb([B(0, 30), P(knee + 1.5, 16 + up - bob * .4), P(ankle - bend, 3 + up)], legs * (.7 if k < 0 else 1), 6.5 * s)
         p.poly([P(ankle - bend - 3, 4 + up), P(ankle - bend + 2, 4 + up), P(ankle - bend + 7, 1 + up), P(ankle - bend + 7, up), P(ankle - bend - 3, up)], 1 if who != "guard" else .1)
-    far = [B(0, 48), B(-5 * stride - 1, 40), B(-8 * stride + 2, 32)]
+    far = [B(0, 48), B(-5 * stride - 1, 40), B(-8 * stride + 2, 32)] if other is None else [B(0, 48), B(other[0] * .5 + 2, 48 + other[1] * .5 - 3), B(other[0], 48 + other[1])]
     p.limb(far, skin * .8, 3.5 * s)
     if who == "jason":                                      # a loose shirt, open over a white one
         p.poly([B(-7, 51), B(5, 51), B(7, 44), B(7, 28), B(-7, 27), B(-8, 40)], shirt)
@@ -212,6 +222,10 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None):
             p.poly([B(2, 51), B(6, 50), B(6, 39)], .1); p.line([B(3, 45), B(7, 38)], 0)
     p.limb([B(0, 53), B(0, 49)], skin, 3.5 * s)
     # the head
+    if who in ("disco", "perm"):                            # hair took an hour
+        p.disc(*B(-1.5, 62), (9.5 if who == "disco" else 8) * s, .15 if who == "disco" else .75, 0)
+        if who == "perm":
+            p.poly([B(-8, 62), B(-10, 50), B(-3, 51), B(-2, 60)], .75)
     p.oval(*B(-5.5, 66), *B(5.5, 53), skin)
     p.poly([B(5, 60), B(7.5, 57.5), B(5, 57)], skin, skin)
     p.line([B(5, 60.5), B(7.5, 57.5), B(5, 56.7)], 0)
@@ -221,6 +235,8 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None):
         p.disc(*B(-1.5, 56.2), 1.2 * s, 1., 0)
     elif who == "guard":
         p.poly([B(-7, 64), B(-6, 70), B(6, 71), B(6, 65)], .3); p.poly([B(3, 65.5), B(10, 64), B(10, 63), B(3, 63.5)], 0)
+    elif who in ("disco", "perm"):
+        p.poly([B(-6, 58), B(-6.5, 64), B(-3, 68), B(3, 68), B(6, 64), B(1, 64.5), B(-1, 60), B(-3, 56)], .15 if who == "disco" else .75, .15 if who == "disco" else .75)
     elif who == "barry":                                    # not much of it, combed over
         p.poly([B(-6, 58), B(-6.5, 64), B(-2, 67.5), B(3, 67), B(-2, 64.5), B(-3, 58)], hair)
     else:
@@ -242,6 +258,115 @@ def person(p, x, foot, way, step=None, who="jason", s=1., arm=None):
         p.limb([near[0], near[1], near[2]] if whole else [near[0], sleeve], shirt, 4.5 * s)
         if whole:
             p.disc(*near[2], 2 * s, 1.)
+
+
+MOVES = 6
+
+
+def dancer(p, x, foot, way, t, who, move, s=1.):
+    """Somebody dancing, two beats a second. move: which one, of MOVES."""
+    a = t * 2 * math.pi
+    up, sway = math.sin(a), math.sin(a / 2)
+    down = 2.5 * abs(math.sin(a))
+    look = dict(bob=down, feet=((-7, 0), (6, 0)))
+    if move == 0:                                           # to the ceiling, and to the floor, the way they do it in Brooklyn
+        high = up > 0
+        look.update(arm=(13, 17) if high else (-4, -15), other=(-9, -8), feet=((-8, 0), (8, 0)), bob=3 if high else 1)
+    elif move == 1:                                         # both arms up, waving
+        look.update(arm=(4 + 6 * up, 18), other=(-3 + 6 * up, 18))
+    elif move == 2:                                         # the twist
+        look.update(arm=(9 * up + 4, -9), other=(-9 * up + 4, -9), feet=((-5 + 3 * up, 0), (5 + 3 * up, 0)), bob=5 + 3 * sway)
+    elif move == 3:                                         # a turn, and another
+        way = way if math.sin(a) > 0 else -way
+        look.update(arm=(8, 12), other=(-8, 12), feet=((-3, 0), (3, 2)), bob=0)
+    elif move == 4:                                         # kicks
+        look.update(arm=(9, 2 + 5 * up), other=(-8, 2 - 5 * up), feet=((-4, 0), (11, 9)) if up > 0 else ((-9, 8), (3, 0)), bob=1)
+    else:                                                   # they glide backward
+        x -= way * 16 * ((t / 2) % 1 - .5) * (1 if int(t / 2) % 2 == 0 else -1)
+        look.update(arm=(7, -14), other=(-6, -13), feet=((-6 * up, 0), (6 * up, 2 * max(up, 0))), bob=1)
+    person(p, x + 1.5 * sway, foot, way, None, who, s, **look)
+
+
+def tall_guy(p, x, foot, t, dancing=False, way=1):
+    """The one from New Paltz (bigfoot.py). It's his night off."""
+    n = bigfoot.STAND
+    if dancing:
+        n = (0, 1, 2, 1)[int(t * 4) % 4]
+        way = 1 if int(t) % 2 else -1
+        foot -= 4 * abs(math.sin(t * 2 * math.pi))
+    ink, mask = bigfoot.picture(n)
+    if way < 0:
+        ink, mask = ink[:, ::-1], mask[:, ::-1]
+    p.im.paste(Image.fromarray(np.where(ink, 255, 0).astype(np.uint8)), (round(x) - mask.shape[1] // 2, round(foot) - mask.shape[0] + 1), Image.fromarray(mask))
+
+
+def loot(p, x, y, what):
+    """What they've got, much larger than life. (x, y): its middle. what: five, candy or bag."""
+    if what == "five":
+        p.box(x - 37, y - 16, x + 37, y + 16, 1.); p.box(x - 34, y - 13, x + 34, y + 13, None, 0); p.box(x - 32, y - 11, x + 32, y + 11, .8, .8)
+        p.oval(x - 11, y - 11, x + 11, y + 11, 1.); flamingo(p, x - 1, y + 10, 1, .48)
+        for a in (-22, 22):
+            p.box(x + a - 7, y - 9, x + a + 7, y + 9, 1., 1.); p.say("5", x + a, y - 6, 0, 2)
+    elif what == "candy":
+        for side in (-1, 1):                                # the twists of its wrapper
+            p.poly([(x + side * 34, y - 5), (x + side * 44, y - 13), (x + side * 42, y), (x + side * 44, y + 13), (x + side * 34, y + 5)], .8)
+        p.box(x - 35, y - 12, x + 35, y + 12, .15); p.line([(x - 33, y - 9), (x + 33, y - 9)], 1.); p.line([(x - 33, y + 9), (x + 33, y + 9)], 1.)
+        p.say("GATOR BAR", x, y - 3, 1.)
+    else:
+        p.poly([(x - 7, y - 14), (x - 12, y - 25), (x - 4, y - 21), (x, y - 26), (x + 5, y - 21), (x + 12, y - 25), (x + 7, y - 14)], 1.)
+        p.poly([(x - 7, y - 15), (x + 7, y - 15), (x + 17, y - 5), (x + 23, y + 7), (x + 20, y + 18), (x + 9, y + 21), (x - 9, y + 21), (x - 20, y + 18), (x - 23, y + 7), (x - 17, y - 5)], 1.)
+        p.line([(x - 9, y - 14), (x + 9, y - 14)], 0, 3); p.line([(x + 14, y - 3), (x + 18, y + 7), (x + 16, y + 14)], .4, 2)
+        p.say("$", x + 1, y - 7, 0, 3)
+
+
+def brawl(p, x, y, t, tall=False):
+    """A cloud, with somebody's foot coming out of it."""
+    for k in range(6):                                      # what's coming out
+        a = k * 1.05 + math.sin(t * 5 + k * 2) * .5 + t * 1.1
+        r = 37 + 9 * math.sin(t * 13 + k * 2.4)
+        q, u = x + r * math.cos(a), y + r * .72 * math.sin(a)
+        p.limb([(x, y), (q, u)], (1., .35, .5)[k % 3], 6 if k % 2 else 4)
+        if k % 2:
+            p.poly([(q - 3, u - 3), (q + 7, u - 1), (q + 7, u + 3), (q - 3, u + 3)], 1.)
+        else:
+            p.disc(q, u, 4, 1.)
+    if tall:                                                # he only wanted a quiet drink
+        ink, mask = bigfoot.picture(bigfoot.STAND)
+        q, u = round(x - 26 + 5 * math.sin(t * 9)), round(y - 62 + 5 * math.cos(t * 7))
+        p.im.paste(Image.fromarray(np.where(ink, 255, 0).astype(np.uint8)), (q, u), Image.fromarray(mask))
+    puffs = [(x + 29 * math.cos(k * .7 + t * 1.7) * (.55 + .45 * (k % 3) / 2), y + 19 * math.sin(k * .7 + t * 1.7) * (.55 + .45 * (k % 3) / 2), 12 + 4 * math.sin(t * 11 + k * 1.9)) for k in range(12)]
+    for a, b, r in puffs:
+        p.disc(a, b, r + 1, 0, 0)
+    for a, b, r in puffs:
+        p.disc(a, b, r - 1, 1., 1.)
+    for a, b, r in puffs[::2]:
+        p.d.arc((round(a - r * .6), round(b - r * .6), round(a + r * .6), round(b + r * .6)), 200, 330, 0)
+    for k in range(4):                                      # stars
+        a = t * 3 + k * 1.57
+        q, u = x + 46 * math.cos(a), y - 24 + 12 * math.sin(a)
+        p.poly([(q + (6 if j % 2 == 0 else 2.5) * math.sin(j * math.pi / 5), u - (6 if j % 2 == 0 else 2.5) * math.cos(j * math.pi / 5)) for j in range(10)], 1.)
+
+
+def booked(t, me, you, flamingos=0):
+    """Where it always ends. (t: since they got there)"""
+    im = sheet(.72); p = Ink(im)
+    for k, y in enumerate(range(146, 40, -13)):
+        p.line([(0, y), (w, y)], 0, 2 if k % 2 == 0 else 1)
+        if k % 2 == 0:
+            p.say(f"{2 + k // 2}'", 10, y - 9, 0); p.say(f"{2 + k // 2}'", w - 10, y - 9, 0)
+    im.paste(int(.25 * 255), (0, 150, w, h))
+    turned = t > 1.7                                        # and now the other side
+    for x, who, name in ((78, me, me.upper()), (178, you, you.upper())):
+        way = (1 if x < 128 else -1) * (-1 if turned else 1)
+        person(p, x, 176, way, None, who, 1.55, (9, -17), (7, -17))
+        p.box(x - 32, 112, x + 32, 138, 1., 0); p.box(x - 30, 114, x + 30, 136, None, 0)
+        p.say("MIAMI P.D.", x, 116, 0); p.say(name, x, 126, 0)
+    for k in range(flamingos):                              # they booked it, too
+        flamingo(p, 128 if k == 0 else 236, 168, 1 if turned else -1, 1.5)
+    for flash in (.25, 1.6):
+        if flash < t < flash + .14:
+            im.paste(255, (0, 0, w, h))
+    return im
 
 
 def gator(p, x, foot, way, t, s=1.):
@@ -352,14 +477,17 @@ def _beach():
     return im
 
 
-def _beach_moves(p, t):
+def _beach_moves(p, t, gone=0):
     for k in range(9):                                      # the sun on the water
         y = 94 + k * 2.6
         x, long = 92 + 9 * math.sin(t * 1.4 + k * 2.1), 24 - k * 1.7 + 4 * math.sin(t * 2 + k)
         p.line([(x - long, y), (x + long, y)], 1.)
     p.poly([(122, 141), (128, 128), (158, 134), (166, 141)], .5)                          # he's on a towel, or a chair
     gator(p, 146, 140, -1, t, .75)
-    flamingo(p, 46, 140, 1, .85); flamingo(p, 66, 137, -1, .7)
+    if gone < 2:
+        flamingo(p, 46, 140, 1, .85)
+    if gone < 1:
+        flamingo(p, 66, 137, -1, .7)
     s = t * 9 % 330 - 30                                    # somebody's ad
     p.poly([(s + 40, 18), (s + 52, 14), (s + 60, 17), (s + 52, 20)], 1.); p.line([(s + 49, 11), (s + 52, 17)], 1.); p.line([(s + 27, 17), (s + 40, 17)], 1.)
     p.box(s - 34, 11, s + 27, 24, 1.); p.say("DISK 6 LATE", s - 3, 14, 0)
@@ -404,56 +532,76 @@ def car_out_front(p, t):
     roadster(p, 196, 153, 1, .95)
 
 
+def _bar(p):
+    p.poly([(2, 100), (108, 100), (113, 105), (-4, 105)], 1.); p.box(2, 105, 107, 140, .4)
+    for x in range(6, 100, 17):
+        p.box(x, 110, x + 11, 134, .6)
+    for x in (24, 88):                                      # stools
+        p.box(x - 1, 122, x + 1, 143, 1.); p.oval(x - 8, 117, x + 8, 122, .3, 1.); p.line([(x - 7, 144), (x + 7, 144)], 1., 2)
+
+
+BALL = 164, 25
+
+
 def _lounge():
-    im = sheet(.12); p = Ink(im)
+    im = sheet(.1); p = Ink(im)
     for x in range(0, w, 16):                               # the wallpaper
-        p.line([(x, 0), (x, 118)], .25, 5)
+        p.line([(x, 0), (x, 118)], .22, 5)
     im.paste(int(.3 * 255), (0, 124, w, h))
-    for x in range(-60, w + 60, 26):
-        p.line([(128 + (x - 128) * .7, 124), (x * 1.5 - 64, h)], 0)
-    p.box(66, 30, 186, 82, 0, 1.)                           # what's behind the bar
+    p.box(8, 34, 100, 82, 0, 1.)                            # what's behind the bar
     rng = np.random.default_rng(8)
-    for y in (54, 78):
-        p.line([(68, y), (184, y)], 1.)
-        x = 74
-        while x < 178:
-            tall = int(rng.integers(9, 17)); g = float(rng.choice([1., .7, .4]))
+    for y in (57, 80):
+        p.line([(10, y), (98, y)], 1.)
+        x = 14
+        while x < 92:
+            tall = int(rng.integers(9, 16)); g = float(rng.choice([1., .7, .4]))
             p.box(x, y - tall, x + 5, y - 1, g); p.box(x + 2, y - tall - 4, x + 3, y - tall, g, g)
             x += int(rng.integers(8, 12))
-    p.poly([(52, 100), (200, 100), (206, 105), (46, 105)], 1.); p.box(54, 105, 198, 140, .4)
-    for x in range(66, 198, 18):
-        p.box(x, 110, x + 11, 134, .6)
-    for x in (72, 178):                                     # stools
-        p.box(x - 1, 122, x + 1, 143, 1.); p.oval(x - 8, 117, x + 8, 122, .3, 1.); p.line([(x - 7, 144), (x + 7, 144)], 1., 2)
-    p.poly([(214, 146), (214, 92), (220, 80), (234, 74), (248, 80), (254, 92), (254, 146)], .3, 1.)            # the jukebox
-    p.box(221, 92, 247, 108, 1.); p.box(221, 118, 247, 140, .6)
+    p.poly([(219, 146), (219, 92), (225, 80), (237, 74), (249, 80), (254, 92), (254, 146)], .3, 1.)            # the jukebox
+    p.box(224, 92, 250, 108, 1.); p.box(224, 118, 250, 140, .6)
     for y in range(120, 140, 4):
-        p.line([(222, y), (246, y)], 0)
-    p.box(10, 60, 44, 124, 0, 1.); p.box(12, 62, 42, 124, .5); p.disc(37, 96, 1.5, 1.); p.say("EXIT", 27, 48, 1.)
+        p.line([(225, y), (249, y)], 0)
     return im
 
 
-def _lounge_moves(p, t):
-    flick = 1. if math.sin(t * 5) + math.sin(t * 13) < 1.4 else .35
-    p.say("THE", 126, 8, flick); p.say("LAST DISCO", 126, 18, flick)
-    p.line([(38, 0), (38, 18)], 1.); p.disc(38, 27, 11, 1., 0)                           # the ball
+def _lounge_moves(p, t, ours=False, brawl=False):
+    beat = int(t * 2)
+    bx, by = BALL
+    for k in range(3):                                      # the lights go round
+        a = 1.57 + .75 * math.sin(t * (.7 + k * .23) + k * 2.1)
+        x, y = bx + math.cos(a) * 130, by + math.sin(a) * 118
+        p.poly([(bx, by), (x - 17, y), (x + 17, y)], .38, .38)
+    for x in (120, 208):                                    # it's loud
+        r = 2 * (1 - t * 2 % 1)
+        p.box(x - 9, 20, x + 9, 58, 0, 1.); p.disc(x, 29, 4 + r * .5, .4, 1.); p.disc(x, 45, 7 + r, .4, 1.); p.disc(x, 45, 2, 1.)
+    tops = (122, 130, 141, 157)                             # the floor lights up
+    for r in range(3):
+        for c in range(6):
+            at = lambda n, y: 162 + (n - 3) * (14 + (y - 122) * .13)
+            on = ((c + beat) * 5 + (r + beat // 2) * 3) % 4
+            p.poly([(at(c, tops[r]), tops[r]), (at(c + 1, tops[r]), tops[r]), (at(c + 1, tops[r + 1]), tops[r + 1]), (at(c, tops[r + 1]), tops[r + 1])], (1., .12, .55, .12)[on], .8)
+    p.line([(bx, 0), (bx, by - 10)], 1.); p.disc(bx, by, 12, 1., 0)                                 # the ball
     for k in range(-2, 3):
-        p.line([(38 - 10, 27 + k * 4), (38 + 10, 27 + k * 4)], 0); a = 38 + 9 * math.sin((t * .6 + k * .63) % 3.14 - 1.57)
-        p.line([(a, 18), (a, 36)], 0)
-    for k in range(16):                                     # and what it does to the walls
+        p.line([(bx - 11, by + k * 4), (bx + 11, by + k * 4)], 0)
+        a = bx + 11 * math.sin((t * .9 + k * .63) % 3.14 - 1.57)
+        p.line([(a, by - 9), (a, by + 9)], 0)
+    for k in range(18):                                     # and what it does to the walls
         x, y = (k * 47 + t * 22 * (1 + k % 3 * .3)) % (w + 20) - 10, 6 + (k * 37) % 110
         p.box(x, y, x + 2, y + 1, 1., 1.)
-    person(p, 118, 139, 1 if int(t / 3) % 2 else -1, None, "guard", .95, (9, -14 + 3 * math.sin(t * 5)))                    # who tends the bar
-    p.poly([(52, 100), (200, 100), (206, 105), (46, 105)], 1.); p.box(54, 105, 198, 140, .4)
-    for x in range(66, 198, 18):
-        p.box(x, 110, x + 11, 134, .6)
-    for x in (72, 178):
-        p.box(x - 1, 122, x + 1, 143, 1.); p.oval(x - 8, 117, x + 8, 122, .3, 1.); p.line([(x - 7, 144), (x + 7, 144)], 1., 2)
-    p.poly([(90, 90), (100, 90), (95, 97)], 1.); p.line([(95, 96), (95, 100)], 1.); p.line([(97, 92), (101, 84)], 1.)
-    person(p, 178, 147, -1, None, "barry", 1., (10, -6 + 4 * max(math.sin(t * 1.3), 0)))
+    p.say("THE LAST DISCO", 55, 14, 1. if math.sin(t * 5) + math.sin(t * 13) < 1.5 else .35)
+    p.line([(8, 24), (101, 24)], 1. if beat % 4 else .4)
+    person(p, 50, 139, 1 if int(t / 3) % 2 else -1, None, "guard", .95, (9, -14 + 3 * math.sin(t * 5)))                    # who tends the bar
+    _bar(p)
+    p.poly([(63, 90), (73, 90), (68, 97)], 1.); p.line([(68, 96), (68, 100)], 1.); p.line([(70, 92), (74, 84)], 1.)
+    if not brawl:                                           # he's in it
+        person(p, 96, 147, -1, None, "barry", 1., (10, -6 + 4 * max(math.sin(t * 1.3), 0)))
     for k in range(5):                                      # the jukebox is playing
-        y = 3 + 8 * abs(math.sin(t * 4 + k * 1.7))
-        p.box(223 + k * 5, 106 - y, 226 + k * 5, 106, 0)
+        y = 3 + 9 * abs(math.sin(t * 6.28 + k * 1.7))
+        p.box(226 + k * 5, 106 - y, 229 + k * 5, 106, 0)
+    for n, (x, who) in enumerate(((126 - 5 * ours, "perm"), (162, "disco"), (196 + 8 * ours, "lucia"))):              # everybody's here
+        if ours and n == 1:                                 # they've been given the floor
+            continue
+        dancer(p, x, 137 + n % 2 * 2, 1 if n != 1 else -1, t + n * .5, who, (n * 2 + int(t / 4)) % MOVES, .92)
 
 
 def _mart():
@@ -540,11 +688,11 @@ def _set(name):
     return SETS[name][0]()
 
 
-def on_set(name, t):
+def on_set(name, t, **also):
     """(the drawing, a pen for it)"""
     im = _set(name).copy()
     p = Ink(im)
-    SETS[name][1](p, t)
+    SETS[name][1](p, t, **also)
     return im, p
 
 
@@ -590,11 +738,18 @@ def poster(t):
 # North's up. The roads are a grid, and everybody keeps to the right.
 
 ACROSS, DOWN, HALF, LANE = 150, 130, 27, 14                 # from road to road, half of how wide one is, and how far from its middle they drive
-XS, YS = [60 + ACROSS * k for k in range(7)], [60 + DOWN * k for k in range(6)]
-CITY_W, CITY_H = 1200, YS[-1] + 60
-SEA = 1086                                                  # where the water starts
-PLAN = ["SABAHH", "SBVBPH", "SLBCBH", "PABBLH", "SSBDPH"]    # a letter for each block, between the roads
-SIGNS = {"V": "VIDEO", "D": "DISKS", "C": "CUBAN"}
+XS, YS = [60 + ACROSS * k for k in range(10)], [60 + DOWN * k for k in range(8)]
+CITY_W, CITY_H = XS[-1] + 240, YS[-1] + 60
+SEA = XS[-1] + 126                                                  # where the water starts
+PLAN = ["SSABBPBHH", "SBBVBBRYH", "SLBBPBBLH", "SBCBYGBPH", "PYBLBBDBH", "SBFBPBYLH", "SSBWBLBHH"]          # a letter for each block, between the roads
+SIGNS = {"V": "VIDEO", "D": "DISKS", "C": "CUBAN", "R": "RADIO", "G": "GAS", "F": "FAXES", "W": "WIGS", "Y": "PAY N SPRAY"}
+SPRAYS = [(c, r) for r, line in enumerate(PLAN) for c, kind in enumerate(line) if kind == "Y"]          # a new coat of paint, and nobody knows it's them
+
+
+def garage(col, row):
+    """Where a car stops to be painted: in off the street, in front of the doors."""
+    x0, _, x1, y1 = block(col, row)
+    return (x0 + x1) / 2, y1 - 13
 
 
 def block(col, row):
@@ -612,6 +767,8 @@ def buildings():
                 continue
             x0, y0, x1, y1 = block(col, row)
             x0, y0, x1, y1 = x0 + 9, y0 + 9, x1 - 9, y1 - 9
+            if kind == "Y":
+                y1 -= 26
             parts = [(x0, y0, x1, y1)] if kind in SIGNS or rng.random() < .35 else [(x0, y0, x0 + 34, y1), (x0 + 42, y0, x1, y1)] if rng.random() < .6 else [(x0, y0, x1, y0 + 25), (x0, y0 + 32, x1, y1)]
             for part in parts:
                 up = 1.12 if kind in SIGNS else float(rng.choice([1.16, 1.22, 1.3]))
@@ -624,7 +781,9 @@ def _roof(part, up, kind, rng):
     im = sheet(float(rng.choice([.72, .85, 1.])), wide, high); p = Ink(im)
     p.box(0, 0, wide - 1, high - 1, None, 0); p.box(2, 2, wide - 3, high - 3, None, 0)
     if kind in SIGNS:
-        im.paste(0, (5, 5, wide - 5, high - 5)); p.say(SIGNS[kind], wide / 2, high / 2 - 7, 1., 2)
+        im.paste(0, (5, 5, wide - 5, high - 5)); lines = SIGNS[kind].replace("PAY N ", "PAY N|").split("|")
+        for k, line in enumerate(lines):
+            p.say(line, wide / 2, high / 2 - (7 if len(lines) == 1 else 13) + k * 13, 1., 2 if len(lines) == 1 else (2, 1) if high < 30 else (2, 2) if high > 44 else (2, 1))
     elif kind == "H" and min(wide, high) > 28:              # a pool, up here
         p.d.rounded_rectangle((8, 8, wide - 9, high - 9), 8, 255, 0); p.d.rounded_rectangle((11, 11, wide - 12, high - 12), 6, 64, 0)
         p.line([(14, high // 2), (wide - 15, high // 2)], 1.)
@@ -638,20 +797,37 @@ def _roof(part, up, kind, rng):
 
 
 @functools.lru_cache(None)
+def solid():
+    """Where a car's middle can't be, for the buildings: [y, x]"""
+    a = np.zeros((CITY_H, CITY_W), bool)
+    for (x0, y0, x1, y1), _, _ in buildings():
+        a[y0 - 8:y1 + 9, x0 - 8:x1 + 9] = True
+    return a
+
+
+def clear(a, b):
+    """Is there nothing but street between two places?"""
+    n = max(int(math.dist(a, b) / 7), 1)
+    x = np.linspace(a[0], b[0], n + 1).astype(int).clip(0, CITY_W - 1)
+    y = np.linspace(a[1], b[1], n + 1).astype(int).clip(0, CITY_H - 1)
+    return not solid()[y, x].any()
+
+
+@functools.lru_cache(None)
 def _ground():
     im = sheet(.35, CITY_W, CITY_H); p = Ink(im)
     rng = np.random.default_rng(6)
     im.paste(0, (XS[0] - HALF, 0, XS[-1] + HALF, CITY_H))
     im.paste(int(.8 * 255), (XS[-1] + HALF, 0, SEA, CITY_H)); im.paste(int(.2 * 255), (SEA, 0, CITY_W, CITY_H))
     p.line([(SEA, 0), (SEA, CITY_H)], 1., 3); p.box(XS[-1] + HALF, 0, XS[-1] + HALF + 6, CITY_H, 1.)
-    for x, y in zip(rng.integers(XS[-1] + HALF + 8, SEA - 3, 260), rng.integers(0, CITY_H, 260)):
+    for x, y in zip(rng.integers(XS[-1] + HALF + 8, SEA - 3, 340), rng.integers(0, CITY_H, 340)):
         p.d.point((int(x), int(y)), 0)
-    for _ in range(26):                                     # umbrellas on the sand
+    for _ in range(34):                                     # umbrellas on the sand
         x, y = int(rng.integers(XS[-1] + 48, SEA - 12)), int(rng.integers(10, CITY_H - 10))
         p.disc(x + 2, y + 2, 7, 0); p.disc(x, y, 7, 1.)
         for a in range(0, 180, 45):
             p.line([(x - 6 * math.cos(math.radians(a)), y - 6 * math.sin(math.radians(a))), (x + 6 * math.cos(math.radians(a)), y + 6 * math.sin(math.radians(a)))], 0)
-    for _ in range(80):
+    for _ in range(110):
         x, y = int(rng.integers(SEA + 8, CITY_W - 9)), int(rng.integers(0, CITY_H))
         p.line([(x, y), (x + 3, y - 1), (x + 6, y)], 1.)
     for x in XS:                                            # the lines down the middle
@@ -683,6 +859,11 @@ def _ground():
                     p.line([(x, y0 + 9), (x, y0 + 30)], 1.); p.line([(x, y1 - 30), (x, y1 - 9)], 1.)
                     if rng.random() < .55 and x + 15 < x1:
                         car(p, x + 7.5, y0 + 21, -math.pi / 2, float(rng.choice([.5, .85, 1.])), s=.8)
+            elif kind == "Y":                               # drive right in
+                c = (x0 + x1) // 2
+                im.paste(0, (c - 19, y1 - 33, c + 20, y1 + 1)); p.line([(c - 19, y1 - 33), (c - 19, y1)], 1., 2); p.line([(c + 19, y1 - 33), (c + 19, y1)], 1., 2)
+                for k in range(3):
+                    p.line([(c - 8, y1 - 2 - k * 8), (c, y1 - 8 - k * 8), (c + 8, y1 - 2 - k * 8)], 1., 2)
             elif kind == "A":                               # the airport is one runway, and one plane
                 im.paste(0, (x0 + 5, y0 + 5, x1 - 4, y1 - 4)); p.line([(x0 + 10, y1 - 14), (x1 - 10, y1 - 14)], 1., 3)
                 q = lambda a, b: (x0 + 50 + a, y0 + 32 + b)

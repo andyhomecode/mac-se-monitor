@@ -2,6 +2,7 @@
 import datetime as dt
 import io
 import json
+import math
 import os
 import random
 import sys
@@ -537,18 +538,21 @@ class Scenes(WithFolder):
     def test_grand_theft_auto_in_1987(self):
         import miami
         from scenes import gta
-        with mock.patch.object(gta.Gta, "theirs", None), mock.patch.dict(prefs.KEPT, clear=True):
+        with mock.patch.dict(prefs.KEPT, clear=True):
             s = gta.Gta()
             for i in range(0, 50 * 30):                     # by itself, it gets somewhere
                 s.frame(i)
             self.assertGreater(s.game.score, 0)
-            self.assertIsNone(gta.Gta.theirs)
             s.hands_on(True)
             g = s.game
-            self.assertIs(g, gta.Gta.theirs)
-            s.pressed()
+            self.assertEqual(g.mode, "title")
+            other = gta.Game()
+            for _ in range(int(gta.LOAD * 30) + 2):         # it's loaded, if nobody skips it
+                other.step(1 / 30)
+            self.assertEqual(other.mode, "quiz")
+            s.pressed()                                     # but they can
             self.assertEqual((g.mode, len(g.menu["rows"])), ("quiz", 3))
-            s.pressed(); s.pressed()                        # an answer, and what it thinks of that
+            s.pressed(); s.pressed()                        # any answer will do
             self.assertEqual((g.mode, g.menu, g.says), ("walk", None, None))
             before = g.x
             s.turned(1); s.turned(1)
@@ -590,21 +594,89 @@ class Scenes(WithFolder):
             s.turned(1)
             self.assertIsNone(s.pilot)
             s.begin(); s.hands_on(False)
+            s.hands_on(True)                                # it's always a new game, from the first disk
             self.assertIsNot(s.game, g)
-            s.hands_on(True)                                # and it's still there
-            self.assertIs(s.game, g)
+            self.assertEqual((s.game.mode, s.game.score), ("title", 0))
+            g = s.game
+            g.room, g.mode, g.tall, g.x = "lounge", "walk", True, 60.
+            self.assertEqual(len(g.things()), len(gta.THINGS["lounge"]) + 1)      # he's here
+            g.going, g.target = ("lounge", 3), 146.
+            for _ in range(90):
+                g.step(1 / 30)
+            move, score = g.dance["move"], g.score
+            g.turn(1)
+            self.assertEqual((g.dance["move"], g.score), ((move + 1) % miami.MOVES, score + 1))
+            self.assertTrue(g.draw().any())
+            g.press()
+            self.assertTrue(g.says and not g.dance)
+            kinds = {t[5]: (room, n) for room, things in gta.THINGS.items() for n, t in enumerate(things) if t[5] in gta.ENDS}
+            self.assertEqual(set(kinds), {"five", "candy", "bag", "fight"})
+            for what, (room, n) in kinds.items():           # crime doesn't pay
+                g = gta.Game(room, False)
+                g.mode, had, fled, drove = "walk", g.cash, False, False
+                g.going, g.target = (room, n), float(gta.THINGS[room][n][1])
+                pilot = gta.autopilot(g)
+                for _ in range(30 * 100):
+                    next(pilot)
+                    g.step(1 / 30)
+                    fled, drove = fled or bool(g.flee) and g.mode == "walk", drove or g.mode == "drive"
+                    if g.mode == "booked":
+                        break
+                self.assertEqual((g.mode, g.end, fled, drove), ("booked", what, True, True))
+                self.assertTrue(g.draw().any())
+                g.press()                                   # what they get for it
+                self.assertLessEqual(g.cash, had)
+                g.press()                                   # that's the end, so it starts again
+                self.assertEqual((g.mode, g.score, g.flee), ("title", 0, None))
+            g = gta.Game("mart", False)                     # standing there with it doesn't work, either
+            g.mode = "walk"
+            g._hold("candy", 0)
+            for _ in range(30 * 9):
+                g.step(1 / 30)
+            self.assertEqual(g.mode, "booked")
+            d = gta.Drive(gta.JOBS[0], 1)                   # they hit something
+            d.cars.clear(); d.walkers.clear(); d.things.clear()
+            d.t = 9.
+            d.wanted()
+            for _ in range(30 * 8):                         # and just sit there
+                if d.step(1 / 30):
+                    break
+            self.assertEqual(d.step(1 / 30), "caught")
+            d.x, d.y = miami.garage(*miami.SPRAYS[0])       # a coat of paint, and they've never seen that car
+            self.assertTrue(miami.clear((d.x, d.y), (d.x, d.y + 40)))
+            for _ in range(70):
+                d.step(1 / 30)
+            self.assertEqual((d.stars, d.sprays, d.owed), (0, 1, 10))
+            self.assertNotEqual(d.paint, 1.)
+            g = gta.Game("beach", False)                    # she carries it all over town
+            g.mode, g.going, g.target, g.x = "walk", ("beach", 1), 70., 70.
+            g.step(1 / 30)
+            self.assertEqual(g.flamingos, 1)
+            g.press()
+            self.assertTrue(g.draw().any())
+            d.stars, d.leg = 0, 0
+            d.x, d.y = d.goal
+            self.assertIsNone(d.step(1 / 30))               # the first stop's only the first
+            self.assertEqual((d.leg, d.place), (1, gta.JOBS[0][1][1][0]))
             for room, things in gta.THINGS.items():         # it all fits, whoever's playing
                 for label, _, said, _, _, _ in things:
                     self.assertLess(miami.text(label.format(me="Jason", you="Lucia"), gta.SAY).shape[1], 420)
                     for words in said:
                         self.assertLessEqual(len(miami.rows(words.format(me="Jason", you="Lucia"), gta.SAY, 440)), 4, words)
             for job in gta.JOBS:
-                self.assertLessEqual(max(len(miami.rows(words.format(me="Jason"), gta.SAY, 440)) for words in ("The job: " + job[0], job[3])), 5)
+                self.assertLessEqual(len(miami.rows("The job: " + job[0].format(me="Jason", you="Lucia"), gta.SAY, 440)), 4)
+                for (_, _, words), (name, _, _) in zip(job[1], job[1][1:]):
+                    self.assertLessEqual(len(miami.rows(f"{words} Next: {name}.", gta.SAY, 440)), 4, words)
                 for start in range(5):                      # the way there never goes through a building
                     d = gta.Drive(job, start)
-                    for p, q in zip(d.way, d.way[1:]):
-                        self.assertTrue(abs(p[0] - q[0]) < 1 or abs(p[1] - q[1]) < 1, (job[1], d.way))
-                    self.assertFalse([b for b in miami.buildings() for x, y in d.way if b[0][0] - 9 < x < b[0][2] + 9 and b[0][1] - 9 < y < b[0][3] + 9])
+                    for d.leg in range(3):
+                        d._aim()
+                        way = d.route()
+                        self.assertLess(math.dist(way[-1], d.goal), gta.NEAR)
+                        for p, q in zip(way, way[1:]):
+                            self.assertTrue((abs(p[0] - q[0]) < 1 or abs(p[1] - q[1]) < 1) and miami.clear(p, q), (job[1], way))
+                        d.x, d.y = way[-1]
+                        d.a = math.atan2(way[-1][1] - way[-2][1], way[-1][0] - way[-2][0])
 
     def test_views_of_and_from_space(self):
         from scenes import spaceview
