@@ -4039,29 +4039,66 @@ class Choices(WithFolder):
             self.assertTrue(s.frame(0).any())
 
     def test_building_codes(self):
-        import building
         from scenes import codes as c
         s = show.SCENES["codes"]()
         for n in range(len(s.pages)):
             for t in (.1, 2.5, 6.5, 12.):
                 self.assertEqual(s.draw(n, t).shape, (H, W))
-        for x in building.LESSONS:                          # what she says fits
+        for x in c.LESSONS:                                 # what she says fits
             for text in x[3:5]:
                 self.assertLessEqual(len(c.rows(text)), 3, text)
-        for asked, some, right, why in building.QUIZ:
+        self.assertEqual(len(c.ABOUT), len(c.QUIZ))
+        self.assertEqual({x[0] for x in c.LESSONS}, set(c.CHAPTERS))
+        self.assertEqual({s.pages[n][0] == "lesson" and c.LESSONS[s.pages[n][1]][0] for n in s.course} - {False}, set(c.CHAPTERS))       # by itself, one from each chapter
+        for asked, some, right, why in c.QUIZ:
             self.assertLessEqual(len(c.rows(why)), 3, why)
             self.assertLessEqual(len(c.wrapped(asked, c.font(24, "New York", "bold"), 480)), 2, asked)
             self.assertTrue(0 <= right < len(some) == 3)
-        self.assertEqual(sorted(k for what, k in s.pages if what == "quiz"), list(range(len(building.QUIZ))))
-        self.assertEqual(sorted(k for what, k in s.pages if what == "lesson"), list(range(len(building.LESSONS))))
+        self.assertEqual(sorted(k for what, k in s.pages if what == "quiz"), list(range(len(c.QUIZ))))
+        self.assertEqual(sorted(k for what, k in s.pages if what == "lesson"), list(range(len(c.LESSONS))))
         seen = set()
-        for _ in range(14):                                 # and every lesson gets its turn
+        for _ in range(23):                                 # and every lesson gets its turn
             s.begin()
             seen |= set(s.course)
-        self.assertGreaterEqual(sum(s.pages[n][0] == "lesson" for n in seen), len(building.LESSONS) - 3)
+        self.assertGreaterEqual(sum(s.pages[n][0] == "lesson" for n in seen), len(c.LESSONS) - len(c.CHAPTERS))
+
+    def test_picking_a_lesson(self):
+        from scenes import codes
+        s = show.Show(["codes", "numbers"], sample=True)
+        s.change = None
+        c = s.scene
+        c.frame(0)
+        s.press("down-hold")                                  # the chapters
+        self.assertEqual((c.hand["list"], s.asking), (dict(chapter=None, at=0), None))
+        page = c.hand["n"]
+        for _ in range(3):
+            s.key("right")
+        self.assertEqual((codes.CHAPTERS[c.hand["list"]["at"]], c.hand["n"]), ("New York", page))
+        s.key("down")                                       # and its lessons
+        self.assertEqual(c.hand["list"], dict(chapter=3, at=0))
+        self.assertTrue(c.frame(0).any())
+        s.press("down-hold")                                  # back, and in again
+        self.assertEqual(c.hand["list"], dict(chapter=None, at=3))
+        s.key("down"); s.key("right"); s.key("down")
+        self.assertIsNone(c.hand["list"])
+        self.assertEqual(codes.LESSONS[c.pages[c.hand["n"]][1]][1], "Three Grades")
+        c.frame(0)
+        self.assertEqual(c.hand["been"], {c.hand["n"]})
+        s.press("down-hold"); s.key("down")                   # it opens at the one that's on
+        self.assertEqual(c.hand["list"], dict(chapter=3, at=1))
+        s.press("down-hold"); s.press("down-hold")              # and all the way out leaves the page alone
+        self.assertIsNone(c.hand["list"])
+        self.assertEqual(codes.LESSONS[c.pages[c.hand["n"]][1]][1], "Three Grades")
+        for chapter in (None, *range(len(codes.CHAPTERS))):  # every row goes somewhere, and has room
+            for name, right, n in c._rows(chapter):
+                self.assertTrue(0 <= n < len(c.pages))
+                self.assertLess(codes.font(24).getlength(name) + codes.font(18, "New York").getlength(right), codes.WIDE - 90, name)
+        s.press("down-hold"); c.hand["touched"] -= 999        # nobody's there: it goes away by itself
+        c.frame(0)
+        self.assertIsNone(c.hand)
 
     def test_answering_the_inspector(self):
-        import building
+        from scenes import codes
         s = show.Show(["codes", "numbers"], sample=True)
         s.change = None
         c = s.scene
@@ -4073,7 +4110,7 @@ class Choices(WithFolder):
         quiz = next(n for n, (what, _) in enumerate(c.pages) if what == "quiz")
         while c.hand["n"] != quiz:
             s.key("right")
-        right = building.QUIZ[c.pages[quiz][1]][2]
+        right = codes.QUIZ[c.pages[quiz][1]][2]
         s.key("down")
         for _ in range(right):
             s.key("right")

@@ -1,6 +1,6 @@
 """What a building code says, in pictures that move: pipes, wires and stairs. For scenes/codes.py.
 
-The numbers are from the codes that most of the country starts from: the plumbing, residential and building ones, and the National Electrical Code. A town can want more, and New York does.
+The numbers are from the codes that most of the country starts from: the plumbing, residential and building ones, and the National Electrical Code. A town can want more, and New York does: that's in citycodes.py. There are more of the national ones in morecodes.py.
 A lesson is (chapter, title, what it says in a few words, what she says, what she adds, what draws it). It's drawn between TOP and FLOOR, and t is seconds."""
 import math
 import random

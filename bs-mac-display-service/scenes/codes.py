@@ -1,17 +1,21 @@
-"""Building Codes: a training course, as it came on six floppies from the head office in 1988. Inspector Ida Beam teaches it. The lessons and their drawings are in building.py.
+"""Building Codes: a training course, as it came on six floppies from the head office in 1988. Inspector Ida Beam teaches it. The lessons and their drawings are in building.py, morecodes.py and citycodes.py (New York City's own).
 
 The right knob goes from lesson to lesson, and a click gets something more out of her. There's a question every few lessons: a click begins the answer, the knob goes between the three of them,
-and a click hands it in. By itself it gives a short course: a lesson in plumbing, one in wiring and one in building, a question, and a certificate."""
+and a click hands it in. Held down, it brings up the chapters, and a click on one its lessons, to go straight to one (Andy, December 27, 2026); held again, it goes back. By itself it gives a short course: a lesson in plumbing, one in wiring, one in building and one about New York, a question, and a certificate."""
 import functools
 import random
 import time
 
-from PIL import ImageChops
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw
 
 import art
 import building
+import citycodes
 import icons
-from building import FLOOR, LESSONS, QUIZ, TOP, big, verdict
+import macui
+import morecodes
+from building import FLOOR, TOP, big, verdict
 from minigames.kit import Pen, folk, head
 from paint import wrapped
 from screen import H, W, font
@@ -19,10 +23,14 @@ from screen import H, W, font
 FPS, SAID, LESSON, ASK, THINK, HELLO, BYE = 15, 7, 13, 11, 5.5, 7, 7                         # seconds. SAID: until she adds something
 TALK, STEP, ROOM = 34, 27, 398                              # letters a second, a line's height, and how wide they are
 AWAY = 60                                                   # seconds until they've gone home
-CHAPTERS = "Plumbing", "Electrical", "Building"
+CHAPTERS = "Plumbing", "Electrical", "Building", "New York"
+LESSONS = building.LESSONS + morecodes.LESSONS + citycodes.LESSONS
+QUIZ = building.QUIZ + morecodes.QUIZ + citycodes.QUIZ
 IDA = folk(random.Random(3), hair="hardhat", skin=.88, dye=.3, glasses=True, beard=False, shades=False)
-ABOUT = 1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 2, 1, 1, 1, 2, 2       # which chapter each question's in
+ABOUT = (1, 1, 1, 1, 0, 1, 1, 1, 0, 0, 2, 1, 1, 1, 2, 2) + morecodes.ABOUT + (3,) * len(citycodes.QUIZ)       # which chapter each question's in
 WELCOME = "I\u2019m Inspector Ida Beam. This course is mandatory. So is the hard hat."
+HOW = "Turn the right knob for the next page. Hold it down to pick a lesson."
+DEEP, MANY, WIDE = 38, 6, 400                               # the picker: a row's height, how many show, and how wide it is
 DONE = "You\u2019re now qualified to walk into any room and frown at it."
 
 
@@ -98,7 +106,8 @@ class Codes:
         now = time.time()
         if self.hand and now - self.hand["touched"] < AWAY + 5:
             h = self.hand
-            return self.draw(h["n"], now - h["since"], h)
+            f = self.draw(h["n"], now - h["since"], h)
+            return self._picker(f, h["list"]) if h["list"] else f
         self.hand, self.on = None, n
         return self.draw(n, t)
 
@@ -107,19 +116,59 @@ class Codes:
     def _touch(self):
         now = time.time()
         if not self.hand:
-            self.hand = dict(n=self.on, since=now, more=None, at=None, given=None, marks={})
+            self.hand = dict(n=self.on, since=now, more=None, at=None, given=None, marks={}, been=set(), list=None)
         self.hand["touched"] = now
         return self.hand, now
 
+    def _go(self, n):
+        """To that page."""
+        h, now = self._touch()
+        h.update(n=n, since=now, more=None, at=None, given=None, list=None)
+
+    def held(self):
+        """The picker: the chapters, or from a chapter's lessons back to them, or from them back to the page."""
+        h, _ = self._touch()
+        chapter = self._chapter(h["n"])
+        if not h["list"]:
+            h["list"] = dict(chapter=None, at=chapter)
+        elif h["list"]["chapter"] is None:
+            h["list"] = None
+        else:
+            h["list"] = dict(chapter=None, at=h["list"]["chapter"])
+
+    def _chapter(self, n):
+        """Which row of the chapters a page is in."""
+        what, k = self.pages[n]
+        return CHAPTERS.index(LESSONS[k][0]) if what == "lesson" else ABOUT[k] if what == "quiz" else len(CHAPTERS) if what == "certificate" else 0
+
+    def _rows(self, chapter):
+        """What's in the picker: [(name, what's at the right, the page it goes to)]. A chapter goes to its first one."""
+        lessons = [[n for n, (what, k) in enumerate(self.pages) if what == "lesson" and LESSONS[k][0] == name] for name in CHAPTERS]
+        if chapter is None:
+            return [(name, f"{len(some)} lessons", some[0]) for name, some in zip(CHAPTERS, lessons)] + [("Certificate", "", len(self.pages) - 1)]
+        asked = [n for n, (what, k) in enumerate(self.pages) if what == "quiz" and ABOUT[k] == chapter]
+        return [(LESSONS[self.pages[n][1]][1], "", n) for n in lessons[chapter]] + [("Questions", str(len(asked)), asked[0])]
+
     def turned(self, way):
         h, now = self._touch()
+        if h["list"]:
+            h["list"]["at"] = (h["list"]["at"] + way) % len(self._rows(h["list"]["chapter"]))
+            return
         if h["at"] is not None and h["given"] is None:
             h["at"] = (h["at"] + way) % 3
         else:
-            h.update(n=(h["n"] + way) % len(self.pages), since=now, more=None, at=None, given=None)
+            self._go((h["n"] + way) % len(self.pages))
 
     def pressed(self):
         h, now = self._touch()
+        if h["list"]:
+            chapter, at = h["list"]["chapter"], h["list"]["at"]
+            if chapter is not None or at == len(CHAPTERS):
+                self._go(self._rows(chapter)[at][2])
+            else:                                           # the lesson that's on, if it's one of these
+                pages = [n for _, _, n in self._rows(at)]
+                h["list"] = dict(chapter=at, at=pages.index(h["n"]) if h["n"] in pages else 0)
+            return
         what, k = self.pages[h["n"]]
         if what == "lesson":
             h["more"] = None if h["more"] else now
@@ -140,6 +189,30 @@ class Codes:
         self._frame(p, n)
         self._ida(p, said, since, mood)
         return p.dots()
+
+    def _picker(self, f, up):
+        """The page with a list over it. A check mark is for a lesson they've been to."""
+        some, at = self._rows(up["chapter"]), up["at"]
+        many = min(MANY, len(some))
+        first = min(max(at - many // 2, 0), len(some) - many)
+        high = macui.TITLE_H + 4 + many * DEEP
+        x, y = (W - WIDE) // 2, (H - high) // 2
+        f = f.copy()
+        macui.window(f, x, y, WIDE, high, "Chapters" if up["chapter"] is None else CHAPTERS[up["chapter"]])
+        im = Image.fromarray(f)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        for k, (name, right, n) in enumerate(some[first:first + many]):
+            top = y + macui.TITLE_H + 1 + k * DEEP
+            d.text((x + 40, top + 3), name, 0, font(24))
+            d.text((x + WIDE - 36 - font(18, "New York").getlength(right), top + 7), right, 0, font(18, "New York"))
+            if up["chapter"] is not None and n in self.hand["been"]:
+                d.line([(x + 14, top + 19), (x + 20, top + 26), (x + 32, top + 10)], 0, 3)
+            macui._more_rows(d, x + WIDE - 18, top + DEEP // 2, k == 0 and first > 0, k == many - 1 and first + many < len(some))
+        f[:] = np.asarray(im)
+        top = y + macui.TITLE_H + 1 + (at - first) * DEEP
+        f[top:top + DEEP, x + 2:x + WIDE - 2] ^= True
+        return f
 
     def _frame(self, p, n):
         """What's on every page: the name of it, where it is in the course, and her desk."""
@@ -175,6 +248,7 @@ class Codes:
         _, _, _, said, also, draw = LESSONS[k]
         draw(p, t)
         if h:
+            h["been"].add(h["n"])
             return (also, time.time() - h["more"], "glad") if h["more"] else (said, t - .3, "ok")
         return (also, t - SAID, "glad") if t > SAID else (said, t - .3, "ok")
 
@@ -199,7 +273,7 @@ class Codes:
             p.poly([(x, y), (x + 12, y - 8), (x + 44, y - 46), (x + 52, y - 38), (x + 20, y - 1)], 1., 0., 2); p.poly([(x, y), (x + 8, y - 6), (x + 5, y - 1)], 0., None)
         big(p, "Building", 352, 46, 48); big(p, "Codes", 352, 96, 48)
         p.say("Level One", 352, 158, 24, 1., .5, "New York"); p.say("Disk 1 of 6", 352, 192, 18, 1., .5, "New York")
-        return WELCOME, t - .8, "ok"
+        return HOW if h else WELCOME, t - (.2 if h else .8), "ok"
 
     def _quiz(self, p, k, t, h):
         asked, some, right, why = QUIZ[k]
