@@ -73,6 +73,8 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 
 - Moon map: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Scientific Visualization Studio
 - The Moon's way down to Apollo 11: the Lunar Reconnaissance Orbiter's maps (NASA/GSFC/Arizona State University), by way of [Moon Trek](https://trek.nasa.gov/moon/), and [AS11-40-5874](https://images.nasa.gov/details/as11-40-5874), Buzz Aldrin photographed by Neil Armstrong
+- Where the continents were: made with the [GPlates Web Service](https://gws.gplates.org/) from the plate model by [Merdith et al., 2021](https://doi.org/10.1016/j.earscirev.2020.103477), CC BY 4.0. `bs-mac-display-service/getplates.py` turned its coastlines into small maps
+- Fossils: engravings from H. Alleyne Nicholson's [*The Ancient Life-History of the Earth*](https://www.gutenberg.org/ebooks/14279), 1877, and H. N. Hutchinson's [*Extinct Monsters*](https://www.gutenberg.org/ebooks/42584), 1893, with plates by J. Smit, both from Project Gutenberg
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
 - Planets, and the sun up close: photographs by NASA and its missions, in the public domain, through Wikimedia Commons. `bs-mac-display-service/getplanets.py` lists them.
   This isn't a NASA project, and NASA doesn't endorse it

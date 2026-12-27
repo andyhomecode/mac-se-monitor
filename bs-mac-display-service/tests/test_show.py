@@ -3704,6 +3704,63 @@ class Choices(WithFolder):
             self.assertEqual((s.scene.name, s.note[0]), ("notice", "Unlocked"))
             self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 
+    def test_geology_draws_everything(self):
+        from scenes.geology import COME_BACK, Geology
+        s = Geology()
+        for n in part(range(s.stops())):
+            with self.subTest(stop=n):
+                shown = [s.pick(n, False, t, t) for t in (0, .6, 1.4, 2.4, 5, 9, 11.9, 19.9, 60)]
+                shown += [s.pick(n, True, t, t) for t in (0, 3, 4.5, 5.2, 12)]
+                shown += [s._draw(n, t, COME_BACK[0]) for t in (5, 9.4, 11.9) if n >= s.first]
+                self.assertTrue(all(f.shape == (H, W) and f.dtype == bool and f.any() and not f.all() for f in shown))
+
+    def test_what_dr_gneiss_says_fits(self):
+        import gneiss
+        from scenes import geology as g
+        from screen import font
+        about = [e for e in (*g.EDGES, *g.FORCES)]
+        said = [g.TITLE, *g.COME_BACK, *(d[2] for d in g.DAY), *(t[1] for t in g.TRAVELS), *(e[4] for e in g.ERAS), *(e[2] for e in about), *(x[3] for x in g.FOSSILS)]
+        said += [f"This was its Earth. The star\u2019s New York, {n} degrees {way} of the equator." for n in (8, 48) for way in ("north", "south")]
+        s = g.Geology()
+        asked = [a[3] for a in s.all[:s.first]]
+        for text in said + [a[3] for a in asked]:
+            with self.subTest(text=text):
+                self.assertLessEqual(len(gneiss.rows(text)), 3)
+        for question, some, right, why in asked:
+            self.assertIn(right, range(len(some)), question)
+        for name, called, period, _, then in g.FOSSILS:
+            with self.subTest(fossil=name):
+                rows, wide = g._title_rows(called)
+                self.assertLessEqual(len(rows), 2)
+                self.assertLess(wide + g.fossil(name)[0].shape[1] * (len(rows) == 1 and wide <= 196), g.PW - 12)
+                self.assertIn(period, g.WHEN)
+                self.assertGreater(g.fossil(name)[0].shape[0], 60)
+                if then:
+                    self.assertEqual(g.plate(name).shape, (H, W))
+                    self.assertLessEqual(font(18, "New York", "bold").getlength(then), 466)
+
+    def test_a_geology_class_is_dealt_afresh(self):
+        from scenes.geology import Geology
+        s, seen = Geology(), set()
+        for _ in range(12):
+            s.begin()
+            self.assertEqual((s.course[0], len(s.course), len(set(s.course))), (0, 6, 6))
+            self.assertEqual(s.course, sorted(s.course))
+            self.assertGreaterEqual(sum(n >= s.first for n in s.course), 2)
+            self.assertEqual([s.first_stop(a) for a in s.starts], s.course)
+            self.assertEqual(s.first_stop(s.frames - 1), s.course[-1])
+            seen |= set(s.course)
+        self.assertGreater(len(seen), 25)
+
+    def test_the_continents_end_up_where_they_are(self):
+        from scenes import geology as g
+        land, york, step = g._plates()
+        self.assertEqual((len(land), len(york), step), (121, 121, 5))
+        self.assertLess(abs(york[0] - (-74, 40.7)).max(), .5)
+        self.assertLess(york[97][1], 0)                     # it's south of the equator, 485 million years ago
+        self.assertTrue(land.any((1, 2)).all())
+        self.assertAlmostEqual(land[0].mean(), .33, delta=.1)
+
     def test_padlock_only_in_a_menu_bar(self):
         import macui
         desk, black = macui.desktop(), np.zeros((H, W), bool)
