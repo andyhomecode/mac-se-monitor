@@ -2564,7 +2564,7 @@ class Scenes(WithFolder):
                 for t in (short, long):
                     for i in {0, *(a for a in t.starts), *(max(a - 1, 0) for a in t.starts), t.frames - 1} if t else ():
                         self.assertEqual(t.frame(i).shape, (342, 512))
-                        self.assertIn(t.first_stop(i), range(scene.stops()) if hasattr(scene, "stops") else (0,))
+                        self.assertIn(t.first_stop(i), range(scene.stops() if hasattr(scene, "stops") else len(getattr(scene, "lasts", "1"))))
         many = mock.Mock(spec=["fps", "frames", "frame", "long_for"], fps=15, frames=99999, long_for=1072)
         self.assertEqual(tour.plan(many, tour.LONG, 80)[0].seconds, tour.MOST)       # never on for ages
         self.assertEqual([tour.about(s) for s in (3, 48, 89, 95, 151)], ["About 5 seconds", "About 50 seconds", "About 90 seconds", "About 1 1/2 minutes", "About 2 1/2 minutes"])
@@ -4048,6 +4048,8 @@ class Choices(WithFolder):
         from unittest import mock
         from minigames import galleries, kit
         from minigames.downtown import SHOPS, Gallerist
+        from paint import wrapped
+        from screen import font
         for many in range(6):
             with self.subTest(galleries=many), mock.patch.object(galleries, "opening", wraps=galleries.opening) as opening, mock.patch.object(galleries, "party", wraps=galleries.party) as party:
                 g = Gallerist(random.Random(many))
@@ -4071,6 +4073,13 @@ class Choices(WithFolder):
             said.append(g.words[g.near][0])
             g.tick(.2)
         self.assertEqual(len(set(said)), 10)
+        big = font(24, "Geneva", "bold")
+        for w in (*galleries.FAR_OFF, *galleries.NEARER, *galleries.CLOSE, *galleries.TRADE.values()):
+            self.assertLessEqual(len(wrapped(w, big, 306)), 3, w)
+        for w in galleries.CURSES:                          # in pictures that there are
+            for c in w.split("|", 1)[1]:
+                self.assertTrue(" " < c <= "~", w)
+            galleries.reply(kit.Pen(), w, 256, 92, (256, 160))
 
     def test_haggling(self):
         """Somebody sensible gets a good price about half of the time."""

@@ -473,6 +473,8 @@ class Gallerist(Mini):
         self.crowd = [folk(r, hair=h, beard=k < 2 or r.random() < .4, glasses=r.random() < .7, shades=False, dye=r.choice((0., .15, .4)), top=r.choice((0., .2, "stripes", .45))) for k, h in enumerate(r.sample(("beanie", "bun", "bald", "side", "fedora", "beanie", "bob"), 4))]
         self.hm = None
         self.far, self.nearer, self.close = ([*r.sample(w, len(w))] for w in (galleries.FAR_OFF, galleries.NEARER, galleries.CLOSE))
+        for n, c in enumerate(r.sample(galleries.CURSES, 3)):                                                                   # one of them's early on
+            self.far.insert((r.randint(0, 2), 6, 11)[n], c)
         self.how, self.cold = [r.choice(galleries.AIRS) for _ in range(5)], [False] * 5
         self.small = None
         self.words = [(w, -9.) for w in r.sample(PROUD, 5)]
@@ -510,10 +512,12 @@ class Gallerist(Mini):
         """What the owner says when it isn't enough. Never the same thing twice."""
         self.cold[k] = more > 400
         self.how[k] = self.rng.choice([a for a in galleries.AIRS if a != self.how[k]])
-        if self.cold[k] and self.paid[k] == 1 and self.rng.random() < .5:
+        if self.cold[k] and self.paid[k] == 1 and self.rng.random() < .3:
             return galleries.TRADE[self.kinds[k]]
         deck = self.far if more > 400 else self.nearer if more > 150 else self.close
         deck.append(deck.pop(0))
+        if "|" in deck[-1]:
+            self.how[k] = "curse"
         return deck[-1]
 
     def step(self, dt):
@@ -584,7 +588,7 @@ class Gallerist(Mini):
                     arms, look, mood = galleries.airs(self.how[k], t - when)
                 front(p, x + go, 298, 130, self.owner[k], t if go else None, arms, mood, look)
                 if t - when < 1.5 and abs(x - 256) < 200 or abs(x - 256) < 60 and self.over is None:
-                    p.bubble(said, x + min(go, 60), 92, (x + go, 160), 24, 330)
+                    galleries.reply(p, said, x + min(go, 60), 92, (x + go, 160))
             if self.paid[k] and sold is None:               # what they've got so far
                 p.box(x + 66, 264, x + 148, 292, 1., 0., 2); p.say(f"${self.paid[k]}00K", x + 107, 267, 18, 0.)
         q = (t - self.wrote) / .25

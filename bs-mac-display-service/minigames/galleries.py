@@ -1,15 +1,20 @@
 """What the shops on the block say to a checkbook, what goes on show when they take it, and how they dance when they don't."""
 import math
 
+import art
 from minigames.kit import ease, front
+from paint import wrapped
 from screen import H, W, font
 
 # -- no, in many ways. How far off it is can be heard: that's the game ---------------------------
 
 FAR_OFF = ("Ha!", "For the sign?", "That\u2019s a month\u2019s rent", "Is this a tip?", "You\u2019re adorable", "I have a line here", "Who let you in?", "That\u2019s for the doorknob", "My cat said no",
-           "I paid more for parking", "What\u2019s this, a coupon?", "Next!", "No. Next question", "I raised 4 kids in here", "Mami! Come see this", "Did you lose a zero?", "I found this in the drain", "Get a haircut")
+           "I paid more for parking", "What\u2019s this, a coupon?", "Next!", "No. Next question", "I raised 4 kids in here", "Mami! Come see this", "Did you lose a zero?", "I found this in the drain", "Get a haircut",
+           "What do I look like? Chopped liver?", "That doesn\u2019t cover moving costs", "This neighborhood is way more expensive than that now!", "I pay that for eggs", "My mother-in-law offered more", "That buys you the awning", "I have pickles older than you", "Is your father home?",
+           "For that you get the mop", "Is this a check or a bookmark?", "Have a nice day. Over there", "Keep it. Buy a personality", "And I\u2019m the Queen of Queens", "They pay you to do this?", "Aww. Somebody\u2019s first check")
+CURSES = "Esp\u00e8ce de|c:u", "Testa di|\"`~", "\u00a1Vete a la|*z!", "Gey in|KP|", "Du alter|]5m", "Ty stary|e:~", "Mais quel|~*c", "Porca|!Ku", "\u00a1Hijo de la|z`*"                                      # and the rest of it's in Cairo
 NEARER = ("Keep writing", "And?", "My wife says more", "Hm. Go on", "I\u2019d miss the smell", "You spelled it wrong", "Now add the basement", "My brother owns half", "I\u2019m not saying yes",
-          "The cat comes extra", "So buy me lunch", "Put it on the counter", "I didn\u2019t hear a number", "Is that a one or a seven?")
+          "The cat comes extra", "So buy me lunch", "Put it on the counter", "I didn\u2019t hear a number", "Is that a one or a seven?", "Warmer. Still an insult", "That\u2019s one kidney. I have two", "Now say it like you mean it", "My son the dentist says no", "And the pickle money?", "You\u2019re not even blushing", "Half my cousins just fainted")
 CLOSE = ("I\u2019m listening\u2026", "One more\u2026", "Boca\u2019s nice\u2026", "My knees do hurt\u2026", "Do I leave the keys?", "I\u2019ve seen condos\u2026", "Don\u2019t tell my mother", "Is it warm in Tampa?", "I could learn golf\u2026", "Let me sit down\u2026")
 TRADE = {"pole": "Sit. I\u2019ll take off an inch", "tray": "You\u2019re thin. Eat first", "barrel": "That\u2019s a sour deal", "boot": "You walked here for that?", "steam": "8 for $5. That\u2019s a deal", "record": "You\u2019re skipping", "dummy": "It\u2019s a little short", "tools": "You\u2019ve a screw loose"}
 AIRS = "wag", "fold", "laugh", "heart", "away"              # and what they do with themselves
@@ -17,6 +22,8 @@ AIRS = "wag", "fold", "laugh", "heart", "away"              # and what they do w
 
 def airs(how, t):
     """((left hand), (right hand)), which way they look, and the mood: how somebody says no."""
+    if how == "curse":
+        return ((-24, 88 + 5 * math.sin(t * 19)), (24, 88 - 5 * math.sin(t * 19))), math.sin(t * 13) * .5, "shout"
     if how == "wag":
         return ((-15, 46), (20 + 5 * math.sin(t * 16), 92)), math.sin(t * 8), "mad"
     if how == "fold":
@@ -28,6 +35,25 @@ def airs(how, t):
     return ((-24, 80), (-30, 72)), 1., "shut"               # talk to the hand
 
 
+def reply(p, said, x, y, tail):
+    """In a balloon, with its bottom always about as high. After a | come pictures, for what one can't print."""
+    if "|" not in said:
+        rows = len(wrapped(said, font(24, "Geneva", "bold"), 306))
+        return p.bubble(said, x, y - 30 * max(rows - 2, 0), tail, 24, 330)
+    words, what = said.split("|", 1)
+    pics = [art.cairo(c, 2) for c in what]
+    wide = sum(ink.shape[1] for ink, _ in pics) + 12 * (len(pics) - 1)
+    most = max(wide, font(24, "Geneva", "bold").getlength(words)) + 32
+    x0, y0 = min(max(x - most / 2, 4), W - 5 - most), y - 28
+    bx = min(max(tail[0], x0 + 22), x0 + most - 22)
+    p.poly([(bx - 9, y0 + 82), tail, (bx + 9, y0 + 82)], 1.); p.box(x0, y0, x0 + most, y0 + 86, 1., r=12); p.poly([(bx - 7, y0 + 82), (bx + (tail[0] - bx) * .3, y0 + 82 + (tail[1] - y0 - 82) * .3), (bx + 7, y0 + 82)], 1., None)
+    p.say(words, x0 + most / 2, y0 + 5, 24)
+    a = x0 + (most - wide) / 2
+    for ink, mask in pics:
+        p.paste(ink, mask, a, y0 + 58 - ink.shape[0] / 2)
+        a += ink.shape[1] + 12
+
+
 # -- the art. x, y: its middle. s: 1 is a hundred dots wide ---------------------------------------
 
 ART = "banana", "dot", "chair", "pin", "blank", "egg", "bricks", "hydrant", "phone", "pigeon"
@@ -36,21 +62,21 @@ SEEN = {"banana": "Is it ripe? Are any of us?", "dot": "It\u2019s looking at my 
 HM = "I could\u2019ve made that. I didn\u2019t", "Wasn\u2019t there a barber?", "It\u2019s about the rent", "I hate it. I\u2019ll take two", "Where\u2019s the free wine?", "I knew it before it was art", "Is that the mop?", "It changed me. Slightly", "So brave", "My dentist has one"
 
 
-def piece(p, art, x, y, s=1., t=0.):
+def piece(p, kind, x, y, s=1., t=0.):
     q = lambda a, b: (x + a * s, y + b * s)
     w = 3 if s > .9 else 2
     poly = lambda pts, g, edge=0., by=w: p.poly([q(*a) for a in pts], g, edge, by)
     line = lambda pts, g=0., by=4: p.line([q(*a) for a in pts], g, by * s)
     box = lambda a, b, c, d, g, edge=0., by=w: p.box(*q(a, b), *q(c, d), g, edge, by)
     oval = lambda a, b, c, d, g, edge=0., by=w: p.oval(*q(a, b), *q(c, d), g, edge, by)
-    if art == "banana":                                     # taped to the wall. It has somewhere to be
+    if kind == "banana":                                     # taped to the wall. It has somewhere to be
         for a, k in ((-14, 0), (12, 1)):
             step = 4 * math.sin(t * 5 + k * math.pi)
             line([(a, 18), (a + step, 42)], 0., 4); poly([(a + step - 5, 38), (a + step + 5, 38), (a + step + 16, 46), (a + step + 16, 50), (a + step - 6, 50)], 1.)
         curve = [(-44, -30), (-36, -6), (-18, 12), (6, 18), (28, 10), (42, -8), (46, -24), (38, -28), (28, -14), (8, -6), (-14, -12), (-30, -28), (-36, -40), (-43, -40)]
         poly(curve, .92); line([(-34, -18), (-14, 2), (8, 6), (30, -4)], .5, 2); poly([(-44, -30), (-36, -40), (-40, -48), (-48, -44)], .2)
         poly([(-10, -26), (4, -30), (16, 26), (2, 30)], .6)
-    elif art == "dot":                                      # it follows you round the room
+    elif kind == "dot":                                      # it follows you round the room
         box(-48, -42, 48, 42, 1.); oval(-30, -18, 30, 18, 1.)
         a = 14 * math.sin(t * 1.3)
         if t % 2.6 > 2.4:
@@ -59,7 +85,7 @@ def piece(p, art, x, y, s=1., t=0.):
             oval(a - 14, -14, a + 14, 14, 0.); oval(a + 1, -9, a + 8, -2, 1., None)
         for k in (-20, -7, 7, 20):
             line([(k, -20 + abs(k) * .15), (k * 1.2, -29 + abs(k) * .15)], 0., 3)
-    elif art == "chair":                                    # on its head, in slippers
+    elif kind == "chair":                                    # on its head, in slippers
         for a, b in ((-24, 46), (22, 46)):
             line([(a, -30), (a, b)], 0., 6)
         for a in (-24, 22):
@@ -67,20 +93,20 @@ def piece(p, art, x, y, s=1., t=0.):
         box(-30, -8, 28, 2, .5)
         for b in (18, 32):
             line([(-24, b), (22, b)], 0., 5)
-    elif art == "pin":                                      # through a slice
+    elif kind == "pin":                                      # through a slice
         poly([(-34, -30), (34, -30), (2, 46)], .9); p.limb([q(-34, -31), q(34, -31)], .55, 9 * s)
         for a, b in ((-14, -12), (12, -14), (0, 12)):
             oval(a - 8, b - 8, a + 8, b + 8, .3)
         line([(-46, 16), (42, -14)], 0., 5); line([(-46, 28), (44, -4)], 0., 5); p.disc(*q(-46, 22), 8 * s, 1., 0., w); poly([(38, -22), (50, -20), (52, 0), (42, 4)], .6)
-    elif art == "blank":                                    # and a bit of it got out
+    elif kind == "blank":                                    # and a bit of it got out
         poly([(-46, -38), (44, -46), (50, 28), (-40, 36)], 1.)
         poly([(14, 31), (15, 40), (18, 44), (21, 40), (22, 30)], 0., None)
         fall = (t * .8) % 1.
         oval(15, 42 + fall * 8, 21, 49 + fall * 8, 0., None)
-    elif art == "egg":                                      # with an ear
+    elif kind == "egg":                                      # with an ear
         oval(-32, -48, 32, 40, 1.); poly([(-24, 40), (24, 40), (30, 50), (-30, 50)], .5)
         oval(-6, -22, 20, 12, .8); oval(0, -15, 14, 1, .5, 0., 2); oval(-4, 2, 8, 18, .8); oval(-22, -34, -14, -22, .93, None)
-    elif art == "bricks":                                   # in a wig, and glasses
+    elif kind == "bricks":                                   # in a wig, and glasses
         for r in range(4):
             for n in range(3):
                 a = -36 + n * 24 + (0 if r % 2 else 3)
@@ -90,7 +116,7 @@ def piece(p, art, x, y, s=1., t=0.):
         for a in (-18, 14):
             oval(a - 13, -6, a + 13, 16, 0.)
         line([(-6, 4), (4, 4)], 0., 4); poly([(-12, 34), (12, 30), (12, 36), (-12, 40)], 0.)
-    elif art == "hydrant":                                  # in a fur coat, and pearls
+    elif kind == "hydrant":                                  # in a fur coat, and pearls
         box(-14, -34, 14, 48, .35); p.cap(*q(-16, -50), *q(16, -18), 180, 360, .35, 0., w); box(-5, -52, 5, -46, .35); box(-20, 44, 20, 50, .35)
         coat = [(-16, -12), (16, -12), (36, 40), (-36, 40)]
         poly(coat, .8)
@@ -103,7 +129,7 @@ def piece(p, art, x, y, s=1., t=0.):
         line([(0, -12), (0, 40)], 0., 3)
         for k in range(7):
             p.disc(*q(-15 + k * 5, -13 + 7 * math.sin(k / 6 * math.pi)), max(3.2 * s, 2), 1., 0., 1)
-    elif art == "phone":                                    # there was a lobster on one in 1938
+    elif kind == "phone":                                    # there was a lobster on one in 1938
         ring = math.sin(t * 40) * 2 if t % 2 < .8 else 0
         poly([(-30, 48), (-20, 8), (20, 8), (30, 48)], .15); oval(-15, 14, 15, 42, 1.); oval(-5, 23, 5, 33, .3)
         for a in (-14, 14):
