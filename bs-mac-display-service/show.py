@@ -128,6 +128,7 @@ NAP = 60                                                    # seconds of not bei
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
 WAKE = 3                                                    # most seconds to wait for a new scene when somebody comes back
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
+RISE, STAY, SINK = .18, 1.2, .3                             # seconds the tabs that say which knob does what take to come up, stay after the last turn, and take to go down
 SLIDE = .35                                                 # seconds a page of apps takes to slide in
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
@@ -561,6 +562,8 @@ class Show:
                 return self._option(way)
             apps = l["groups"][l["folder"]][1]
             l["slid"], l["when"] = 0, now
+            if way:
+                self._raise()
             if not way:
                 self.list = None
                 if not l["popup"]:
@@ -715,6 +718,22 @@ class Show:
         elif not recent:                                    # there aren't any yet, so at what's on now
             folder, at = next((k, m) for k, (group, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name and group != "Pinned")
         self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), slid=0, when=time.time())
+        self._raise()
+
+    def _raise(self):
+        """A knob's turned, so the two tabs that say which does what come up, from wherever they are, or stay up."""
+        up, now = self._raised(), time.time()
+        self.list["tabs"] = self.list["tabs"][:2] + (now,) if up == 1 else (up, now, now)
+
+    def _raised(self):
+        """How far they are up, 0 to 1. They go down again once nobody's turning."""
+        if "tabs" not in self.list:
+            self.list["tabs"] = 0, 0, 0
+        was, began, last = self.list["tabs"]
+        now = time.time()
+        if now - last < STAY:
+            return min(was + (now - began) / RISE, 1)
+        return max(1 - (now - last - STAY) / SINK, 0)
 
     def pinned(self):
         """What's pinned, in its order, in a list over whatever's on. Asked for again, it goes away."""
@@ -986,7 +1005,7 @@ class Show:
                 f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
             else:
                 f = self._frame(self.i)
-            sliding = self.list and abs(self._slid()) > .001
+            sliding = self.list and (abs(self._slid()) > .001 or not self.list["popup"] and 0 < self._raised() < 1)
             if sliding:                                     # the folders go by smoothly, and what's behind them waits
                 delay = 1 / 30
             elif not self.paused:
@@ -1008,7 +1027,7 @@ class Show:
             if l["popup"]:
                 f = macui.pick_list(f, "Pinned", l["groups"][0][1], l["at"], dim)
             else:
-                f = macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._slid(), self.hidden)
+                f = macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._slid(), self.hidden, self._raised())
             if l["options"]:
                 f = self._box(f, l["options"])
         if self.note:

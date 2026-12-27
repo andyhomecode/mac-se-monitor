@@ -163,14 +163,15 @@ def _tabs(names, folder, slid, w, h):
     return np.array(im)
 
 
-def chooser(f, groups, folder, at, dim=(), slid=0, hidden=()):
-    """A copy of a frame with a window to pick an app from. The left knob goes from folder to folder, and the right one through every app, a folder at a time, each under its tab. The bottom corners say so.
+def chooser(f, groups, folder, at, dim=(), slid=0, hidden=(), up=0):
+    """A copy of a frame with a window to pick an app from. The left knob goes from folder to folder, and the right one through every app, a folder at a time, each under its tab.
 
     groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it, which is the black one.
-    dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go. hidden: scenes that never come on by themselves."""
+    dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go. hidden: scenes that never come on by themselves.
+    up: how far the two tabs that say which knob does what are up, 0 to 1."""
     f = f.copy()
     x, y, w, h = 4, 7, 502, 326
-    tabs = y + TITLE_H + 34
+    tabs, cx = y + TITLE_H + 34, x + w // 2
     window(f, x, y, w, h, "Applications")
     pictures, small, big = _icons(), font(12), font(24)
     f[y + TITLE_H:tabs, x + 1:x + w - 1] = _tabs([name for name, _ in groups], folder, slid, w - 2, tabs - y - TITLE_H)
@@ -211,30 +212,34 @@ def chooser(f, groups, folder, at, dim=(), slid=0, hidden=()):
         d.line((x + 1 + TAB_X - 5, tabs, x + 1 + TAB_X + int(big.getlength(groups[folder][0])) + 26 + 5, tabs), 1, 2)
     name, words = groups[folder][1][at]
     words += " (hidden)" * (name in hidden)
-    left = _bump(d, x + 1, y + h - 1, "Folders")
-    right = _bump(d, x + w - 2, y + h - 1, "Applications", True)
-    for big, low in ((font(24), 30), (font(18, "New York", "bold"), 26), (font(12), 21)):
-        long = int(big.getlength(words))
-        if long <= right - left - 6:
-            break
-    d.text(((left + right - long) // 2, y + h - low), words, 0, big)
+    d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
     f[:] = np.asarray(im)
+    if up > 0:
+        _hump(f, 14, art.original("folder"), up)
+        _hump(f, W - 14 - HUMP, art.original("application"), up)
     return f
 
 
-def _bump(d, x, y, words, right=False):
-    """What a knob does here, on a tab that sticks up from the bottom of the window, on the knob's own side. Returns where its inner edge is."""
-    f = font(18, "New York", "bold")
-    w = int(f.getlength(words)) + 50
-    x0 = x - w if right else x
-    top, knob = y - 27, x0 + w - 22 if right else x0 + 22
-    d.polygon([(x0, y), (x0 if not right else x0 + 1, top + 6), (x0 + 6, top), (x0 + w - 6, top), (x0 + w, top + 6), (x0 + w, y)], 0)
-    d.ellipse((knob - 8, top + 6, knob + 8, top + 22), 1)
-    d.line((knob, top + 9, knob, top + 13), 0, 2)
-    for way in (-1, 1):                                     # it turns both ways
-        d.polygon([(knob + way * 16, top + 14), (knob + way * 11, top + 9), (knob + way * 11, top + 19)], 1)
-    d.text((x0 + 8 if right else x0 + 42, top + 2), words, 1, f)
-    return x0 if right else x0 + w
+HUMP = 56                                                   # how wide a tab at the bottom is
+
+
+def _hump(f, x, pic, up):
+    """A folder's tab that comes up from the bottom of the screen, on a knob's own side, with a picture of what that knob goes through. up: how far it's up, 0 to 1."""
+    ink, mask = pic
+    rows, columns = np.flatnonzero(mask.any(1)), np.flatnonzero(mask.any(0))
+    ink, mask = (p[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1] for p in (ink, mask))
+    top = H - round(up * 38)
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    edge = [(x, H + 40), (x + 5, top + 5), (x + 10, top), (x + HUMP - 11, top), (x + HUMP - 6, top + 5), (x + HUMP - 1, H + 40)]
+    d.polygon(edge, 1)
+    d.line(edge, 0, 2)
+    f[:] = np.asarray(im)
+    tall, wide = mask.shape
+    y, x = top + 3 + (34 - tall) // 2, x + (HUMP - wide) // 2
+    seen = max(min(tall, H - y), 0)                         # the rest is still below the edge
+    part = f[y:y + seen, x:x + wide]
+    part[mask[:seen]] = ink[:seen][mask[:seen]]
 
 
 MANY = 7                                                    # rows of apps that fit in a list

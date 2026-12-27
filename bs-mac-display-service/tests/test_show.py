@@ -1663,6 +1663,34 @@ class Scenes(WithFolder):
         s.key("up")
         self.assertEqual(where()[0], "Recents")
 
+    def test_tabs_come_up_while_a_knob_is_turned(self):
+        s = show.Show(["moon", "iss", "numbers"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        now = time.time()
+        with mock.patch.object(show.time, "time", lambda: now):
+            s.key("pagedown")
+            for key in ("right", "pagedown", "left", "pageup"):
+                self.assertEqual(s._raised(), 0)
+                s.key(key)
+                now += show.RISE / 2
+                self.assertAlmostEqual(s._raised(), .5, 3)
+                now += show.RISE
+                self.assertEqual(s._raised(), 1)
+                now += show.STAY - show.RISE
+                s.key(key)                                  # still turning: they stay up
+                now += show.STAY - .01
+                self.assertEqual(s._raised(), 1)
+                now += .01 + show.SINK / 2
+                half = s._raised()
+                self.assertAlmostEqual(half, .5, 3)
+                s.key(key)                                  # and from halfway they come up from there
+                self.assertAlmostEqual(s._raised(), half, 3)
+                now += show.STAY + show.SINK + .01
+        plain, half, up = (macui.chooser(np.zeros((H, W), bool), s.list["groups"], 0, 0, up=k) for k in (0, .5, 1))
+        self.assertTrue((plain[:H - 39] == up[:H - 39]).all())                    # they don't cover any names
+        self.assertTrue(0 < (plain ^ half).sum() < (plain ^ up).sum())
+        self.assertFalse((plain ^ up)[:, 80:W - 80].any())
+
     def test_favorites_are_the_last_ones_opened(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
             with open(show.KEEP, "w") as f:
