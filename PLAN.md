@@ -143,7 +143,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 
 | Control | Name | What it does |
 |---|---|---|
-| Apps knob, turned | `pageup`, `pagedown` | Goes from folder to folder: the recent apps, what's pinned, those on the desktop, then each folder, and round again. The first touch only brings them up, at the folder the last app was opened from, or the recent ones if it was those, or there wasn't one since a restart. They go away after 10 seconds |
+| Apps knob, turned | `pageup`, `pagedown` | Goes from folder to folder: the recent apps, what's pinned, those on the desktop, then each folder, and round again. The first touch only brings them up, at the folder and the app that were picked last, or at the recent ones if nothing has been yet. They go away after 10 seconds |
 | Apps knob, pressed | `up` | Opens the app that's picked |
 | Apps knob, held | `up-hold` | A list of what's pinned. Turning goes up and down it, and a press opens one. Held again, it goes away |
 | Apps knob, held in the list of apps | `up-hold` | The options of the app that's picked: Pin, and its place among the pinned ones; Hide; and Time to Show. Turning goes from one to the next and a press changes it. The place and the time are then changed by turning, until another press. Done, or holding either knob, puts the box away, and so do 30 seconds without a key |

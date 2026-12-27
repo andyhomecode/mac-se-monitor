@@ -128,8 +128,7 @@ NAP = 60                                                    # seconds of not bei
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
 WAKE = 3                                                    # most seconds to wait for a new scene when somebody comes back
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
-RISE, STAY, SINK = .18, 1.2, .3                             # seconds the tabs that say which knob does what take to come up, stay after the last turn, and take to go down
-SLIDE = .35                                                 # seconds a page of apps takes to slide in
+SPIN = .3                                                   # seconds the wheels in the list of apps take to turn
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
@@ -201,6 +200,8 @@ class Show:
                     kept = json.load(f)
                 self.muted = kept.get("muted") is True
                 self.recent = [n for n in kept.get("recent") or [] if n in SCENES][:FAVORITES]
+                folder, app = kept.get("came") or (None, None)
+                self.came = (str(folder), app) if app in SCENES else None
                 self.mix.picks = Mix(self.names, [(str(n), float(t)) for n, t in kept.get("picks") or []]).picks
                 self.quiet = min(float(kept.get("quiet") or 0), morning(time.time())) or None
                 self.silent = bool(self.quiet) and kept.get("silent") is True
@@ -219,7 +220,7 @@ class Show:
         if KEEP and not self.sample:
             try:
                 with open(KEEP + ".new", "w") as f:
-                    json.dump(dict(muted=self.muted, quiet=self.quiet, silent=self.silent, recent=self.recent, picks=self.mix.picks,
+                    json.dump(dict(muted=self.muted, quiet=self.quiet, silent=self.silent, recent=self.recent, came=self.came, picks=self.mix.picks,
                                    pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT, popped=self.popped), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
@@ -561,23 +562,20 @@ class Show:
                 l["when"] = now
                 return self._option(way)
             apps = l["groups"][l["folder"]][1]
-            l["slid"], l["when"] = 0, now
-            if way:
-                self._raise()
+            l["when"] = now
             if not way:
                 self.list = None
-                if not l["popup"]:
-                    self.came = l["groups"][l["folder"]][0], apps[l["at"]][0]
+                self.came = l["groups"][l["folder"]][0], apps[l["at"]][0]
                 self._open(apps[l["at"]][0])
             elif what in ("pageup", "pagedown") and not l["popup"]:                           # the left knob: the next folder, at its first app
-                l["folder"], l["at"] = (l["folder"] + way) % len(l["groups"]), 0
-                l["slid"] = way * (len(l["groups"]) > 1)
-            elif l["popup"] or 0 <= l["at"] + way < len(apps):                                # the right one: the next app
+                self._spin((l["folder"] + way) % len(l["groups"]), 0, way)
+            elif l["popup"]:
                 l["at"] = (l["at"] + way) % len(apps)
+            elif 0 <= l["at"] + way < len(apps):            # the right one: the next app
+                self._spin(l["folder"], l["at"] + way, way)
             else:                                           # on to the next folder, or back to the end of the last one
-                l["folder"] = (l["folder"] + way) % len(l["groups"])
-                l["slid"] = way * (len(l["groups"]) > 1)
-                l["at"] = 0 if way > 0 else len(l["groups"][l["folder"]][1]) - 1
+                folder = (l["folder"] + way) % len(l["groups"])
+                self._spin(folder, 0 if way > 0 else len(l["groups"][folder][1]) - 1, way)
         elif not self.change and hasattr(self.scene, "turned"):
             self.scene.turned(way) if way else self.scene.pressed()
             self._linger(now, getattr(self.scene, "hands", HANDS))
@@ -709,31 +707,23 @@ class Show:
         return [g for g in first if g[1]] + [(folder, self._named(inside)) for folder, inside in grouped(self.names)]
 
     def _pick_apps(self):
-        """Bring up the list of apps, at the folder the last one was opened from, and at that app. If that was the recent ones, or nothing's been opened yet, it's at the recent ones."""
+        """Bring up the list of apps, at the folder the last one was opened from, and at that app. If nothing's been opened yet, it's at the recent ones."""
         groups, (recent, at), folder = self._groups(), self._recent(), 0
         tabs = [tab for tab, _ in groups]
-        if self.came and self.came[0] in tabs and self.came[0] != "Recents":
+        if self.came and self.came[0] in tabs:
             folder = tabs.index(self.came[0])
             at = next((k for k, (n, _) in enumerate(groups[folder][1]) if n == self.came[1]), 0)
         elif not recent:                                    # there aren't any yet, so at what's on now
             folder, at = next((k, m) for k, (group, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name and group != "Pinned")
-        self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), slid=0, when=time.time())
-        self._raise()
+        self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), when=time.time())
 
-    def _raise(self):
-        """A knob's turned, so the two tabs that say which does what come up, from wherever they are, or stay up."""
-        up, now = self._raised(), time.time()
-        self.list["tabs"] = self.list["tabs"][:2] + (now,) if up == 1 else (up, now, now)
-
-    def _raised(self):
-        """How far they are up, 0 to 1. They go down again once nobody's turning."""
-        if "tabs" not in self.list:
-            self.list["tabs"] = 0, 0, 0
-        was, began, last = self.list["tabs"]
-        now = time.time()
-        if now - last < STAY:
-            return min(was + (now - began) / RISE, 1)
-        return max(1 - (now - last - STAY) / SINK, 0)
+    def _spin(self, folder, at, way):
+        """Turn the wheels of the list of apps to that one, on or back."""
+        l, (left, right) = self.list, self._going()
+        sizes = [len(apps) for _, apps in l["groups"]]
+        here, there = sum(sizes[:l["folder"]]) + l["at"], sum(sizes[:folder]) + at
+        l["spin"] = left + way * (way * (folder - l["folder"]) % len(sizes)), right + way * (way * (there - here) % sum(sizes)), time.time()
+        l["folder"], l["at"] = folder, at
 
     def pinned(self):
         """What's pinned, in its order, in a list over whatever's on. Asked for again, it goes away."""
@@ -744,7 +734,7 @@ class Show:
             self.note = "Nothing\u2019s pinned yet. In the list of apps, hold this knob on one.", now + 2 * NOTE
         else:
             at = next((k for k, (n, _) in enumerate(pins) if n != self.scene.name), 0)
-            self.list = dict(groups=[("Pinned", pins)], folder=0, at=at, popup=True, options=None, can=self.lookout.submit(self.available), slid=0, when=now)
+            self.list = dict(groups=[("Pinned", pins)], folder=0, at=at, popup=True, options=None, can=self.lookout.submit(self.available), when=now)
 
     # -- the options of one app, over the list of them ---------------------------------
 
@@ -798,7 +788,8 @@ class Show:
         """The options go away, and the list is still there, at the same app. What's pinned may have changed."""
         l, was = self.list, self._picked()
         tab = l["groups"][l["folder"]][0]
-        l["groups"], l["options"], l["slid"] = self._groups(), None, 0
+        l["groups"], l["options"] = self._groups(), None
+        l.pop("spin", None)
         found = [(g != tab, k, m) for k, (g, apps) in enumerate(l["groups"]) for m, (n, _) in enumerate(apps) if n == was]
         _, l["folder"], l["at"] = min(found)                # in the same folder, or if it's not there any more, the first that has it
 
@@ -860,10 +851,11 @@ class Show:
         elif self.wheel:
             self.wheel, self.i, self.start = None, 0, now
 
-    def _slid(self):
-        """How much of a page the folders still have to slide, -1 to 1. It stops gently."""
-        left = 1 - (time.time() - self.list["when"]) / SLIDE
-        return self.list["slid"] * min(max(left, 0), 1) ** 2
+    def _going(self):
+        """How far each wheel in the list of apps still has to turn: (folders, apps). They stop gently."""
+        left, right, since = self.list.get("spin", (0, 0, 0))
+        k = min(max(1 - (time.time() - since) / SPIN, 0), 1) ** 3
+        return left * k, right * k
 
     def _turned(self, n, way, many):
         """The stop after this one, or before it. A scene with chapters says which, with turn()."""
@@ -1005,8 +997,7 @@ class Show:
                 f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
             else:
                 f = self._frame(self.i)
-            sliding = self.list and (abs(self._slid()) > .001 or not self.list["popup"] and 0 < self._raised() < 1)
-            if sliding:                                     # the folders go by smoothly, and what's behind them waits
+            if self.list and any(abs(k) > .001 for k in self._going()):                       # the wheels turn smoothly, and what's behind them waits
                 delay = 1 / 30
             elif not self.paused:
                 self.i += 1
@@ -1027,7 +1018,7 @@ class Show:
             if l["popup"]:
                 f = macui.pick_list(f, "Pinned", l["groups"][0][1], l["at"], dim)
             else:
-                f = macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._slid(), self.hidden, self._raised())
+                f = macui.chooser(f, l["groups"], l["folder"], l["at"], dim, self._going(), self.hidden)
             if l["options"]:
                 f = self._box(f, l["options"])
         if self.note:

@@ -1,7 +1,10 @@
 """Bits of the 1984 Mac, shared by the scenes. Drawn from scratch to its proportions."""
+import contextlib
+import functools
+
 import numpy as np
 from PIL import Image, ImageDraw
-from screen import W, H, bits, canvas, font
+from screen import W, H, bayer, bits, canvas, font
 import art
 import icons
 
@@ -100,146 +103,85 @@ def _gray(tile):
     tile |= np.indices(tile.shape).sum(0) % 2 == 0
 
 
-TAB_X, TAB_LEAST = 6, 22                                     # where the front tab starts, and the least of one that shows, if there's room
+WHEELS = ((3, 241), (247, 260))                              # the two windows of the app picker: where each begins, and how wide it is
+WHEEL_Y, WHEEL_H, ROUND = 6, 329, 160                       # both of them, and how far it is from a wheel's axle to its rim
+FOLDER_ROW, APP_ROW, RIBS = 46, 102, 12                     # how much of the rim one takes, and how wide the ribbed edge is
 
 
-def _stack(names, first, w):
-    """Where each tab is with that one in front: {which: (its left side, how much of it shows, how tall it is, how large its name is)}. The rest are
-    behind it, each further back than the last, and showing less of itself."""
-    big, small = font(24), font(12)
-    front, n = int(big.getlength(names[first])) + 26, len(names)
-    out, x = {first: (TAB_X, front, 31, 1.)}, TAB_X + front + 3
-    behind = [(first + k) % n for k in range(1, n)]
-    whole = [int(small.getlength(names[i])) + 13 for i in behind]
-    show = [min(TAB_LEAST, (w - 6 - x) // max(n - 1, 1), a) for a in whole]
-    spare = w - 6 - x - sum(show)
-    while spare > 0 and show != whole:                      # the nearer ones get more of what's left, until they're all there
-        share = [.85 ** k * (a < b) for k, (a, b) in enumerate(zip(show, whole))]
-        more = [min(int(np.ceil(spare * q / sum(share))), b - a) for q, a, b in zip(share, show, whole)]
-        for k, m in enumerate(more):
-            m = min(m, spare)
-            show[k] += m
-            spare -= m
-    for k, (i, wide) in enumerate(zip(behind, show)):
-        out[i] = x, wide, max(24 - k // 2, 19), .5
-        x += wide
-    return out
+@functools.lru_cache(256)
+def _folder_row(words, wide):
+    g = np.ones((FOLDER_ROW, wide), bool)
+    art.stamp(g, art.original("folder"), 4, 5)
+    with _pen(g) as d:
+        d.text((40, 9), words, 0, font(24))
+    return g
 
 
-def _tabs(names, folder, slid, w, h):
-    """The strip of tabs, on gray: the folder that's open in front, on the left, and the ones after it behind, small, with the starts of their names.
-
-    slid: as in chooser(). On the way to the next one, the front tab goes out to the left and comes back as the last. The other way, the last one does that."""
-    im = Image.fromarray(np.indices((h, w)).sum(0) % 2 == 0)
-    d = ImageDraw.Draw(im)
-    big, n = font(24), len(names)
-    new = _stack(names, folder, w)
-    tabs = [(k, new[(folder + k) % n], (folder + k) % n) for k in range(n)]                    # (how far back, where, which)
-    if slid and n > 1:
-        far, way = abs(slid), 1 if slid > 0 else -1
-        old, gone = _stack(names, (folder - way) % n, w), (folder - way) % n if way > 0 else folder
-        there, back = (new, old) if way > 0 else (old, new)                       # with the one that goes round at the back, and in front
-        x, wide, tall, size = back[gone]
-        out = 1 - far if way > 0 else far                   # how far out to the left it is
-        mix = lambda a, b: tuple(p + (q - p) * far for p, q in zip(a, b))
-        tabs = [((i - folder) % n + (far if way > 0 else 0), mix(new[i], old[i]), i) for i in new if i != gone]
-        last = there[gone]
-        tabs += [(-1, (x - (x + wide + 8) * out, wide, tall, size), gone), (n + 1, (last[0] + (w - last[0]) * (1 - out), *last[1:]), gone)]
-    for _, (x, wide, tall, size), i in sorted(tabs, reverse=True):
-        x, right, top, lean = round(x), round(x + wide), h - round(tall), round(8 * size - 2)           # how far its side leans out
-        d.polygon([(x - 14, h), (x - 14, top), (right - 3, top), (right, top + 2), (right + lean, h)] if x > TAB_X else
-                  [(x - 6, h), (x, top + 2), (x + 3, top), (right - 3, top), (right, top + 2), (right + lean, h)], 1, 0)
-        words, room = names[i], (wide - round(20 * size - 2)) / size
-        while words and big.getlength(words) > room + 2:    # as much of its name as shows
-            words = words[:-1]
-        words = words.rstrip()
-        if words:
-            ink = Image.new("1", (int(big.getlength(words)) + 2, 30), 0)
-            q = ImageDraw.Draw(ink)
-            q.fontmode = "1"
-            q.text((0, 0), words, 1, big)
-            ink = ink.resize((max(round(ink.width * size), 1), round(30 * size)), Image.NEAREST)
-            im.paste(0, (x + round(12 * size), max(top + 2, h - round(30 * size) - (size < 1) * 2)), ink)
-    return np.array(im)
+@functools.lru_cache(512)
+def _app_row(name, words, wide, first, gray, hidden):
+    """first: it's the first in its folder, so there's a line over it."""
+    g = np.ones((APP_ROW, wide), bool)
+    art.stamp(g, art.bigger(_icons().get(name, art.original("floppy"))), wide // 2 - 32, 5)
+    with _pen(g) as d:
+        d.text(((wide - int(font(24).getlength(words))) // 2, 70), words, 0, font(24))
+        if hidden:
+            d.text((wide // 2 + 42, 30), "hidden", 0, font(12))
+    if gray:
+        _gray(g)
+    if first:
+        g[0, ::3] = False
+    return g
 
 
-def chooser(f, groups, folder, at, dim=(), slid=0, hidden=(), up=0):
-    """A copy of a frame with a window to pick an app from. The left knob goes from folder to folder, and the right one through every app, a folder at a time, each under its tab.
+def _wheel(rows, deep, at, wide, tall, ribs):
+    """A wheel on its side, seen from the front: what's in the middle is flat and as it was drawn, and above and below that it goes round the back. It never ends.
 
-    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it, which is the black one.
-    dim: scenes with nothing to show. slid: how much of a page, -1 to 1, the last turn still has to go. hidden: scenes that never come on by themselves.
-    up: how far the two tabs that say which knob does what are up, 0 to 1."""
+    rows: what's on it, as functions that draw each. deep: how much of the rim each takes. at: which is in the middle, and it can be between two. ribs: which edge has them, 0 left or 1 right."""
+    v = np.arange(tall) - tall / 2 + .5
+    round_ = np.arcsin(np.clip(v / ROUND, -1, 1))
+    along = np.round(at * deep + ROUND * round_ + deep / 2).astype(int)         # how far round the rim each line of the screen is
+    which = along // deep
+    seen = {k: rows[k % len(rows)]() for k in range(which.min(), which.max() + 1)}
+    g = np.stack([seen[k][y] for k, y in zip(which, along % deep)])
+    edge = np.ones((tall, RIBS), bool)
+    edge[along % (deep / round(deep / 8)) < 2] = False
+    edge[:, 0 if ribs else -1] = False
+    g = np.hstack([g, edge] if ribs else [edge, g])
+    return g & bayer(np.repeat(np.clip(1.5 * np.cos(round_), 0, 1)[:, None], wide, 1))
+
+
+def chooser(f, groups, folder, at, dim=(), going=(0, 0), hidden=()):
+    """A copy of a frame with a window to pick an app from: two wheels, side by side as the knobs are. The left one has the folders on it, and the right one every app there is,
+    a folder at a time. What's in the middle of both is black, and that's what's picked.
+
+    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it.
+    dim: scenes with nothing to show. going: how far each wheel still has to turn, in folders and in apps. hidden: scenes that never come on by themselves."""
     f = f.copy()
-    x, y, w, h = 4, 7, 502, 326
-    tabs, cx = y + TITLE_H + 34, x + w // 2
-    window(f, x, y, w, h, "Applications")
-    pictures, small, big = _icons(), font(12), font(24)
-    f[y + TITLE_H:tabs, x + 1:x + w - 1] = _tabs([name for name, _ in groups], folder, slid, w - 2, tabs - y - TITLE_H)
-
-    def page(n):
-        """A folder's icons, four to a row, as large as they were drawn times two."""
-        apps = groups[n][1][:12]
-        g = np.ones((240, w - 2), bool)
-        rows = (len(apps) + 3) // 4
-        for k, (name, words) in enumerate(apps):
-            tx, ty = 2 + k % 4 * 125, (240 - rows * 80) // 2 + k // 4 * 80
-            art.stamp(g, art.bigger(pictures.get(name, art.original("floppy"))), tx + 30, ty)
-            im = Image.fromarray(g)
-            d = ImageDraw.Draw(im)
-            d.fontmode = "1"
-            d.text((tx + 62 - int(d.textlength(words, small)) // 2, ty + 65), words, 0, small)
-            g = np.array(im)
-            tile = g[ty:ty + 80, tx:tx + 124]
-            if name in dim:
-                _gray(tile)
-            if n == folder and k == at:
-                tile ^= True
-                tile[[0, 0, -1, -1], [0, -1, 0, -1]] = True
-        return g
-    row = page(folder)
-    if slid and len(groups) > 1:                            # the old page goes out as this one comes in
-        gone, wide = round(slid * (w - 2)), w - 2
-        other = page((folder - (1 if slid > 0 else -1)) % len(groups))
-        both = np.hstack([other, row] if slid > 0 else [row, other])
-        start = wide - gone if slid > 0 else -gone
-        row = both[:, start:start + wide]
-    f[tabs + 2:tabs + 242, x + 1:x + w - 1] = row
-    im = Image.fromarray(f)
-    d = ImageDraw.Draw(im)
-    d.fontmode = "1"
-    d.line((x, tabs, x + w - 1, tabs), 0, 2)
-    if not slid:                                            # it's open
-        d.line((x + 1 + TAB_X - 5, tabs, x + 1 + TAB_X + int(big.getlength(groups[folder][0])) + 26 + 5, tabs), 1, 2)
-    name, words = groups[folder][1][at]
-    words += " (hidden)" * (name in hidden)
-    d.text((cx - int(d.textlength(words, big)) // 2, y + h - 30), words, 0, big)
-    f[:] = np.asarray(im)
-    if up > 0:
-        _hump(f, 14, art.original("folder"), up)
-        _hump(f, W - 14 - HUMP, art.original("application"), up)
+    apps = [(name, words, not k) for _, inside in groups for k, (name, words) in enumerate(inside)]
+    place = sum(len(inside) for _, inside in groups[:folder]) + at
+    tall = WHEEL_H - TITLE_H - 1
+    left, right = (w - 2 - RIBS for _, w in WHEELS)
+    folders = [functools.partial(_folder_row, words, left) for words, _ in groups]
+    every = [functools.partial(_app_row, name, words, right, first, name in dim, name in hidden) for name, words, first in apps]
+    for n, (title, rows, deep, middle) in enumerate((("Folders", folders, FOLDER_ROW, folder), ("Applications", every, APP_ROW, place))):
+        x, w = WHEELS[n]
+        window(f, x, WHEEL_Y, w, WHEEL_H, title)
+        inside = f[WHEEL_Y + TITLE_H:WHEEL_Y + TITLE_H + tall, x + 1:x + w - 1]
+        inside[:] = _wheel(rows, deep, middle - going[n], w - 2, tall, n)
+        a, b = (3, w - 2 - RIBS - 3) if n else (RIBS + 3, w - 5)
+        bar = Image.new("1", (w - 2, tall), 0)
+        ImageDraw.Draw(bar).rounded_rectangle((a, (tall - deep) // 2, b, (tall + deep) // 2 - 1), 6, 1)
+        inside ^= np.array(bar)
     return f
 
 
-HUMP = 56                                                   # how wide a tab at the bottom is
-
-
-def _hump(f, x, pic, up):
-    """A folder's tab that comes up from the bottom of the screen, on a knob's own side, with a picture of what that knob goes through. up: how far it's up, 0 to 1."""
-    ink, mask = pic
-    rows, columns = np.flatnonzero(mask.any(1)), np.flatnonzero(mask.any(0))
-    ink, mask = (p[rows[0]:rows[-1] + 1, columns[0]:columns[-1] + 1] for p in (ink, mask))
-    top = H - round(up * 38)
-    im = Image.fromarray(f)
+@contextlib.contextmanager
+def _pen(g):
+    im = Image.fromarray(g)
     d = ImageDraw.Draw(im)
-    edge = [(x, H + 40), (x + 5, top + 5), (x + 10, top), (x + HUMP - 11, top), (x + HUMP - 6, top + 5), (x + HUMP - 1, H + 40)]
-    d.polygon(edge, 1)
-    d.line(edge, 0, 2)
-    f[:] = np.asarray(im)
-    tall, wide = mask.shape
-    y, x = top + 3 + (34 - tall) // 2, x + (HUMP - wide) // 2
-    seen = max(min(tall, H - y), 0)                         # the rest is still below the edge
-    part = f[y:y + seen, x:x + wide]
-    part[mask[:seen]] = ink[:seen][mask[:seen]]
+    d.fontmode = "1"
+    yield d
+    g[:] = np.asarray(im)
 
 
 MANY = 7                                                    # rows of apps that fit in a list

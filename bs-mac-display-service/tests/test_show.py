@@ -1097,21 +1097,6 @@ class Scenes(WithFolder):
                     seen.append(room)
         self.assertEqual(len({id(r) for r in seen[:len(ROOMS)]}), len(ROOMS))
 
-    def test_the_tabs_are_a_stack(self):
-        names = ["Recents", "Desktop", *macui.FOLDERS]
-        for k in range(len(names)):
-            stack = macui._stack(names, k, 500)
-            order = [stack[(k + n) % len(names)] for n in range(len(names))]
-            self.assertEqual(order[0][0], macui.TAB_X)       # the open one's first, and largest
-            for a, b in zip(order, order[1:]):
-                self.assertTrue(a[0] + a[1] <= b[0] <= a[0] + a[1] + 3 and a[2] >= b[2] and b[1] >= 19 and b[3] < 1)
-            self.assertLess(order[-1][0] + order[-1][1], 500)
-            tabs = lambda n, slid: macui._tabs(names, n % len(names), slid, 500, 34)
-            for way in (1, -1):                              # it starts from how it was, and ends how it is
-                self.assertLess((tabs(k + way, way * .9999) ^ tabs(k, 0)).mean(), .01)
-                self.assertLess((tabs(k, way * .0001) ^ tabs(k, 0)).mean(), .01)
-        self.assertEqual(macui._tabs(["Desktop"], 0, 0, 500, 34).shape, (34, 500))
-
     def test_folders_with_more_in_them_are_taller(self):
         for folder in macui.FOLDERS:
             x, y, w, h = macui.folder_box(folder)
@@ -1663,33 +1648,39 @@ class Scenes(WithFolder):
         s.key("up")
         self.assertEqual(where()[0], "Recents")
 
-    def test_tabs_come_up_while_a_knob_is_turned(self):
+    def test_the_wheels_turn_with_the_knobs(self):
         s = show.Show(["moon", "iss", "numbers"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
         now = time.time()
         with mock.patch.object(show.time, "time", lambda: now):
             s.key("pagedown")
-            for key in ("right", "pagedown", "left", "pageup"):
-                self.assertEqual(s._raised(), 0)
+            l = s.list
+            self.assertEqual([(g, [n for n, _ in apps]) for g, apps in l["groups"]], [("Space", ["moon", "iss"]), ("Japan", ["numbers"])])
+            self.assertEqual((l["folder"], l["at"], s._going()), (0, 0, (0, 0)))
+            for key, place, going in (("right", (0, 1), (0, 1)), ("right", (1, 0), (1, 1)), ("right", (0, 0), (1, 1)), ("left", (1, 0), (-1, -1)),       # it never ends, and takes the folders along
+                                      ("pagedown", (0, 0), (1, 1)), ("pagedown", (1, 0), (1, 2)), ("pageup", (0, 0), (-1, -2))):
                 s.key(key)
-                now += show.RISE / 2
-                self.assertAlmostEqual(s._raised(), .5, 3)
-                now += show.RISE
-                self.assertEqual(s._raised(), 1)
-                now += show.STAY - show.RISE
-                s.key(key)                                  # still turning: they stay up
-                now += show.STAY - .01
-                self.assertEqual(s._raised(), 1)
-                now += .01 + show.SINK / 2
-                half = s._raised()
-                self.assertAlmostEqual(half, .5, 3)
-                s.key(key)                                  # and from halfway they come up from there
-                self.assertAlmostEqual(s._raised(), half, 3)
-                now += show.STAY + show.SINK + .01
-        plain, half, up = (macui.chooser(np.zeros((H, W), bool), s.list["groups"], 0, 0, up=k) for k in (0, .5, 1))
-        self.assertTrue((plain[:H - 39] == up[:H - 39]).all())                    # they don't cover any names
-        self.assertTrue(0 < (plain ^ half).sum() < (plain ^ up).sum())
-        self.assertFalse((plain ^ up)[:, 80:W - 80].any())
+                self.assertEqual((l["folder"], l["at"], s._going()), (*place, going))
+                now += show.SPIN / 2
+                self.assertTrue(all(0 < abs(k) < abs(g) for k, g in zip(s._going(), going)) if all(going) else True)
+                now += show.SPIN
+                self.assertEqual([abs(k) for k in s._going()], [0, 0])
+            s.key("right"); s.key("right")                  # faster than it turns: it has further to go
+            self.assertEqual(s._going(), (1, 2))
+
+    def test_the_last_app_opened_outlives_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
+            s = show.Show(["moon", "iss", "numbers"])
+            s.came = "Space", "iss"
+            s._keep()
+            s = show.Show(["moon", "iss", "numbers"])
+            s.change = None
+            s.key("up")
+            self.assertEqual((s.list["groups"][s.list["folder"]][0], s._picked()), ("Space", "iss"))
+            for odd in ("x", [1], ["Space", "gone"], ["Space", ["moon"]]):
+                with open(show.KEEP, "w") as f:
+                    json.dump(dict(came=odd, pins=["moon"]), f)
+                show.Show(["moon", "iss"]).key("up")        # an odd file is no trouble
 
     def test_favorites_are_the_last_ones_opened(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
@@ -2116,12 +2107,15 @@ class Scenes(WithFolder):
 
     def test_the_app_picker_stays_in_its_window(self):
         groups = [(g, [(n, show.called(n)) for n in inside]) for g, inside in show.grouped(list(show.SCENES))]
-        self.assertLessEqual(max(len(apps) for _, apps in groups), 12)                 # three rows of four
         for some in (groups, groups[:2], groups[:1]):
             for k, (_, apps) in enumerate(some):
-                for at, slid in ((0, 0), (0, .4), (0, 1), (len(apps) - 1, 0), (len(apps) - 1, -1)):
-                    f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, slid)
-                    self.assertFalse(f[:7].any() or f[333:].any())
+                for at, going in ((0, (0, 0)), (0, (.4, 3.7)), (len(apps) - 1, (-1, -1))):
+                    f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, going)
+                    self.assertFalse(f[:6].any() or f[336:].any() or f[:, :3].any() or f[:, 508:].any())
+        for g, apps in groups:                              # and every name fits on its wheel
+            self.assertLess(40 + font(24).getlength(g), macui.WHEELS[0][1] - macui.RIBS - 4)
+            for _, words in apps:
+                self.assertLess(font(24).getlength(words), macui.WHEELS[1][1] - macui.RIBS - 8)
         longest = sorted((a for _, apps in groups for a in apps), key=lambda a: -len(a[1]))[:show.FAVORITES]
         many = [a for _, apps in groups for a in apps][:show.PINS]
         blank = np.zeros((342, 512), bool)
