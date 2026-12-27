@@ -232,9 +232,11 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The Inspector's restaurants are a shuffled deck** too: every one once, then a new shuffle.
 - **What comes on by itself is a mix** (`mix.py`): a shuffled deck of everything, so each app gets its turn, and in between, up to half the time, what's been opened by hand.
   Those are drawn by how often, lately, with more weight for picks at about this hour and on this day of the week. A pick counts half as much after a month, and one that's left within 20 seconds doesn't count.
-- **The app picker is two wheels, side by side as the knobs are** (`macui.chooser`), an experiment (Andy, December 26, 2026). The left one has the folders on it, and the right one every app, a folder at a time, with its icon.
-  Neither ever ends. The right knob goes from app to app, and at the end of a folder the left wheel turns along with it. The left knob goes from folder to folder, to the first app in each. What's in the middle is black, and a press of either opens it.
-  Labels for the knobs, and tabs that came up while they were turned, weren't as clear. The picker before this one, a page of icons for each folder, is in git: reverting the commit that brought the wheels brings it back.
+- **The app picker is two great wheels that meet in the middle, one for each knob** (`macui.chooser`), an experiment (Andy, December 26, 2026). Their axles are just off the screen. The left one has the folders on its spokes, and the right one every app,
+  a folder at a time, with a heavier line between folders. They turn the way the knobs do, clockwise for the next one, so on the left that comes down from above and on the right up from below. Neither ever ends.
+  At the end of a folder the left wheel turns along with the right one. The left knob goes from folder to folder, to the first app in each, and a press of either opens what's picked.
+  Smoked plastic covers both: the Mac's own gray for what can't be picked, with a clear window over the two that are, as in a floppy's shutter. They read as one line. The window narrows towards the axles as the spokes do.
+  Before this there were two drums, side by side, and before that a page of icons for each folder. Both are in git: reverting the last commit about wheels brings back the drums, and the one before it the pages.
   It opens at the folder and the app that were picked last, also after a restart, as a Mac's folder is still open when a program quits. Before anything's been opened, it's at the recent ones.
   There's no going into folders and no Back: that took too many steps (Andy, December 26, 2026). Anywhere else, holding the knob brings up what's pinned, as a list (`macui.pick_list`).
 - **Each app has options** (`macui.options`, Andy, December 26, 2026), for the knob held down on it in the picker. All of them are kept in the settings file.

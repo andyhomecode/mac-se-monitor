@@ -2105,17 +2105,22 @@ class Scenes(WithFolder):
         self.assertEqual(set(seen), {"moon", "numbers", "notice"})                    # no alerts when it's quiet
         self.assertEqual(show.Show(["moon"], sample=True, mixed=True)._next(0)[1].name, "moon")
 
-    def test_the_app_picker_stays_in_its_window(self):
+    def test_the_app_picker_has_room_for_every_name(self):
         groups = [(g, [(n, show.called(n)) for n in inside]) for g, inside in show.grouped(list(show.SCENES))]
         for some in (groups, groups[:2], groups[:1]):
             for k, (_, apps) in enumerate(some):
                 for at, going in ((0, (0, 0)), (0, (.4, 3.7)), (len(apps) - 1, (-1, -1))):
                     f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, going)
-                    self.assertFalse(f[:6].any() or f[336:].any() or f[:, :3].any() or f[:, 508:].any())
-        for g, apps in groups:                              # and every name fits on its wheel
-            self.assertLess(40 + font(24).getlength(g), macui.WHEELS[0][1] - macui.RIBS - 4)
+                    self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
+                    self.assertFalse(f[:, W // 2 - 2:W // 2 + 2].any())            # the wheels don't quite touch
+        for g, apps in groups:                              # and every name fits on its spoke, clear of the window's narrow end
+            self.assertLess(font(24).getlength(g), 190)
             for _, words in apps:
-                self.assertLess(font(24).getlength(words), macui.WHEELS[1][1] - macui.RIBS - 8)
+                self.assertTrue(any(f.getlength(words) <= most for f, most in macui.NAMES), words)
+        row = np.arange(macui.DEEP)[:, None] * np.ones(macui.RIM, int)
+        for right in (0, 1):                                # the one in the middle is just as it was drawn, the right way up
+            half = macui._spoked([lambda: row % 16 < 8], 0, right)[H // 2 - 8:H // 2 + 8, 100:150]
+            self.assertTrue((half == (row[macui.DEEP // 2 - 8:macui.DEEP // 2 + 8, :50] % 16 < 8)).all())
         longest = sorted((a for _, apps in groups for a in apps), key=lambda a: -len(a[1]))[:show.FAVORITES]
         many = [a for _, apps in groups for a in apps][:show.PINS]
         blank = np.zeros((342, 512), bool)
