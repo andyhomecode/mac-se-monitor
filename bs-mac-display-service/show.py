@@ -550,7 +550,7 @@ class Show:
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
         open_for: how many seconds an open one stays open. hands: how many one that isn't stays after the last key. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
-        clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
+        clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says, or if that's None, it opens as usual.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
@@ -608,8 +608,7 @@ class Show:
             elif getattr(self.scene, "resets", False) and not (way and many):
                 getattr(self.scene, "begin", bool)()
                 self.wheel, self.i, self.start = None, 0, now
-            elif not way and hasattr(self.scene, "jump") and many:
-                n = self.scene.jump(self.wheel["n"] if self.wheel else first)
+            elif not way and many and (n := getattr(self.scene, "jump", lambda n: None)(self.wheel["n"] if self.wheel else first)) is not None:
                 self.wheel = dict(n=n, open=False, turned=False, began=now, moved=now, when=now)
             elif flat and not way and many:
                 self.note = "That\u2019s all there is", now + NOTE

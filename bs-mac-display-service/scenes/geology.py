@@ -1,8 +1,9 @@
 """Geology: a program for school, with Dr. Ruby Gneiss (gneiss.py). The ages of the Earth, down a cliff and round a clock; the continents, going where they really went for 600 million years, and
-New York with them; what shapes the land, in cutaway; and fossils, knocked out of the rock with a hammer.
+New York with them; what shapes the land, in cutaway; and fossils, knocked out of the rock with a hammer. There's a staircase up through the periods, the worst days there ever were and what the
+sea does (deeptime.py), photographs of places, a tree to find out what rock it is (rockkey.py), and facts (geofacts.py).
 
 The right knob goes through all of it. A click on a fossil shows how it was pictured in 1893, or where on the Earth it lived. Anywhere else, it's a quiz. By itself it gives a short class,
-dealt from a deck, so it's a different one each time. The old coasts are from getplates.py and the engravings from getfossils.py."""
+dealt from a deck, so it's a different one each time. In the tree the knob goes between the answers, and a click takes that branch. The old coasts are from getplates.py and the engravings from getfossils.py."""
 import functools
 import os
 import random
@@ -11,9 +12,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import art
+import deeptime
+import geofacts
 import gneiss
 import icons
 import macui
+import rockkey
 import rocks
 from engraved import turned
 from paint import black, halo, large, pen, wrapped, words
@@ -22,7 +26,8 @@ from screen import DATA, H, W, atkinson, bayer, font
 FPS, EACH, ALL = 15, 12, 20                                 # seconds for one thing, and for all of the continents' travels
 BOX = 3, 21, 506, 228                                       # the window
 PW, PH = 504, 208                                           # the picture in it
-MENUS = "File", "Eras", "Plates", "Forces", "Fossils", "Rock"
+MENUS = "File", "Eras", "Disasters", "Plates", "Places", "Forces", "Sea", "Fossils", "Rocks"
+CLIMB, FORK = 1.9, 2.4                                      # seconds for each step of the staircase, and each question in the tree
 BORN = 4540                                                 # millions of years
 
 # From the top down: its name, when it began and ended in millions of years, what it's drawn as, and a fossil in it
@@ -81,6 +86,19 @@ FOSSILS = [("trilobite", "Trilobite", "Cambrian", "One of the first animals with
            ("mammoth", "Mammoth", "Quaternary", "The last ones were still around when the pyramids were built.", "People painted it from life. In caves."),
            ("mastodon", "Mastodon", "Quaternary", "In 1801 they dug one up near Newburgh, New York. It cost 50 cents to see.", "This is the kind from New York."),
            ("megatherium", "Giant Sloth", "Quaternary", "A sloth as big as an elephant. It didn\u2019t climb trees. It pulled them down.", "Tourists from South America.")]
+# When she says something on the way up the stairs
+ON_THE_WAY = {0: "A step for each period, starting at the bottom. I\u2019ve had my coffee. Let\u2019s go!", 3: "Here come the plants. Then the bugs, and then somebody with legs.", 6: "Hold on to something here. Nine out of ten didn\u2019t.", 8: "Dinosaurs. For three whole steps!",
+              10: "And mammals. We\u2019re nearly there.", 12: "Here we are. And that\u2019s the view: everything that ever happened."}
+# name, the picture, what she says, and a question
+DISASTERS = [("How We Got the Moon", deeptime.moon, "Something as big as Mars ran into us. The Moon is what flew off, we think.", ("What\u2019s the Moon made of?", ("Cheese", "Us", "Mars"), 1, "Us, mostly. Its rocks and ours are nearly the same.")),
+             ("Snowball Earth", deeptime.snowball, "It froze over, right down to the equator, or nearly. Volcanoes thawed it out.", ("Who lived through it?", ("Slime", "Penguins", "Nobody"), 0, "Slime. Slime lives through everything.")),
+             ("The Great Dying", deeptime.dying, "252 million years ago, Siberia split open, and it ran lava for ages. The sea went bad.", ("How long did life take to get over it?", ("A year", "A thousand years", "10 million years"), 2, "Ten million years. Be nice to the Earth. It holds a grudge.")),
+             ("A Bad Day in Spring", deeptime.meteor, "A rock six miles wide, 66 million years ago. It took ten minutes to ruin everything.", ("Which dinosaurs lived through it?", ("None", "Birds", "The small ones"), 1, "Birds. One of them stole my sandwich once.")),
+             ("The Biggest Waterfall", deeptime.flood, "The Mediterranean had dried up. Gibraltar broke, and it filled again in a few years.", ("What\u2019s under the Mediterranean?", ("Salt", "Atlantis", "Lava"), 0, "Salt. In places there\u2019s a mile of it."))]
+SEAS = [("Where the Beach Was", deeptime.shore, "The beach was once a hundred miles out. Fishermen net mammoth teeth.", ("Where did all of the water go?", ("Into ice", "Into space", "New Jersey"), 0, "Into ice. It was two miles thick over Canada.")),
+        ("Why the Sea Comes Up", deeptime.causes, "Four ways to raise a sea. Today it\u2019s the first two. In New York, the last one, too.", ("How much has it come up here since 1900?", ("An inch", "A foot", "Ten feet"), 1, "A foot, at the Battery. The land\u2019s been going down as well.")),
+        ("When Kansas Was a Sea", deeptime.inland, "The sea was hundreds of feet higher, and it cut America in two. Kansas had sharks.", ("Why was it so high?", ("No ice at all", "More rain", "Bigger fish"), 0, "No ice, and a sea floor that was swollen and hot.")),
+        ("If It All Melted", deeptime.melt, "All of the ice there is would raise it 216 feet. It would take thousands of years.", ("What would be gone?", ("Florida", "Denver", "The Catskills"), 0, "Florida, all of it. And Delaware, but give people time to notice."))]
 TITLE = "I\u2019m Dr. Gneiss. You say it \u201cnice.\u201d Watch your thumbs, please."
 TITLE_QUIZ = "How do you say \u201cgneiss\u201d?", ("Guh-niece", "Nice", "Geneva"), 1, "Nice! And thank you."
 COME_BACK = "Hey! Come back here!", "They never do that.", "Well, it wasn\u2019t dead."
@@ -120,6 +138,12 @@ def fossil(name, wide=300, tall=196):
 def plate(name):
     """How it was pictured in 1893, on the whole screen."""
     return atkinson(np.asarray(Image.open(os.path.join(DATA, "fossils", name + "_1893.png")).convert("L"), float) / 255)
+
+
+@functools.lru_cache(8)
+def place(name):
+    """A photograph, in dots, as big as the window."""
+    return atkinson(np.asarray(Image.open(os.path.join(DATA, "places", name + ".png")).convert("L"), float) / 255)
 
 
 @functools.lru_cache(1)
@@ -534,15 +558,41 @@ class Geology:
     extra_for, too_for, open_for, short = 9, EACH, 12, (-1,)
 
     def __init__(self, sample=False, when=None):
-        self.all = [(self._title, None, TITLE, TITLE_QUIZ, 6)]
-        self.all += [(self._clock, "Eras", None, ("Which came first?", ("Trees", "Sharks", "Dinosaurs"), 1, "Sharks. They\u2019re older than trees."), 15)]
-        self.all += [(functools.partial(self._era, n), "Eras", e[4], e[5], EACH) for n, e in enumerate(ERAS)]
-        self.all += [(self._travels, "Plates", None, ("New York used to be next to", ("Ohio", "Morocco", "Japan"), 1, "Morocco, about. They took different planes."), ALL)]
-        self.all += [(functools.partial(self._cut, e), "Plates", e[2], e[3], EACH) for e in EDGES]
-        self.all += [(functools.partial(self._cut, e), "Forces", e[2], e[3], EACH) for e in FORCES]
-        self.first = len(self.all)
-        self.all += [(functools.partial(self._fossil, k), "Fossils", x[3], k, EACH) for k, x in enumerate(FOSSILS)]
+        self.all, self.kinds = [], {}
+        bind = functools.partial
+
+        def add(kind, draw, chapter, said, about, long=EACH):
+            """A page. about: the question behind it, or whatever a click shows."""
+            self.kinds.setdefault(kind, []).append(len(self.all))
+            self.all.append((draw, chapter, said, about, long))
+        add("title", self._title, None, TITLE, TITLE_QUIZ, 6)
+        add("clock", self._clock, "Eras", None, ("Which came first?", ("Trees", "Sharks", "Dinosaurs"), 1, "Sharks. They\u2019re older than trees."), 15)
+        add("stairs", self._stairs, "Eras", None, ("Which step is the biggest, really?", ("The first", "The last"), 0, "The first. To scale, it\u2019d be seven times all the others."), len(PERIODS) * CLIMB + 2)
+        for k, name in enumerate(deeptime.ORDER):
+            add("step", bind(self._step, k), "Eras", None, None)
+        for n, e in enumerate(ERAS):
+            add("era", bind(self._era, n), "Eras", e[4], e[5])
+        for e in DISASTERS:
+            add("disaster", bind(self._film, e), "Disasters", e[2], e[3], 13)
+        add("travels", self._travels, "Plates", None, ("New York used to be next to", ("Ohio", "Morocco", "Japan"), 1, "Morocco, about. They took different planes."), ALL)
+        for e in EDGES:
+            add("edge", bind(self._cut, e), "Plates", e[2], e[3])
+        for name, (called, said, more) in geofacts.PLACES.items():
+            add("place", bind(self._place, name, called), "Places", said, more)
+        for e in FORCES:
+            add("force", bind(self._cut, e), "Forces", e[2], e[3])
+        for e in SEAS:
+            add("sea", bind(self._film, e), "Sea", e[2], e[3], 13)
+        for k, x in enumerate(FOSSILS):
+            add("fossil", bind(self._fossil, k), "Fossils", x[3], k)
+        add("key", self._key, "Rocks", None, None, 17)
+        add("fact", self._fact, "Rocks", None, None, 9)
+        self.first, self.pages = self.kinds["fossil"][0], len(self.all)
+        self.kind = {n: kind for kind, some in self.kinds.items() for n in some}
+        # and the tree. It has a stop for every answer, and one for every rock, which only a click leads to
+        self.tree = [(node, k) for node in rockkey.KEY for k in range(len(rockkey.KEY[node][2]))] + [(rock, None) for rock in rockkey.ROCKS]
         self.rng, self.decks = random.Random(), {}
+        self.said, self.fact, self.rock = {}, 0, "Gneiss"
         cliff()                                             # half a second's work, so not in the middle of the show
         self.begin()
 
@@ -557,20 +607,20 @@ class Geology:
     def begin(self):
         """A new class."""
         self.shy = self.rng.random() < .3 and self.rng.choice(COME_BACK)                       # one fossil in three classes gets away
-        f = self.first
-        course = [0, self._deal("eras", range(1, 6)), self._deal("plates", (6, 7, 6, 8, 6, 9)), self._deal("forces", range(10, f)), self._deal("fossils", range(f, len(self.all)))]
-        while len(course) < 6:
-            extra = self._deal("fossils", range(f, len(self.all)))
-            if extra not in course:
-                course.append(extra)
-        self.course = sorted(course)
+        a = self.kinds
+        self.said = {name: self._deal("said " + name, range(len(some))) for name, some in deeptime.STEPS.items()}
+        self.fact, self.rock = self._deal("facts", range(len(geofacts.FACTS))), self._deal("rocks", rockkey.ROCKS)
+        course = [0, self._deal("time", [*a["clock"], *a["stairs"], *a["era"], *a["step"]]), self._deal("land", [*a["travels"], *a["edge"], *a["force"]]), self._deal("places", a["place"]),
+                  self._deal("big", [*a["disaster"], *a["sea"]]), self._deal("fossils", a["fossil"]), self._deal("end", [*a["key"] * 2, *a["fact"]])]
+        self.course = sorted(set(course))
         self.starts, n = [], 0
         for k in self.course:
             self.starts.append(n)
             n += round(self.all[k][4] * FPS)
         self.frames, self.seconds = n, n / FPS
-        self.too = [k for k in self.rng.sample(range(len(self.all)), len(self.all)) if k not in self.course]
-        self.extras = [k for k, n in enumerate(self.course) if n >= f]
+        others = [k for k in range(self.pages) if k not in self.course and self.all[k][4] <= 13]
+        self.too = self.rng.sample(others, len(others))
+        self.extras = [k for k, n in enumerate(self.course) if self.kind[n] in ("fossil", "place", "disaster", "sea")]
 
     def _at(self, i):
         i %= self.frames
@@ -582,16 +632,47 @@ class Geology:
 
     def frame(self, i):
         n, t = self._at(i)
-        return self._draw(n, t, self.shy if n == self.course[-1] else None)
+        return self._draw(n, t, self.shy if self.kind[n] == "fossil" else None)
+
+    # -- the knob ----------------------------------------------------------------------------
 
     def stops(self):
-        return len(self.all)
+        return self.pages + len(self.tree)
+
+    def turn(self, n, way):
+        """From page to page. At a question in the tree, from answer to answer, and at a rock, on to the next page."""
+        if n >= self.pages:
+            node, k = self.tree[n - self.pages]
+            if k is not None:
+                return self.pages + self.tree.index((node, (k + way) % len(rockkey.KEY[node][2])))
+            n = self.kinds["key"][0]
+        return (n + way) % self.pages
+
+    def jump(self, n):
+        """What a click goes to, or None if there's something behind the page instead."""
+        if n < self.pages:
+            if self.kind[n] == "fact":
+                self.fact = self._deal("facts", range(len(geofacts.FACTS)))
+                return n
+            return self.pages if self.kind[n] == "key" else None
+        node, k = self.tree[n - self.pages]
+        to = "root" if k is None else rockkey.KEY[node][2][k][1]                                # from a rock, all over again with the next one
+        return self.pages + self.tree.index((to, None if to in rockkey.ROCKS else 0))
 
     def pick(self, n, opened, t, age):
-        if not opened:
-            return self._draw(n, min(age, self.all[n][4] - .05) if n in (1, 6) else age)
-        about = self.all[n][3]
-        return self._more(FOSSILS[about], age) if n >= self.first else self._quiz(n, about, age)
+        if n >= self.pages:
+            return self._branch(*self.tree[n - self.pages], t if not opened else age, age)
+        kind, about, long = self.kind[n], self.all[n][3], self.all[n][4]
+        if kind == "step":
+            return self._step(deeptime.ORDER.index(self._name(n)), "Eras", None, age, int(opened))
+        if not opened or kind in ("key", "fact"):
+            return self._draw(n, min(age, long - .05) if kind in ("clock", "travels", "stairs") else age)
+        if kind == "place":
+            return self._place(self.all[n][0].args[0], self.all[n][0].args[1], "Places", about, age + 1)
+        return self._more(FOSSILS[about], age) if kind == "fossil" else self._quiz(n, about, age)
+
+    def _name(self, n):
+        return deeptime.ORDER[n - self.kinds["step"][0]]
 
     # -- the screen -------------------------------------------------------------------------
 
@@ -625,7 +706,7 @@ class Geology:
 
     def _draw(self, n, t, shy=None):
         draw, chapter, said, *_ = self.all[n]
-        if n >= self.first and shy:
+        if shy and self.kind.get(n) == "fossil":
             return draw(chapter, said, t, shy)
         return draw(chapter, said, t)
 
@@ -720,6 +801,68 @@ class Geology:
                     words(d, 358, y, row, font(36, "New York", "bold"), 0, .5)
                     y += 42
         return self._page(chapter, "If the Earth Were One Day Old", g, DAY[n][2], t - n * stay, "point" if n < len(DAY) - 1 else "wave")
+
+    def _stairs(self, chapter, said, t):
+        """All the way up, without stopping."""
+        g = np.ones((PH, PW), bool)
+        k = min(int(t / CLIMB), len(PERIODS) - 1)
+        deeptime.stairs(g, t - k * CLIMB, k, _tiny(), PERIODS, True)
+        at = max(n for n in ON_THE_WAY if n <= k)
+        return self._page(chapter, "Up Through Time", g, ON_THE_WAY[at], t - at * CLIMB, "up" if at < 12 else "wave")
+
+    def _step(self, k, chapter, said, t, more=0):
+        """One of them. more: something else about it."""
+        g = np.ones((PH, PW), bool)
+        deeptime.stairs(g, t if not more else 9, k, _tiny(), PERIODS)
+        some = deeptime.STEPS[deeptime.ORDER[k]]
+        return self._page(chapter, f"Up Through Time: {deeptime.ORDER[k]}", g, some[(self.said[deeptime.ORDER[k]] + more) % len(some)], t - (1 if not more else 0), "point")
+
+    def _film(self, about, chapter, said, t):
+        name, draw, *_ = about
+        g = np.ones((PH, PW), bool)
+        draw(g, t)
+        return self._page(chapter, name, g, said, t - .5, "shrug" if chapter == "Disasters" else "up")
+
+    def _place(self, name, called, chapter, said, t):
+        """A slide. The next one comes in from above, with a clunk."""
+        g = np.zeros((PH, PW), bool)
+        down = int(PH * (1 - ease((t - .25) / .2)))
+        g[:PH - down] = place(name)[down:]
+        f = font(24, "New York", "bold")
+        if t > .6:
+            with pen(g) as d:
+                wide = f.getlength(called)
+                d.rectangle((PW - wide - 26, PH - 40, PW - 6, PH - 6), 1, 0, 3); words(d, PW - 16, PH - 39, called, f, 0, 1)
+        return self._page(chapter, "Slides from My Vacation", g, said, t - .7)
+
+    def _key(self, chapter, said, t):
+        """She walks one down the tree, to show how."""
+        g = np.ones((PH, PW), bool)
+        said, at = rockkey.walk(g, self.rock, t, FORK)
+        return self._page(chapter, "What Rock Is It?  Press to try yours", g, said, at, "point" if t < len(rockkey.way(self.rock)) * FORK else "hammer")
+
+    def _branch(self, node, k, t, age):
+        """A question in the tree, or the rock at the end of it, for somebody with a rock."""
+        g = np.ones((PH, PW), bool)
+        if k is None:
+            rockkey.answer(g, node, age)
+            both = rockkey.ROCKS[node][1:]
+            n = int(age / 8) % 2                            # there's time for both
+            return self._page("Rocks", "It\u2019s " + node, g, both[n], age % 8, "wave" if age < 2 else "hammer")
+        rockkey.ask(g, node, k, t, rockkey.way(node))
+        return self._page("Rocks", "What Rock Is It?", g, rockkey.KEY[node][1], t)
+
+    def _fact(self, chapter, said, t):
+        """Carved, a row at a time."""
+        g = np.ones((PH, PW), bool)
+        f = font(36, "New York", "bold")
+        rows = wrapped(geofacts.FACTS[self.fact], f, 476)
+        with pen(g) as d:
+            y = (PH - 44 * len(rows)) // 2
+            for k, row in enumerate(rows):
+                if t > .3 + .45 * k:
+                    words(d, PW // 2, y + 44 * k, row, f, 0, .5)
+        return self._page(chapter, "Did You Know?", g, "Press for another. I\u2019ve got a truck full." if t > 1.5 else "", t - 1.5, "hammer" if int(t * 2) % 2 and t < 2 else "shrug")
 
     def _era(self, n, chapter, said, t):
         name, a, b, when, *_ = ERAS[n]

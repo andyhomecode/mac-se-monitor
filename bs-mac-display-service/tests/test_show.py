@@ -4018,23 +4018,32 @@ class Choices(WithFolder):
             with self.subTest(stop=n):
                 shown = [s.pick(n, False, t, t) for t in (0, .6, 1.4, 2.4, 5, 9, 11.9, 19.9, 60)]
                 shown += [s.pick(n, True, t, t) for t in (0, 3, 4.5, 5.2, 12)]
-                shown += [s._draw(n, t, COME_BACK[0]) for t in (5, 9.4, 11.9) if n >= s.first]
+                shown += [s._draw(n, t, COME_BACK[0]) for t in (5, 9.4, 11.9) if s.kind.get(n) == "fossil"]
                 self.assertTrue(all(f.shape == (H, W) and f.dtype == bool and f.any() and not f.all() for f in shown))
 
     def test_what_dr_gneiss_says_fits(self):
+        import deeptime
+        import geofacts
         import gneiss
+        import rockkey
+        from paint import wrapped
         from scenes import geology as g
         from screen import font
         about = [e for e in (*g.EDGES, *g.FORCES)]
         said = [g.TITLE, *g.COME_BACK, *(d[2] for d in g.DAY), *(t[1] for t in g.TRAVELS), *(e[4] for e in g.ERAS), *(e[2] for e in about), *(x[3] for x in g.FOSSILS)]
         said += [f"This was its Earth. The star\u2019s New York, {n} degrees {way} of the equator." for n in (8, 48) for way in ("north", "south")]
         s = g.Geology()
-        asked = [a[3] for a in s.all[:s.first]]
+        asked = [a[3] for n, a in enumerate(s.all) if s.kind[n] not in ("fossil", "step", "place", "key", "fact")]
+        said += [e[2] for e in (*g.DISASTERS, *g.SEAS)] + [line for lines in deeptime.STEPS.values() for line in lines] + [text for _, *both in geofacts.PLACES.values() for text in both]
+        said += [asks for _, asks, _ in rockkey.KEY.values()] + [text for _, *both in rockkey.ROCKS.values() for text in both]
         for text in said + [a[3] for a in asked]:
             with self.subTest(text=text):
                 self.assertLessEqual(len(gneiss.rows(text)), 3)
         for question, some, right, why in asked:
             self.assertIn(right, range(len(some)), question)
+        for fact in geofacts.FACTS:
+            with self.subTest(fact=fact):
+                self.assertLessEqual(len(wrapped(fact, font(36, "New York", "bold"), 470)), 4)
         for name, called, period, _, then in g.FOSSILS:
             with self.subTest(fossil=name):
                 rows, wide = g._title_rows(called)
@@ -4051,13 +4060,48 @@ class Choices(WithFolder):
         s, seen = Geology(), set()
         for _ in range(12):
             s.begin()
-            self.assertEqual((s.course[0], len(s.course), len(set(s.course))), (0, 6, 6))
+            self.assertEqual((s.course[0], len(s.course), len(set(s.course))), (0, 7, 7))
             self.assertEqual(s.course, sorted(s.course))
-            self.assertGreaterEqual(sum(n >= s.first for n in s.course), 2)
+            self.assertEqual([sum(s.kind[n] == what for n in s.course) for what in ("place", "fossil")], [1, 1])
             self.assertEqual([s.first_stop(a) for a in s.starts], s.course)
             self.assertEqual(s.first_stop(s.frames - 1), s.course[-1])
             seen |= set(s.course)
         self.assertGreater(len(seen), 25)
+
+    def test_every_rock_can_be_found(self):
+        import rockkey
+        s = show.Show(["geology", "numbers"], sample=True)
+        s.change = None
+        g = s.scene
+        there = lambda: g.tree[s.wheel["n"] - g.pages]
+        at = lambda n: dict(n=n, open=False, turned=False, began=time.time(), moved=time.time(), when=time.time())
+        for rock in rockkey.ROCKS:
+            with self.subTest(rock=rock):
+                s.wheel = at(g.kinds["key"][0])
+                s.key("down")
+                self.assertEqual(there(), ("root", 0))
+                for node, k in rockkey.way(rock):
+                    self.assertEqual(there(), (node, 0))
+                    for _ in range(k):
+                        s.key("right")
+                    self.assertEqual(there(), (node, k))
+                    s.key("down")
+                self.assertEqual(there(), (rock, None))
+        s.key("down")                                       # the next rock
+        self.assertEqual(there(), ("root", 0))
+        s.key("left")
+        self.assertEqual(there(), ("root", 1))              # the last answer, not the page before
+        s.wheel = at(g.stops() - 1)
+        s.key("right")
+        self.assertEqual(s.wheel["n"], g.kinds["key"][0] + 1)
+
+    def test_her_slides_are_all_here(self):
+        import geofacts
+        import getplaces
+        from scenes import geology as g
+        self.assertEqual(set(geofacts.PLACES), set(getplaces.PICTURES))
+        for name in geofacts.PLACES:
+            self.assertEqual(g.place(name).shape, (g.PH, g.PW))
 
     def test_the_continents_end_up_where_they_are(self):
         from scenes import geology as g
