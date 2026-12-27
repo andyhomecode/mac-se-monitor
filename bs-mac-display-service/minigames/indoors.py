@@ -1,4 +1,5 @@
 """Indoors: elevators, offices, brunch, the store, a revolving door, a party, a landlord and a barber."""
+import datetime
 import functools
 import math
 
@@ -110,12 +111,36 @@ MAIL = ("Love the idea, let\u2019s follow up next week.", "Can you review the at
         "Let\u2019s put a pin in it, and then find the pin.", "Attached is the attachment.", "Sorry, NOW it\u2019s attached.", "Do you have five minutes for an hour?", "The deck needs more synergy, and a cat.", "Who has the good stapler?", "Noted. Noted again.")
 
 
+STICKY = ("TGIF", "Hang in there!", "Did you order food?", "Who took my yogurt?", "Doug called", "Doug called again", "Call Doug back", "Back in 5", "Back in 5 weeks", "Not my job", "Is it Friday?", "It\u2019s only Tuesday", "Smile!", "Don\u2019t reply all",
+          "Rent is due", "Buy milk", "Call Mom", "Mom called. Call Mom", "Bigfoot called", "Password: PASSWORD", "Lunch?", "Lunch at 11:15", "No cake left", "Cake in 9B", "Free bagels", "The bagels are gone", "Ask Pam", "Pam knows", "Out sick (beach)", "Save your work!",
+          "Fix this", "Fixed it", "Do not touch", "This is Doug\u2019s Mac", "I quit", "Never mind", "Look busy", "He\u2019s behind you", "Water the plant", "Sorry about the plant", "Meeting about meetings", "Live, laugh, lunch", "Printer is mad", "It\u2019s on floor 9", "Turn me over", "$5 for Jan\u2019s gift")
+SEASON = {1: ("Happy New Year", "It\u2019s 1988 now"), 2: ("Be my Valentine", "28 days. Hurry"), 3: ("Clocks go ahead", "Go Mets"), 4: ("April Fool!", "Taxes!!!"), 5: ("Happy May Day", "Wear shorts?"), 6: ("Summer Fridays!", "Too nice out"), 7: ("Happy 4th", "AC is broken"),
+          8: ("Everybody\u2019s away", "AC works. Too well"), 9: ("Back to school", "Not summer"), 10: ("Boo!", "Candy in 9B"), 11: ("Gobble gobble", "Bring a pie"), 12: ("Merry Xmas", "Happy New Year", "Secret Santa: Doug", "Party in 9B")}
+
+
+def stickies(day):
+    """What can be on the Post-it that day. The month and the week are always somebody's idea of a holiday (Andy, December 27, 2026)."""
+    return (f"Happy Month {day.month}", f"Happy Week {day.isocalendar()[1]}", *SEASON[day.month], *STICKY)
+
+
+def sticky_rows(text):
+    """The words on it, as big as they fit: (size, rows)."""
+    for size, most in ((24, 3), (18, 4)):
+        f = font(size, "Geneva", "bold")
+        rows = wrapped(text.upper(), f, 140)
+        if len(rows) <= most and max(f.getlength(r) for r in rows) <= 144:
+            break
+    return size, rows
+
+
 class Office(Mini):
     letter, title, goal = "L", "Office Job", "Write it. Send it. Write another one."
     right, push, seconds, after = "Type", "Send", 7., 1.6
 
     def setup(self):
         self.todo = self.rng.sample(MAIL, 14)
+        today = stickies(datetime.date.today())
+        self.sticky = self.rng.choice(today[:len(today) - len(STICKY)] if self.rng.random() < .4 else STICKY)               # the ones for today come up more
         self.n, self.sent, self.went, self.beep = 0, 0, -9, -9
         self.rate = self.rng.uniform(.1, .15)
         self.wait = 0
@@ -171,12 +196,27 @@ class Office(Mini):
         bx, by = 400, 292
         flash = done and self.t % .4 < .2 or self.t - self.went < .12
         p.box(bx - 74, by - 24, bx + 74, by + 20, 0. if flash else 1., 0., 3 if done else 1, r=10); p.say("Send", bx, by - 17, 24, 1. if flash else 0. if done else .6, .5, "Chicago", "")
-        p.box(28, 272, 224, 314, 0., 0., 2, r=4); p.say(f"SENT: {self.sent}", 126, 278, 24, 1.)
+        p.box(24, 272, 156, 314, 0., 0., 2, r=4); p.say(f"SENT: {self.sent}", 90, 278, 24, 1.)
+        self._sticky(p)
         k = (self.t - self.went) / .6
         if 0 <= k < 1:                                      # off it goes
             p.cairo("S", bx + 130 * k, by - 40 - 260 * k * k, 3)
         if self.t - self.beep < .7:
             p.bubble("Finish it first!", 256, 200, None, 24)
+
+
+    def _sticky(self, p):
+        """A Post-it on the bottom of the monitor. It flutters whenever something goes out."""
+        size, rows = sticky_rows(self.sticky)
+        x, y, wide, step = 165, 232, 152, {24: 31, 18: 24}[size]
+        k = self.t - self.went
+        lift = 11 * math.exp(-k * 3) * abs(math.sin(k * 11)) if k < 2 else 0
+        p.poly([(x + 5, y + 5), (x + wide + 5, y + 5), (x + wide + 5, H), (x + 5, H)], 0., None)
+        p.poly([(x, y), (x + wide, y), (x + wide, 318 - lift), (x + wide - 22, 338 - lift), (x, 338 - lift / 2)], .93, 0., 2)
+        p.poly([(x + wide, 318 - lift), (x + wide - 22, 338 - lift), (x + wide - 17, 316 - lift)], .6, 0., 2)                # the corner that never stays down
+        top = y + (106 - step * len(rows)) / 2 - 4
+        for n, row in enumerate(rows):
+            p.say(row, x + wide / 2, top + n * step, size, 0.)
 
 
 MENU = ("Eggs, how you like", "Eggs, how WE like", "Toast (one)", "Toast, for the table", "Avocado, a feeling of", "Mimosas, bottomless", "Mimosas, the bottom", "Water, still", "Water, moving", "Foam", "Bread, for the smell", "The chair", "Butter, sung to", "Jam session", "Hash brown (the)", "Coffee, by itself", "Napkin, cloth", "Sharing fee", "Not sharing fee", "Sunlight")

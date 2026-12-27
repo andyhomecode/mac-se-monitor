@@ -4062,6 +4062,18 @@ class Choices(WithFolder):
             seen |= set(s.course)
         self.assertGreaterEqual(sum(s.pages[n][0] == "lesson" for n in seen), len(c.LESSONS) - len(c.CHAPTERS))
 
+    def test_what_the_post_it_says(self):
+        """It's about today, and it fits, whatever the month and the week."""
+        from minigames import indoors
+        self.assertIn("Happy Month 12", indoors.stickies(dt.date(2026, 12, 27)))
+        self.assertIn("Happy Week 52", indoors.stickies(dt.date(2026, 12, 27)))
+        every = {w for k in range(0, 366 * 6, 5) for w in indoors.stickies(dt.date(2026, 1, 1) + dt.timedelta(k))}
+        self.assertGreater(len(every), 100)
+        for w in every:
+            size, rows = indoors.sticky_rows(w)
+            self.assertLessEqual(max(indoors.font(size, "Geneva", "bold").getlength(r) for r in rows), 146, w)
+            self.assertLessEqual(len(rows) * size, 74, w)
+
     def test_picking_a_lesson(self):
         from scenes import codes
         s = show.Show(["codes", "numbers"], sample=True)
