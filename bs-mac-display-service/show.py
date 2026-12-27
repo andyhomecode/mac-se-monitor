@@ -532,7 +532,7 @@ class Show:
         paged: the things are pages, so the first turn goes on to the next one. flat: there's nothing more to open.
         open_for: how many seconds an open one stays open. hands: how many one that isn't stays after the last key. settle: how many the wheel rests before one opens, or None to
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
-        resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
+        clicked(): what a click does instead, in the app's own frames from the first one on. resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
@@ -583,7 +583,10 @@ class Show:
                 first = self.scene.looking_at(self.tour.frame_of(self.i) if self.tour else self.i % self.scene.frames, self.tour.first_stop(self.i) if self.tour else 0)
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
-            if getattr(self.scene, "resets", False) and not (way and many):
+            if not way and hasattr(self.scene, "clicked"):
+                self.scene.clicked()
+                self.tour, self.wheel, self.i, self.start = None, None, 0, now
+            elif getattr(self.scene, "resets", False) and not (way and many):
                 getattr(self.scene, "begin", bool)()
                 self.wheel, self.i, self.start = None, 0, now
             elif not way and hasattr(self.scene, "jump") and many:

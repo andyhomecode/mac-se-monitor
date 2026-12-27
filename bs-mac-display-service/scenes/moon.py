@@ -1,6 +1,6 @@
 """Tonight's moon. It fills the screen, or it's in a window with its Get Info box: hold the right knob to choose.
 
-Once in a while a trap door opens in it (visitors.plant).
+A click deals one of thirty surprises (lunacy.py), and once in a while one comes by itself.
 
 The moon is from NASA's map of it, in front of the stars that are really there.
 
@@ -17,7 +17,7 @@ import feeds
 import macui
 import prefs
 import sky
-from scenes.visitors import PLANTS, plant
+from scenes.lunacy import EGGS, Deck, Stage
 
 R, CX, CY = 128, 166, 188          # radius, and centre on the screen, in the window
 BIG = 160, W // 2, H // 2     # and full screen
@@ -26,12 +26,13 @@ WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", 
 
 
 class Moon:
-    name, title, fps, enter = "moon", "Moon", 12, "iris"
+    name, title, fps, enter = "moon", "Moon", 20, "iris"
     too_for = 10
     uses = needs = "moon",
     PLACE = 12, 30, 309, 303            # where its window is
-    SECONDS, RARE = 8, 12               # RARE: one visit in so many has a visitor
-    visit = None                        # its first frame, if this is one
+    SECONDS, RARE = 8, 12               # RARE: one visit in so many has a surprise in it
+    AFTER = 15                          # seconds it stays after one that somebody asked for
+    visit = None                        # the surprise's first frame, if there's one
 
     def __init__(self, sample=False, when=None):
         now = when or dt.datetime.now().astimezone()
@@ -43,6 +44,7 @@ class Moon:
         f[inside] = self._night(ra, dec, m["elongation"], R, CX, CY)[inside]
         self._info(f, m, *sky.where_is(ra, dec, now))
         self.im = self._night(ra, dec, m["elongation"], *BIG)
+        self.sky, self.elongation, self._stage = self._stars(ra, dec, *BIG), m["elongation"], None
         alt, az = sky.where_is(ra, dec, now)
         full = (m["next_full"].astimezone().date() - now.date()).days
         self.facts = [(m["name"].capitalize(), f"{m['lit'] * 100:.0f}% lit"), ("Full", "tonight" if full < 1 else "tomorrow") if full < 2 else ("Full in", f"{full} days"),
@@ -58,10 +60,21 @@ class Moon:
         self.full = self.settings()[0].now(self.name)
         self.box = None if self.full else self.PLACE
         self.im = self.whole if self.full else self.window
-        self.visit = 2 * self.fps if self.full and random.randrange(self.RARE) == 0 else None
-        self.seconds = self.SECONDS if self.visit is None else self.SECONDS + PLANTS - 3
+        self.visit, self.seconds = None, self.SECONDS
+        if self.full and random.randrange(self.RARE) == 0:
+            self._deal(2, 1)
         self.frames = round(self.seconds * self.fps)
         self.too = (1, 2) if self.full else ()
+
+    def _deal(self, start, after):
+        """The next surprise, that many seconds from now, and how long to stay after it."""
+        self.egg = Deck.deal()
+        self.visit, self.seconds = round(start * self.fps), start + EGGS[self.egg][0] + after
+        self.frames = round(self.seconds * self.fps)
+
+    def clicked(self):
+        """Somebody wants another one, now. From the window, it fills the screen as long as that takes."""
+        self._deal(0, self.AFTER)
 
     chosen = begin
 
@@ -84,16 +97,29 @@ class Moon:
         return len(self.facts) if self.full else 0          # the window says it all
 
     def pick(self, n, opened, t, age):
+        self.visit = None                                   # back to the facts, and it doesn't start over after them
         return self._say(self.bare, n)
 
     def _night(self, ra, dec, elongation, r, cx, cy):
         """The moon, and the stars around it."""
         disc, gray = self._globe(np.radians(elongation), r, cx, cy)
-        night = np.zeros((H, W), bool)
-        sky.draw(night, *sky.around(ra, dec, cx, cy, 8, 5.2))
+        night = self._stars(ra, dec, r, cx, cy)
         y, x = np.mgrid[0:H, 0:W]
         night[np.hypot(x + .5 - cx, y + .5 - cy) < r + 4] = False   # a little air round the moon
         return night | atkinson(gray) & disc
+
+    def _stars(self, ra, dec, r, cx, cy):
+        night = np.zeros((H, W), bool)
+        sky.draw(night, *sky.around(ra, dec, cx, cy, 8, 5.2))
+        return night
+
+    def stage(self):
+        """The moon for the surprises, made the first time there is one."""
+        if not self._stage:
+            r, cx, cy = BIG
+            now, full = (self._globe(np.radians(e), *BIG)[1][cy - r:cy + r, cx - r:cx + r] for e in (self.elongation, 180))
+            self._stage = Stage(self.bare, self.sky, now, full, self.side)
+        return self._stage
 
     def _info(self, f, m, alt, az):
         x, y, w, h = 296, 127, 204, 154
@@ -149,6 +175,11 @@ class Moon:
     def frame(self, i):
         if self.visit is None or i < self.visit:
             return self.im
-        f = self.im.copy()
-        plant(f, (i - self.visit) / self.fps, (BIG[1], BIG[2]), BIG[0], self.side)
+        long, draw = EGGS[self.egg]
+        t = (i - self.visit) / self.fps
+        if t >= long:
+            self.visit = None                               # once is enough, even if we're locked on the moon
+            return self.im
+        f = self.sky.copy()
+        draw(self.stage(), f, t)
         return f

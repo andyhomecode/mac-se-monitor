@@ -538,12 +538,9 @@ class Scenes(WithFolder):
         with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(show.SCENES["moon"], "RARE", 1):
             m, other = show.SCENES["moon"](sample=True), show.SCENES["stereo"](sample=True)
             self.assertEqual((m.box, m.stops()), (None, 3))
-            self.assertGreater(m.seconds, 15)
-            self.assertGreater(len({m.frame(i).tobytes() for i in range(0, m.frames, 6)}), 15)          # somebody's there
-            self.assertTrue((m.frame(0) == m.frame(m.frames - 1)).mean() < 1)                            # and has left a flag
-            for side in (1, -1):
-                m.side = side
-                self.assertTrue((m.frame(m.visit + 72) ^ m.im).any())
+            self.assertGreater(m.seconds, 10)
+            self.assertGreater(len({m.frame(i).tobytes() for i in range(0, m.frames, 6)}), 10)          # something's going on
+            self.assertTrue((m.frame(0) == m.im).all() and m.visit is None)                              # and it's over
             prefs.put("moon", "full", False)
             m.chosen()
             self.assertEqual((m.box, m.stops(), m.seconds, m.visit), (m.PLACE, 0, 8, None))
@@ -551,6 +548,54 @@ class Scenes(WithFolder):
             last = list(transitions.change(other, other.frame(0), m, m.frame(0)))[-1]
             self.assertEqual(last.shape, (H, W))
             list(transitions.change(m, m.frame(0), other, other.frame(0)))
+
+    def test_what_can_happen_to_the_moon(self):
+        from scenes import lunacy
+        import numpy as np
+        m = show.SCENES["moon"](sample=True)
+        for elongation, side in ((0, 1), (260, -1)):                 # a new moon too
+            m.elongation, m.side, m._stage = elongation, side, None
+            stage = m.stage()
+            for name, (long, draw) in lunacy.EGGS.items():
+                with self.subTest(name, elongation=elongation):
+                    seen = set()
+                    for t in np.arange(0, long, .9):
+                        draw(stage, f := m.sky.copy(), t)
+                        self.assertEqual((f.shape, f.dtype), ((H, W), bool))
+                        seen.add(f.tobytes())
+                    self.assertGreater(len(seen), 4)       # some hold still for a while
+        with mock.patch.multiple(lunacy.Deck, cards=[], last=None):
+            dealt = [lunacy.Deck.deal() for _ in range(4 * len(lunacy.EGGS))]
+        many = len(lunacy.EGGS)
+        self.assertEqual(many, 30)
+        for k in range(4):                                  # every one of them before any comes again
+            self.assertEqual(set(dealt[k * many:(k + 1) * many]), set(lunacy.EGGS))
+        self.assertTrue(all(a != b for a, b in zip(dealt, dealt[1:])))
+
+    @mock.patch("scenes.moon.random.randrange", lambda *a: 1)
+    def test_a_click_on_the_moon(self):
+        from scenes import lunacy
+        for full in (True, False):
+            with self.subTest(full=full), mock.patch.dict(prefs.KEPT, moon=dict(full=full)):
+                s = show.Show(["moon", "numbers"], sample=True)
+                s.change, usual = None, s.scene.im
+                s._open("moon")                             # with the long tour, which it has to get out of
+                s.key("down")
+                first = s.scene.egg
+                self.assertEqual((s.i, s.wheel, s.tour, s.note), (0, None, None, None))
+                self.assertGreater(s._seconds(), lunacy.EGGS[first][0] + 10)
+                s.i = 80
+                self.assertTrue((s.tick()[0] ^ usual).any())
+                s.key("down")                               # the next one, right away
+                self.assertNotEqual(s.scene.egg, first)
+                self.assertEqual(s.i, 0)
+                s.i = round(lunacy.EGGS[s.scene.egg][0] * s.scene.fps)
+                self.assertTrue((s.tick()[0] == usual).all())
+                s.i = 80                                    # it doesn't start over, if we're locked on it
+                self.assertTrue((s.tick()[0] == usual).all())
+                s.key("down")
+                s.key("right")                              # the facts, or in the window, nothing to pick
+                self.assertEqual((bool(s.wheel), bool(s.note)), (full, not full))
 
     def test_a_picked_airplanes_trail_blinks(self):
         atc = show.SCENES["atc"](sample=True)
