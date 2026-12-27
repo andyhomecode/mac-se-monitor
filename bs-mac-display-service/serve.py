@@ -57,7 +57,7 @@ STREAMS = 8                                                 # most watchers at o
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
 body{margin:0;min-height:100vh;background:#222;display:grid;place-content:center;gap:1em;justify-items:center;font:15px Geneva,Verdana,sans-serif}
-canvas{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
+canvas{width:min(96vw,1024px,max(320px,(100vh - 21em)*1.497));aspect-ratio:512/342;image-rendering:pixelated;background:#000}
 #pad{display:flex;flex-wrap:wrap;gap:1em 2em;align-items:center;justify-content:center;background:#e2ddc8;color:#222;border-radius:14px;padding:1em 1.6em;max-width:92vw;box-sizing:border-box}
 #pad label{display:grid;justify-items:center;gap:.4em}
 .dial{width:104px;height:104px;border-radius:50%;border:2px solid #222;background:#cfc9b2;padding:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative;transform:rotate(var(--turn,0deg))}
@@ -67,7 +67,9 @@ canvas{width:min(96vw,1024px,max(320px,(100vh - 15em)*1.497));aspect-ratio:512/3
 @media(max-width:760px){#pad{gap:1em 3em;padding:1em}#keys{order:3;width:100%;justify-content:center}}
 #keys button{font:inherit;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;height:3.1em;padding:0 .3em;background:#f4f1e4;color:#222;border:2px solid #222;border-radius:8px;cursor:pointer}
 #keys [aria-pressed=true]{background:#222;color:#fff}
-button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
+button:focus-visible{outline:3px solid #06c;outline-offset:3px}
+#wide{font:inherit;color:#bbb;background:none;border:0;padding:.5em;cursor:pointer;text-align:center;touch-action:manipulation}#wide span{display:inline-block;color:#fff;border:1px solid #999;border-radius:8px;padding:.5em 1.2em;margin-bottom:.5em}#wide:hover span{background:#444}
+.full,.full body{background:#000;overflow:hidden}.full #pad,.full #wide{display:none}.full canvas{position:fixed;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;cursor:pointer}</style>
 <canvas width="512" height="342" role="img" aria-label="What the Mac SE is showing"></canvas>
 <div id="pad">
 <label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the folders, and the other knob for the apps in them, press to open one, hold for what's pinned, or in the list of apps, for the options of one"></button>Apps</label>
@@ -76,7 +78,19 @@ button:focus-visible{outline:3px solid #06c;outline-offset:3px}</style>
 <button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
 <label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details, hold to go back"></button>Inside</label>
 </div>
+<button id="wide"><span>Full Screen</span><br>Only in this browser. The Mac doesn\u2019t change. Tap the picture to come back</button>
 <script>
+// Full screen is this page's own business, and the show never hears of it. A telephone that can't do it still fills its window
+const page = document.documentElement, isFull = () => page.classList.contains("full")
+const leave = () => { page.classList.remove("full"); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }
+document.getElementById("wide").onclick = async () => {
+  page.classList.add("full")
+  try { await page.requestFullscreen({navigationUI: "hide"}) } catch {}
+  if (!isFull()) leave()                                    // a tap came before it was done
+}
+document.querySelector("canvas").onclick = () => { if (isFull()) leave() }
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) leave() })           // Escape, or a swipe
+addEventListener("keydown", e => { if (e.key == "Escape" && isFull()) leave() })
 let line = Promise.resolve()                                // one press after another, so they arrive in order
 const press = what => line = line.then(() => fetch("/key/" + what, {method: "POST"})).catch(() => {})
 const HOLD = 500                                            // milliseconds until a press is a hold
