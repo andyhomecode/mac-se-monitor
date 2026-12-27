@@ -3961,20 +3961,21 @@ class Choices(WithFolder):
             self.assertGreaterEqual(g.tokens, 5)
 
     def test_everybody_gets_into_the_street_fight(self):
-        from minigames.fighters import FIGHTS, TEAMS
+        from minigames.fighters import FIGHTS, TEAMS, called
         from minigames.kit import Pen
         from minigames.nightlife import Fighter
         with mock.patch.object(Fighter, "deck", []):
             seen = [Fighter(random.Random(n)).who for n in range(len(FIGHTS))]
         self.assertEqual({tuple(n for n, _ in f) for f in seen}, {tuple(n for n, _ in f) for f in FIGHTS})
-        for n, pair in enumerate(FIGHTS):
+        self.assertEqual([called(n) for n in ("JFK", "JAY-Z", "KATZ\u2019S", "BODEGA CAT")], ["JFK", "Jay-Z", "Katz\u2019s", "Bodega Cat"])
+        for n, pair in part([*enumerate(FIGHTS)]):
             for k in (0, 1):
                 with self.subTest(pair[k][0]), mock.patch.object(Fighter, "deck", [n]):
                     g = Fighter(random.Random(1))
                     while g.over is None:
                         g.does("turn", "LR"[k], 1 - 2 * k)
                         g.tick(.2)
-                    self.assertEqual(g.says, f"{pair[k][0].title()} win{'' if pair[k][0] in TEAMS else 's'}!")
+                    self.assertEqual(g.says, f"{called(pair[k][0])} win{'' if pair[k][0] in TEAMS else 's'}!")
                     for _ in range(6):                      # the other one's going down
                         g.draw(Pen())
                         g.tick(.2)

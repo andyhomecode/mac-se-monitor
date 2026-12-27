@@ -4,7 +4,7 @@ import math
 import numpy as np
 from PIL import Image, ImageChops
 
-from minigames.fighters import FIGHTS, TEAMS
+from minigames.fighters import FIGHTS, TEAMS, called
 from minigames.kit import Mini, Pen, ease, folk, front, head
 from screen import H, W, font
 
@@ -360,7 +360,7 @@ class Fighter(Mini):
             self.x[1 - k] = self.x[k] + (self.NEAR if k == 0 else -self.NEAR)
 
     def _won(self, k):
-        self.finish(4 + self.hp[k] * .09, f"{self.who[k][0].title()} win{'s' * (self.who[k][0] not in TEAMS)}!")
+        self.finish(4 + self.hp[k] * .09, f"{called(self.who[k][0])} win{'s' * (self.who[k][0] not in TEAMS)}!")
 
     def time_up(self):
         if abs(self.hp[0] - self.hp[1]) < 1:
@@ -395,7 +395,8 @@ class Fighter(Mini):
             p.box(x0, 18, x1, 38, 0., 0., 3)
             w = (x1 - x0 - 6) * self.hp[k] / 100
             p.box(*((x1 - 3 - w, 21, x1 - 3, 35) if k == 0 else (x0 + 3, 21, x0 + 3 + w, 35)), 1. if self.t - self.hurt[k] > .15 or self.t % .1 < .05 else .4, None)
-            p.loud(name, x0 if k == 0 else x1, 40, 24, 1., 0., 2, align=0 if k == 0 else 1)
+            size = 24 if font(24, "Geneva", "bold").getlength(name) < 206 else 18
+            p.loud(name, x0 if k == 0 else x1, 40, size, 1., 0., 2, align=0 if k == 0 else 1)
         p.loud("VS", 256, 16, 24, 1., 0.); p.loud(int(self.left_s + .9) if self.over is None else 0, 256, 42, 24, 1., 0.)
         for k in sorted((0, 1), key=lambda k: self.punch[k]):
             self._one(p, k)
