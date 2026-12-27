@@ -3969,6 +3969,35 @@ class Choices(WithFolder):
             g.does("press", "R")                            # it's only art now
             self.assertEqual(g.checks, 10 - need)
 
+    def test_what_becomes_of_the_block(self):
+        """Art from each gallery, or a dance if there isn't any. And nobody says the same thing twice in a row."""
+        from unittest import mock
+        from minigames import galleries, kit
+        from minigames.downtown import SHOPS, Gallerist
+        for many in range(6):
+            with self.subTest(galleries=many), mock.patch.object(galleries, "opening", wraps=galleries.opening) as opening, mock.patch.object(galleries, "party", wraps=galleries.party) as party:
+                g = Gallerist(random.Random(many))
+                for k in range(many):
+                    g.sold[k] = 0.
+                g.time_up()
+                while g.t < g.over + g.after:
+                    g.tick(.1)
+                    g.draw(kit.Pen())
+                self.assertEqual((opening.called, party.called), (many > 0, many == 0))
+                if many:
+                    self.assertEqual(opening.call_args[0][1], g.arts[:many])
+        kinds = {kind for _, kind in SHOPS}
+        self.assertEqual(kinds, set(galleries.TRADE))
+        self.assertEqual(set(galleries.SEEN), set(galleries.ART))
+        g = Gallerist(random.Random(1))
+        g.price = [5000] * 5
+        said = []
+        for _ in range(10):
+            g.does("press", "R")
+            said.append(g.words[g.near][0])
+            g.tick(.2)
+        self.assertEqual(len(set(said)), 10)
+
     def test_haggling(self):
         """Somebody sensible gets a good price about half of the time."""
         from minigames.hustle import CLOSE, Haggle

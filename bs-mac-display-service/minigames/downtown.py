@@ -1,6 +1,9 @@
 """Below 14th Street: a circle in Washington Square, a man with a door, and somebody with a checkbook."""
 import math
 
+from PIL import Image
+
+from minigames import galleries
 from minigames.kit import Mini, Pen, ease, folk, front, toward
 from screen import H, W, font
 
@@ -353,9 +356,7 @@ class Pardon(Mini):
 
 SHOPS = ("SAL\u2019S BARBER", "pole"), ("KNISHES", "tray"), ("PICKLES", "barrel"), ("SHOE REPAIR", "boot"), ("DUMPLINGS", "steam"), ("RECORDS", "record"), ("TAILOR", "dummy"), ("HARDWARE", "tools"), ("BIALYS", "tray"), ("CUCHIFRITOS", "steam")
 PROUD = "42 years here", "My father\u2019s shop", "Try one!", "You want in? Wait", "Nice coat", "We\u2019re not moving"
-FAR_OFF, NEARER, CLOSE = ("Ha!", "For the sign?", "That\u2019s a month\u2019s rent"), ("Keep writing", "And?", "My wife says more"), ("I\u2019m listening\u2026", "One more\u2026", "Boca\u2019s nice\u2026")
 VOID = "void", "UNTITLED", "gallery 9", "(space)", "NOTHING", "beige", "no.", "Klaus"
-ART = "banana", "dot", "chair", "pin", "blank", "egg", "bricks"
 
 
 def _old(name, kind, k):
@@ -423,22 +424,7 @@ def _new(name, art):
     for x in (62, 238):
         p.poly([(x - 9, 172), (x + 9, 172), (x + 30, 262), (x - 30, 262)], 1., .85, 1)
     x, y = 62, 226
-    if art == "banana":
-        p.arc(x, y - 16, 24, 20, 150, 0., 13); p.arc(x, y - 16, 22, 24, 146, .95, 8); p.poly([(x - 14, y - 6), (x + 12, y + 14), (x + 18, y + 6), (x - 8, y - 14)], .6, 0., 1)
-    elif art == "dot":
-        p.box(x - 36, y - 40, x + 36, y + 32, 1., 0., 3); p.disc(x + 10, y + 8, 9, 0.)
-    elif art == "chair":
-        p.line([(x - 18, y - 38), (x - 18, y + 30)], 0., 5); p.line([(x + 18, y - 38), (x + 18, y - 4)], 0., 5); p.box(x - 21, y - 10, x + 21, y - 2, .5, 0., 2); p.line([(x + 18, y - 4), (x + 18, y + 30)], 0., 5); p.line([(x - 18, y + 26), (x + 18, y + 26)], 0., 5)       # upside down
-    elif art == "pin":
-        p.line([(x - 34, y + 24), (x + 30, y - 32)], 0., 4); p.line([(x - 26, y + 34), (x + 38, y - 22)], 0., 4); p.disc(x - 30, y + 28, 11, 1., 0., 4); p.box(x + 24, y - 42, x + 44, y - 16, .4, 0., 3, r=6)
-    elif art == "egg":
-        p.oval(x - 30, y - 40, x + 30, y + 34, .85, 0., 3); p.box(x - 12, y + 34, x + 12, 270, .4); p.disc(x - 9, y - 18, 7, 1., None)
-    elif art == "bricks":
-        for q in range(3):
-            for n in range(3 - q):
-                p.box(x - 36 + q * 12 + n * 24, y + 20 - q * 14, x - 12 + q * 12 + n * 24, y + 34 - q * 14, .6, 0., 2)
-    else:
-        p.box(x - 36, y - 40, x + 36, y + 32, 1., 0., 3)
+    galleries.piece(p, art, x, y - 6, .8)
     p.box(x - 20, y + 42, x + 20, y + 54, 1., 0., 1); p.line([(x - 14, y + 48), (x + 14, y + 48)], 0., 2)
     p.disc(x + 30, y + 48, 4, 0.)
     p.box(200, 200, 276, 264, .97, 0., 2); p.say("$90K", 238, 218, 24, 0., .5, "Geneva", "bold")
@@ -448,13 +434,15 @@ def _new(name, art):
 
 class Gallerist(Mini):
     letter, title, goal = "F", "Gallerist", "Ten checks for $100,000. Buy out the block."
-    right, push, seconds, after = "Walk the block", "Write a check", 11., 2.8
+    right, push, seconds, after = "Walk the block", "Write a check", 11., 7.
     EACH, STEP = 300, 100
+    LAST = 1.3                                              # and then how it ended
 
     def setup(self):
         r = self.rng
         some = r.sample(SHOPS, 5)
-        names, arts = r.sample(VOID, 5), r.sample(ART, 5)
+        names, arts = r.sample(VOID, 5), r.sample(galleries.ART, 5)
+        self.kinds, self.arts = [kind for _, kind in some], arts
         self.old = [_old(name, kind, k + r.randrange(5)) for k, (name, kind) in enumerate(some)]
         self.new = [_new(a, b) for a, b in zip(names, arts)]
         while True:                                         # half a million, more or less
@@ -464,7 +452,11 @@ class Gallerist(Mini):
         self.owner = [folk(r, shades=False, top=r.choice((1., .9, "stripes", .7)), pants=.2) for _ in range(5)]
         self.paid, self.sold, self.checks = [0] * 5, [None] * 5, 10
         self.at = self.to = float(self.EACH * 2)
-        self.clerks = [folk(r, shades=True, hair=r.choice(("bob", "bald", "bun")), dye=0., top=0., pants=0., skirt=False, beard=False, glasses=False) for _ in range(5)]
+        self.crowd = [folk(r, hair=h, beard=k < 2 or r.random() < .4, glasses=r.random() < .7, shades=False, dye=r.choice((0., .15, .4)), top=r.choice((0., .2, "stripes", .45))) for k, h in enumerate(r.sample(("beanie", "bun", "bald", "side", "fedora", "beanie", "bob"), 4))]
+        self.hm = None
+        self.far, self.nearer, self.close = ([*r.sample(w, len(w))] for w in (galleries.FAR_OFF, galleries.NEARER, galleries.CLOSE))
+        self.how, self.cold = [r.choice(galleries.AIRS) for _ in range(5)], [False] * 5
+        self.small = None
         self.words = [(w, -9.) for w in r.sample(PROUD, 5)]
         self.wrote = -9.
         self.rate, self.nerve, self.tired = r.uniform(.24, .34), r.randint(2, 3), set()
@@ -492,9 +484,19 @@ class Gallerist(Mini):
             self.sold[k] = self.t
             self.words[k] = "SOLD! Florida!", self.t
         else:
-            self.words[k] = self.rng.choice(FAR_OFF if more > 400 else NEARER if more > 150 else CLOSE), self.t
+            self.words[k] = self._no(k, more), self.t
         if not self.checks or all(s is not None for s in self.sold):
             self.time_up()
+
+    def _no(self, k, more):
+        """What the owner says when it isn't enough. Never the same thing twice."""
+        self.cold[k] = more > 400
+        self.how[k] = self.rng.choice([a for a in galleries.AIRS if a != self.how[k]])
+        if self.cold[k] and self.paid[k] == 1 and self.rng.random() < .5:
+            return galleries.TRADE[self.kinds[k]]
+        deck = self.far if more > 400 else self.nearer if more > 150 else self.close
+        deck.append(deck.pop(0))
+        return deck[-1]
 
     def step(self, dt):
         self.at += (self.to - self.at) * min(dt * 11, 1)
@@ -511,15 +513,27 @@ class Gallerist(Mini):
             return []
         k = min(todo, key=lambda k: abs(k * self.EACH - self.to))
         if self.near == k and abs(self.to - k * self.EACH) < 5:
-            if self.paid[k] >= self.nerve and self.words[k][0] in FAR_OFF:
+            if self.paid[k] >= self.nerve and self.cold[k]:
                 self.tired.add(k)
                 return []
             return [("press", "R")]
         way = toward(self.to, k * self.EACH, self.STEP)
         return [("turn", "R", way)] if way else []
 
+    def _end(self, p, t):
+        got = [k for k in range(5) if self.sold[k] is not None]
+        if got:
+            if self.hm is None:                             # what's said about it
+                about = [galleries.SEEN[self.arts[k]] for k in got]
+                self.hm = [self.rng.choice(about), self.rng.choice(galleries.HM)]
+            return galleries.opening(p, [self.arts[k] for k in got], self.crowd, self.hm, t)
+        self.small = self.small or [im.resize((103, 103), Image.BOX) for im in self.old]
+        galleries.party(p, self.small, self.kinds, self.owner, t)
+
     def draw(self, p):
         t = self.t
+        if self.over is not None and t - self.over > self.LAST:
+            return self._end(p, t - self.over - self.LAST)
         p.box(0, 0, W, H, .9, None)
         for k in range(5):
             x = round(256 + k * self.EACH - self.at - 150)
@@ -542,15 +556,16 @@ class Gallerist(Mini):
                 continue
             said, when = self.words[k]
             gone = t - sold if sold is not None else 0
-            if gone > 2.:                                   # there's always one of these
-                front(p, x, 298, 132, self.clerks[k], None, ((-15, 46), (15, 46)), "ok", 0)
-                if abs(x - 256) < 60 and self.over is None and gone < 3.4:
-                    p.bubble("We don\u2019t say \u201cbuy.\u201d", x, 92, (x, 160), 24, 330)
             if sold is None or gone < 1.7:
                 go = max(gone - .7, 0) * 260
                 happy = sold is not None
-                front(p, x + go, 298, 130, self.owner[k], t if go else None, ((-26, 88 + 6 * math.sin(t * 14)), (26, 88 - 6 * math.sin(t * 14))) if happy else ((-16, 46), (24, 66)) if t - when < .8 else None, "glad" if happy else "shout" if t - when < .4 else "ok", math.sin(t + k * 2))
-                if t - when < 1.5 or abs(x - 256) < 60 and self.over is None:
+                arms, look, mood = None, math.sin(t + k * 2), "ok"
+                if happy:
+                    arms, mood = ((-26, 88 + 6 * math.sin(t * 14)), (26, 88 - 6 * math.sin(t * 14))), "glad"
+                elif t - when < 1.3:
+                    arms, look, mood = galleries.airs(self.how[k], t - when)
+                front(p, x + go, 298, 130, self.owner[k], t if go else None, arms, mood, look)
+                if t - when < 1.5 and abs(x - 256) < 200 or abs(x - 256) < 60 and self.over is None:
                     p.bubble(said, x + min(go, 60), 92, (x + go, 160), 24, 330)
             if self.paid[k] and sold is None:               # what they've got so far
                 p.box(x + 66, 264, x + 148, 292, 1., 0., 2); p.say(f"${self.paid[k]}00K", x + 107, 267, 18, 0.)
