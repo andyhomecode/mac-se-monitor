@@ -1,7 +1,7 @@
 """Grand Theft Auto VI, as if it had been made for the Macintosh SE in 1987 and mailed on floppy disks: Leisure Suit Larry's manners, two people
 from Leonida, and one car. A parody. It has nothing to do with Rockstar Games or Sierra, who would both have done it better.
 
-Five sets to walk through, and Miami from above to drive in (miami.py). All of it's the right knob. On foot, turning walks, and a press asks what
+Six sets to walk through, and Miami from above to drive in (miami.py). All of it's the right knob. On foot, turning walks, and a press asks what
 to do. In the car, turning steers, a press is the gas, on and off, and two are for backing up.
 
 By itself, it plays itself: Autopilot turns the same knob. It does that too when whoever was playing has gone for a snack. It's always a new game,
@@ -33,11 +33,17 @@ STEER, GAS, BACK = math.radians(15), 98, -46                # for each click, an
 NEAR = 34                                                   # that close, and they've arrived
 CAR = 176                                                   # where it's parked, in front of the hotel
 RUN, LAW, LEAD = 118, 116, 110                              # how fast they run, how fast the police do, and how far behind those start
+TANK = 300                                                  # seconds of gas, for a getaway that's going well
 LOOT, BRAWL = 3.4, 5.5                                      # seconds to hold it up, and to fight
 SAY, BIG = 3, 4                                             # how many of the screen's dots each of a letter's is
 
 # (what the menu says, where they stand, [what happens], points, dollars, what it leads to). {me} is who's played, {you} is the other one.
 THINGS = {
+    "house": [
+        ("Vacuum", 120, ["It's spotless. You found a sock, $1.35, and a very small alligator.", "It's spotless again. The alligator's bigger."], 20, 1.35, "vacuum"),
+        ("Paint the wall", 74, ["It's turquoise. You'll have to take our word for it.", "It's flamingo pink now. It's a lot of look.", "It's back the way it was. {you} liked it before."], 20, 0, "paint"),
+        ("Work out", 56, ["Eight! You can feel it. Mostly in your back.", "Eight more! Your sunglasses feel tight."], 20, 0, "workout"),
+        ("Watch television", 98, ["Two detectives in white suits have a boat. You root for the other side."], 5, 0, None)],
     "beach": [
         ("Talk to the alligator", 92, ["He's in real estate. He has a lovely swamp to show you.", "He says the water's fine. He would."], 5, 0, None),
         ("Take a flamingo", 70, ["It's plastic. You take it anyway. You're a criminal now.", "You take another one. This is how it starts.", "They're all gone. The beach looks terrible."], 10, 0, "flamingo"),
@@ -81,7 +87,10 @@ AWAYS = [("Key West", (0, 6), "It's farther than it looks."), ("The State Line",
 WHOOPS = "Out of gas!", "A flat tire!", "The bridge is up!", "The engine fell out!", "Wrong pedal!", "Is that a goose?"
 PAINTS = "Fresh paint! Nobody would know it's the same car.", "It's a different gray. That's ten dollars.", "They missed a spot. The police won't."
 GROOVY = "Groovy!", "Far out!", "Smooth!", "Ouch!", "Work it!", "Whoa!", "Radical!", "My back!"
-ROOMS = "beach", "hotel", "lounge", "mart", "bank"
+NAGS = "Missed a spot!", "Looking good!", "Faster!", "I did it last time.", "Oh, very nice.", "Is it lunch yet?", "And the corners!", "My hero!"
+CHEERS = "Is that all?", "Use your knees!", "My hero!", "Feel the burn!", "I lift that.", "Don't drop it!"
+REPS, STROKES = 8, 20                                       # how many times to lift it, and clicks of the knob to paint a wall
+ROOMS = "house", "beach", "hotel", "lounge", "mart", "bank"
 EDGE = {-1: "The rest of Miami is on Disk 5. Disk 5 is on a boat.", 1: "The rest of Florida is on Disk 6. It's been delayed. Twice."}
 
 QUIZ = [("What do you do with a pencil and a cassette?", ["Wind the tape", "Take notes", "Call for help"]),
@@ -242,7 +251,7 @@ class Drive:
     def __init__(self, job, seed=None, loot=None, flamingos=0):
         """loot: they're getting away with this, or trying to: five, candy, bag, or fight, which is nothing. It never works: after a while something happens to the car."""
         self.rng, self.job, self.leg = random.Random(seed), job, 0
-        self.flamingos = flamingos
+        self.flamingos, self.alone = flamingos, True        # alone: it's playing itself, so the getaway's a short one
         self.loot, self.dead, self.fails = loot, None, self.rng.uniform(20, 31)
         self._aim()
         row = self.rng.randrange(1, len(m.YS) - 1)
@@ -332,7 +341,7 @@ class Drive:
 
     def _fail(self):
         self.dead, self.gear = self.t, 0
-        self.shout(self.rng.choice(WHOOPS), self.x, self.y)
+        self.shout(self.rng.choice(WHOOPS) if self.alone else WHOOPS[0], self.x, self.y)
 
     def shout(self, words, x, y):
         self.pop = words, x, y, self.t
@@ -354,7 +363,7 @@ class Drive:
             if not self.stars:
                 self.shout("It's them!", self.x, self.y)
             self.stars, self.clean = max(self.stars, min(3 + int(self.t / 7), 6)), max(self.clean, self.t - 2)
-            if self.t > self.fails and not self.dead:
+            if self.t > (self.fails if self.alone else TANK) and not self.dead:
                 self._fail()
             elif self.dead and self.t - self.dead > 9:
                 return "caught"
@@ -444,7 +453,7 @@ class Drive:
                 ahead = [at for at in spots if (at[0] - self.x) * math.cos(self.a) + (at[1] - self.y) * math.sin(self.a) > 0]
                 n = max(len(self.trail) - 48, 0)
                 x, y = self.rng.choice(ahead) if ahead and len(self.police) % 2 else self.trail[n]
-                self.police.append(Police(x, y, math.atan2(self.y - y, self.x - x), n, 88 + 3 * min(self.stars, 5) + self.rng.uniform(-3, 3)))
+                self.police.append(Police(x, y, math.atan2(self.y - y, self.x - x), n, 88 + 3 * min(self.stars, 5) + min(self.t / 25, 6) + self.rng.uniform(-3, 3)))
             seen = any(far(c) < 165 for c in self.police)
             if self.t - self.clean > (18 if seen else 6):
                 self.stars, self.clean = self.stars - 1, self.t
@@ -585,7 +594,7 @@ class Drive:
 
 class Game:
     """What's going on. turn() and press() are the knob, step() goes on a little, and draw() is the picture."""
-    jobs, quiz, groovy, pows = Deck(JOBS), Deck(QUIZ), Deck(GROOVY), Deck(POWS)
+    jobs, quiz, groovy, pows, nags, cheers = Deck(JOBS), Deck(QUIZ), Deck(GROOVY), Deck(POWS), Deck(NAGS), Deck(CHEERS)
 
     def __init__(self, room="hotel", quiz=True):
         self.t, self.mode, self.since, self.asks = 0., "title", 0., quiz
@@ -595,7 +604,8 @@ class Game:
         self.menu = self.says = self.going = self.drive = self.job = self.big = None
         self.then, self.pressed = None, -9.
         self.fight = self.loot = self.flee = self.end = None
-        self.flamingos = 0
+        self.alone = getattr(self, "alone", True)
+        self.flamingos, self.chore, self.coats, self.dirt = 0, None, 0, self._dirt()
         self.dance, self.tall = None, random.randrange(TALL) == 0
 
     @property
@@ -621,6 +631,8 @@ class Game:
             self._groove(way)
         elif self.fight:
             self._punch()
+        elif self.chore:
+            self._work(way)
         elif self.flee and self.mode == "walk":             # they're long steps
             self.target = min(max(self.target, self.x - 90), self.x + 90) + way * CLICK * 3
         elif self.mode == "walk" and not self.going:
@@ -642,6 +654,8 @@ class Game:
             self._sit()
         elif self.fight:
             self._punch()
+        elif self.chore:
+            self._quit()
         elif self.mode == "booked":
             self._sentence()
         elif self.loot or self.flee and self.mode == "walk":
@@ -704,7 +718,13 @@ class Game:
         if leads == "flamingo":
             said, many = [said[min(many, 2)]], 0
             points, self.flamingos = points if self.flamingos < 2 else 0, min(self.flamingos + 1, 2)
-        if leads == "fight":
+        if leads in ("vacuum", "paint", "workout"):
+            self.score, self.cash = self.score - points, self.cash - money                      # it isn't done yet
+            self.chore = dict(what=leads, since=self.t, n=0, up=0., low=True, nag=("", -9.), next=self.t + 3, said=said[min(many, len(said) - 1) if leads == "vacuum" else many % len(said)], points=points, money=money)
+            if not self.dirt:
+                self.dirt = self._dirt()
+            self.way, self.target = 1, self.x
+        elif leads == "fight":
             self.fight = dict(since=self.t, word="", when=-9.)
         elif leads in ("five", "candy", "bag"):
             self.cash -= money                              # not until it's in their hands
@@ -721,6 +741,62 @@ class Game:
         t = self.t
         self.__init__("hotel", False)
         self.t = self.since = t
+
+    @staticmethod
+    def _dirt():
+        return [[random.uniform(24, 232), random.uniform(143, 153), random.uniform(.05, .3)] for _ in range(26)]       # the last is how long it takes to come up
+
+    def _work(self, way):
+        """The knob's what they've got in their hands: it pushes the vacuum, rolls the paint, and lifts the weights, right for up and left for down."""
+        c = self.chore
+        if c["what"] == "vacuum":
+            self.target = min(max(self.target + way * CLICK * 1.6, 22), m.w - 22)
+        elif c["what"] == "paint":
+            c["n"] += 1
+            c["up"] += way
+            if c["n"] >= STROKES:
+                self.coats += 1
+                self._quit(True)
+        else:
+            c["up"] = min(max(c["up"] + way * .5, 0), 1)
+            if c["up"] == 0:
+                c["low"] = True
+            elif c["up"] == 1 and c["low"]:
+                c["low"], c["n"] = False, c["n"] + 1
+                if c["n"] >= REPS:
+                    self._quit(True)
+
+    def _quit(self, done=False):
+        c, self.chore, self.target = self.chore, None, self.x
+        if done:
+            self.score, self.cash = self.score + c["points"], self.cash + c["money"]
+        self.say(c["said"] if done else random.choice(("That's enough for today.", "You'll finish tomorrow. You said that yesterday.")))
+
+    def _chores(self, dt):
+        """It takes as long as it takes. The other one's on hand with advice."""
+        c = self.chore
+        gap = 206 - self.mate
+        self.mateway = (1 if gap > 0 else -1) if abs(gap) > 2 else -1
+        self.mate += math.copysign(min(WALK * dt, abs(gap)), gap)
+        self.matestride += WALK * dt * .145 if abs(gap) > 2 else 0
+        if c["what"] == "vacuum":
+            gap = self.target - self.x
+            if abs(gap) > .5:
+                self.way = 1 if gap > 0 else -1
+                self.x += self.way * min(WALK * dt, abs(gap))
+                self.stride += WALK * dt * .145
+            nose = self.x + self.way * 24
+            for d in self.dirt:
+                d[2] -= dt if abs(d[0] - nose) < 8 else 0
+            self.dirt = [d for d in self.dirt if d[2] > 0]
+            if not self.dirt:
+                return self._quit(True)
+        elif c["what"] == "paint":
+            x0, _, x1, _ = m.WALL
+            self.x += (x0 + (x1 - x0) * c["n"] / STROKES - 16 - self.x) * min(6 * dt, 1)
+            self.target, self.way = self.x, 1
+        if self.t > c["next"]:
+            c["nag"], c["next"] = ((Game.cheers if c["what"] == "workout" else Game.nags).deal(), self.t), self.t + random.uniform(4.5, 7)
 
     def _punch(self):
         f = self.fight
@@ -782,6 +858,8 @@ class Game:
         elif self.loot:
             if self.t - self.loot["since"] > LOOT:
                 self._run(self.loot["what"])
+        elif self.chore:
+            self._chores(dt)
         elif self.fight:
             if self.t - self.fight["when"] > .75 and self.t - self.fight["since"] > .3:
                 self._punch()
@@ -803,6 +881,7 @@ class Game:
                     else:
                         self._book(self.flee["why"] if self.flee else "crash")
                 return
+            self.drive.alone = self.alone
             what = self.drive.step(dt)
             self.cash, self.drive.owed = max(self.cash - self.drive.owed, 0), 0
             if what == "there":
@@ -878,6 +957,15 @@ class Game:
             self._say(f)
         elif self.drive and self.drive.told and self.drive.t - self.drive.told[1] < 5 and not self.big and not self.drive.dead:
             self._say(f, self.drive.told[0])
+        elif self.chore:
+            c = self.chore
+            if c["what"] == "workout" and c["n"]:
+                m.loud(f, m.text(f"{c['n']}!", 9, True), 2 * self.x, 14, .5, 5)
+            if self.t - c["nag"][1] < 2.2:
+                words = m.text(c["nag"][0], SAY, True)
+                m.loud(f, words, min(2 * self.mate, W - words.shape[1] / 2 - 10), 124)
+            if help or self.t - c["since"] < 3:
+                m.loud(f, m.text({"vacuum": "Turn to push it.", "paint": "Turn to paint.", "workout": "Turn it up. Turn it down."}[c["what"]], SAY, True), W / 2 + 40, 6)
         elif self.fight and self.fight["word"]:
             a, since = self.fight, self.t - self.fight["when"]
             m.loud(f, m.text(a["word"], 6 if since < .12 else 5, True), a["x"], a["y"] - 14 * since, .5, 4)
@@ -905,7 +993,7 @@ class Game:
 
     def _scene(self):
         d = self.dance
-        im, p = m.on_set(self.room, self.t, **(dict(ours=bool(d), brawl=bool(self.fight)) if self.room == "lounge" else dict(gone=self.flamingos) if self.room == "beach" else {}))
+        im, p = m.on_set(self.room, self.t, **(dict(ours=bool(d), brawl=bool(self.fight)) if self.room == "lounge" else dict(gone=self.flamingos) if self.room == "beach" else self._home() if self.room == "house" else {}))
         if self.room == "lounge" and self.tall and not self.fight:             # it's really him
             m.tall_guy(p, 24, 151, self.t, bool(d))
         me = self.names["me"].lower()
@@ -913,7 +1001,10 @@ class Game:
         theirs = self.matestride if abs(self.x - self.mate) > BEHIND + 2 or mine is not None else None
         you = "lucia" if me == "jason" else "jason"
         up = dict(arm=(9, 17), other=(-7, 17))
-        if self.fight:
+        if self.chore:
+            m.person(p, self.mate, m.FLOOR - 8, self.mateway, self.matestride if abs(self.mate - 206) > 2 else None, you)
+            self._toil(p, me)
+        elif self.fight:
             m.brawl(p, self.x + 14, 119, self.t, self.tall)
         elif self.loot:                                     # he can't believe it either
             m.person(p, self.mate, m.FLOOR, self.mateway, None, you)
@@ -934,11 +1025,34 @@ class Game:
         else:
             m.person(p, self.mate, m.FLOOR, self.mateway, theirs, you)
             m.person(p, self.x, m.FLOOR + 1, self.way, mine, me)
-        if self.flamingos and not d and not self.fight:
+        if self.flamingos and not d and not self.fight and not self.chore:
             self._carry(p)
         if self.room == "hotel":
             m.car_out_front(p, 0)
         return m.dots(im)
+
+    def _home(self):
+        c = self.chore or {}
+        return dict(coat=self.coats, dirt=self.dirt, using=c.get("what"), done=c["n"] / STROKES if c.get("what") == "paint" else 0)
+
+    def _toil(self, p, me):
+        c, foot = self.chore, m.FLOOR + 1
+        if c["what"] == "vacuum":
+            nose, moving = self.x + self.way * 24, abs(self.target - self.x) > .5
+            m.person(p, self.x, foot, self.way, self.stride if moving else None, me, arm=(9, -14))
+            m.vacuum(p, nose, foot + 1, self.x + self.way * 9, foot - 36, self.t)
+        elif c["what"] == "paint":
+            y = 68 + 40 * math.sin(c["up"] * .8)
+            x = m.WALL[0] + (m.WALL[2] - m.WALL[0]) * c["n"] / STROKES
+            hand = (self.x + 9, foot - 44 + (y - 68) * .12)
+            m.person(p, self.x, foot, 1, None, me, arm=(9, 4 - (y - 68) * .12))
+            p.line([hand, (x, y)], 0, 3); p.line([hand, (x, y)], 1.)
+            p.d.rounded_rectangle((round(x) - 4, round(y) - 10, round(x) + 4, round(y) + 10), 2, 255, 0)
+        else:
+            up = c["up"]
+            shake = math.sin(self.t * 30) * (up > .9)
+            m.person(p, self.x, foot, 1, None, me, arm=(8, -4 + 24 * up), other=(-5, -4 + 24 * up), feet=((-7, 0), (6, 0)), bob=4 * (1 - up))
+            m.barbell(p, self.x + 1 + shake, foot - 45 - 23 * up + 4 * (1 - up))
 
     def _carry(self, p):
         """Lucia has the flamingo. If she has something larger, Jason has it."""
@@ -1050,6 +1164,23 @@ def autopilot(g):
     while True:
         if g.mode == "title" or g.mode == "booked" and not g.says or g.loot or g.fight or g.going:
             yield
+        elif g.chore:
+            c = g.chore
+            if c["what"] == "vacuum":                       # to the nearest of it
+                nose = g.x + g.way * 24
+                near = min(g.dirt, key=lambda at: abs(at[0] - nose))[0] if g.dirt else nose
+                aim = near - 24 if near - 24 > 22 and (near > g.x or near < 46) else near + 24
+                if abs(near - (g.x + g.way * 24)) < 14 or abs(aim - g.x) < 5:
+                    aim = g.x + math.copysign(30, near - g.x)
+                if abs(g.target - g.x) < 12:
+                    g.turn(1 if aim > g.x else -1)
+                yield from wait(.12)
+            elif c["what"] == "paint":
+                g.turn(-1 if c["n"] // 5 % 2 else 1)
+                yield from wait(.32)
+            else:
+                g.turn(1 if c["low"] else -1)
+                yield from wait(.26 + .02 * c["n"])
         elif g.menu and g.mode == "quiz":
             yield from wait(1.6 + len(g.menu["head"]) * .035)
             yield from choose(rng.randrange(3))
@@ -1096,7 +1227,7 @@ def _onward(g, wait):
     room, way = g.room, 1 if ROOMS.index(g.room) < ROOMS.index("hotel") else -1
     while g.room == room and g.mode == "walk" and not g.says and not g.menu:
         if g.flee:
-            way = -1 if ROOMS.index(room) or g.x > CAR else 1
+            way = -1 if ROOMS.index(room) > ROOMS.index("hotel") or room == "hotel" and g.x > CAR else 1
         if abs(g.target - g.x) < 40:
             g.turn(way)
         yield from wait(.1)
@@ -1170,7 +1301,7 @@ class Gta:
     seconds, frames = 100, 100 * FPS
     hands, long_for = HANDS, 170
     touched = 0                                             # when somebody last did something in it
-    start = Deck(["beach", "lounge", "mart", "bank", "lounge"])
+    start = Deck(["beach", "lounge", "mart", "bank", "house", "house"])
 
     def __init__(self, sample=False, when=None):
         self.live, self.last, self.ticked, self.helped = False, 0, 0, -99
@@ -1221,6 +1352,7 @@ class Gta:
         self.ticked = max(self.ticked + int((now - self.ticked) * FPS) / FPS, now - 1 / FPS)
 
     def _step(self):
+        self.game.alone = not self.live or bool(self.pilot)
         if self.pilot:
             next(self.pilot)
         self.game.step(1 / FPS)

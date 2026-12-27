@@ -628,6 +628,28 @@ class Scenes(WithFolder):
                 self.assertLessEqual(g.cash, had)
                 g.press()                                   # that's the end, so it starts again
                 self.assertEqual((g.mode, g.score, g.flee), ("title", 0, None))
+            for n, what in enumerate(("vacuum", "paint", "workout")):                    # the house, and what there is to do in it
+                g = gta.Game("house", False)
+                g.mode, g.going, g.target = "walk", ("house", n), float(gta.THINGS["house"][n][1])
+                pilot, g.x = gta.autopilot(g), g.target
+                g.step(1 / 30)
+                self.assertEqual(g.chore["what"], what)
+                self.assertTrue(g.draw().any())
+                for k in range(30 * 40):
+                    next(pilot)
+                    g.step(1 / 30)
+                    if g.says:
+                        break
+                self.assertEqual((g.chore, g.score, g.coats), (None, 20, int(what == "paint")), what)
+                self.assertGreater(k, 30 * 4)
+            d = gta.Drive(("", gta.AWAYS[:3], 0, 0, "beach"), 1, loot="bag")             # somebody who's never caught runs out of gas
+            d.alone, d.t = False, gta.TANK - 1.
+            d.step(1 / 30)
+            self.assertIsNone(d.dead)
+            for _ in range(45):
+                d.step(1 / 30)
+            self.assertTrue(d.dead)
+            self.assertEqual(d.pop[0], "Out of gas!")
             g = gta.Game("mart", False)                     # standing there with it doesn't work, either
             g.mode = "walk"
             g._hold("candy", 0)

@@ -680,7 +680,69 @@ def _bank_moves(p, t):
     p.box(130 + 14 * math.sin(q * 6.28), 72 + 9 * math.sin(q * 12.56), 132 + 14 * math.sin(q * 6.28), 73 + 9 * math.sin(q * 12.56), 1., 1.)
 
 
-SETS = {"beach": (_beach, _beach_moves), "hotel": (_hotel, _hotel_moves), "lounge": (_lounge, _lounge_moves), "mart": (_mart, _mart_moves), "bank": (_bank, _bank_moves)}
+WALL = 88, 24, 164, 114                                     # the one that needs painting
+COATS = .95, .4, .85, .2                                    # what's on it, coat after coat
+
+
+def _house():
+    im = sheet(.68); p = Ink(im)
+    im.paste(int(.5 * 255), (0, 122, w, h)); p.box(0, 118, w, 122, 1.)
+    for x in range(-200, w + 200, 26):                      # floorboards
+        p.line([(128 + (x - 128) * .8, 122), (128 + (x - 128) * 1.3, h)], .2)
+    p.box(6, 34, 66, 86, 1., 0); shade(im, 9, 37, 64, 68, .15, .6); p.disc(44, 62, 11, 1., 1.); p.box(9, 68, 63, 83, .3, None); p.box(9, 78, 63, 83, .85, None)       # it has a view
+    palm(p, 20, 83, 34, 4, 0, s=.55); p.line([(36, 37), (36, 83)], 1., 2); p.line([(9, 60), (63, 60)], 1., 2)
+    p.box(182, 34, 222, 80, 1., 0); p.box(185, 37, 219, 77, .1, 0); flamingo(p, 201, 74, 1, .85)                       # it's on velvet
+    p.box(172, 92, 236, 118, .35); p.d.rounded_rectangle((166, 98, 180, 126), 4, int(.45 * 255), 0); p.d.rounded_rectangle((228, 98, 242, 126), 4, int(.45 * 255), 0)
+    p.box(180, 110, 204, 120, .6); p.box(204, 110, 228, 120, .6); p.box(176, 120, 232, 126, .3)                      # the couch
+    p.line([(249, 72), (249, 126)], 0, 3); p.poly([(241, 72), (257, 72), (253, 56), (245, 56)], 1.); p.line([(243, 126), (255, 126)], 0, 3)
+    p.box(68, 104, 86, 124, .3); p.box(67, 86, 87, 104, .15); p.line([(74, 86), (68, 76)], 0); p.line([(79, 86), (86, 77)], 0)               # the television
+    return im
+
+
+def _house_moves(p, t, coat=0, done=0., dirt=(), using=None):
+    """coat: how many the wall's had. done: how much of the next one's on, 0 to 1. dirt: where it is. using: what's in somebody's hands, not where it's kept."""
+    x0, y0, x1, y1 = WALL
+    p.box(x0, y0, x1, y1, COATS[coat % len(COATS)], 0)
+    if done:
+        p.box(x0, y0, x0 + (x1 - x0) * min(done, 1), y1, COATS[(coat + 1) % len(COATS)], 0)
+    elif not coat:                                          # it needs it
+        for a, b in ((100, 40), (140, 70), (118, 96)):
+            p.line([(a, b), (a + 6, b + 5), (a + 4, b + 11), (a + 11, b + 16)], 0)
+    for k in range(4):                                      # a fan
+        a = t * 5 + k * 1.57
+        p.poly([(128, 13), (128 + 44 * math.cos(a), 13 + 5 * math.sin(a)), (128 + 44 * math.cos(a + .3), 14 + 5 * math.sin(a + .3))], .3)
+    p.box(126, 0, 130, 13, 1.); p.disc(128, 14, 5, 1.)
+    rng = int(t * 9)
+    p.box(69, 88, 85, 102, (.9, .6, .75, 1.)[rng * 7 % 4]); p.disc(74 + rng % 3, 96, 3, 0); p.disc(81 - rng % 2, 95, 3, 0)            # two detectives
+    if using != "paint":
+        p.poly([(92, 116), (106, 116), (104, 126), (94, 126)], 1.); p.line([(92, 116), (99, 109), (106, 116)], 0)
+    if using != "workout":
+        barbell(p, 34, 141, .75)
+    if using != "vacuum":
+        vacuum(p, 154, 126, 157, 92, t, False)
+    for x, y, *_ in dirt:
+        p.box(x - 1, y - 1, x + 2, y + 1, 0, 0); p.d.point((int(x) + 3, int(y) - 2), 0)
+
+
+def barbell(p, x, y, s=1.):
+    p.line([(x - 34 * s, y), (x + 34 * s, y)], 0, 4); p.line([(x - 34 * s, y), (x + 34 * s, y)], 1., 2)
+    for side in (-1, 1):
+        for k, r in ((24, 11), (29, 8)):
+            p.d.rounded_rectangle(tuple(round(v) for v in (x + side * k * s - 2, y - r * s, x + side * k * s + 2, y + r * s)), 2, int(.25 * 255), 255)
+
+
+def vacuum(p, x, y, hx, hy, t, on=True):
+    """(x, y): its nose, on the floor. (hx, hy): its handle."""
+    shake = math.sin(t * 40) if on else 0
+    p.line([(x, y - 5), (hx, hy)], 0, 4); p.line([(x, y - 5), (hx, hy)], 1., 2)
+    a, b = x + (hx - x) * .42, y - 5 + (hy - y + 5) * .42
+    r = 7 + (shake if on else -1)
+    p.oval(a - r, b - 13, a + r, b + 11, .4)
+    p.poly([(x - 9, y + 1), (x - 7, y - 7), (x + 7, y - 7), (x + 9, y + 1)], .9)
+    p.box(x + 4, y - 5, x + 6, y - 3, 1. if on else 0)
+
+
+SETS = {"house": (_house, _house_moves), "beach": (_beach, _beach_moves), "hotel": (_hotel, _hotel_moves), "lounge": (_lounge, _lounge_moves), "mart": (_mart, _mart_moves), "bank": (_bank, _bank_moves)}
 
 
 @functools.lru_cache(None)
