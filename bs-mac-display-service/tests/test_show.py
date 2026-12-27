@@ -534,6 +534,78 @@ class Scenes(WithFolder):
                     s.frame(0) if time == tour.MEDIUM else tour.plan(s, time, s.seconds)[0].frame(5)
                 self.assertEqual([s.first_stop(0), s.first_stop(20 * s.fps)], [1, 0])
 
+    def test_grand_theft_auto_in_1987(self):
+        import miami
+        from scenes import gta
+        with mock.patch.object(gta.Gta, "theirs", None), mock.patch.dict(prefs.KEPT, clear=True):
+            s = gta.Gta()
+            for i in range(0, 50 * 30):                     # by itself, it gets somewhere
+                s.frame(i)
+            self.assertGreater(s.game.score, 0)
+            self.assertIsNone(gta.Gta.theirs)
+            s.hands_on(True)
+            g = s.game
+            self.assertIs(g, gta.Gta.theirs)
+            s.pressed()
+            self.assertEqual((g.mode, len(g.menu["rows"])), ("quiz", 3))
+            s.pressed(); s.pressed()                        # an answer, and what it thinks of that
+            self.assertEqual((g.mode, g.menu, g.says), ("walk", None, None))
+            before = g.x
+            s.turned(1); s.turned(1)
+            for _ in range(40):
+                g.step(1 / 30)
+            self.assertAlmostEqual(g.x, before + 2 * gta.CLICK, delta=1)
+            s.pressed()
+            g.menu["at"] = 0
+            s.pressed()                                     # steal the car
+            for _ in range(200):
+                g.step(1 / 30)
+            self.assertIn("grand", g.says["words"])
+            s.pressed(); s.pressed()
+            d = g.drive
+            d.cars.clear()
+            self.assertEqual((g.mode, d.gear), ("drive", 0))
+            s.pressed()                                     # gas
+            self.assertEqual(d.gear, 1)
+            for _ in range(30):
+                g.step(1 / 30)
+            self.assertGreater(d.speed(), 40)
+            s.pressed()                                     # and off
+            self.assertEqual(d.gear, 0)
+            s.pressed()                                     # twice is back
+            self.assertEqual(d.gear, 2)
+            for _ in range(60):
+                g.step(1 / 30)
+            self.assertLess(d.vx * np.cos(d.a) + d.vy * np.sin(d.a), -20)
+            a = d.a
+            s.turned(-1)
+            self.assertAlmostEqual(d.a, a - gta.STEER)
+            d.x, d.y, d.vx, d.vy = miami.SEA + 20, 300, 0, 0
+            g.step(1 / 30)
+            self.assertEqual(g.big[0], "SOGGY")
+            self.assertTrue(g.draw().any())
+            gta.Gta.touched -= gta.AWAY + 1                 # they've gone for a snack
+            s.frame(0)
+            self.assertIsNotNone(s.pilot)
+            s.turned(1)
+            self.assertIsNone(s.pilot)
+            s.begin(); s.hands_on(False)
+            self.assertIsNot(s.game, g)
+            s.hands_on(True)                                # and it's still there
+            self.assertIs(s.game, g)
+            for room, things in gta.THINGS.items():         # it all fits, whoever's playing
+                for label, _, said, _, _, _ in things:
+                    self.assertLess(miami.text(label.format(me="Jason", you="Lucia"), gta.SAY).shape[1], 420)
+                    for words in said:
+                        self.assertLessEqual(len(miami.rows(words.format(me="Jason", you="Lucia"), gta.SAY, 440)), 4, words)
+            for job in gta.JOBS:
+                self.assertLessEqual(max(len(miami.rows(words.format(me="Jason"), gta.SAY, 440)) for words in ("The job: " + job[0], job[3])), 5)
+                for start in range(5):                      # the way there never goes through a building
+                    d = gta.Drive(job, start)
+                    for p, q in zip(d.way, d.way[1:]):
+                        self.assertTrue(abs(p[0] - q[0]) < 1 or abs(p[1] - q[1]) < 1, (job[1], d.way))
+                    self.assertFalse([b for b in miami.buildings() for x, y in d.way if b[0][0] - 9 < x < b[0][2] + 9 and b[0][1] - 9 < y < b[0][3] + 9])
+
     def test_views_of_and_from_space(self):
         from scenes import spaceview
         kind = show.SCENES["spaceview"]
