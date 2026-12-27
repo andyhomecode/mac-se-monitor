@@ -534,6 +534,29 @@ class Scenes(WithFolder):
                     s.frame(0) if time == tour.MEDIUM else tour.plan(s, time, s.seconds)[0].frame(5)
                 self.assertEqual([s.first_stop(0), s.first_stop(20 * s.fps)], [1, 0])
 
+    def test_views_of_and_from_space(self):
+        from scenes import spaceview
+        kind = show.SCENES["spaceview"]
+        with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(kind, "deck", []), mock.patch.object(kind, "films", []):
+            s = kind(sample=True)
+            self.assertEqual(["frames" in x for x in s.every], [False, True, False, True, False])
+            film = next(n for n, x in enumerate(s.every) if x.get("key") == "americas")
+            self.assertFalse((s.pick(film, False, 0, 0) == s.pick(film, False, .3, .3)).all())        # an hour later
+            self.assertTrue((s.pick(film, False, 3, 3) == s.pick(film, False, 9, 9)).all())           # it stops at now
+            still = next(n for n, x in enumerate(s.every) if x.get("id") == "PIA17172")
+            coming = s.pick(still, False, 1, 1)
+            self.assertTrue(coming[:130].any() and not coming[160:290].any())                         # a line at a time
+            for keep, has in (("earth", {True}), ("deep", {False})):
+                prefs.KEPT.clear()
+                prefs.put("spaceview", "deep" if keep == "earth" else "earth", False)
+                s.chosen()
+                self.assertEqual({"frames" in x for x in s.every}, has)
+            deal = [{"id": n} for n in range(7)]
+            deck = []
+            self.assertEqual(sorted(x["id"] for _ in range(7) for x in kind._deal(deck, deal, "id", 1)), list(range(7)))      # nobody twice
+        self.assertTrue(set(spaceview.ABOUT) >= {"americas", "home"})
+        self.assertEqual(spaceview._film.__wrapped__(("sample/saturn.jpg", "sample/saturn.jpg"))[1], [0, 1])
+
     def test_countdowns_to_every_holiday(self):
         import printshop
         from scenes import countdown

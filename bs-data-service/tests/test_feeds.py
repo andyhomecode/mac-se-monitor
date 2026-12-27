@@ -633,6 +633,34 @@ class Reading(unittest.TestCase):
         for name, no in (("Main_Page", True), ("Special:Search", True), (".xxx", True), ("Deaths_in_2026", True), ("Clint_Eastwood", False)):
             self.assertEqual(bool(reading.NOT_PAGES.match(name)), no, name)
 
+    def test_pictures_from_space(self):
+        from feeds import spaceview
+        at = dt.datetime(2026, 12, 27, 13, tzinfo=dt.timezone.utc)
+        where = {key: find(at) for key, _, _, _, find, _ in spaceview.SATELLITES}
+        self.assertTrue(where["americas"].endswith("GOES19/ABI/FD/GEOCOLOR/20263611300_GOES19-ABI-FD-GEOCOLOR-678x678.jpg"), where)
+        self.assertTrue(where["home"].endswith("SECTOR/ne/GEOCOLOR/20263611301_GOES19-ABI-ne-GEOCOLOR-600x600.jpg"), where)
+        self.assertTrue(where["asia"].endswith("1d/550/2026/12/27/130000_0_0.png"), where)
+        self.assertEqual(len({b[0] for b in spaceview.BEST}), len(spaceview.BEST))
+        self.assertTrue(set(spaceview.MARKS) < {b[0] for b in spaceview.BEST} and all(len(b[4]) < 125 for b in spaceview.BEST))
+        out = io.BytesIO()
+        Image.effect_noise((678, 678), 60).convert("RGB").save(out, "JPEG")
+        epic = [dict(image="epic_1b_1", date="2026-12-23 00:13:03", dscovr_j2000_position=dict(x=130061., y=-1200992., z=-675401.))]
+        asked = []
+
+        def get(url, *a, **k):
+            asked.append(url)
+            if "GOES18" in url:
+                raise OSError("down")
+            return b"No Image" if "himawari" in url else out.getvalue()
+        with tempfile.TemporaryDirectory() as folder, mock.patch("net.get", get), mock.patch("net.get_json", return_value=epic):
+            keep = Store(folder)
+            got = {v["key"]: v for v in spaceview.EarthView().fetch(keep)["views"]}
+            self.assertEqual((set(got), len(got["home"]["frames"]), got["epic"]["miles_up"]), ({"americas", "home", "epic"}, 24, 860000))      # what's down is left out
+            self.assertTrue(keep.has_all(got))
+            asked.clear()
+            spaceview.EarthView().fetch(keep)
+            self.assertFalse([u for u in asked if "GOES19" in u])                  # it has those
+
     def test_countdowns(self):
         def names(*d, country="US"):
             at = dt.datetime(*d, tzinfo=calendar.TOKYO if country == "JP" else calendar.ZONE).timestamp()

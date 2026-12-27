@@ -125,6 +125,8 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 - Elevators, and what's wrong with the F: the MTA's [live feeds](https://www.mta.info/developers)
 - The sea: NOAA's [National Data Buoy Center](https://www.ndbc.noaa.gov/). Ferries: NYC Ferry's live positions and NYC DOT's timetable
 - The paper of a hundred years ago: the Library of Congress, [Chronicling America](https://www.loc.gov/collections/chronicling-america/). In the public domain
+- Space View: [NOAA STAR](https://www.star.nesdis.noaa.gov/GOES/)'s GOES pictures, Himawari's from [NICT](https://himawari8.nict.go.jp/), [NASA EPIC](https://epic.gsfc.nasa.gov/) and the
+  [NASA Image and Video Library](https://images.nasa.gov/). The comet is by ESA/Rosetta/MPS for the OSIRIS team. A few are in `bs-mac-display-service/data/sample/`
 - Museum: [The Met's Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) pictures, CC0. Two are in `bs-mac-display-service/data/sample/`
 - The museum's rooms, `bs-mac-display-service/data/rooms/`, are made by `getrooms.py` from photographs on Wikimedia Commons. Whose photograph each statue is,
   and its license, are in [its own list](bs-mac-display-service/data/rooms/statues/README.md). Two are whole rooms:
