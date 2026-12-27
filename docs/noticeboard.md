@@ -14,6 +14,7 @@ everything if you don't say (`./ntfybs --help`). `$TOPIC` is `NTFY_TOPIC` in `se
     curl -T cat.jpg -H "Filename: cat.jpg" -H "Message: Look at this" ntfy.sh/$TOPIC        # or a file from here
 
 It's on the board within half a minute. The same page, http://thinkcentre.local:8342/post, shows what's up, keeps itself up to date, and takes down one or all of them.
+So does `./ntfybs --delete`, which shows each one and asks, or `./ntfybs --delete all`, which doesn't ask.
 Its Picture box takes a name from the lists below, or the web address of a photo.
 
 | What | How | What it does |

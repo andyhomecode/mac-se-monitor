@@ -14,10 +14,13 @@
 #       ntfybs flight 2027/02/06 UA131 Bee Return
 #       ntfybs flight 2/6 6:45pm UA131 Bee Return           the day and time where it leaves, as on the ticket
 #       ntfybs flight tomorrow UA131
-#   ntfybs --dry-run ...                                    only say what would be posted
+#   ntfybs --delete                                         shows each notice, and asks whether to delete it. Return is yes, and q stops
+#   ntfybs --delete all                                     deletes every notice, without asking
+#   ntfybs --dry-run ...                                    only say what would be posted, or deleted
 #
 # The topics are NTFY_TOPIC and NTFY_FLIGHTS, from the environment, from settings.env next to this script, or from ~/.config/ntfybs, which has the same lines.
 # They're never printed. Anyone who knows one can post to it.
+# Deleting goes through the data service, at MAC_DATA or thinkcentre.local. If that doesn't answer, it's done at ntfy, which only remembers half a day.
 set -euo pipefail
 here=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 dry=
@@ -156,6 +159,58 @@ flight() {
     [[ $dry ]] || echo "Following $number on $on${at:+ at $at}."
 }
 
+at_ntfy() {                                                 # at_ntfy PATH: ask ntfy about our topic
+    local to
+    to=$(topic NTFY_TOPIC) || exit 1
+    printf 'url = %s\n' "$(quoted "https://ntfy.sh/$to/$1")" | curl --silent --show-error --fail --max-time 20 --config -
+}
+
+delete() {
+    local all= service=${MAC_DATA:-http://thinkcentre.local:8342} found list=() i id words answer gone=0
+    while (($#)); do
+        case ${1,,} in
+            all) all=1 ;;
+            -n|--dry-run) dry=1 ;;
+            *) die "that's: ntfybs --delete, or ntfybs --delete all" ;;
+        esac
+        shift
+    done
+    command -v jq >/dev/null || die "deleting needs jq"
+    if found=$(curl --silent --fail --connect-timeout 5 --max-time 20 "$service/v1/feeds/message.json"); then
+        found=$(jq '[.data.notices[] | select(.until > now)]' <<<"$found") || die "the data service said something strange"
+    else
+        echo "The data service doesn't answer, so this is what ntfy remembers."
+        service=
+        found=$(at_ntfy "json?poll=1&since=24h") || die "ntfy doesn't answer either"
+        found=$(jq -s 'reduce (.[] | select(.event == "message" or .event == "message_delete")) as $e ({}; .[$e.sequence_id // $e.id] = $e)
+            | to_entries | map(select(.value.event == "message") | {id: .key, title: .value.title, text: .value.message, sent: .value.time}) | sort_by(-.sent)' <<<"$found") ||
+            die "ntfy said something strange"
+    fi
+    # Two lines for each: its name, and what it says. Anyone may have written it, so nothing in it gets to talk to the terminal
+    found=$(jq -r '.[] | .id, ([.title, .text] | map(select(. // "" | length > 0)) | join(": ") | if . == "" then "(a picture)" else . end | gsub("[[:cntrl:]]+"; " "))
+        + "  (" + (.sent | strflocaltime("%a %-I:%M %p")) + ")"' <<<"$found") || die "can't read what's on the board"
+    [[ -z $found ]] || mapfile -t list <<<"$found"
+    ((${#list[@]})) || { echo "There's nothing on the board."; return; }
+    for ((i = 0; i < ${#list[@]}; i += 2)); do
+        id=${list[i]} words=${list[i + 1]}
+        [[ $id =~ ^[A-Za-z0-9_-]{1,64}$ ]] || die "one of them has a strange name"
+        printf '%d of %d. %s\n' $((i / 2 + 1)) $((${#list[@]} / 2)) "$words"
+        if [[ ! $all ]]; then
+            until ask "   Delete it? [Y/n/q]" answer; [[ ${answer,,} =~ ^(y|yes|n|no|q|quit|)$ ]]; do :; done
+            case ${answer,,} in n*) continue ;; q*) break ;; esac
+        fi
+        if [[ $dry ]]; then
+            :
+        elif [[ $service ]]; then
+            curl --silent --show-error --fail --max-time 60 --output /dev/null --request POST "$service/v1/message/delete/$id" || die "that one didn't go. $gone deleted before it"
+        else
+            at_ntfy "$id/delete" >/dev/null || die "that one didn't go. $gone deleted before it"
+        fi
+        gone=$((gone + 1))
+    done
+    if [[ $dry ]]; then echo "Would delete $gone."; else echo "Deleted $gone."; fi
+}
+
 walk() {                                                    # ask for it all, one thing at a time
     local what words title loud link icon font on at number note
     echo "What goes up on the Macintosh?"
@@ -192,5 +247,6 @@ case ${1:-} in
     -h|--help|help) usage ;;
     notice) shift; notice "$@" ;;
     flight) shift; flight "$@" ;;
+    --delete) shift; delete "$@" ;;
     *) notice "$@" ;;
 esac
