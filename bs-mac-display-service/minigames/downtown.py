@@ -189,7 +189,8 @@ RUDE = "Outta my way!", "Get a job!", "The DOOR, pal!", "Hello?!", "Unbelievable
 class Pardon(Mini):
     letter, title, goal = "6", "Beg Your Pardon", "Get the door for the ones who are coming in."
     push, seconds, after = "Get the door", 17., 2.2
-    DOOR, HOLD, NEAR, FAR = 312, 1.25, 326, 276
+    DOOR, HOLD, NEAR, FAR = 312, 1.9, 326, 276
+    SWING = -60, 14                                         # who's hit by it
     still = None
 
     def setup(self):
@@ -197,12 +198,18 @@ class Pardon(Mini):
         if Pardon.still is None:
             Pardon.still = self._shop()
         self.me = folk(r, hair="beanie", dye=.35, beard=True, glasses=False, shades=False, top=.45, pants=.3, skirt=False, bag=False)
-        self.them, t = [], .1
-        while t < self.seconds - 4.2:
-            way = r.choice((-1, 1))
-            self.them.append(dict(who=folk(r), way=way, x=-70. if way > 0 else W + 70., at=t, v=r.uniform(105, 165), wants=r.random() < .58, turn=r.uniform(.95, 1.35), k=0., when=None, state="", since=-9.))
-            t += r.uniform(.95, 1.75)
-        self.them[0]["wants"] = True
+        while True:
+            self.them, t = [], .1
+            while t < self.seconds - 4.2:
+                way = r.choice((-1, 1))
+                m = dict(who=folk(r), way=way, x=-70. if way > 0 else W + 70., at=t, v=r.uniform(105, 140), wants=not self.them or r.random() < .65, turn=r.uniform(1.5, 1.9), k=0., when=None, state="", since=-9.)
+                if not any(m["wants"] != o["wants"] and self._clash(*((m, o) if m["wants"] else (o, m))) for o in self.them):
+                    self.them.append(m)
+                    t += r.uniform(1.3, 1.9)
+                else:
+                    t += .15
+            if 4 <= sum(m["wants"] for m in self.them) < len(self.them) - 1:                                                      # enough of both
+                break
         self.coins, self.opened, self.held = 2, -9., -9.
         self.fly, self.word = [], ("", -9., 0)
         self.quick, self.miss = r.uniform(.25, .5), r.uniform(.04, .16)
@@ -210,6 +217,12 @@ class Pardon(Mini):
 
     def guests(self):
         return [m["who"] for m in self.them]
+
+    def _clash(self, m, by):
+        """Whether somebody walks by just when the door's to be opened for m. That isn't fair."""
+        turns = m["at"] + abs(m["x"] - self.DOOR) / m["v"] - m["turn"]
+        near = [by["at"] + (self.DOOR + d - by["x"]) * by["way"] / by["v"] for d in self.SWING]
+        return min(near) < turns + 1.1 and max(near) > turns - .1
 
     @property
     def open(self):
@@ -220,7 +233,7 @@ class Pardon(Mini):
             return
         self.opened = self.t
         for m in self.them:                                 # somebody was only walking by
-            if self.t > m["at"] and not m["wants"] and not m["state"] and -96 < m["x"] - self.DOOR < 30:
+            if self.t > m["at"] and not m["wants"] and not m["state"] and self.SWING[0] < m["x"] - self.DOOR < self.SWING[1]:
                 m["state"], m["since"] = "ow", self.t
                 self.coins = max(self.coins - 1, 0)
                 self.word = "OW!", self.t, m["x"]
@@ -237,19 +250,21 @@ class Pardon(Mini):
                 m["k"] = min((self.t - m["when"]) / m["turn"], 1)
                 if m["k"] >= 1:
                     self._arrive(m)
+                elif m["k"] > .3 and self.open:             # one doesn't shut it on somebody
+                    self.held = self.t
 
     def _arrive(self, m):
         m["x"], m["state"], m["since"] = self.DOOR, "in", self.t
         if self.over is not None:
             return
         if self.open:
-            n = 2 if self.opened - m["when"] < .5 else 1    # quick
+            n = 2 if self.opened - m["when"] < .9 else 1    # quick
             self.coins += n
             self.fly += [(self.t + k * .13, self.DOOR, 150, 0) for k in range(n)]
             self.word = self.rng.choice(THANKS), self.t, self.DOOR + 40
         else:
-            lost = self.coins - self.coins // 2
-            self.coins //= 2
+            lost = min(self.coins - self.coins // 2, 2)
+            self.coins -= lost
             self.fly += [(self.t, 176, 214, (k - lost / 2 + .5) * 60 + 20) for k in range(min(lost, 8))]
             self.word = self.rng.choice(RUDE), self.t, self.DOOR + 40
         self.held = self.t
@@ -308,6 +323,9 @@ class Pardon(Mini):
         else:
             from minigames.kit import side
             side(p, x + (4 * math.sin(t * 50) if ow else 0), foot, h, m["who"], m["way"], t * m["v"] / 130, 7, [(20, 90), (22, 84)] if ow else None, "wow" if ow else "ok", -.6 if ow else 0)
+        if m["when"] is not None and m["k"] < .8:           # what they have in mind
+            y = foot - h - 44
+            p.disc(x + 30, y + 40, 5, 1.); p.disc(x + 38, y, 31, 1., 0., 3); self._cup(p, x + 38, y + 1)
 
     def draw(self, p):
         t, x = self.t, self.DOOR
@@ -433,8 +451,8 @@ def _new(name, art):
 
 
 class Gallerist(Mini):
-    letter, title, goal = "F", "Gallerist", "Ten checks for $100,000. Buy out the block."
-    right, push, seconds, after = "Walk the block", "Write a check", 11., 7.
+    letter, title, goal = "F", "Gallerist", "Ten $100,000 checks. Everyone has a price, but don\u2019t spend too much."
+    right, push, seconds, after = "Walk the block", "Write a check", 15., 7.
     EACH, STEP = 300, 100
     LAST = 1.3                                              # and then how it ended
 

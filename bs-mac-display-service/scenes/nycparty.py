@@ -174,7 +174,8 @@ class Party:
         g = self.game
         g.draw(p)
         p.box(0, 0, W, 11, 0., None)
-        p.box(2, 2, 2 + (W - 5) * (g.left_s / g.seconds if g.over is None else 0), 8, 1., None)
+        if g.clock:
+            p.box(2, 2, 2 + (W - 5) * (g.left_s / g.seconds if g.over is None else 0), 8, 1., None)
         if g.over is not None and g.t - g.over > .5:
             self._result(p, g, g.t - g.over - .5)
 

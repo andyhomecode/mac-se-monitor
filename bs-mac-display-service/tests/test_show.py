@@ -3856,7 +3856,7 @@ class Choices(WithFolder):
         from minigames.kit import Pen
         from paint import wrapped
         from screen import font
-        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (29, 29))
+        self.assertEqual((len(GAMES), len({g.title for g in GAMES})), (30, 30))
         big = font(24, "Geneva", "bold")
         for G in part(GAMES):
             with self.subTest(game=G.title):
@@ -3936,7 +3936,7 @@ class Choices(WithFolder):
 
     def test_getting_the_door(self):
         from minigames.downtown import Pardon
-        for quick, want in ((.1, 4), (.8, 3), (None, 1)):   # two quarters, one, and half of them gone
+        for quick, want in ((.1, 4), (1.2, 3), (None, 1)):   # two quarters, one, and half of them gone
             with self.subTest(quick=quick):
                 g = Pardon(random.Random(1))
                 first = g.them[0]
@@ -3951,6 +3951,38 @@ class Choices(WithFolder):
         g.tick(1 / 30)
         g.does("press", "R")                                # in the face
         self.assertEqual((g.coins, g.them[0]["state"]), (1, "ow"))
+        for seed in range(60):                              # whoever gets the door right away, for everybody who turns to it, never hits anyone
+            g = Pardon(random.Random(seed))
+            while g.over is None:
+                g.tick(1 / 30)
+                if not g.open and any(m["when"] is not None and .3 < g.t - m["when"] and not m["state"] for m in g.them):
+                    g.does("press", "R")
+            self.assertFalse([m for m in g.them if m["state"] == "ow"], seed)
+            self.assertGreaterEqual(g.tokens, 5)
+
+    def test_a_nap_on_the_subway(self):
+        from minigames.kit import Pen
+        from minigames.nap import LINES, Nap
+        for letter, line in LINES.items():
+            self.assertGreaterEqual(len(line), 11, letter)
+        for seed in range(40):
+            for late, want in ((0, range(9, 11)), (.6, range(4, 7)), (-1.2, (-1,)), (-3, (-2,)), (1.2, (0,)), (None, (0,))):
+                with self.subTest(seed=seed, late=late):
+                    g = Nap(random.Random(seed))
+                    self.assertIn(g.n, range(4, 9))
+                    g.tick(.5)
+                    g.does("press", "R")
+                    while g.over is None:
+                        g.tick(1 / 60)
+                        if late is not None and g.at >= g.n + late:
+                            g.does("press", "R")
+                    self.assertIn(g.tokens, want)
+                    self.assertEqual(g.off == g.n, late in (0, .6))
+                    self.assertLess(g.t, g.seconds)         # it's woken up at the end by itself
+        g = Nap(random.Random(1))                           # nobody stays awake
+        while g.t < 4:
+            g.tick(.1)
+        self.assertIsNotNone(g.shut)
 
     def test_buying_the_block(self):
         from minigames.downtown import Gallerist
