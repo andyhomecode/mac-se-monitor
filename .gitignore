@@ -6,6 +6,8 @@ impl/
 bs-mac-display-service/cache/
 bs-data-service/shared/
 settings.env
+config/*
+!config/*.example
 .env
 bs-mac-display-service/out/
 bs-mac-display-service/data/fonts.npz

@@ -29,8 +29,9 @@ services:
       - path: settings.env                                  # private; see settings.env.example
         required: false
     environment:
+      CONFIG_FOLDER: /config
       TZ: America/New_York                                  # when "today in history" changes
-    volumes: ["shared:/data"]
+    volumes: ["shared:/data", "./config:/config:ro"]          # config: whose birthdays there are
 
   bs-mac-display-service:
     <<: *common

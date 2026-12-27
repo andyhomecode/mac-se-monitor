@@ -42,14 +42,16 @@ def iss_passes():
 
 
 def countdowns():
-    """All of them, one every nine days."""
-    from printshop import PICTURES
-    midnight, japan = dt.datetime.combine(dt.date.today(), dt.time()), list(PICTURES).index("Oshogatsu")
+    """All of them, one every nine days, and a birthday."""
+    from printshop import CAKES, PICTURES
+    pictures = [n for n in PICTURES if n not in CAKES]
+    midnight, japan = dt.datetime.combine(dt.date.today(), dt.time()), pictures.index("Oshogatsu")
     out = []
-    for n, name in enumerate(PICTURES):
+    for n, name in enumerate(pictures):
         day = midnight + dt.timedelta(4 + 9 * n)
         out.append(dict(name=name, country="US" if n < japan else "JP", year=day.year, date=f"{day:%Y-%m-%d}", time=round(day.timestamp())))
-    return dict(countdowns=out)
+    day += dt.timedelta(5)
+    return dict(countdowns=out + [dict(name="Susan\u2019s Birthday", who="Susan", country="HOME", year=day.year, date=f"{day:%Y-%m-%d}", time=round(day.timestamp()))])
 
 
 def history():

@@ -79,6 +79,54 @@ def present(s, k):
     s.o(28, 8, 8, 1, ry=5); s.o(44, 8, 8, 1, ry=5); s.o(36, 10, 3, 0)
 
 
+# -- at home ------------------------------------------------------------------------------------
+
+CAKES = ["A cake", "Balloons", "A cupcake"]                 # somebody has one of these, on their birthday
+
+
+def _candle(s, x, y, k, tall=9):
+    s.r(x - 1, y - tall, x + 1, y)
+    s.s([(x, y - tall - 7 + k % 2), (x + 2 + k % 2, y - tall - 3), (x, y - tall - 1), (x - 2, y - tall - 3)])
+
+
+@named("A cake")
+def cake(s, k):
+    for n, x in enumerate((22, 29, 36, 43, 50)):
+        _candle(s, x, 19, k + n)
+    s.o(36, 49, 34, 1, ry=4)
+    s.r(9, 32, 63, 48, .5); s.o(36, 32, 27, 1, ry=4)
+    s.r(17, 18, 55, 31, .75); s.o(36, 18, 19, 1, ry=3)
+    for n, x in enumerate(range(9, 64, 6)):                 # the icing
+        s.o(x, 36, 3, 1, ry=3 + n % 3)
+    for n, x in enumerate(range(18, 56, 6)):
+        s.o(x, 21, 3, 1, ry=2 + n % 2)
+    for n, x in enumerate((19, 28, 36, 44, 53)):
+        s.o(x, 44, 2, 0)
+    for n, x in enumerate((22, 29, 36, 43, 50)):
+        _candle(s, x, 19, k + n)
+
+
+@named("Balloons")
+def balloons(s, k):
+    for n, (x, y, gray) in enumerate(((16, 17, .5), (56, 15, .75), (36, 13, 0), (26, 23, 1), (47, 24, .25))):
+        y += (k + n) % 4 // 2
+        s.l([(x, y + 12), (x + (36 - x) * .4, y + 22), (36, 50)])
+        s.s([(x - 2, y + 14), (x + 2, y + 14), (x, y + 10)], gray); s.o(x, y, 9, gray, ry=11)
+        s.a((x - 6, y - 8, x + 4, y + 4), 190, 260, 0 if gray else 1)
+    s.s([(36, 48), (28, 44), (29, 53)], 0); s.s([(36, 48), (44, 44), (43, 53)], 0); s.o(36, 48, 2)
+
+
+@named("A cupcake")
+def cupcake(s, k):
+    s.s([(20, 32), (52, 32), (47, 53), (25, 53)], .5)
+    for x in range(24, 50, 5):
+        s.l((x, 34, 36 + (x - 36) * .75, 52))
+    s.o(36, 30, 20, 1, ry=6); s.o(36, 24, 15, 1, ry=6); s.o(36, 18, 9, 1, ry=5)
+    for n, (x, y) in enumerate(((22, 30), (29, 25), (36, 31), (44, 24), (49, 31), (34, 19), (40, 17), (29, 33), (43, 32))):
+        s.l((x, y, x + (2 if n % 2 else 0), y + (0 if n % 2 else 2)))
+    _candle(s, 36, 13, k, 6)
+
+
 # -- in America ------------------------------------------------------------------------------
 
 

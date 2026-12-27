@@ -1,0 +1,4 @@
+# Copy this to birthdays.txt, which stays out of git. One birthday on each line, a name and a day. The Countdown counts down to them.
+# It's read every ten minutes, so there's nothing to restart.
+Susan: February 5
+Clarus: 10/30

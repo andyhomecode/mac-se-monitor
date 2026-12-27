@@ -23,6 +23,7 @@ what's next.
 One fetches the data, the other draws the show. They run in Docker on the thinkcentre:
 
     cp settings.env.example settings.env   # once: put the ntfy topics and any keys in it
+    cp config/birthdays.txt.example config/birthdays.txt   # if you like: whose birthdays to count down to
     docker compose up -d --build           # start them, or update them after a git pull
     docker compose logs -f                 # see what they're up to
 

@@ -1,5 +1,7 @@
 """Holidays here and in Japan, and countdowns to them all."""
 import datetime as dt
+import os
+import re
 import time
 from zoneinfo import ZoneInfo
 
@@ -68,16 +70,54 @@ class Holidays(Feed):
         return dict(holidays=sorted(out, key=lambda h: h["date"]))
 
 
-def countdowns(now):
-    """The next one of each, soonest first. A holiday begins at midnight in its own country, and it's the next one until it's over."""
+MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
+BIRTHDAY = re.compile(r"([^\d:=,]*[^\d:=,\s])\s*[:=,\s]\s*(?:(\d{1,2})[/-](\d{1,2})|([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?)$", re.I)
+
+
+def birthdays(text):
+    """[(name, month, day)] from lines such as "Susan: February 5" or "Clarus 10/30". What follows a # doesn't count."""
     out = []
-    for country, name, month, how in BIG_DAYS:
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.split("#")[0].strip()
+        m = BIRTHDAY.match(line)
+        try:
+            if m:
+                month, day = int(m[2]) if m[2] else MONTHS.index(m[4][:3].lower()) + 1, int(m[3] or m[5])
+                dt.date(2024, month, day)                   # a leap year
+                out.append((" ".join(m[1].split())[:20], month, day))
+            elif line:
+                raise ValueError
+        except ValueError:                                  # not what it says: it's private
+            print(f"countdowns: line {n} of birthdays.txt isn't a name and a day", flush=True)
+    return out
+
+
+def ours():
+    """The ones in config/birthdays.txt, if there is one."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "config")
+    try:
+        with open(os.path.join(os.environ.get("CONFIG_FOLDER") or here, "birthdays.txt"), encoding="utf-8") as f:
+            return birthdays(f.read())
+    except OSError:
+        return []
+
+
+def born(month, day):
+    """Theirs in any year. Somebody born on February 29 has it on the 28th when there isn't one."""
+    return lambda year, _: dt.date(year, month, day if (month, day) != (2, 29) or year % 4 == 0 else 28)
+
+
+def countdowns(now, people=()):
+    """The next one of each, soonest first. A holiday begins at midnight in its own country, and it's the next one until it's over. people: whose birthdays, too."""
+    out = []
+    for country, name, month, how in BIG_DAYS + [("HOME", f"{who}\u2019s Birthday", month, born(month, day)) for who, month, day in people]:
         zone = TOKYO if country == "JP" else ZONE
         day = dt.datetime.fromtimestamp(now, zone).date()
         for year in (day.year, day.year + 1):
             that = how(year, month) if callable(how) else dt.date(year, month, how)
             if that >= day:
-                out.append(dict(name=name, country=country, year=year, date=that.isoformat(), time=round(dt.datetime.combine(that, dt.time(), zone).timestamp())))
+                out.append(dict(name=name, country=country, year=year, date=that.isoformat(), time=round(dt.datetime.combine(that, dt.time(), zone).timestamp()),
+                                **(dict(who=name[:-len("\u2019s Birthday")]) if country == "HOME" else {})))
                 break
     return sorted(out, key=lambda c: c["time"])
 
@@ -88,7 +128,7 @@ class Countdowns(Feed):
     every, keep, gap, replay = 600, 6 * 3600, 0, True
 
     def fetch(self, store, when=None):
-        return dict(countdowns=countdowns(when or time.time()))
+        return dict(countdowns=countdowns(when or time.time(), ours()))
 
 
 FEEDS = [Holidays(), Countdowns()]

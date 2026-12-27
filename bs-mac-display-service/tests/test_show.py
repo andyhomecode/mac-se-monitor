@@ -726,7 +726,8 @@ class Scenes(WithFolder):
     def test_countdowns_to_every_holiday(self):
         import printshop
         from scenes import countdown
-        self.assertEqual(set(printshop.PICTURES), set(countdown.HOLIDAYS))
+        self.assertEqual(set(printshop.PICTURES) - set(printshop.CAKES), set(countdown.HOLIDAYS))
+        self.assertLessEqual({*countdown.WISHES, *countdown.SOLEMN, *countdown.LAST}, set(countdown.HOLIDAYS))
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bs-data-service", "feeds", "calendar.py"), encoding="utf-8") as f:
             there = f.read()
         for name in countdown.HOLIDAYS:                     # the data service calls them the same
@@ -734,15 +735,27 @@ class Scenes(WithFolder):
         kind = show.SCENES["countdown"]
         with mock.patch.dict(prefs.KEPT, clear=True):
             s = kind(sample=True)
-            self.assertEqual((s.stops(), len(s.lasts), {n: s.at(i)[0] for n, i in ((0, 0), (2, s.frames - 1))}), (39, countdown.SHOWN, {0: 0, 2: 2}))
+            self.assertEqual((s.stops(), len(s.lasts), {n: s.at(i)[0] for n, i in ((0, 0), (2, s.frames - 1))}), (40, countdown.SHOWN, {0: 0, 2: 2}))
             for n in range(s.stops()):
                 self.assertFalse((s.pick(n, False, 1, 1) == s.pick(n, True, 1, 1)).all())
             prefs.put("countdown", "US", False)
             s.chosen()
-            self.assertEqual({c["country"] for c in s.coming}, {"JP"})
+            self.assertEqual({c["country"] for c in s.coming}, {"JP", "HOME"})
             late = s.coming[0]
-            before, after = (kind(sample=True, when=dt.datetime.fromtimestamp(late["time"] + k)).coming[0]["name"] for k in (3600, 90000))
-            self.assertEqual((before, after != before), (late["name"], True))               # it stays up all day, and then it's the next one's turn
+            on, after = (kind(sample=True, when=dt.datetime.fromtimestamp(late["time"] + k)) for k in (3600, 90000))
+            self.assertEqual(({c["name"] for c in on.coming}, after.coming[0]["name"] != late["name"]), ({late["name"]}, True))     # it's up all day, alone, and then it's the next one's turn
+            prefs.put("countdown", "US", True)
+            days = {c["name"]: c["time"] for c in kind(sample=True).coming}
+            for name in days:                               # nothing's counted on the day. It's a party
+                with mock.patch.object(countdown, "clock", side_effect=AssertionError):
+                    s = kind(sample=True, when=dt.datetime.fromtimestamp(days[name] + 36000))
+                    self.assertEqual({c["name"] for c in s.coming}, {name})
+                    self.assertTrue(all(s.pick(n, False, 2, 2).any() for n in range(s.stops())))
+            for n, how in enumerate(countdown.PARTIES):
+                self.assertTrue(kind(sample=True)._party(s.coming[0], how, n).any())
+            for name in list(days)[:-1]:                    # and the day before, the last two are the only ones
+                s = kind(sample=True, when=dt.datetime.fromtimestamp(days[name] - 3600))
+                self.assertEqual(len(s.coming) == 1, name in countdown.LAST, name)
         self.assertEqual([countdown.left_until(x, 0) for x in (90061, -5)], [(1, 1, 1, 1), (0, 0, 0, 0)])
 
     def test_either_zodiac(self):

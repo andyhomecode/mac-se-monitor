@@ -1,4 +1,5 @@
 """How each feed reads its source's replies. No network."""
+import contextlib
 import datetime as dt
 import email.utils
 import gzip
@@ -676,6 +677,21 @@ class Reading(unittest.TestCase):
         every = calendar.countdowns(dt.datetime(2026, 12, 27, tzinfo=calendar.ZONE).timestamp())
         self.assertEqual((len(every), every[0]["name"], every[1]["name"]), (len(calendar.BIG_DAYS), "Oshogatsu", "New Year"))       # Tokyo gets there first
         self.assertEqual(every[1]["time"] - every[0]["time"], 14 * 3600)
+
+    def test_birthdays(self):
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            people = calendar.birthdays("# ours\nSusan: February 5\nClarus 10/30\n\nMary Ann, Feb. 29th  # leapling\nNobody: Smarch 13\nBill: 2/31\n")
+        self.assertEqual(people, [("Susan", 2, 5), ("Clarus", 10, 30), ("Mary Ann", 2, 29)])
+        self.assertEqual((said.getvalue().count("\n"), "Nobody" in said.getvalue()), (2, False))
+        at = dt.datetime(2027, 2, 5, 23, tzinfo=calendar.ZONE).timestamp()
+        got = {c["who"]: (c["name"], c["date"]) for c in calendar.countdowns(at, people) if c["country"] == "HOME"}
+        self.assertEqual(got, {"Susan": ("Susan\u2019s Birthday", "2027-02-05"), "Clarus": ("Clarus\u2019s Birthday", "2027-10-30"), "Mary Ann": ("Mary Ann\u2019s Birthday", "2027-02-28")})
+        self.assertEqual(calendar.born(2, 29)(2028, 2), dt.date(2028, 2, 29))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, CONFIG_FOLDER=folder):
+            self.assertEqual(calendar.ours(), [])           # there needn't be any
+            with open(os.path.join(folder, "birthdays.txt"), "w") as f:
+                f.write("Susan: 2/5\n")
+            self.assertEqual([c["who"] for c in calendar.Countdowns().fetch(None, at)["countdowns"] if "who" in c], ["Susan"])
 
     def test_everyone_in_the_ball(self):
         got = wisdom.answer(random.Random(3))
