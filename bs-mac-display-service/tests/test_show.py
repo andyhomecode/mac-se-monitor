@@ -219,11 +219,11 @@ class Scenes(WithFolder):
         self.assertEqual(where(), ("Weather", 0))
         seen = []
         for _ in range(4):
-            s.key("right"); seen.append(where())
+            s.key("pagedown"); seen.append(where())
         self.assertEqual(seen, [("Reading", 0), ("Space", 0), ("Control Room", 0), ("Weather", 0)])               # all the way through, and round
-        s.key("left")
+        s.key("pageup")
         self.assertEqual(where(), ("Control Room", 0))       # back to the end of the folder before
-        s.key("left"); s.key("left")
+        s.key("pageup"); s.key("pageup")
         self.assertEqual(where(), ("Reading", 0))
         s.key("up")
         self.assertIsNone(s.list)
@@ -1651,22 +1651,28 @@ class Scenes(WithFolder):
     def test_the_wheels_turn_with_the_knobs(self):
         s = show.Show(["moon", "iss", "numbers"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        now = time.time()
+        now, around = time.time(), show.AROUND
         with mock.patch.object(show.time, "time", lambda: now):
             s.key("pagedown")
             l = s.list
             self.assertEqual([(g, [n for n, _ in apps]) for g, apps in l["groups"]], [("Space", ["moon", "iss"]), ("Japan", ["numbers"])])
-            self.assertEqual((l["folder"], l["at"], s._going()), (0, 0, (0, 0)))
-            for key, place, going in (("right", (0, 1), (0, 1)), ("right", (1, 0), (1, 1)), ("right", (0, 0), (1, 1)), ("left", (1, 0), (-1, -1)),       # it never ends, and takes the folders along
-                                      ("pagedown", (0, 0), (1, 1)), ("pagedown", (1, 0), (1, 2)), ("pageup", (0, 0), (-1, -2))):
+            self.assertEqual((l["folder"], l["at"], s._going()), (0, 0, (0, 0, 0)))
+            for key, place, going in (("right", (0, 1), (0, 1)), ("right", (0, 0), (0, 1)), ("left", (0, 1), (0, -1)),                # round and round in one folder
+                                      ("pagedown", (1, 0), (1, around)), ("right", (1, 0), (0, 1)), ("pagedown", (0, 0), (1, around)), ("pageup", (1, 0), (-1, -around))):
                 s.key(key)
-                self.assertEqual((l["folder"], l["at"], s._going()), (*place, going))
-                now += show.SPIN / 2
-                self.assertTrue(all(0 < abs(k) < abs(g) for k, g in zip(s._going(), going)) if all(going) else True)
-                now += show.SPIN
-                self.assertEqual([abs(k) for k in s._going()], [0, 0])
+                self.assertEqual((l["folder"], l["at"], s._going()[:2]), (*place, going))
+                now += .1
+                self.assertEqual(s._going()[2] != 0, abs(going[1]) == around)                  # that fast, it's a blur
+                self.assertLess(abs(s._going()[1]), abs(going[1]))
+                now += show.WHIRL
+                self.assertEqual([abs(k) for k in s._going()], [0, 0, 0])
             s.key("right"); s.key("right")                  # faster than it turns: it has further to go
-            self.assertEqual(s._going(), (1, 2))
+            self.assertEqual(s._going()[:2], (0, 2))
+            s.key("pagedown"); now += .1
+            left, right, _ = s._going()
+            s.key("right")                                  # and in the middle of a blur, it only goes on a little longer
+            self.assertAlmostEqual(s._going()[0], left)
+            self.assertAlmostEqual(s._going()[1], right + 1)
 
     def test_the_last_app_opened_outlives_a_restart(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
@@ -1927,10 +1933,12 @@ class Scenes(WithFolder):
             def to(name):
                 s.list = None
                 s.press("up")
-                for _ in range(40):
-                    if s._picked() == name:
-                        return
-                    s.key("right")
+                for _ in s.list["groups"]:
+                    for _ in s.list["groups"][s.list["folder"]][1]:
+                        if s._picked() == name:
+                            return
+                        s.key("right")
+                    s.key("pagedown")
                 self.fail(name)
 
             def on(what):
@@ -2109,17 +2117,18 @@ class Scenes(WithFolder):
         groups = [(g, [(n, show.called(n)) for n in inside]) for g, inside in show.grouped(list(show.SCENES))]
         for some in (groups, groups[:2], groups[:1]):
             for k, (_, apps) in enumerate(some):
-                for at, going in ((0, (0, 0)), (0, (.4, 3.7)), (len(apps) - 1, (-1, -1))):
+                for at, going in ((0, (0, 0, 0)), (0, (.4, 13.7, 2.1)), (len(apps) - 1, (-1, -1, 0))):
                     f = macui.chooser(np.zeros((342, 512), bool), some, k, at, {"tower"}, going)
-                    self.assertEqual((f.shape, f.dtype), ((H, W), np.dtype(bool)))
-                    self.assertFalse(f[:, W // 2 - 2:W // 2 + 2].any())            # the wheels don't quite touch
-        for g, apps in groups:                              # and every name fits on its spoke, clear of the window's narrow end
-            self.assertLess(font(24).getlength(g), 190)
-            for _, words in apps:
-                self.assertTrue(any(f.getlength(words) <= most for f, most in macui.NAMES), words)
+                    x, y, w, h = macui.PICKER
+                    self.assertTrue(f[y + 2, x + 2:x + w - 2].any())
+                    f[y:y + h, x:x + w] = False
+                    self.assertFalse(f.any())               # what's around it is still what's on
+        bold = font(18, "New York", "bold")                 # and every name fits on its spoke
+        for words in [g for g, _ in groups] + [words for _, apps in groups for _, words in apps]:
+            self.assertLess(bold.getlength(words), macui.HALF - 46 - 4, words)
         row = np.arange(macui.DEEP)[:, None] * np.ones(macui.RIM, int)
         for right in (0, 1):                                # the one in the middle is just as it was drawn, the right way up
-            half = macui._spoked([lambda: row % 16 < 8], 0, right)[H // 2 - 8:H // 2 + 8, 100:150]
+            half = macui._spoked([lambda: row % 16 < 8], 0, right)[macui.TALL // 2 - 8:macui.TALL // 2 + 8, 100:150]
             self.assertTrue((half == (row[macui.DEEP // 2 - 8:macui.DEEP // 2 + 8, :50] % 16 < 8)).all())
         longest = sorted((a for _, apps in groups for a in apps), key=lambda a: -len(a[1]))[:show.FAVORITES]
         many = [a for _, apps in groups for a in apps][:show.PINS]
@@ -2372,6 +2381,8 @@ class Scenes(WithFolder):
         self.assertTrue(wait(s, lambda: s.scene.name == "moon" and not s.change))
         self.assertTrue(s.list)                             # still up over the next app, and that knob's the one for apps again
         s.key("left")
+        self.assertEqual(s._picked(), "etch")               # it's alone in its folder
+        s.key("pageup")
         self.assertEqual(s._picked(), "moon")
 
     def test_by_itself_only_the_inside_knob_draws(self):

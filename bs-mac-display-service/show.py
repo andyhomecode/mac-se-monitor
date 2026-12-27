@@ -120,6 +120,7 @@ LOOK = 4                                                    # seconds between lo
 NAG, NAG_FOR = 120, 3600                                    # an emergency pops up this often, for this long, while it lasts
 AHEAD = 6                                                   # seconds before a change to get the next scene ready
 
+STILL = 0, 0, 1                                             # a wheel in the list of apps that isn't turning: (how far it had to go, since when, for how many seconds)
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
 HOLDS = "up-hold", "down-hold"                              # and each of them held down: what's pinned, or in the list of apps, options for one; and back out one level
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
@@ -128,7 +129,7 @@ NAP = 60                                                    # seconds of not bei
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
 WAKE = 3                                                    # most seconds to wait for a new scene when somebody comes back
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
-SPIN = .3                                                   # seconds the wheels in the list of apps take to turn
+SPIN, WHIRL, AROUND = .3, .8, 26                            # seconds a wheel in the list of apps takes to turn, and the one with the apps for another folder's, and how many apps go by then
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
@@ -522,7 +523,7 @@ class Show:
 
     def key(self, what):
         """Page Up and Page Down bring up the list of apps, and go from folder to folder there: the recent ones, those on the desktop, then each folder's. Left and Right go through
-        the apps, one at a time, and on into the next folder. Up or Down opens the one that's picked. Held down there, it brings up that app's options. Held down anywhere else, it brings up what's pinned, and they go up and down that list instead. Without the list, Left and Right are the wheel, for going
+        the apps in it, one at a time, round and round. Up or Down opens the one that's picked. Held down there, it brings up that app's options. Held down anywhere else, it brings up what's pinned, and they go up and down that list instead. Without the list, Left and Right are the wheel, for going
         through what's in an app, and Down is its click: it opens the one that's picked, and closes it again. Without a click,
         it opens by itself once the wheel has rested on it.
 
@@ -571,11 +572,8 @@ class Show:
                 self._spin((l["folder"] + way) % len(l["groups"]), 0, way)
             elif l["popup"]:
                 l["at"] = (l["at"] + way) % len(apps)
-            elif 0 <= l["at"] + way < len(apps):            # the right one: the next app
-                self._spin(l["folder"], l["at"] + way, way)
-            else:                                           # on to the next folder, or back to the end of the last one
-                folder = (l["folder"] + way) % len(l["groups"])
-                self._spin(folder, 0 if way > 0 else len(l["groups"][folder][1]) - 1, way)
+            else:                                           # the right one: the next app, round and round in the same folder
+                self._spin(l["folder"], (l["at"] + way) % len(apps), way)
         elif not self.change and hasattr(self.scene, "turned"):
             self.scene.turned(way) if way else self.scene.pressed()
             self._linger(now, getattr(self.scene, "hands", HANDS))
@@ -718,12 +716,18 @@ class Show:
         self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), when=time.time())
 
     def _spin(self, folder, at, way):
-        """Turn the wheels of the list of apps to that one, on or back."""
-        l, (left, right) = self.list, self._going()
-        sizes = [len(apps) for _, apps in l["groups"]]
-        here, there = sum(sizes[:l["folder"]]) + l["at"], sum(sizes[:folder]) + at
-        l["spin"] = left + way * (way * (folder - l["folder"]) % len(sizes)), right + way * (way * (there - here) % sum(sizes)), time.time()
+        """Turn the wheels of the list of apps to that one, on or back. For another folder, the one with the apps goes round in a blur."""
+        l, (left, right, _), now = self.list, self._going(), time.time()
+        if folder != l["folder"]:
+            l["spins"] = (left + way, now, SPIN), (way * AROUND, now, WHIRL)
+        else:
+            l["spins"] = l.get("spins", (STILL, STILL))[0], (right + way, now, max(SPIN, self._still_for()))
         l["folder"], l["at"] = folder, at
+
+    def _still_for(self):
+        """Seconds until the wheel with the apps stops."""
+        _, since, long = self.list.get("spins", (STILL, STILL))[1]
+        return since + long - time.time()
 
     def pinned(self):
         """What's pinned, in its order, in a list over whatever's on. Asked for again, it goes away."""
@@ -789,7 +793,7 @@ class Show:
         l, was = self.list, self._picked()
         tab = l["groups"][l["folder"]][0]
         l["groups"], l["options"] = self._groups(), None
-        l.pop("spin", None)
+        l.pop("spins", None)
         found = [(g != tab, k, m) for k, (g, apps) in enumerate(l["groups"]) for m, (n, _) in enumerate(apps) if n == was]
         _, l["folder"], l["at"] = min(found)                # in the same folder, or if it's not there any more, the first that has it
 
@@ -852,10 +856,11 @@ class Show:
             self.wheel, self.i, self.start = None, 0, now
 
     def _going(self):
-        """How far each wheel in the list of apps still has to turn: (folders, apps). They stop gently."""
-        left, right, since = self.list.get("spin", (0, 0, 0))
-        k = min(max(1 - (time.time() - since) / SPIN, 0), 1) ** 3
-        return left * k, right * k
+        """How far each wheel in the list of apps still has to turn, folders and apps, and how many apps go by in a thirtieth of a second, if that's too many to see. They stop gently."""
+        now = time.time()
+        left, right, was = (off * min(max(1 - (t - since) / long, 0), 1) ** 3 for off, since, long, t in
+                            ((*spin, t) for spin, t in zip([*self.list.get("spins", (STILL, STILL)), self.list.get("spins", (STILL, STILL))[1]], (now, now, now - 1 / 30))))
+        return left, right, was - right if abs(was - right) > .4 else 0
 
     def _turned(self, n, way, many):
         """The stop after this one, or before it. A scene with chapters says which, with turn()."""

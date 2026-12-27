@@ -103,115 +103,106 @@ def _gray(tile):
     tile |= np.indices(tile.shape).sum(0) % 2 == 0
 
 
-OFF, RIM = 60, 312                                           # how far off the screen each wheel's axle is, and how large they are: they nearly meet in the middle
-SPOKE = np.radians(22)                                      # from one spoke to the next
-DEEP, OPEN = 64, 39                                         # how much room there is across a spoke, and half of how tall the window over the picked ones is, at most
-NAMES = (font(24), 176), (font(18, "New York", "bold"), 176)               # the app wheel's letters, and how long a name can be in them
-
-
-@functools.lru_cache(256)
-def _folder_spoke(words):
-    """What's written on one, from the axle to the rim."""
-    g = np.ones((DEEP, RIM), bool)
-    art.stamp(g, art.original("folder"), RIM - 42, DEEP // 2 - 20)
-    with _pen(g) as d:
-        d.text((RIM - 50 - int(font(24).getlength(words)), DEEP // 2 - 14), words, 0, font(24))
-    return g
+PICKER = 26, 34, 460, 272                                   # the app picker's window
+HALF, TALL = PICKER[2] // 2 - 1, PICKER[3] - TITLE_H - 1    # the room in it for each wheel
+OFF = 50                                                    # how far out of the window each wheel's axle is
+RIM = HALF + OFF - 3                                        # how large they are: they nearly meet in the middle
+SPOKE, APART = np.radians(9), .8                           # from one spoke to the next, and how much more there is on either side of the middle one, so the opening's edges don't cut names in half
+DEEP, OPEN = 40, 21                                         # how much room there is across a spoke, and half of how tall the opening over the picked ones is
+SMEAR = 6                                                   # how many pictures a blur's made of
 
 
 @functools.lru_cache(512)
-def _app_spoke(name, words, hidden):
-    """The same, but it's read from the rim to the axle, as this wheel's on the other side."""
-    g = np.ones((DEEP, RIM), bool)
-    art.stamp(g, art.bigger(_icons().get(name, art.original("floppy"))), 8, 0)
-    f = next((f for f, most in NAMES if f.getlength(words) <= most), NAMES[-1][0])
+def _spoke(right, name, words, hidden=False):
+    """What's written on one, from the axle to the rim. The right wheel's are read from the rim to the axle, as it's on the other side."""
+    g, f = np.ones((DEEP, RIM), bool), font(18, "New York", "bold")
+    art.stamp(g, _icons().get(name, art.original("floppy")) if right else art.original("folder"), 9 if right else RIM - 41, 4 if right else 0)
+    x = 46 if right else RIM - 46 - int(f.getlength(words))
     with _pen(g) as d:
-        d.text((78, DEEP // 2 - (14 if f.line > 24 else 12)), words, 0, f)
+        d.text((x, 2 if hidden else DEEP // 2 - 12), words, 0, f)
         if hidden:
-            d.text((78, DEEP - 16), "hidden", 0, font(12))
+            d.text((x, 25), "hidden", 0, font(12))
     return g
 
 
 @functools.lru_cache(4)
 def _polar(right, fine=True):
-    """For each dot in that half of the screen, four times over if it's to be fine, so slanted letters aren't ragged: (how far it is from the axle, at what angle, clockwise from the middle)."""
+    """For each dot in that half of the window, four times over if it's to be fine, so slanted letters aren't ragged: (how far it is from the axle, at what angle, clockwise from the middle)."""
     out = []
     for dy, dx in ((-.25, -.25), (-.25, .25), (.25, -.25), (.25, .25)) if fine else ((0, 0),):
-        y, x = np.mgrid[0:H, 0:W // 2].astype(np.float32)
-        x, y = x + .5 + dx + OFF, y + .5 + dy - H / 2
+        y, x = np.mgrid[0:TALL, 0:HALF].astype(np.float32)
+        x, y = x + .5 + dx + OFF, y + .5 + dy - TALL / 2
         if right:
             x, y = x[:, ::-1] - 2 * dx, -y                  # as seen from the other axle
         out.append((np.hypot(x, y), np.arctan2(y, x)))
     return out
 
 
-def _spoked(rows, at, right, firsts=(), grays=()):
-    """One half of the screen: a wheel with a name on each spoke, which turns as its knob does. rows: a function that draws each. at: which one's in the middle, and it can be between two.
-    firsts: which ones have a heavier line before them. grays: which are gray, as there's no use picking them."""
-    checks = np.indices((H, W // 2)).sum(0) % 2 == 0
-    total, places = np.zeros((H, W // 2), np.uint8), _polar(right, at == round(at))                # it's too quick to see while it turns
-    for far, angle in places:
-        turned = at - angle / SPOKE                         # clockwise brings the next one, on either side
+def _spoked(rows, at, right, grays=(), blur=0):
+    """Half of the window: a wheel with a name on each spoke, which turns as its knob does. rows: a function that draws each. at: which one's in the middle, and it can be between two.
+    grays: which are gray, as there's no use picking them. blur: how many went by since the last picture, if it's that fast."""
+    n, checks = len(rows), np.indices((TALL, HALF)).sum(0) % 2 == 0
+    total, places = np.zeros((TALL, HALF), np.uint8), _polar(right, at == round(at) and not blur)       # it's too quick to see while it turns
+    if blur:
+        places = places * SMEAR
+    for k, (far, angle) in enumerate(places):
+        here = at + blur * k / SMEAR
+        near = np.abs(angle) < SPOKE * (1 + APART)
+        turned = here - np.where(near, angle / SPOKE / (1 + APART), angle / SPOKE - np.sign(angle) * APART)                      # clockwise brings the next one, on either side
         which = np.round(turned).astype(int)
-        off = (which - turned) * SPOKE                      # how far from the middle of its spoke, as an angle
+        middle = slice(TALL // 2 - OPEN, TALL // 2 + OPEN)
+        which[middle] = round(here)                         # nothing gets in front of the picked one
+        gone = here - which
+        off = angle - SPOKE * (gone + APART * np.clip(gone, -1, 1))                 # how far from the middle of its spoke, as an angle
         low = which.min()
-        seen = np.stack([rows[k % len(rows)]() for k in range(low, which.max() + 1)])
+        seen = np.stack([rows[k % n]() for k in range(low, which.max() + 1)])
         along, across = far * np.cos(off), far * np.sin(off)
         u = np.clip((RIM - along if right else along).astype(int), 0, RIM - 1)
         v = np.floor((-across if right else across) + DEEP / 2).astype(int)
         lit = seen[which - low, np.clip(v, 0, DEEP - 1), u] | (v < 0) | (v >= DEEP)
         if grays:
-            lit |= checks & np.isin(which % len(rows), grays)
-        edge = far * np.sin(SPOKE / 2 - np.abs(off))        # the line between two of them
-        after = np.where(off > 0, which - 1, which) + 1     # the one that comes after that line
-        heavy = np.isin(after % len(rows), firsts) if len(firsts) else False
-        lit &= (edge > np.where(heavy, 1.6, .5)) | (far < 70)
-        ticks = np.abs((turned * 6 + .5) % 1 - .5) * SPOKE / 6 * far < .8
-        lit &= ~((far > RIM - 6) & ticks)                   # its edge is milled, like a knob's
+            lit |= checks & np.isin(which % n, grays)
+        edge = far * SPOKE * np.where(near, 1 + APART, 1) * np.abs(turned % 1 - .5)          # the line between two of them, heavier where it starts over
+        edge[middle] = 9
+        lit &= (edge > np.where((np.floor(turned).astype(int) + 1) % n == 0, 1.6, .5)) | (far < 90)
+        ticks = np.abs((turned * 3 + .5) % 1 - .5) * SPOKE / 3 * far < .8
+        lit &= ~((far > RIM - 6) & ticks)                   # its rim is milled, like a knob's
         lit &= (far < RIM - 2) & (np.abs(far - RIM + 6) > .5)
         total += lit
-    return total * 2 >= len(places)
-
-
-@functools.lru_cache(1)
-def _shield():
-    """Smoked plastic over the wheels, with a window in the middle that gets narrower towards the axles, as the spokes do. (what it lets through, the window, its frame)"""
-    out = []
-    for grow in (0, 4, 7):
-        half = []
-        for right in (0, 1):
-            far, angle = np.mean([p[0] for p in _polar(right)], 0), np.mean([p[1] for p in _polar(right)], 0)
-            tall = np.abs(far * np.sin(angle))
-            half.append((tall < np.minimum(far * np.cos(angle) * np.tan(SPOKE / 2) - 1, OPEN) + grow))
-        out.append(np.hstack(half))
-    y = np.abs(np.arange(H) - H / 2 + .5)
-    smoke = bayer(np.repeat(np.clip(.9 - (y - OPEN) / 500, 0, 1)[:, None], W, 1))
-    window, frame, shadow = out
-    return smoke, window, frame & ~window, np.roll(shadow, (3, 0), (0, 1)) & ~frame
+    return bayer(total / len(places)) if blur else total * 2 >= len(places)
 
 
 @functools.lru_cache(4)
-def _half(right, names, at, firsts=(), grays=()):
+def _half(right, names, at, grays=(), blur=0):
     """One wheel. While it isn't turning it's always the same, so it's drawn once."""
-    return _spoked([functools.partial(_app_spoke, *n) if right else functools.partial(_folder_spoke, n) for n in names], at, right, firsts, grays)
+    return _spoked([functools.partial(_spoke, right, *n) for n in names], at, right, grays, blur)
 
 
-def chooser(f, groups, folder, at, dim=(), going=(0, 0), hidden=()):
-    """Pick an app, on a frame: two great wheels that meet in the middle, one for each knob, with their axles just off the screen. The left one has the folders on its spokes, and the right one every
-    app there is, a folder at a time. The two in the window are what's picked, and read as one line.
+@functools.lru_cache(1)
+def _smoke():
+    """What the smoked plastic over the wheels lets through. There's an opening in the middle."""
+    y = np.abs(np.arange(TALL) - TALL / 2 + .5)
+    gray = np.where(y < OPEN, 1, np.clip(.9 - (y - OPEN) / 420, 0, 1))
+    return bayer(np.repeat(gray[:, None], 2 * HALF, 1))
 
-    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it.
-    dim: scenes with nothing to show. going: how far each wheel still has to turn, in folders and in apps. hidden: scenes that never come on by themselves."""
-    apps = tuple((name, words, name in hidden) for _, inside in groups for name, words in inside)
-    sizes = [len(inside) for _, inside in groups]
-    firsts = tuple(sum(sizes[:k]) for k in range(len(sizes)))
-    left = _half(0, tuple(words for words, _ in groups), folder - going[0])
-    right = _half(1, apps, firsts[folder] + at - going[1], firsts, tuple(k for k, (name, *_) in enumerate(apps) if name in dim))
-    g = np.hstack([left, right])
-    smoke, window, frame, shadow = _shield()
-    g = np.where(window, g, g & smoke)
-    g[shadow | frame] = False
-    return round_corners(g)
+
+def chooser(f, groups, folder, at, dim=(), going=(0, 0, 0), hidden=()):
+    """A copy of a frame with a window to pick an app from: two great wheels that meet in the middle, one for each knob, with their axles just outside. The left one has the folders
+    on its spokes, and the right one the apps in the folder that's picked, round and round. The two in the opening are what's picked, and read as one line.
+
+    groups: [(folder, [(scene, what it's called)])]. folder: which of those. at: which app in it. dim: scenes with nothing to show.
+    going: how far each wheel still has to turn, and how many apps went by since the last picture, if that's a blur. hidden: scenes that never come on by themselves."""
+    f, (x, y, w, h) = f.copy(), PICKER
+    apps = tuple((name, words, name in hidden) for name, words in groups[folder][1])
+    left = _half(0, tuple(("", words) for words, _ in groups), folder - going[0])
+    right = _half(1, apps, at - going[1], tuple(k for k, (name, *_) in enumerate(apps) if name in dim), going[2])
+    f[y + 6:y + h + 6, x + 6:x + w + 6] = False             # it floats, so it has a shadow
+    window(f, x, y, w, h, "Applications")
+    g = np.hstack([left, right]) & _smoke()
+    for top, deep in ((TALL // 2 - OPEN - 2, 2), (TALL // 2 + OPEN, 4)):        # the opening's edges
+        g[top:top + deep] = False
+    f[y + TITLE_H:y + TITLE_H + TALL, x + 1:x + 1 + 2 * HALF] = g
+    return f
 
 
 @contextlib.contextmanager
