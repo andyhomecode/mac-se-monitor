@@ -1635,6 +1635,29 @@ class Scenes(WithFolder):
         s.press("power"); s.press("down-hold")
         self.assertFalse(s.off)                              # it only wakes it up
 
+    def test_the_list_of_apps_opens_where_it_was(self):
+        s = show.Show(["moon", "iss", "numbers", "notice"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        where = lambda: (s.list["groups"][s.list["folder"]][0], s._picked())
+        s.key("pagedown")
+        while where() != ("Space", "iss"):
+            s.key("pagedown")
+        s.key("up")
+        self.assertTrue(wait(s, lambda: s.scene.name == "iss" and not s.change))
+        s.key("pagedown")
+        self.assertEqual(where(), ("Space", "iss"))
+        s.list = None
+        s.go(1)                                             # also once another one's on
+        self.assertTrue(wait(s, lambda: s.scene.name == "numbers" and not s.change))
+        s.key("up")
+        self.assertEqual(where(), ("Space", "iss"))
+        while where()[0] != "Recents":
+            s.key("pageup")
+        s.key("up")                                         # one that's opened from the recent ones goes back to those
+        self.assertTrue(wait(s, lambda: s.scene.name == "iss" and not s.change))
+        s.key("up")
+        self.assertEqual(where()[0], "Recents")
+
     def test_favorites_are_the_last_ones_opened(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(show, "KEEP", os.path.join(folder, "settings.json")):
             with open(show.KEEP, "w") as f:
@@ -2308,12 +2331,16 @@ class Scenes(WithFolder):
         s.back_out("up-hold")
         self.assertIsNone(s.list)
         s.key("right")
+        s.came = "Woo Woo", "etch"
         s.key("up")
-        s.key("up")                                         # once is enough
-        self.assertEqual(s.steps, 1)
+        self.assertEqual((s.steps, s._picked()), (1, "etch"))                     # the list of apps is up, where it was opened
+        s.key("up")
+        self.assertEqual((s.steps, s.list, s.scene.name, s.scene.leaving), (0, None, "etch", False))              # so another press has it stay
+        s.key("up")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon" and not s.change))
-        s.key("pagedown")                                   # and that knob's the one for apps again
-        self.assertTrue(s.list)
+        self.assertTrue(s.list)                             # still up over the next app, and that knob's the one for apps again
+        s.key("pageup")
+        self.assertEqual(s._picked(), "moon")
 
     def test_by_itself_only_the_inside_knob_draws(self):
         s = self._etch()

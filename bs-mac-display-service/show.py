@@ -169,6 +169,7 @@ class Show:
         self.popped = {}                                    # {alert: (when it first popped up, when it last did)}
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.back = None                                    # (when a box went up, when the scene under it started)
+        self.came = None                                    # (the folder the last app was opened from in the list of apps, that app)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
@@ -546,17 +547,14 @@ class Show:
             if not way and not self.steps:
                 self.scene.quit()
                 self.go(1)
+                self._pick_apps()                           # back where it was opened, over whatever's next
             elif way and not self.change:
                 self.scene.turned_left(way)
                 self._linger(now, self.scene.hands)
             return
         if self.list or what in ("pageup", "pagedown", "up"):
-            if not self.list:                               # the first touch only brings it up, always at the recent ones
-                groups, (recent, at), folder = self._groups(), self._recent(), 0
-                if not recent:                              # there aren't any yet, so at what's on now
-                    folder, at = next((k, m) for k, (group, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name and group != "Pinned")
-                self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), slid=0, when=now)
-                return
+            if not self.list:                               # the first touch only brings it up
+                return self._pick_apps()
             l = self.list
             if l["options"]:
                 l["when"] = now
@@ -565,6 +563,8 @@ class Show:
             l["slid"], l["when"] = 0, now
             if not way:
                 self.list = None
+                if not l["popup"]:
+                    self.came = l["groups"][l["folder"]][0], apps[l["at"]][0]
                 self._open(apps[l["at"]][0])
             elif l["popup"] or 0 <= l["at"] + way < len(apps):
                 l["at"] = (l["at"] + way) % len(apps)
@@ -681,6 +681,10 @@ class Show:
         self._keep()
         if name != self.scene.name:
             self.go_to(name)
+        elif self.steps:                                    # it was about to go, but it's wanted after all
+            self.job.cancel()
+            self.job, self.steps = None, 0
+            getattr(self.scene, "hands_on", bool)(True)
         elif not self.by_hand:                              # it had come on by itself: now all of it, from the beginning
             self._plan(self.scene, True, True)
             self.wheel, self.i, self.start = None, 0, time.time()
@@ -697,6 +701,17 @@ class Show:
         """[(tab, [(scene, what it's called)])] for the list of apps: the recent ones, what's pinned, those on the desktop, then each folder's."""
         first = [("Recents", self._recent()[0]), ("Pinned", self._named(self.pins))]
         return [g for g in first if g[1]] + [(folder, self._named(inside)) for folder, inside in grouped(self.names)]
+
+    def _pick_apps(self):
+        """Bring up the list of apps, at the folder the last one was opened from, and at that app. If that was the recent ones, or nothing's been opened yet, it's at the recent ones."""
+        groups, (recent, at), folder = self._groups(), self._recent(), 0
+        tabs = [tab for tab, _ in groups]
+        if self.came and self.came[0] in tabs and self.came[0] != "Recents":
+            folder = tabs.index(self.came[0])
+            at = next((k for k, (n, _) in enumerate(groups[folder][1]) if n == self.came[1]), 0)
+        elif not recent:                                    # there aren't any yet, so at what's on now
+            folder, at = next((k, m) for k, (group, apps) in enumerate(groups) for m, (n, _) in enumerate(apps) if n == self.scene.name and group != "Pinned")
+        self.list = dict(groups=groups, folder=folder, at=at, popup=False, options=None, can=self.lookout.submit(self.available), slid=0, when=time.time())
 
     def pinned(self):
         """What's pinned, in its order, in a list over whatever's on. Asked for again, it goes away."""

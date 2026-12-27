@@ -143,7 +143,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 
 | Control | Name | What it does |
 |---|---|---|
-| Apps knob, turned | `pageup`, `pagedown` | Goes through all the apps, one at a time: the recent ones, what's pinned, those on the desktop, then each folder's, and round again. The first touch only brings them up, always at the recent ones. They go away after 10 seconds |
+| Apps knob, turned | `pageup`, `pagedown` | Goes through all the apps, one at a time: the recent ones, what's pinned, those on the desktop, then each folder's, and round again. The first touch only brings them up, at the folder the last app was opened from, or the recent ones if it was those, or there wasn't one since a restart. They go away after 10 seconds |
 | Apps knob, pressed | `up` | Opens the app that's picked |
 | Apps knob, held | `up-hold` | A list of what's pinned. Turning goes up and down it, and a press opens one. Held again, it goes away |
 | Apps knob, held in the list of apps | `up-hold` | The options of the app that's picked: Pin, and its place among the pinned ones; Hide; and Time to Show. Turning goes from one to the next and a press changes it. The place and the time are then changed by turning, until another press. Done, or holding either knob, puts the box away, and so do 30 seconds without a key |
@@ -151,7 +151,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Inside knob, pressed | `down` | Opens the details at once, and closes them again. In Stocks it goes on to the next market |
 | Inside knob, held | `down-hold` | Back one level: closes the details, and from there lets the app run itself again, from its beginning. The same in every app but the Planetarium, where it calls the flying saucer, the Stereo, and apps with something to choose inside them: there it brings up a box with that, and puts it away (`prefs.py`) |
 | Inside knob, in the Stereo | the same | Turned: the next song, or the one before. Pressed: pauses the music, or lets it go on. Held: the catalog of playlists, and out of it again. In the catalog, turning goes through them and a press plays one: in the living room, the dining room and at the desk together, at their usual volumes |
-| Both knobs, in Etch A Mac | the same | Once somebody has opened it, or touched the Inside knob in it: the Apps knob draws left and right, and the Inside knob down and up. The Apps knob pressed quits, and held still brings up what's pinned. The Inside knob pressed shakes it clean, and held brings up its box |
+| Both knobs, in Etch A Mac | the same | Once somebody has opened it, or touched the Inside knob in it: the Apps knob draws left and right, and the Inside knob down and up. The Apps knob pressed quits, which brings up the list of apps where it was, and held still brings up what's pinned. The Inside knob pressed shakes it clean, and held brings up its box |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |

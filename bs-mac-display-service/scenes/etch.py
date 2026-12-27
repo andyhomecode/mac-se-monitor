@@ -412,7 +412,7 @@ class Etch:
 
     def hands_on(self, by_hand):
         """Somebody opened it, or it's come round by itself. If it's theirs already, it stays that for a while."""
-        now = time.time()
+        now, self.leaving = time.time(), False
         if by_hand and not self.both:
             self.both, self.goal = True, None
             if not Etch.sheet:                              # nothing on it yet, so it says hello
