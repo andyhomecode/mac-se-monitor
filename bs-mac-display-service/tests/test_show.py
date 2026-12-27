@@ -534,6 +534,28 @@ class Scenes(WithFolder):
                     s.frame(0) if time == tour.MEDIUM else tour.plan(s, time, s.seconds)[0].frame(5)
                 self.assertEqual([s.first_stop(0), s.first_stop(20 * s.fps)], [1, 0])
 
+    def test_countdowns_to_every_holiday(self):
+        import printshop
+        from scenes import countdown
+        self.assertEqual(set(printshop.PICTURES), set(countdown.HOLIDAYS))
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "bs-data-service", "feeds", "calendar.py"), encoding="utf-8") as f:
+            there = f.read()
+        for name in countdown.HOLIDAYS:                     # the data service calls them the same
+            self.assertIn('"' + name.replace("\u2019", "\\u2019") + '"', there)
+        kind = show.SCENES["countdown"]
+        with mock.patch.dict(prefs.KEPT, clear=True):
+            s = kind(sample=True)
+            self.assertEqual((s.stops(), len(s.lasts), {n: s.at(i)[0] for n, i in ((0, 0), (2, s.frames - 1))}), (39, countdown.SHOWN, {0: 0, 2: 2}))
+            for n in range(s.stops()):
+                self.assertFalse((s.pick(n, False, 1, 1) == s.pick(n, True, 1, 1)).all())
+            prefs.put("countdown", "US", False)
+            s.chosen()
+            self.assertEqual({c["country"] for c in s.coming}, {"JP"})
+            late = s.coming[0]
+            before, after = (kind(sample=True, when=dt.datetime.fromtimestamp(late["time"] + k)).coming[0]["name"] for k in (3600, 90000))
+            self.assertEqual((before, after != before), (late["name"], True))               # it stays up all day, and then it's the next one's turn
+        self.assertEqual([countdown.left_until(x, 0) for x in (90061, -5)], [(1, 1, 1, 1), (0, 0, 0, 0)])
+
     def test_either_zodiac(self):
         from scenes import horoscope
         kind = show.SCENES["horoscope"]

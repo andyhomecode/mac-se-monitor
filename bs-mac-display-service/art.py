@@ -239,6 +239,14 @@ def bomb():
     return ink, ~ink
 
 
+def present():
+    """Kare's present, with a card, off a sheet of her icons at twice their size: every pixel's there."""
+    ink = np.asarray(Image.open(os.path.join(DATA, "present.png")).convert("1"), bool)
+    around = Image.fromarray(np.pad(ink, 1, constant_values=True)).convert("L")
+    ImageDraw.floodfill(around, (0, 0), 128)
+    return ink, np.asarray(around)[1:-1, 1:-1] != 128
+
+
 def kermit():
     """Mac Kermit's frog, by Columbia University, off a screenshot. What's inside its outline is white."""
     ink = np.asarray(Image.open(os.path.join(DATA, "kermit.png")).convert("1"), bool)

@@ -155,7 +155,7 @@ The city, reading, and the rest:
 | `horoscope` | 6 h | `signs`, all twelve: `sign`, `words` |
 | `zodiac` | 30 min | `bodies`: `name`, `longitude_deg`, `sign`, `in_sign_deg`, `backwards`; `people`: up to two, each with `bodies` when they were born, from `BIRTHDAYS`. No internet needed |
 | `holidays` | 12 h | `holidays`: `date`, `name`, `country` |
-| `countdowns` | 10 min | `countdowns`: `name`, `year`, `time`. Only when one's near |
+| `countdowns` | 10 min | `countdowns`: `name`, `country` (`US` or `JP`), `year`, `date`, `time`: the next one of each major holiday, soonest first. `time` is when it begins, at midnight in its own country |
 | `sonos` | 20 s | `playing`: null or `room`, `artist`, `title`, `album`, `at_s`, `of_s`, `cover` (a picture, or null); `paused`: the same, for a song that's stopped halfway |
 | `sonos_playlists` | 15 min, and when the catalog is opened | `playlists`: `id`, `name`, `kind` (`playlist`, `album` or `station`), from A to Z: the favorites, and the playlists made in the Sonos app. `POST /v1/sonos/play/<id>` puts one on, with the rooms in `SONOS_ROOMS` in one group, each at the volume it says there. `POST /v1/sonos/toggle` pauses the music, or lets it go on, and `/v1/sonos/skip/1` or `-1` goes to the next song or the one before. `/v1/sonos/volume/1` or `-1` is louder or softer: the loudest room in `SONOS_ROOMS` goes that far, up to 60, and the others in its group follow in proportion |
 | `tower` | 3 h | `nights`: `date`, `title`, `why`, `colors` (words, from the top down or left to right), for tonight and up to two weeks. The Empire State Building's lights |

@@ -41,6 +41,17 @@ def iss_passes():
     return dict(places=[dict(name="New York", lat=40.7168, lon=-73.9861, passes=[one()]), dict(name="New Paltz", lat=41.7476, lon=-74.0868, passes=[one(degrees=70)])])
 
 
+def countdowns():
+    """All of them, one every nine days."""
+    from printshop import PICTURES
+    midnight, japan = dt.datetime.combine(dt.date.today(), dt.time()), list(PICTURES).index("Oshogatsu")
+    out = []
+    for n, name in enumerate(PICTURES):
+        day = midnight + dt.timedelta(4 + 9 * n)
+        out.append(dict(name=name, country="US" if n < japan else "JP", year=day.year, date=f"{day:%Y-%m-%d}", time=round(day.timestamp())))
+    return dict(countdowns=out)
+
+
 def history():
     return dict(date=f"{dt.date.today():%Y-%m-%d}", stories=[dict(
         year=1984, title="Macintosh", picture=None,
@@ -232,5 +243,5 @@ def _again(name):
     return make
 
 
-ALL = {f.__name__: f for f in (corner, moon, plane, message, iss_passes, history, traffic, tracker, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
-                               *map(_again, _captured()["feeds"]))}
+ALL = {f.__name__: f for f in (corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+                               *(_again(name) for name in _captured()["feeds"] if name != "countdowns"))}

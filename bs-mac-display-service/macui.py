@@ -10,7 +10,7 @@ import icons
 
 # The icons, in columns from the right. The first word is the scene each one opens.
 COLUMNS = [[("disk", art.original("floppy"), "Macintosh SE"), ("alert", icons.ALERT, "Alerts"), ("notice", art.as_icon(art.macpaint_document()), "Notice Board"),
-            ("stereo", icons.TAPE, "Stereo"), ("countdown", icons.TREE, "Countdown"), ("trash", art.original("trash"), "Trash")]]
+            ("stereo", icons.TAPE, "Stereo"), ("countdown", art.present(), "Countdown"), ("trash", art.original("trash"), "Trash")]]
 # The rest are in folders, which make the other columns, in the same order. Each opens a window of icons. In the list of apps, 12 fit.
 FOLDERS = {
     "Weather": [("weather", icons.WEATHER, "Local 8s"), ("comfort", icons.CHAIR, "Comfort"), ("radar", art.RADAR, "Radar"),

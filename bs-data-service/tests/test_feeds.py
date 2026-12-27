@@ -634,10 +634,20 @@ class Reading(unittest.TestCase):
             self.assertEqual(bool(reading.NOT_PAGES.match(name)), no, name)
 
     def test_countdowns(self):
-        names = lambda *d: [(c["name"], c["year"]) for c in calendar.countdowns(dt.date(*d))]
-        self.assertEqual(names(2026, 12, 1), [("Christmas", 2026)])
-        self.assertEqual(names(2026, 12, 25), [("Christmas", 2026)])
-        self.assertEqual((names(2026, 12, 26), names(2027, 1, 1), names(2027, 1, 2)), ([("New Year", 2027)], [("New Year", 2027)], []))
+        def names(*d, country="US"):
+            at = dt.datetime(*d, tzinfo=calendar.TOKYO if country == "JP" else calendar.ZONE).timestamp()
+            return [(c["name"], c["date"]) for c in calendar.countdowns(at) if c["country"] == country]
+        self.assertEqual(names(2026, 12, 25, 23)[:2], [("Christmas", "2026-12-25"), ("New Year", "2027-01-01")])        # it isn't over until it's over
+        self.assertEqual(names(2026, 12, 26)[0], ("New Year", "2027-01-01"))
+        self.assertEqual(names(2027, 1, 2)[0], ("Martin Luther King Day", "2027-01-18"))
+        us, japan = dict(names(2027, 1, 1)), dict(names(2027, 1, 1, country="JP"))
+        self.assertEqual([us[k] for k in ("Easter", "Mother\u2019s Day", "Memorial Day", "Labor Day", "Thanksgiving")], ["2027-03-28", "2027-05-09", "2027-05-31", "2027-09-06", "2027-11-25"])
+        self.assertEqual([japan[k] for k in ("Coming of Age Day", "Setsubun", "Spring Equinox", "Marine Day", "Autumn Equinox")], ["2027-01-11", "2027-02-03", "2027-03-21", "2027-07-19", "2027-09-23"])
+        self.assertEqual([calendar.bean_day(y, 2).day for y in (2021, 2024, 2025, 2026, 2029)], [2, 3, 2, 3, 2])
+        self.assertEqual([calendar.easter(y, 0).isoformat() for y in (2024, 2025, 2026, 2038)], ["2024-03-31", "2025-04-20", "2026-04-05", "2038-04-25"])
+        every = calendar.countdowns(dt.datetime(2026, 12, 27, tzinfo=calendar.ZONE).timestamp())
+        self.assertEqual((len(every), every[0]["name"], every[1]["name"]), (len(calendar.BIG_DAYS), "Oshogatsu", "New Year"))       # Tokyo gets there first
+        self.assertEqual(every[1]["time"] - every[0]["time"], 14 * 3600)
 
     def test_everyone_in_the_ball(self):
         got = wisdom.answer(random.Random(3))
