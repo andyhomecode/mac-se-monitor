@@ -13,7 +13,7 @@
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed. left, right and down
-                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). The buttons are power, lock, play (the stereo, or pause), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
+                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). In Etch A Mac both knobs draw, and up quits it. The buttons are power, lock, play (the stereo, or pause), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder

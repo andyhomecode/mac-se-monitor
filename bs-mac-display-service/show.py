@@ -42,6 +42,7 @@ from scenes.debt import Debt
 from scenes.departures import Departures
 from scenes.dsn import DSN
 from scenes.gas import Gas
+from scenes.etch import Etch
 from scenes.gazette import Gazette
 from scenes.genki import Hiragana, Numbers, Phrases, SayIt, Vocabulary
 from scenes.horoscope import Horoscope
@@ -100,7 +101,7 @@ from scenes.word import Word
 SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": Comfort, "departures": Departures, "citibike": CitiBike,
           "tower": Tower, "complaints": Complaints, "stocks": Stocks, "inflation": Inflation, "news": News, "oldpaper": OldPaper,
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC, "tracker": Tracker,
-          "horoscope": Horoscope, "chart": Chart, "casino": Casino, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
+          "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "quest": Quest, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
@@ -530,7 +531,9 @@ class Show:
         resets: a click goes back to the beginning. jump(which): a click goes to the one this says.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
-        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went."""
+        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went.
+        While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(): the next app comes on. Held, that knob still brings up what's pinned.
+        It hears who brought it on, with hands_on(did somebody open it?)."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
         if self.change and self.back:                       # a box is up
             if not way:
@@ -539,6 +542,14 @@ class Show:
         if self.asking and what in ("left", "right", "down"):
             return self._choose(way)
         self._chosen()
+        if not self.list and getattr(self.scene, "both", False) and what in ("pageup", "pagedown", "up"):
+            if not way and not self.steps:
+                self.scene.quit()
+                self.go(1)
+            elif way and not self.change:
+                self.scene.turned_left(way)
+                self._linger(now, self.scene.hands)
+            return
         if self.list or what in ("pageup", "pagedown", "up"):
             if not self.list:                               # the first touch only brings it up, always at the recent ones
                 groups, (recent, at), folder = self._groups(), self._recent(), 0
@@ -563,7 +574,7 @@ class Show:
                 l["at"] = 0 if way > 0 else len(l["groups"][l["folder"]][1]) - 1
         elif not self.change and hasattr(self.scene, "turned"):
             self.scene.turned(way) if way else self.scene.pressed()
-            self._linger(now)
+            self._linger(now, getattr(self.scene, "hands", HANDS))
         elif not self.change:
             first = self._first_stop()
             if not self.wheel and hasattr(self.scene, "looking_at"):
@@ -763,11 +774,11 @@ class Show:
         plans = [tour.plan(scene, t, usual)[0] for t in tour.TIMES]
         return [p.seconds if p else usual for p in plans]
 
-    def _linger(self, now):
+    def _linger(self, now, long=HANDS):
         """Someone's using this scene in its own way, so don't leave in the middle of it."""
         if self.wheel:
             self.wheel["when"] = now
-        self.start = max(self.start, now - self._seconds() + HANDS)
+        self.start = max(self.start, now - self._seconds() + long)
 
     def _click(self):
         """The button of the box that's up: it goes black for a moment, as a Mac's do, and then the box is gone."""
@@ -853,6 +864,7 @@ class Show:
         turn = self.turns.get(name, 0) if time_ == tour.SHORT else 0
         if not again and not turn:                          # a short one that goes on from the last begins when that one's done
             getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
+        getattr(scene, "hands_on", bool)(by_hand)
         try:
             self.tour, turn = tour.plan(scene, time_, usually(scene), turn)
         except Exception:                                   # then it's as it always is

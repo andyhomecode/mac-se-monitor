@@ -33,7 +33,7 @@ import transitions
 import vector
 import cockpit
 import moods
-from scenes import alert, around, fronts, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
+from scenes import alert, around, etch, fronts, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
 from scenes.planetarium import Planetarium
 from scenes.rooms import ROOMS
 from scenes.savers import HappyMac, NightLights
@@ -2268,6 +2268,86 @@ class Scenes(WithFolder):
             self.assertGreater(s.start + s.scene.seconds - time.time(), 28)
             s.press("up"); s.press("down-hold")              # with the list of apps up, it's Back
             self.assertEqual((s.list, did["held"].call_count), (None, 1))
+
+    def _etch(self):
+        for key, value in dict(sheet=None, touched=0, theirs=False, deck=[]).items():
+            patch = mock.patch.object(etch.Etch, key, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        s = show.Show(["moon", "etch"], sample=True)
+        self.assertEqual(s.scene.name, "moon")
+        return s
+
+    def test_both_knobs_draw_when_somebody_opened_it(self):
+        s = self._etch()
+        s.go_to("etch")
+        self.assertTrue(wait(s, lambda: s.scene.name == "etch" and not s.change))
+        self.assertTrue(s.scene.both)
+        self.assertIsNotNone(s.scene.writing)               # it says hello, until a knob's touched
+        before = None
+        for what, way in (("pagedown", (1, 0)), ("pageup", (-1, 0)), ("right", (0, -1)), ("left", (0, 1))):
+            s.key(what)
+            self.assertIsNone(s.scene.writing)
+            self.assertIsNone(s.list)
+            at = s.scene.goal
+            if before:
+                self.assertEqual((np.sign(at[0] - before[0]), np.sign(at[1] - before[1])), way)
+            before = at
+        for _ in range(8):
+            s.key("pagedown")
+        self.assertTrue(wait(s, lambda: etch.Etch.sheet.at == s.scene.goal))
+        self.assertGreater(s._seconds() - time.time() + s.start, etch.MINE - 5)               # and it waits for them
+        self.assertTrue(etch.Etch.sheet.dots().any())
+        at = etch.Etch.sheet.at
+        s.key("down")                                       # shaken: there's nothing on it, and the pen's where it was
+        self.assertFalse(etch.Etch.sheet.dots().any())
+        self.assertEqual(etch.Etch.sheet.at, at)
+        s.pins = ["moon"]
+        s.back_out("up-hold")                               # what's pinned is still there, held
+        self.assertTrue(s.list)
+        s.back_out("up-hold")
+        self.assertIsNone(s.list)
+        s.key("right")
+        s.key("up")
+        s.key("up")                                         # once is enough
+        self.assertEqual(s.steps, 1)
+        self.assertTrue(wait(s, lambda: s.scene.name == "moon" and not s.change))
+        s.key("pagedown")                                   # and that knob's the one for apps again
+        self.assertTrue(s.list)
+
+    def test_by_itself_only_the_inside_knob_draws(self):
+        s = self._etch()
+        s.go(1)
+        self.assertTrue(wait(s, lambda: s.scene.name == "etch" and not s.change))
+        self.assertFalse(s.scene.both)
+        s.key("pagedown")
+        self.assertTrue(s.list)
+        s.list = None
+        s.tick()
+        on = s.scene.on.dots()
+        s.key("right")                                      # it's theirs, with what was on it
+        self.assertTrue(s.scene.both)
+        self.assertTrue((etch.Etch.sheet.dots() >= on).all())
+        s.key("pagedown")
+        self.assertIsNone(s.list)
+        s.scene.hands_on(False)                             # back from an alert: still theirs
+        self.assertTrue(s.scene.both)
+        etch.Etch.touched -= etch.MINE + 1
+        s.scene.begin()
+        s.scene.hands_on(False)
+        self.assertFalse(s.scene.both)
+        self.assertEqual(s.scene.names[0], etch.YOURS)      # what they drew comes round first
+        self.assertTrue((s.scene.frame(0) == s.scene.frame(30)).all())
+
+    def test_every_picture_is_one_line(self):
+        for name in etch.PICTURES:
+            with self.subTest(name):
+                path, steps, _ = etch.drawing(name)
+                self.assertLessEqual(len(steps), 16 * etch.FPS)
+                self.assertTrue((path >= etch.EDGE).all() and (path <= (etch.WIDE - etch.EDGE, etch.HIGH - etch.EDGE)).all())
+                self.assertEqual((steps[0], steps[-1]), (0, len(path) - 1))
+        dots = np.array([[1, 1, 0, 0, 1], [1, 0, 0, 0, 1], [1, 1, 0, 0, 0]], bool)               # two pieces: all of both, and no lifting the pen
+        self.assertEqual({(y, x) for x, y in etch.walk(dots)}, {tuple(p) for p in np.argwhere(dots)})
 
     def test_the_stereo_comes_on_by_hand_with_the_music_off(self):
         s = show.Show(["stereo", "moon"], sample=True)
