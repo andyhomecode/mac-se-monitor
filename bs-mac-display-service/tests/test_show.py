@@ -168,7 +168,7 @@ class Scenes(WithFolder):
     def test_horoscope_goes_on_from_last_time(self):
         for name in ("horoscope",):
             kind = show.SCENES[name]
-            with self.subTest(name), mock.patch.object(kind, "first", kind.__dict__["first"]):
+            with self.subTest(name), mock.patch.object(kind, "first", -3):           # as if nobody had seen it yet: other tests have
                 s = kind(sample=True)
                 s.begin()
                 self.assertEqual(kind.first, 0)
@@ -559,16 +559,29 @@ class Scenes(WithFolder):
                 self.assertGreater(b.sum(), mystic.change(a, b, .5, way).sum())
                 self.assertGreater(mystic.change(a, b, .7, way).sum(), mystic.change(a, b, .3, way).sum())
                 self.assertTrue(mystic.change(a, b, .9999, way).all())
-        s = show.SCENES["horoscope"](sample=True)
+        kind = show.SCENES["horoscope"]
+        fresh = mock.patch.object(kind, "first", -3)        # as if nobody had seen it yet: other tests have
+        fresh.start()
+        self.addCleanup(fresh.stop)
+        s = kind(sample=True)
         s.begin()
         each = s.fps * 20
         self.assertTrue((s.frame(0) == s._draw(s.on, 0)).all())                              # not the first one: there's the curtain
         s.frame(each - 1)
         self.assertFalse((s.frame(each + 8) == s._draw(s.on, 8 / s.fps)).all())
         self.assertTrue((s.frame(each + 40) == s._draw(s.on, 40 / s.fps)).all())
+        words = s._says(s.on)                               # and its stars into its words, another way
+        came, half = s.turning[1], s.frame(each + 8 * s.fps + 11)
+        self.assertFalse((half == words).all() or (half == s._stars(s.on, 8.55)).all())
+        with mock.patch("mystic.change", side_effect=mystic.change) as change:
+            s.frame(each + 8 * s.fps + 12)
+        self.assertNotEqual(change.call_args[0][3], came)
+        self.assertTrue((s.frame(each + 10 * s.fps) == words).all())
         one = s.pick(3, False, 0, 0)                        # by the knob, too
         self.assertFalse((s.pick(4, False, .5, .5) == s._draw(s.on, .5)).all())
         self.assertTrue((s.pick(4, False, 2, 2) == s._draw(s.on, 2)).all())
+        self.assertFalse((s.pick(4, False, 3.5, 3.5) == s._says(s.on)).all())
+        self.assertTrue((s.pick(4, False, 4.2, 4.2) == s._says(s.on)).all())
         self.assertFalse((one == s.last).all())
 
     def test_play_held_down_brings_up_the_stereo(self):

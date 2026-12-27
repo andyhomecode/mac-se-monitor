@@ -15,7 +15,7 @@ from screen import DATA, H, W, font
 
 FPS, STARS, READ, VISIT = 20, 8, 12, 3                       # seconds for the stars and for the words, and signs at a time
 EACH = STARS + READ
-TURN = 1.1                                                  # seconds from one sign to the next
+TURN = 1.1                                                  # seconds from one sign to the next, and from its stars to its words
 VIEW = 0, 0, W, 250                                         # where the stars go
 SIGNS = {                                                   # dates, stars (ra, dec) by letter, and the lines between them
     "virgo": ("Aug 23 \u2013 Sep 22", "a 201.30 -11.16 g 190.42 -1.45 n 184.98 -.67 b 177.67 1.76 v 176.46 6.53 d 193.90 3.40 e 195.54 10.96 z 203.67 -.60 "
@@ -132,8 +132,14 @@ class Horoscope:
         self.last = f
         return mystic.change(was, f, (t - since) / TURN, how) if was is not None and 0 <= t - since < TURN else f
 
-    def _draw(self, sign, t):
-        return self._stars(sign, t) if t < STARS else self._says(sign)
+    def _draw(self, sign, t, stars=STARS):
+        """Its stars for so long, and then its words, which come in some other way than the sign did."""
+        if t < stars:
+            return self._stars(sign, t)
+        if t >= stars + TURN:
+            return self._says(sign)
+        came = mystic.WAYS.index(self.turning[1]) if self.turning else 0
+        return mystic.change(self._stars(sign, t), self._says(sign), (t - stars) / TURN, mystic.WAYS[(came + len(mystic.WAYS) // 2) % len(mystic.WAYS)])
 
     def _says(self, sign, reading=None):
         """The first of what they say, or all of it, a page at a time, for how long it's been read."""
@@ -190,5 +196,5 @@ class Horoscope:
 
     def pick(self, n, opened, t, age):
         sign = self._round()[n]
-        f = self._says(sign, age) if opened else self._draw(sign, age if age < 3 else age + STARS - 3)         # sooner to the words
+        f = self._says(sign, age) if opened else self._draw(sign, age, 3)      # sooner to the words
         return self._turn(sign, f, age)
