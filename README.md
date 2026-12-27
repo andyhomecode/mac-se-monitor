@@ -72,6 +72,7 @@ in parallel, in half a minute. `couch.py NAME` in there shows a scene at the siz
 ### Where things come from
 
 - Moon map: NASA's [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/), Scientific Visualization Studio
+- The Moon's way down to Apollo 11: the Lunar Reconnaissance Orbiter's maps (NASA/GSFC/Arizona State University), by way of [Moon Trek](https://trek.nasa.gov/moon/), and [AS11-40-5874](https://images.nasa.gov/details/as11-40-5874), Buzz Aldrin photographed by Neil Armstrong
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
 - Planets, and the sun up close: photographs by NASA and its missions, in the public domain, through Wikimedia Commons. `bs-mac-display-service/getplanets.py` lists them.
   This isn't a NASA project, and NASA doesn't endorse it

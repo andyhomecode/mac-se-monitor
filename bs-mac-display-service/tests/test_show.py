@@ -865,7 +865,7 @@ class Scenes(WithFolder):
 
     def test_what_happens_to_the_moon_comes_from_a_shuffled_deck(self):
         from scenes import lunacy
-        self.assertEqual(len(lunacy.EGGS), 56)
+        self.assertEqual(len(lunacy.EGGS), 57)
         self.assertEqual(set(lunacy.EGGS) - set(lunacy.in_season(7)), {"santa"})
         self.assertEqual(set(lunacy.in_season(12)), set(lunacy.EGGS))
         now = lunacy.in_season()
@@ -1379,6 +1379,21 @@ class Scenes(WithFolder):
         self.assertTrue((frames[18] == frames[19]).all())   # looking at you
         self.assertFalse(any(f[:, 226:].any() for f in frames))
         self.assertIsNone(s.now(-1))                        # while they're hiding, nobody comes
+
+    def test_all_the_way_down_to_tranquility_base(self):
+        from scenes import apollo, lunacy
+        stage = show.SCENES["moon"](sample=True).stage()
+        long, draw = lunacy.EGGS["apollo"]
+        at = lambda t: (lambda f: draw(stage, f, t) or f)(stage.sky.copy())
+        self.assertTrue((at(0) == stage.bare).all() and (at(long) == stage.bare).all())
+        for wide in np.geomspace(apollo.WIDEST, .0032, 40):                             # every map has the ground in it, out to its edges
+            a = apollo._over(wide)
+            self.assertGreater(min(a[:20].std(), a[-20:].std(), a[:, :20].std(), a[:, -20:].std()), .005, wide)
+        for near, far in ((apollo._over(16.01), apollo._over(15.99)), (apollo._over(.25001), apollo._over(.24999))):
+            self.assertLess(abs(near - far).mean(), .02)    # and nobody sees the change from one to the next
+        self.assertEqual([apollo._height(m) for m in (1206, 1.2, .5, .02)], ["1,206 miles", "1 mile", "2,600 feet", "110 feet"])
+        ink = apollo._print(24)[0]
+        self.assertTrue(.2 < ink[16:252, 16:252].mean() < .5)
 
     def test_everybody_who_was_never_caught(self):
         self.assertEqual(set(cryptids.WHO), set(cryptids.NAMES))

@@ -17,7 +17,7 @@ import feeds
 import macui
 import prefs
 import sky
-import scenes.menagerie                                     # more of what can be dealt
+import scenes.apollo, scenes.menagerie                      # more of what can be dealt
 from scenes.lunacy import EGGS, Deck, Stage
 
 R, CX, CY = 128, 166, 188          # radius, and centre on the screen, in the window
