@@ -1,4 +1,5 @@
 """A few pictures from the Metropolitan Museum each day, in black and white, as MacPaint would have them: across a room with a famous sculpture in it, then with its card, and then up close."""
+import random
 import re
 
 import numpy as np
@@ -23,6 +24,7 @@ class Museum:
     box, enter, title = None, "barn door", "Museum"
     loading = "Hanging the pictures\u2026", art.bigger(icons.FRAME)
     first, paged = -VISIT, True
+    deck = []                                               # the rooms that haven't had a turn, shuffled
     settle, story = ROOM + WALL, True                       # by the wheel, as long in the room and at the card as ever
 
     def __init__(self, sample=False, when=None):
@@ -37,11 +39,20 @@ class Museum:
                 print("museum:", e, flush=True)
         if not self.works:
             raise feeds.Nothing
-        self.walls, self.close, self.small = {}, {}, {}
+        self.walls, self.close, self.small, self.rooms = {}, {}, {}, {}
         self.frames, self.seconds = FPS * EACH * len(self.works), EACH * min(VISIT, len(self.works))
 
     def begin(self):
         Museum.first = (Museum.first + VISIT) % len(self.works)
+        self.rooms.clear(); self.small.clear()              # other sculptures each time
+
+    def _which(self, n):
+        """The room this picture's in: the next in the deck, so every sculpture has its turn before one comes again."""
+        if n not in self.rooms:
+            if not Museum.deck:
+                Museum.deck = random.sample(range(len(ROOMS)), len(ROOMS))
+            self.rooms[n] = Museum.deck.pop()
+        return ROOMS[self.rooms[n]]
 
     @staticmethod
     def _trimmed(im):
@@ -61,7 +72,7 @@ class Museum:
 
     def _room(self, n, t):
         """(a room with the picture at the other end of it, where the picture is)"""
-        draw, (cx, cy), (most_w, most_h) = ROOMS[n % len(ROOMS)]
+        draw, (cx, cy), (most_w, most_h) = self._which(n)
         if n not in self.small:
             im = self.works[n][1]
             k = min((most_w - 24) / im.width, (most_h - 24) / im.height)

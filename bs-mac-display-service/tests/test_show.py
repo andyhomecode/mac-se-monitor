@@ -1064,6 +1064,39 @@ class Scenes(WithFolder):
             draw(0)[:] = True                               # drawing on one doesn't change the next
             self.assertFalse(draw(0).all())
 
+    def test_every_statue_stands_on_its_name(self):
+        from scenes import rooms
+        with open(os.path.join(rooms.DATA, "rooms", "statues.json"), encoding="utf-8") as f:
+            statues = json.load(f)
+        self.assertEqual(len(ROOMS), 4 + len(statues))       # each has its cutout
+        self.assertEqual(len({s["file"] for s in statues}), len(statues))
+        with open(os.path.join(rooms.DATA, "rooms", "statues", "README.md"), encoding="utf-8") as f:
+            credits = f.read()
+        for s in statues:
+            self.assertIn(s["hall"], rooms.HALLS)
+            self.assertIn(f"{s['name']}, {s['by']}]", credits)
+            self.assertRegex(s["license"], r"^(CC0|Public domain|CC BY(-SA)? \d\.\d)$")
+            self.assertTrue(s["photographer"])
+            self.assertLessEqual(font(18, "New York").getlength(s["by"]), 236, s["by"])
+            self.assertLessEqual(len(rooms.wrapped(s["name"], font(18, "New York"), 236)), 2, s["name"])
+        for hall, ((cx, cy), (w, h)) in rooms.SPACE.items():
+            self.assertGreaterEqual(cx - w / 2 + 8, 266, hall)   # the picture isn't over the statue, or off the wall
+            self.assertLessEqual(cx + w / 2, W, hall)
+            self.assertGreater(cy - h / 2, 8, hall)
+            self.assertLess(cy + h / 2, rooms.FLOOR, hall)
+
+    def test_every_sculpture_has_its_turn(self):
+        from scenes.museum import Museum, VISIT
+        s, seen = Museum(sample=True), []
+        with mock.patch.object(Museum, "deck", []):
+            for _ in range(len(ROOMS)):
+                s.begin()
+                for n in range(min(VISIT, s.stops())):
+                    room = s._which(n)
+                    self.assertIs(room, s._which(n))         # it stays, as long as the picture's up
+                    seen.append(room)
+        self.assertEqual(len({id(r) for r in seen[:len(ROOMS)]}), len(ROOMS))
+
     def test_the_tabs_are_a_stack(self):
         names = ["Recents", "Desktop", *macui.FOLDERS]
         for k in range(len(names)):

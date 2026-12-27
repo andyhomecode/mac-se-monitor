@@ -282,8 +282,12 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **The inspector is a detective,** with rain and a street lamp, and ends with the city's own report: the grade card on the left, as on the real one, and what was
   wrong on the right, pests first. Only his voice is made up: his lines are in `scenes/noir.py`, and take turns. Names, dates, points and grades are the city's. New York gives an A, B or C, never an F, and when it
   hasn't given one the card says Grade Pending. These are real places, so the report's short words never say more than the city's code does.
-- **The museum has four rooms:** the Louvre with the Winged Victory, the Accademia with David, a white one with a mobile that turns, and one
-  with a cubist head. The first two are photographs. The other two are ours, since Calder's and Picasso's work is still in copyright: don't copy it.
+- **The museum has a sculpture in every room,** and they come from a shuffled deck (`Museum.deck`), so each has its turn before one comes again. Two rooms are
+  photographs, the Louvre with the Winged Victory and the Accademia with David. Two are ours: a mobile that turns, and a cubist head. The rest are statues from Andy's
+  list, each cut out of a photograph and stood on a plinth with its name, in one of seven halls drawn in `scenes/rooms.py`. Marble goes in the dark halls and bronze
+  in the light ones, or it can't be seen from the couch. To add one: a line in `data/rooms/statues.json`, then `getrooms.py`, which also writes the credits.
+  Only sculptures in the public domain in the US, and photographs that are free to use. Calder's, Giacometti's, Moore's, Bourgeois's, Koons's, Botero's, Cornell's
+  and most of Picasso's work is still in copyright: don't copy it. The Chicago Picasso isn't, because a court said so in 1970.
 - **The War Room is a vector screen** from a movie of 1983: only lines, capitals drawn stroke by stroke, a wire globe that swings round and locks on. It says what's known and how old it is. Trouble spots come from the `flashpoints` feed: a headline has to name a place and something military. The hottest for each place gets the globe, with its words under it.
 - **MTA is two things:** the board, and behind a click the signs, white on black with the stripe and the lines' own bullets, as they hang in the stations. The knob stays with whichever is up (`turn`, `jump`). Something wrong right now comes round by itself after the board.
 - **ATC has only the coast, the runways and triangles.** Rings and heading marks hid the map. Tails are the last six miles. The knob picks from the scope that's up, the region or an airport, and begins with the plane it's talking about (`looking_at`). It opens with its antenna going round and a signal bouncing off an airliner (`antenna.py`).

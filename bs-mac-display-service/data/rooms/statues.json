@@ -1,0 +1,784 @@
+[
+ {
+  "file": "laocoon",
+  "name": "Laocoön",
+  "by": "Sculptors from Rhodes",
+  "hall": "stones",
+  "photographer": "Wilfredo Rodríguez",
+  "photo": "Laocoön and his sons group.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "shade",
+  "name": "The Shade",
+  "by": "Auguste Rodin",
+  "hall": "white",
+  "photographer": "Museeinfo",
+  "photo": "Statue Rodin.jpg",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "pieta",
+  "name": "Pietà",
+  "by": "Michelangelo",
+  "hall": "salon",
+  "box": [
+   0.0,
+   0.0,
+   1.0,
+   0.86
+  ],
+  "photo": "Michelangelo's Pietà Saint Peter's Basilica Vatican City.jpg",
+  "photographer": "Jebulon",
+  "license": "CC0"
+ },
+ {
+  "file": "diana",
+  "name": "Diana",
+  "by": "Augustus Saint-Gaudens",
+  "hall": "windows",
+  "photo": "Diana of the Towers Saint-Gaudens 1892.jpg",
+  "photographer": "Frank Kovalchek",
+  "license": "CC BY 2.0"
+ },
+ {
+  "file": "veiled_virgin",
+  "name": "The Veiled Virgin",
+  "by": "Giovanni Strazza",
+  "hall": "spots",
+  "photo": "Veiled virgin.jpg",
+  "photographer": "Shhewitt",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "donatello_david",
+  "name": "David",
+  "by": "Donatello",
+  "hall": "court",
+  "box": [
+   0,
+   0,
+   1,
+   0.82
+  ],
+  "photographer": "Rufus46",
+  "photo": "David, Donatello, ca. 1440, Bargello Florenz-01-168.jpg",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "bruges",
+  "name": "Madonna of Bruges",
+  "by": "Michelangelo",
+  "hall": "columns",
+  "license": "CC0",
+  "photographer": "Hugo Maertens",
+  "photo": "Madonna met kind - Michelangelo Buonarroti - Musea Brugge - 1.jpg"
+ },
+ {
+  "file": "gates",
+  "name": "The Gates of Hell",
+  "by": "Auguste Rodin",
+  "hall": "court",
+  "photographer": "Till Niermann",
+  "photo": "Rodin Porte enfer.jpg",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "hiawatha",
+  "name": "Hiawatha",
+  "by": "Augustus Saint-Gaudens",
+  "hall": "stones",
+  "box": [
+   0,
+   0,
+   1,
+   0.84
+  ],
+  "photographer": "The Metropolitan Museum of Art",
+  "photo": "Hiawatha MET 2001.641.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "adams",
+  "name": "Adams Memorial",
+  "by": "Augustus Saint-Gaudens",
+  "hall": "white",
+  "photo": "Adams Memorial by Augustus Saint-Gaudens 06.jpg",
+  "photographer": "Amaury Laporte",
+  "license": "CC BY 2.0"
+ },
+ {
+  "file": "proserpina",
+  "name": "The Rape of Proserpina",
+  "by": "Gian Lorenzo Bernini",
+  "hall": "salon",
+  "photo": "Rape of Prosepina September 2015-3a.jpg",
+  "photographer": "Alvesgaspar",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "fiorenza",
+  "name": "Fiorenza",
+  "by": "Giambologna",
+  "hall": "windows",
+  "box": [
+   0,
+   0,
+   1,
+   0.8
+  ],
+  "photo": "Villa La Petraia - Fiorenza Fountain - Venus 04.jpg",
+  "photographer": "Cyberuly",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "apollo",
+  "name": "Apollo Citharoedus",
+  "by": "Roman, 2nd century",
+  "hall": "columns",
+  "photographer": "Ricardo André Frantz",
+  "photo": "81-ApoloCitaredo.jpg",
+  "license": "Public domain"
+ },
+ {
+  "file": "judith",
+  "name": "Judith and Holofernes",
+  "by": "Donatello",
+  "hall": "court",
+  "photographer": "Sailko",
+  "photo": "Giuditta di donatello 04.JPG",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "slave",
+  "name": "The Dying Slave",
+  "by": "Michelangelo",
+  "hall": "spots",
+  "photographer": "Wilfredo Rodríguez",
+  "photo": "Dying slave Louvre MR 1590, Louvre.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "verrocchio_david",
+  "name": "David",
+  "by": "Andrea del Verrocchio",
+  "hall": "white",
+  "box": [
+   0,
+   0,
+   1,
+   0.84
+  ],
+  "photo": "Andrea del verrocchio, david vittorioso, 1468-70 ca. (bargello) 01.jpg",
+  "photographer": "Sailko",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "leo",
+  "name": "Tomb of Leo XI",
+  "by": "Alessandro Algardi",
+  "hall": "stones",
+  "whole": "arch",
+  "box": [
+   0.03,
+   0.08,
+   0.96,
+   0.82
+  ],
+  "tone": 0.5,
+  "photo": "Alessandro Algardi, monumento a leone XI Medici, 1644, 01.JPG",
+  "photographer": "Sailko",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "leshan",
+  "name": "Leshan Giant Buddha",
+  "by": "Carved 713 to 803",
+  "hall": "spots",
+  "box": [
+   0,
+   0,
+   1,
+   0.86
+  ],
+  "tone": 0.6,
+  "photographer": "Jan Kranendonk",
+  "photo": "Head of the giant Buddha of Leshan.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "neptune_triton",
+  "name": "Neptune and Triton",
+  "by": "Gian Lorenzo Bernini",
+  "hall": "salon",
+  "photo": "Neptune and Triton, Victoria and Albert Museum - 1.jpg",
+  "photographer": "APK",
+  "license": "CC BY 4.0"
+ },
+ {
+  "file": "willendorf",
+  "name": "Venus of Willendorf",
+  "by": "About 30,000 years old",
+  "hall": "spots",
+  "photographer": "Matthias Kabel",
+  "photo": "Venus von Willendorf 01.jpg",
+  "license": "CC BY 2.5"
+ },
+ {
+  "file": "cristo",
+  "name": "Cristo della Minerva",
+  "by": "Michelangelo",
+  "hall": "columns",
+  "add": [
+   [
+    [
+     0.315,
+     0.012
+    ],
+    [
+     0.416,
+     0.008
+    ],
+    [
+     0.421,
+     0.064
+    ],
+    [
+     0.538,
+     0.04
+    ],
+    [
+     0.563,
+     0.076
+    ],
+    [
+     0.426,
+     0.108
+    ],
+    [
+     0.406,
+     0.188
+    ],
+    [
+     0.376,
+     0.368
+    ],
+    [
+     0.315,
+     0.688
+    ],
+    [
+     0.234,
+     0.852
+    ],
+    [
+     0.132,
+     0.852
+    ],
+    [
+     0.228,
+     0.648
+    ],
+    [
+     0.279,
+     0.368
+    ],
+    [
+     0.305,
+     0.188
+    ],
+    [
+     0.315,
+     0.136
+    ],
+    [
+     0.193,
+     0.176
+    ],
+    [
+     0.183,
+     0.144
+    ],
+    [
+     0.315,
+     0.096
+    ]
+   ]
+  ],
+  "photo": "Cristo della minerva 05.JPG",
+  "photographer": "sailko",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "broken_nose",
+  "name": "Man with the Broken Nose",
+  "by": "Auguste Rodin",
+  "hall": "white",
+  "photographer": "The Metropolitan Museum of Art",
+  "photo": "Mask of the Man with the Broken Nose (Masque de l'homme au nez cassé) MET 197273.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "deposition",
+  "name": "The Deposition",
+  "by": "Michelangelo",
+  "hall": "stones",
+  "photo": "Pieta Bandini Opera Duomo Florence n01.jpg",
+  "photographer": "Marie-Lan Nguyen",
+  "license": "CC BY 2.5"
+ },
+ {
+  "file": "egg",
+  "name": "Moscow Kremlin Egg",
+  "by": "House of Fabergé",
+  "hall": "spots",
+  "photo": "Faberge eggs in Kremlin Armoury 01 by shakko (cropped).jpg",
+  "photographer": "shakko",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "faun",
+  "name": "Barberini Faun",
+  "by": "Greek, about 220 B.C.",
+  "hall": "salon",
+  "photo": "Barberini Faun Munich 07.jpg",
+  "photographer": "Miguel Hermoso Cuesta",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "boccioni",
+  "name": "Unique Forms of Continuity in Space",
+  "by": "Umberto Boccioni",
+  "hall": "white",
+  "box": [
+   0,
+   0,
+   1,
+   0.768
+  ],
+  "photographer": "The Metropolitan Museum of Art",
+  "photo": "Unique Forms of Continuity in Space MET DT6411.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "cacus",
+  "name": "Hercules and Cacus",
+  "by": "Baccio Bandinelli",
+  "hall": "columns",
+  "drop": [
+   [
+    0.72,
+    0.74,
+    0.85,
+    1
+   ]
+  ],
+  "box": [
+   0,
+   0,
+   1,
+   0.79
+  ],
+  "photographer": "Txllxt TxllxT",
+  "photo": "Firenze - Florence - Piazza della Signoria - View SSE on 'Hercules and Cacus' 1533 by Baccio Bandinelli.jpg",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "colleoni",
+  "name": "Bartolomeo Colleoni",
+  "by": "Andrea del Verrocchio",
+  "hall": "court",
+  "photo": "Statua Colleoni.jpg",
+  "photographer": "Adriano",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "amalthea",
+  "name": "The Goat Amalthea",
+  "by": "Gian Lorenzo Bernini",
+  "hall": "stones",
+  "photo": "Gian lorenzo bernini, giove e un faunetto allattati dalla capra amaltea, 1609-15 ca. 02.JPG",
+  "photographer": "Sailko",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "burghers",
+  "name": "The Burghers of Calais",
+  "by": "Auguste Rodin",
+  "hall": "court",
+  "photographer": "The Metropolitan Museum of Art",
+  "photo": "The Burghers of Calais MET DP221863.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "andrew",
+  "name": "Saint Andrew",
+  "by": "François Duquesnoy",
+  "hall": "stones",
+  "photo": "Св.Андрей.jpg",
+  "photographer": "Витольд Муратов",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "walking_man",
+  "name": "The Walking Man",
+  "by": "Auguste Rodin",
+  "hall": "windows",
+  "photo": "Aix-les-Bains (Savoie) - Musée Faure - \"L'Homme qui marche\" (Auguste Rodin, 1840-1917).jpg",
+  "photographer": "Morio60",
+  "license": "CC BY-SA 2.0"
+ },
+ {
+  "file": "psyche",
+  "name": "Psyche Revived by Cupid's Kiss",
+  "by": "Antonio Canova",
+  "hall": "salon",
+  "add": [
+   [
+    [
+     0.672,
+     0.002
+    ],
+    [
+     0.668,
+     0.095
+    ],
+    [
+     0.617,
+     0.226
+    ],
+    [
+     0.574,
+     0.317
+    ],
+    [
+     0.515,
+     0.304
+    ],
+    [
+     0.502,
+     0.286
+    ],
+    [
+     0.538,
+     0.193
+    ],
+    [
+     0.591,
+     0.085
+    ],
+    [
+     0.638,
+     0.009
+    ]
+   ]
+  ],
+  "photographer": "Siren-Com",
+  "photo": "Antonio Canova - Psyche revived by the kiss of Love, Marble, 1793.jpg",
+  "license": "Public domain"
+ },
+ {
+  "file": "triton",
+  "name": "Triton",
+  "by": "Adriaen de Vries",
+  "hall": "court",
+  "photo": "Triton, blazend op een kinkhoorn, BK-C-1997-2.jpg",
+  "photographer": "Rijksmuseum",
+  "license": "CC0"
+ },
+ {
+  "file": "genie_du_mal",
+  "name": "Le Génie du Mal",
+  "by": "Guillaume Geefs",
+  "hall": "spots",
+  "whole": "light",
+  "solid": true,
+  "photo": "Lucifer Liege Luc Viatour new.jpg",
+  "photographer": "Luc Viatour",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "wissant",
+  "name": "Pierre de Wissant",
+  "by": "Auguste Rodin",
+  "hall": "white",
+  "license": "CC BY-SA 4.0",
+  "photo": "Hamburg - Kunsthalle 0927.jpg",
+  "photographer": "Phyrexian"
+ },
+ {
+  "file": "veiled_lady",
+  "name": "La Donna Velata",
+  "by": "Raffaelle Monti",
+  "hall": "columns",
+  "box": [
+   0,
+   0,
+   0.5,
+   1
+  ],
+  "photo": "Raffaele Monti, Bustes de femme voilée.jpg",
+  "photographer": "Ducatipierre",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "psyche_vries",
+  "name": "Mercury Abducting Psyche",
+  "by": "Adriaen de Vries",
+  "hall": "windows",
+  "photo": "Adriaen de vries, mercurio che solleva psiche, xvi sec. 02.jpg",
+  "photographer": "Sailko",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "perseus",
+  "name": "Perseus with the Head of Medusa",
+  "by": "Antonio Canova",
+  "hall": "columns",
+  "drop": [
+   [
+    0.64,
+    0.83,
+    0.9,
+    0.945
+   ],
+   [
+    0.685,
+    0.83,
+    0.9,
+    1
+   ]
+  ],
+  "photo": "Antonio canova, perseus with the head of medusa, 1804-06, 01.JPG",
+  "photographer": "sailko",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "suzon",
+  "name": "Suzon",
+  "by": "Auguste Rodin",
+  "hall": "windows",
+  "photographer": "Los Angeles County Museum of Art",
+  "photo": "Suzon LACMA M.72.70.jpg",
+  "license": "Public domain"
+ },
+ {
+  "file": "paris",
+  "name": "Paris",
+  "by": "Antonio Canova",
+  "hall": "salon",
+  "photographer": "The Metropolitan Museum of Art",
+  "photo": "Paris MET DP108446.jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "neptune_vries",
+  "name": "Neptune",
+  "by": "Adriaen de Vries",
+  "hall": "windows",
+  "box": [
+   0,
+   0,
+   1,
+   0.415
+  ],
+  "photographer": "Bengt Oberger",
+  "photo": "De Vries Neptunus med trident Drottningholm.JPG",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "graces",
+  "name": "The Three Graces",
+  "by": "Antonio Canova",
+  "hall": "spots",
+  "photo": "Victoria and Albert Museum 2022-04-24w.jpg",
+  "photographer": "Rabe!",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "balzac",
+  "name": "Monument to Balzac",
+  "by": "Auguste Rodin",
+  "hall": "court",
+  "photo": "2018 Balzac (1898) 1.jpg",
+  "photographer": "Beyond My Ken",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "milo",
+  "name": "Milo of Croton",
+  "by": "Pierre Puget",
+  "hall": "stones",
+  "photo": "Milon de Crotone (1).jpg",
+  "photographer": "Jospe",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "antaeus",
+  "name": "Hercules and Antaeus",
+  "by": "Antonio del Pollaiuolo",
+  "hall": "white",
+  "photo": "Antonio del pollaiolo, ercole e anteo, 01.JPG",
+  "photographer": "sailko",
+  "license": "CC BY 2.5"
+ },
+ {
+  "file": "mercury",
+  "name": "Mercury Attaching his Wings",
+  "by": "Jean-Baptiste Pigalle",
+  "hall": "salon",
+  "photo": "Mercure – Jean-Baptiste Pigalle – Musée du Louvre, MR 1957 – Q19405388.jpg",
+  "photographer": "Shonagon",
+  "license": "CC0"
+ },
+ {
+  "file": "nimegue",
+  "name": "La Paix de Nimègue",
+  "by": "Martin Desjardins",
+  "hall": "windows",
+  "photo": "Les captifs Martin Desjardins.JPG",
+  "photographer": "Chatsam",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "dying_gladiator",
+  "name": "Dying Gladiator",
+  "by": "Pierre Julien",
+  "hall": "columns",
+  "photo": "Pierre Julien Gladiateur mourant.jpg",
+  "photographer": "VladoubidoOo",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "serf",
+  "name": "The Serf",
+  "by": "Henri Matisse",
+  "hall": "white",
+  "photo": "The Serf.jpg",
+  "photographer": "John Dillenbeck",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "borghese",
+  "name": "Borghese Gladiator",
+  "by": "Agasias of Ephesus",
+  "hall": "stones",
+  "photographer": "Jastrow",
+  "photo": "Borghese Gladiator Louvre Ma 527 n1.jpg",
+  "license": "Public domain"
+ },
+ {
+  "file": "seated_nude",
+  "name": "Large Seated Nude",
+  "by": "Henri Matisse",
+  "hall": "windows",
+  "photo": "Henri matisse, nudo seduto, 1925-29.jpg",
+  "photographer": "Francesco Bini",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "nymphs",
+  "name": "Apollo Attended by Nymphs",
+  "by": "François Girardon",
+  "hall": "salon",
+  "photographer": "Plyd, cut out by MagentaGreen",
+  "photo": "Apollon et 5 nymphes, Bosquet des bains d'Apollon, Versailles (retouché et coupé).jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "henriette",
+  "name": "Grosse tête; Henriette III",
+  "by": "Henri Matisse",
+  "hall": "white",
+  "photographer": "Alexis Doine",
+  "photo": "Henrietta III by Henri Matisse (1929), LACMA (cast 1954, cast number 2, total 10).jpg",
+  "license": "CC0"
+ },
+ {
+  "file": "pluto",
+  "name": "The Abduction of Proserpine",
+  "by": "François Girardon",
+  "hall": "columns",
+  "photographer": "Evan",
+  "photo": "LEnlevement de Proserpine par Pluton (1127368908).jpg",
+  "license": "CC BY 2.0"
+ },
+ {
+  "file": "chicago",
+  "name": "The Chicago Picasso",
+  "by": "Pablo Picasso",
+  "hall": "court",
+  "license": "CC BY-SA 2.5",
+  "photographer": "TonyTheTiger",
+  "photo": "20071027 Chicago Picasso with kids.JPG"
+ },
+ {
+  "file": "pogany",
+  "name": "Mlle Pogany",
+  "by": "Constantin Brancusi",
+  "hall": "spots",
+  "photographer": "From Lorado Taft's Modern Tendencies in Sculpture, 1921",
+  "photo": "Modern Tendencies in Sculpture (1921) - Fig59.png",
+  "license": "Public domain"
+ },
+ {
+  "file": "bird",
+  "name": "Bird in Space",
+  "by": "Constantin Brancusi",
+  "hall": "white",
+  "license": "CC BY 2.0",
+  "photo": "Bird in Space.jpg",
+  "photographer": "Art Poskanzer"
+ },
+ {
+  "file": "cupid",
+  "name": "Cupid",
+  "by": "Perhaps by Michelangelo",
+  "hall": "salon",
+  "photo": "Michelangelo (attr.)-Giovane arciere- Metropolitan Museum of Art.jpg",
+  "photographer": "Yair Haklai",
+  "license": "CC BY-SA 3.0"
+ },
+ {
+  "file": "atlas",
+  "name": "Atlas",
+  "by": "Lee Lawrie",
+  "hall": "court",
+  "photo": "Atlas-Rockefeller Center.jpg",
+  "photographer": "P. Hughes",
+  "license": "CC BY-SA 4.0"
+ },
+ {
+  "file": "mermaid",
+  "name": "The Little Mermaid",
+  "by": "Edvard Eriksen",
+  "hall": "windows",
+  "box": [
+   0,
+   0.05,
+   1,
+   0.67
+  ],
+  "photo": "Expo 2010 Denmark Pavilion- Little Mermaid Statue from Copenhagen Harbor 04.jpg",
+  "photographer": "Gary Lee Todd, Ph.D.",
+  "license": "CC0"
+ },
+ {
+  "file": "gaia",
+  "name": "Rhea Silvia, from the Fonte Gaia",
+  "by": "Jacopo della Quercia",
+  "hall": "stones",
+  "photo": "Jacopo della Quercia, rea silvia, 1414-18, 02.jpg",
+  "photographer": "Sailko",
+  "license": "CC BY 3.0"
+ },
+ {
+  "file": "anne",
+  "name": "Saint Anne and her Husbands",
+  "by": "Tilman Riemenschneider",
+  "hall": "spots",
+  "photographer": "Andreas Praefcke",
+  "photo": "Riemenschneider Hl Anna und Ehemänner.jpg",
+  "license": "Public domain"
+ }
+]
