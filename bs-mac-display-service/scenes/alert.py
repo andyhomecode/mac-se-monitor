@@ -1,6 +1,6 @@
 """The Alarm Center: a stack of alert boxes as large as the screen, each with a moving picture of the trouble and what to know about it.
 For bad weather, the city's emergencies, airplanes in trouble nearby, and storms on the sun big enough to see from here.
-If there's nothing of the kind, it stays away. The boxes all pop up at once, and the arrow clicks through them.
+If there's nothing of the kind, it stays away. The boxes pop up one after another, with a beep each, and the arrow clicks through them.
 
 An alert is Info, Notice or Emergency. Those that somebody wants to hear about pop up over whatever's on, right away, even if that's locked: see Popup,
 and show.py. Holding the right knob here is how to say which, and for how long. A serious one also makes this scene the next one, and the rest wait
@@ -247,6 +247,7 @@ class Alert:
         self.boxes = [self._box(b, k, len(found)) for k, b in enumerate(found)]
         self.details = {}
         self.opening = POP * len(found) + 6
+        self.noises = {9 + n * POP: "emergency" if b[5]["rank"] >= alarms.EMERGENCY else "alert" for n, b in enumerate(reversed(found))}          # each beeps as it pops up
         self.frames = self.opening + FPS * (EACH * len(found) + BYE)
         self.seconds = self.frames / FPS
 

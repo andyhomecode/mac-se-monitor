@@ -192,6 +192,7 @@ class Show:
         self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when). Or with ask, a question; with bare, that an app is empty; with card, where to add more. name: which app it's about, if that isn't on
         self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
         self.cues = []                                      # [(when, which sound)] still to be played
+        self.noises = {}                                    # the sounds that go with this app's pictures, and haven't been played yet
         self.before = None                                  # the app that was on before this one
         self.wanted = None                                  # the last app that was asked for
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
@@ -209,6 +210,7 @@ class Show:
         if not self.scene:
             raise SystemExit("There's nothing to show.")
         self._plan(self.scene)
+        self.noises = dict(getattr(self.scene, "noises", {}))
         self.mix.shown(self.scene.name)
         self.stirred = time.time()                          # when this scene came on, or was locked, or last had a surprise
         self.locked, self.note = None, None                 # locked: when the lock runs out. note: (words, when it goes away), or with an icon and more words
@@ -414,6 +416,12 @@ class Show:
         if name != sounds.NONE and not self.muted and not sounds.quiet():
             self.cues.append((time.time() + after, name))
 
+    def _noise(self):
+        """What goes with the picture that's up now, if anything does. Only once each time the app comes on, or a locked one would be at it for an hour. The Quiet button is for alerts here, too."""
+        event = self.noises.pop(self.tour.frame_of(self.i) if self.tour else self.i, None) if self.noises else None
+        if event and not self.silent and (event == "emergency" or not self.quiet):
+            self.sound(event)
+
     def _wants(self):
         """An app may have something to play, in place of the knob's click, or something to keep."""
         if getattr(self.scene, "cue", None):
@@ -603,7 +611,7 @@ class Show:
         clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says, or if that's None, it opens as usual.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         reading: a reader.Scroll, set by pick() if something long is in sight. Then the knob scrolls that, and it stays for as long as it takes. opens_alone: with just one thing, a turn opens it.
-        cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
+        noises: {which of its frames: what for (sounds.EVENTS)}, the sounds that go with its pictures. cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up, and if it says "close", what was on before it does.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
@@ -806,6 +814,7 @@ class Show:
             getattr(self.scene, "hands_on", bool)(True)
         elif not self.by_hand:                              # it had come on by itself: now all of it, from the beginning
             self._plan(self.scene, True, True)
+            self.noises = dict(getattr(self.scene, "noises", {}))
             self.wheel, self.i, self.start = None, 0, time.time()
 
     def _recent(self):
@@ -1053,9 +1062,10 @@ class Show:
         self.job, self.steps, self.i, self.wheel, self.asking = None, 0, 0, None, None
         if k == self.k and scene is not old:                # the same scene with new data
             self._plan(scene, self.by_hand, True)
-            self.scene, self.change, self.start = scene, None, time.time()
+            self.scene, self.change, self.start, self.noises = scene, None, time.time(), {}
         elif scene is not old:
             self._plan(scene, by_hand)
+            self.noises = dict(getattr(scene, "noises", {}))
             self.mix.shown(scene.name)
             if by_hand:
                 self.sound("open")
@@ -1152,6 +1162,7 @@ class Show:
                     self.reading.begin()
                     self.reading = None
                 f = self._frame(self.i)
+                self._noise()
                 if self.peek and self.peek.who and not (self.paused or self.by_hand):
                     f = f.copy()
                     self.peek.draw(f, time.time() - self.start)

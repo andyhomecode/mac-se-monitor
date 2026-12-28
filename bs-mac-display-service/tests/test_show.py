@@ -3701,6 +3701,39 @@ class Choices(WithFolder):
         self.assertTrue(wait(s, lambda: s.change))
         self.assertEqual(s.heard(), ["Simple Beep"])
 
+    def test_the_alarm_center_beeps(self):
+        self._tapes("Simple Beep", "Click", "Quack")
+        prefs.put("sounds", "emergency", "Quack")
+        now = int(time.time())
+        self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
+        some = [(f"b{k}", "Flood Watch", "Water.", "NWS", False, dict(level=3, rank=rank)) for k, rank in enumerate((alarms.EMERGENCY, alarms.NOTICE, alarms.INFO))]
+        want = ["Simple Beep", "Simple Beep", "Quack"]                                  # the worst is the last to pop up
+        with mock.patch.object(alarms, "standing", return_value=some), mock.patch.object(show, "popping", return_value=[]):
+            for time_ in ("Medium", "Short", "Long"):
+                s = show.Show(["numbers", "alert"], skip=True)
+                s.times["alert"] = time_
+                s.go_to("alert") if s.scene.name != "alert" else None
+                s.opened = False
+                self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change), time_)
+                s.cues = []
+
+                def run(many):
+                    heard = []
+                    for _ in range(many):
+                        s.tick()
+                        heard += s.heard()
+                    return heard
+                self.assertEqual(run(s.scene.opening), want, time_)
+            s.lock()
+            s.i = 0
+            self.assertEqual(run(s.scene.opening), [])      # round again, and not a word
+            for quiet, silent, hears in ((time.time() + 999, False, ["Quack"]), (time.time() + 999, True, [])):
+                s = show.Show(["numbers", "alert"], skip=True)
+                s.go_to("alert")
+                self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change))
+                s.quiet, s.silent, s.cues, s.i, s.noises = quiet, silent, [], 0, dict(s.scene.noises)
+                self.assertEqual(run(s.scene.opening), hears)
+
     def test_when_it_is_quiet(self):
         import sounds
         at = lambda h: time.mktime((2026, 12, 28, h, 30, 0, 0, 0, -1))
