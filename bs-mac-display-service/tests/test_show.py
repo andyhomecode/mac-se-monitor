@@ -940,7 +940,7 @@ class Scenes(WithFolder):
     def test_four_markets(self):
         s = show.Show(["stocks"], sample=True)
         s.change = None
-        self.assertEqual((s.scene.stops(), s.scene.seconds), (17, 60))
+        self.assertEqual((s.scene.stops(), s.scene.seconds), (25, 72 + sum(12 if s.scene.all[n][0] == "yields" else 8 for n in s.scene.tour[-2:])))
         s.key("down")
         self.assertEqual(s.scene.all[s.wheel["n"]], (1, 0))
         s.key("right"); s.key("down")
@@ -948,16 +948,101 @@ class Scenes(WithFolder):
         s.key("down")
         self.assertEqual(s.scene.all[s.wheel["n"]], (3, 1))
         s.key("down")
+        self.assertEqual(s.scene.all[s.wheel["n"]], (4, 1))      # Apple, that somebody added
+        for page in ("yields", "work", "prices", "coming"):
+            s.key("down")
+            self.assertEqual(s.scene.all[s.wheel["n"]][0], page)
+        s.key("down")
         self.assertEqual((s.scene.all[s.wheel["n"]], s.wheel["open"]), ((0, 1), False))
         for _ in range(3):
             s.key("left"); s.key("down")
         self.assertEqual(s.scene.frame(s.scene.frames - 1).shape, (H, W))
 
+    def test_the_back_pages_take_turns(self):
+        with mock.patch.object(stocks.Market, "visit", 0):
+            s, seen = show.SCENES["stocks"](sample=True), []
+            for _ in range(3):
+                seen.append([s.all[n][0] for n in s.tour if s.all[n][1] == stocks.PAGE])
+                self.assertEqual(s.first_stop(s.frames - 1), s.tour[-1])
+                for i in range(0, s.frames, 97):
+                    self.assertEqual(s.frame(i).shape, (H, W))
+                s.begin()
+        self.assertEqual(seen, [["yields", "work"], ["prices", "coming"], ["yields", "work"]])
+
+    def test_which_stocks_show(self):
+        with mock.patch.dict(prefs.KEPT, {}, clear=True):
+            s = show.SCENES["stocks"](sample=True)
+            self.put("watched", samples.watched())
+            rows = s.settings()
+            self.assertEqual([r.words for r in rows], ["S&P 500", "Nasdaq", "Gold", "VIX", "Apple", "Yield Curve", "Jobs & Prices", "Add More\u2026"])
+            self.assertEqual((len(rows[0].choices), rows[5].choices), (8, ["Off", "On"]))
+            for key in ("sp500", "gold", "vix", "economy"):
+                prefs.put("stocks", key, "Off")
+            s.chosen()
+            self.assertEqual((s.names, list(s.pages), s.mood), (["nasdaq", "AAPL"], ["yields"], None))
+            self.assertEqual(s.frame(s.frames - 1).shape, (H, W))
+            for r in rows[:-1]:
+                prefs.put("stocks", r.key, "Off")
+            s.chosen()
+            self.assertEqual((s.names, s.stops()), (["sp500"], 4))                       # it's never empty
+            self.assertEqual(show.SCENES["yen"](sample=True).stops(), 4)
+            self.assertFalse(hasattr(show.SCENES["yen"], "settings"))
+            f, looks = s.frame(20), set()
+            for at in range(len(rows) + 1):                 # more than fit in a box, so it scrolls
+                looks.add(macui.settings(f, "stocks", "Stocks", rows, at).tobytes())
+            self.assertEqual(len(looks), len(rows) + 1)
+            self.assertEqual(macui.settings(f, "stocks", "Stocks", rows, 6, True, 1).shape, (H, W))
+
+    def test_a_stock_that_moves(self):
+        now = int(time.time())
+        put = lambda up, at=now, name="sp500": self.put(name, dict(samples.sp500(), price=100 + up, previous_close=100., as_of=at))
+        said = lambda: [(b[0].split(str(dt.date.today()))[1], b[1]) for b in alarms.moves(now)]
+        with mock.patch.dict(prefs.KEPT, {}, clear=True):
+            put(4.5)
+            self.assertEqual(said(), [])                    # nobody's asked
+            prefs.put("stocks", "sp500", "Alert at 2%"); prefs.put("stocks", "AAPL", "Alert at 5%")
+            self.assertEqual(said(), [("up2", "S&P 500 is up 4.5%")])
+            for up, want in ((1.9, []), (2, [("up1", "S&P 500 is up 2.0%")]), (-6.1, [("down3", "S&P 500 is down 6.1%")])):
+                put(up)
+                self.assertEqual(said(), want)
+            self.assertEqual([b[5]["kind"] for b in alarms.popping()], ["money"])
+            self.assertEqual([b for b in alarms.standing() if b[5].get("kind") == "money"], [])                         # it pops up, and that's all
+            d = samples.watched()
+            d["stocks"][0].update(price=94., previous_close=100., as_of=now)
+            self.put("watched", d)
+            self.assertEqual(said()[1:], [("down1", "Apple is down 6.0%")])
+            d["stocks"][0]["as_of"] = now - 2 * 86400       # that was Friday
+            self.put("watched", d)
+            self.assertEqual(len(said()), 1)
+        for change in (3., -3.):
+            self.assertTrue(alert.show_trouble("money", 334, 86, 4, change).any())
+
+    def test_the_yield_curve(self):
+        from scenes import money
+        d = samples.yields()
+        months, flat = d["months"], [4.] * 12
+        self.assertEqual([money.verdict(months, r).split()[0] for r in (d["days"][0][1], flat, d["days"][-1][1])], ["Downhill!", "Nearly", "Uphill,"])
+        for days in (d["days"], d["days"][:1], [["2026-12-24", flat]]):
+            for t in (0, 1.5, 3.3, 7, 60):
+                self.assertEqual(money.yields(dict(months=months, days=days), t).shape, (H, W))
+        up, down = (money.ride(np.linspace(*ends, 460)) for ends in ((220, 90), (90, 220)))
+        self.assertGreater(len(up), 2 * len(down))          # slowly up, and fast down
+
+    def test_the_governments_numbers(self):
+        from scenes import money
+        d = samples.economy()
+        for bare in ({}, dict(jobs=[], claims=[], pce=[], core=[]), dict(unemployment=d["unemployment"][-1:], cpi=d["cpi"][-1:])):
+            for draw in (money.work, money.prices, money.coming):
+                self.assertTrue(draw(dict(d, **bare), 3).any())
+        self.assertTrue(money.work(dict(d, unemployment=[[2020, 4, 14.8]]), 3).any())
+        late = [dict(what="jobs", at=int(time.time()) - 60, year=2026, month=12)]
+        self.assertTrue((money.coming(dict(d, coming=late), 1) == money.coming(dict(d, coming=[]), 1)).all())            # it's out already
+
     def test_the_vix_has_words_for_it(self):
         s = show.SCENES["stocks"](sample=True)
         at = s.all.index((3, stocks.MOOD))
         self.assertEqual((s.jump(8), s.jump(9)), (at, at + 2))                        # gold today leads to the meter, and so on
-        self.assertEqual((s.jump(at), s.jump(at + 1)), (0, 0))
+        self.assertEqual((s.jump(at), s.jump(at + 1)), (at + 5, at + 5))
         seen = set()
         for vix in (0, 9, 11.9, 12, 19, 24, 31, 44, 45, 90, 400):
             how, what = moods.pick(vix, vix * 7)

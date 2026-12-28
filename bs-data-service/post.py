@@ -1,4 +1,4 @@
-"""Sending things to our ntfy.sh topics, for whoever's on the same network: a notice for the Notice Board, a flight to follow, or a lottery ticket. And the page to do it from.
+"""Sending things to our ntfy.sh topics, for whoever's on the same network: a notice for the Notice Board, a flight to follow, or a lottery ticket. Or a stock to watch, which we keep ourselves. And the page to do it from.
 
 ../ntfybs does the same from a terminal. What can go in a notice is in docs/noticeboard.md."""
 import datetime as dt
@@ -7,7 +7,7 @@ import json
 
 import net
 import ticketform
-from feeds import message, tickets, tracker
+from feeds import message, tickets, tracker, watched
 from places import ZONE, today
 
 NTFY = "https://ntfy.sh/"                                   # with the topic in the message, and not in the address
@@ -36,6 +36,9 @@ FORMS = """%s<section><h1><span>Follow a Flight</span></h1><form method="post" a
 <p><a id="see" target="_blank" hidden>See all the pictures</a><small>Or the web address of a photo. A link gets a QR code, and there\u2019s room for a picture with it.</small></p>
 <button>Post</button></form><div class="in" id="notices">%s</div></section>
 %s
+<section><h1><span>Stocks</span></h1><form method="post" action="/v1/stocks">
+<label>Name or ticker<input name="stock" required maxlength="60" placeholder="AAPL" autocomplete="off"></label>
+<button>Add</button><small><br>A company, a fund or an index. Hold the right knob in Stocks to say which ones show, and when to be told about them.</small></form><div class="in" id="stocks">%s</div></section>
 <dialog><h1><span>Pictures</span></h1><iframe title="Pictures to pick from"></iframe><form method="dialog"><button>Cancel</button></form></dialog>
 <script>
 // The display has the pictures, and a page of them. It says which one was picked
@@ -57,7 +60,7 @@ addEventListener("message", e => {
 const look = async which => {
   try {
     const page = new DOMParser().parseFromString(await (await fetch("/post" + (which ? "?look=" + which : ""))).text(), "text/html")
-    for (const id of ["flights", "notices", "tickets"]) {
+    for (const id of ["flights", "notices", "tickets", "stocks"]) {
       const was = document.getElementById(id), now = page.getElementById(id)
       if (now && was.innerHTML !== now.innerHTML) was.replaceWith(now)
     }
@@ -152,6 +155,13 @@ def ticket(text, store):
     return dict(posted=len(new), tickets=[dict(game=tickets.GAMES[t["game"]].name, first=t["first"], last=t["last"], plays=len(t["plays"])) for t in new])
 
 
+def stock(form, store):
+    try:
+        return watched.add(store, form.get("stock") or "")
+    except watched.Unknown as e:
+        raise Wrong(str(e)) from None
+
+
 def clear(those, drop, only=""):
     """Get rid of all of them, or only of some: their names, with commas. drop: how one goes. Stops at the first that won't."""
     only, gone = {n for n in only.split(",") if n}, 0
@@ -187,11 +197,16 @@ def _notice(n):
                     f'<small>{html.escape(small)}</small>', f'<small>{html.escape(n["click"])}</small>' if n.get("click") else ""))
 
 
-def page(following, told="", posted=(), held=()):
-    """following: the flights we have. told: what to say about what was just sent. posted: what's on the Notice Board. held: lottery tickets."""
+def _stock(s):
+    return f'<b>{html.escape(s["name"])}</b><br>{html.escape(s["id"])}'
+
+
+def page(following, told="", posted=(), held=(), stocks=()):
+    """following: the flights we have. told: what to say about what was just sent. posted: what's on the Notice Board. held: lottery tickets. stocks: the ones somebody added."""
     told = told and f'<section><div class="in" role="status">{html.escape(told)}</div></section>'
     flights = _list(following, "Following", "No flights yet.", "flights", "/v1/flights/delete/", "/v1/flights/clear", "Drop", _flight)
     notices = _list(posted, "On the board", "There\u2019s nothing on the board.", "notices", "/v1/message/delete/", "/v1/notices/clear", "Delete", _notice)
     lottery = _list(held, "Your tickets", "No tickets yet.", "tickets", "/v1/tickets/delete/", "/v1/tickets/clear", "Delete", ticketform.line)
+    added = _list(stocks, "Watching", "Only the usual ones.", "stocks", "/v1/stocks/delete/", "/v1/stocks/clear", "Delete", _stock)
     return (LOOK % ("Post to the Macintosh", FORMS % (told, today().isoformat(), flights, "".join(f"<option>{f}" for f in FONTS[1:]), notices,
-                                                           ticketform.section(today(), lottery), ticketform.script(today())))).encode()
+                                                           ticketform.section(today(), lottery), added, ticketform.script(today())))).encode()

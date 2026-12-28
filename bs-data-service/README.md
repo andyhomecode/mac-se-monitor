@@ -147,6 +147,9 @@ The city, reading, and the rest:
 | `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
 | `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |
 | `nasdaq`, `gold`, `yen`, `bitcoin`, `vix` | 5 min | The same as `sp500`. `gold` is dollars an ounce. `vix` is how nervous Wall Street is: about 12 is calm, and over 40 is a panic |
+| `watched` | 5 min | `stocks` that somebody added at `/post`: `id` (its ticker), `name`, and the same as `sp500`. `dollars`: is its price in them? An index's isn't. Which ones there are is kept in the volume |
+| `yields` | 3 h | The Treasury's yield curve: `months` that a loan is for, and `days`: [date, a percentage for each], one a week for a year, the latest last |
+| `economy` | 12 h, and just after anything comes out | From the government: `unemployment` (percent), `jobs` (thousands added), and how much more than a year before for `cpi`, `core` (without food and fuel), `ppi` (wholesale) and `pce` (what the Fed goes by), each a list of [year, month, number]; `claims` for unemployment: [the week that ended, how many]; `coming`: `what`, `at`, and the `year` and `month` it's about. **The Bureau of Labor Statistics' dates are typed in, in `data/releases.json`: put in the next year's every December** |
 | `gasoline` | 6 h | A gallon of regular in New York City: `dollars`, `week` (the Monday they asked), `weeks`: [date, dollars] since 2000; and `state_dollars`, `state_week` for the whole state |
 | `sports` | 30 min, 60 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `city`, `score`, `home`, `won`; `watch`: null or how it's going, below |
 | `news` | 15 min | `headlines`, `stories`: `title`, `words`, `picture`, `shows` (what's in the picture), `credit`, `by`, `sent`, `link`, `whole` (all its paragraphs, for the first six) |

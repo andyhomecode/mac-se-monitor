@@ -9,7 +9,8 @@ Everything has a rank. Holding the right knob in Alerts picks which ranks pop up
   Notice     worth looking up for, once
              other severe weather and city alerts; an earthquake of 5 or more near Tokyo; another airplane emergency nearby; an aurora; a message with high priority;
              something in the world that a few papers agree is bad, such as a missile shot down over Finland: once a day for each place;
-             a flight we're waiting for: the day before, before it leaves, if it's late, and when it's up, almost there and down; a lottery ticket that won anything at all
+             a flight we're waiting for: the day before, before it leaves, if it's late, and when it's up, almost there and down; a lottery ticket that won anything at all;
+             a stock that's moved as much today as somebody said to watch for, in the settings of Stocks, and each time it's moved that much again
   Info       nice to know, once
              lesser weather advisories; smaller earthquakes near Tokyo; an airplane that's lost its radio; any other message;
              the space station going over New York or New Paltz where it can be seen, from the day before"""
@@ -160,9 +161,24 @@ def wins(tickets, now):
     return out
 
 
+def moves(now):
+    """Stocks and the like that have gone up or down today by as much as somebody wants to hear about. Which, and how much, is in the settings of Stocks."""
+    from scenes import stocks
+    out = []
+    for key, name, d, as_of, money in stocks.alerted():
+        most, change = stocks.limit(key), (d["price"] / d["previous_close"] - 1) * 100
+        times = int(abs(change) / most + 1e-6)
+        if not times or dt.date.fromtimestamp(as_of) != dt.date.fromtimestamp(now):
+            continue
+        way, today = "up" if change > 0 else "down", dt.date.fromtimestamp(now)
+        out.append((f"move{key}{today}{way}{times}", f"{plain(name)} is {way} {abs(change):.1f}%", f"It\u2019s at {stocks.priced(money, d['price'])}. It was {stocks.priced(money, d['previous_close'])} when the last day closed.",
+                    "Yahoo Finance", False, dict(level=2, rank=NOTICE, kind="money", at=change, until=int(now) + 3600)))
+    return out
+
+
 def standing(sample=False):
-    """What's in the Alarm Center: those, without good news, or the everyday news about flights. That pops up, and that's all."""
-    return bulletins(sample, lambda b: b[5].get("kind") != "win" and (b[5].get("kind") != "flight" or b[5]["level"] > 2))
+    """What's in the Alarm Center: those, without good news, or the everyday news about flights and stocks. That pops up, and that's all."""
+    return bulletins(sample, lambda b: b[5].get("kind") not in ("win", "money") and (b[5].get("kind") != "flight" or b[5]["level"] > 2))
 
 
 def bulletins(sample=False, fits=lambda b: True):
@@ -225,6 +241,7 @@ def bulletins(sample=False, fits=lambda b: True):
         if s.get("worth", 0) >= NERVOUS and s.get("papers", 0) >= AGREE and now - s["time"] < 86400:
             out.append((f"trouble{s['place']}{dt.date.fromtimestamp(s['time'])}", f"Trouble: {s['place']}", f"{s['title']}. {s['papers']} papers have it.", s["paper"], False,
                         dict(level=min(round(s["worth"] / 2.5), 5), rank=NOTICE, kind="trouble", sent=s["time"], at=(s["lat"], s["lon"]))))
+    out += moves(now) if not sample else ()
     out += flyovers((feeds.maybe("iss_passes", sample) or {}).get("places", ()), now)
     return sorted(filter(fits, out), key=lambda b: (-b[5]["rank"], not b[4]))[:MOST]
 

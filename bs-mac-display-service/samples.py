@@ -270,5 +270,27 @@ def cat_facts():
     return dict(facts=[dict(words=w, picture=p) for w, p in facts], pictures={n: dict(title=t, year=y, who="", width=400, height=300, picture=f"sample/cat_{n}.jpg") for n, (t, y) in pictures.items()})
 
 
-ALL = {f.__name__: f for f in (cat_facts, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+def watched():
+    d = _money("apple", 343.76, .006)()
+    return dict(stocks=[dict(d, id="AAPL", name="Apple", dollars=True)])
+
+
+def yields():
+    now, months = dt.date.today(), [1, 2, 3, 6, 12, 24, 36, 60, 84, 120, 240, 360]
+    was = [5.4, 5.4, 5.4, 5.2, 4.9, 4.4, 4.2, 4., 4., 4., 4.3, 4.1]
+    then = [4.3, 4.3, 4.2, 4.1, 4., 4., 4., 4.2, 4.4, 4.7, 5.1, 5.]
+    return dict(months=months, days=[[f"{now - dt.timedelta(7 * (52 - k))}", [round(a + (b - a) * k / 52, 2) for a, b in zip(was, then)]] for k in range(53)])
+
+
+def economy():
+    now, day = dt.date.today(), 86400
+    months = [((now.year * 12 + now.month - 2 - k) // 12, (now.year * 12 + now.month - 2 - k) % 12 + 1) for k in range(24, -1, -1)]
+    some = lambda first, last: [[y, m, round(first + (last - first) * k / 24 + .2 * (k % 5 == 2), 1)] for k, (y, m) in enumerate(months)]
+    at = lambda days: int((dt.datetime.combine(now, dt.time(8, 30)) + dt.timedelta(days)).timestamp())
+    return dict(unemployment=some(4.6, 4.1), jobs=[[y, m, 150 - k * 3] for k, (y, m) in enumerate(months)], cpi=some(3.4, 2.7), core=some(3.8, 3.), ppi=some(1.2, 3.1), pce=some(2.7, 2.6),
+                claims=[[f"{now - dt.timedelta(7 * (26 - k))}", 215000 + k * 500] for k in range(26)],
+                coming=[dict(what=what, at=at(days), year=months[-1][0], month=months[-1][1]) for what, days in (("claims", 1), ("jobs", 6), ("cpi", 11), ("ppi", 12), ("claims", 8), ("pce", 30))])
+
+
+ALL = {f.__name__: f for f in (cat_facts, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, watched, yields, economy, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *(_again(name) for name in _captured()["feeds"] if name != "countdowns"))}

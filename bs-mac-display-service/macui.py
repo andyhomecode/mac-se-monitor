@@ -373,14 +373,21 @@ def _checks(rows):
     return 1 if many < 5 else 2 if many < 9 else 3
 
 
-def settings(f, name, title, rows, at, held=False, to=0):
+ROWS = 5                                                    # menus and buttons that fit in a box of settings. With more, it scrolls
+
+
+def settings(f, name, title, rows, at, held=False, to=0, line=0, more=(False, False)):
     """A copy of a frame with a box over it for what can be chosen inside an app (prefs.py): its menus, then its check boxes, then Done.
 
-    at: which row the knob is on; the last is Done. held: that one's menu is open, with the knob at `to`."""
+    at: which row the knob is on; the last is Done. held: that one's menu is open, with the knob at `to`. line: how far in the menus start, if they're to line up. more: is there more above, or below?"""
     f, big = f.copy(), font(24)
     checks, slides = [r for r in rows if hasattr(r, "group")], [r for r in rows if hasattr(r, "about")]
     buttons = [r for r in rows if hasattr(r, "ask")]
     menus = [r for r in rows if r not in checks and r not in slides and r not in buttons]
+    if len(rows) > ROWS and not checks and not slides:
+        first = min(max(at - ROWS // 2, 0), len(rows) - ROWS)
+        line = max((int(big.getlength(r.words)) for r in menus), default=0)
+        return settings(f, name, title, rows[first:first + ROWS], at - first if at < len(rows) else ROWS, held, to, line, (first > 0, first + ROWS < len(rows)))
     across = _checks(rows)
     down, deep = -(-len(checks) // across), 38 if len(checks) < 5 else 33
     from paint import wrapped                               # paint.py needs this file first
@@ -396,7 +403,7 @@ def settings(f, name, title, rows, at, held=False, to=0):
     d.line((x + 14, y + 52, x + w - 15, y + 52), 0)
     places, top = [], y + 58
     for r in menus:                                         # a pop-up menu, shut
-        left = x + 24 + int(big.getlength(r.words)) if r.words else x + 10
+        left = x + 24 + (line or int(big.getlength(r.words))) if r.words else x + 10
         box = left, top, x + w - 14 - left, 38
         places.append(box)
         if r.words:
@@ -446,6 +453,7 @@ def settings(f, name, title, rows, at, held=False, to=0):
     d = ImageDraw.Draw(im)
     d.fontmode = "1"
     button(d, x + w // 2 - 40, y + h - 36, 80, "Done", True, at == len(rows))
+    _more_rows(d, x + w - 28, y + 40, more[0], False); _more_rows(d, x + w - 28, y + h - 26, False, more[1])
     f[:] = np.asarray(im)
     if held and not moving:
         r, (rx, ry, rw, rh) = rows[at], places[at]

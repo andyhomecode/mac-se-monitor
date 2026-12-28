@@ -142,6 +142,12 @@ class Service(unittest.TestCase):
         self.store.write("feeds/message.json", dict(data=dict(notices=[dict(id=n, title=n, text="", priority=3, sent=1, until=time.time() + 99) for n in ("one", "two")])))
         self.assertIn(b"two", ask("/post")[1])
         self.assertEqual(ask("/post?look=notices")[0], 200)     # there's no such feed here, and that's all right
+        from feeds import watched
+        with mock.patch.object(watched, "find", return_value=dict(id="^DJI", name="Dow & Co")):
+            self.assertEqual((ask("/v1/stocks", data=b"stock=dow")[0], ask("/v1/stocks", data=b"stock=dow")[0]), (200, 400))
+        self.assertIn(b"Dow &amp; Co", ask("/post")[1])
+        self.assertEqual([ask(f"/v1/stocks/delete/{n}", data=b"")[0] for n in ("%5EDJI", "%5EDJI", "../x")], [200, 404, 404])
+        self.assertNotIn(b"Dow &amp;", ask("/post")[1])
         with mock.patch("web.throw_away") as away:
             self.assertEqual(json.loads(ask("/v1/notices/clear", data=b"ids=two")[1]), dict(gone=1))
             self.assertEqual(json.loads(ask("/v1/notices/clear", data=b"")[1]), dict(gone=2))

@@ -38,6 +38,7 @@ class Quote(Feed):
     def __init__(self, name, title, symbol):
         self.name, self.title, self.symbol = name, title, symbol
         self.decade, self.asked = None, 0
+        self.year, self.looked = None, 0
 
     def _get(self, span, step):
         return json.loads(net.get(QUOTES.format(self.symbol, span, step)))["chart"]["result"][0]
@@ -53,8 +54,14 @@ class Quote(Feed):
                 print(f"{self.name}: no ten years,", net.clean(e), flush=True)
         return self.decade
 
+    def _year(self):
+        """A price a day. Today's comes with the rest of today, so once an hour is plenty."""
+        if not self.year or time.time() - self.looked > 3600:
+            self.year, self.looked = series(self._get("1y", "1d")), time.time()
+        return self.year
+
     def fetch(self, store, when=None):
-        day, year = self._get("1d", "5m"), self._get("1y", "1d")
+        day = self._get("1d", "5m")
         meta = day["meta"]
         if day.get("timestamp") and meta.get("tradingPeriods"):
             hours = meta["tradingPeriods"][0][0]            # the day shown; short before some holidays
@@ -62,7 +69,7 @@ class Quote(Feed):
         else:
             prices, opens, closes, before = last_day(self._get("5d", "5m"))
         return dict(as_of=meta["regularMarketTime"], price=meta["regularMarketPrice"], previous_close=before,
-                    timezone=meta["exchangeTimezoneName"], opens=opens, closes=closes, day=prices, year=series(year), decade=self._decade())
+                    timezone=meta["exchangeTimezoneName"], dollars=meta.get("currency") == "USD" and meta.get("instrumentType") != "INDEX", opens=opens, closes=closes, day=prices, year=self._year(), decade=self._decade())
 
 
 FEEDS = [Quote("sp500", "S&P 500", "%5EGSPC"), Quote("nasdaq", "Nasdaq", "%5EIXIC"), Quote("gold", "Gold, an ounce", "GC%3DF"),

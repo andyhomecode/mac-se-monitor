@@ -36,7 +36,7 @@ ROWS, LINE = 4, 28                                          # of words under it.
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
          ("heat", "heat|hot|air quality|red flag"), ("cold", "cold|chill|freez|frost"), ("wind", "wind|gale|breez"), ("fog", "fog|smoke"),
          ("fire", "fire|explosion|gas leak"), ("plane", "code|radio|in the air"), ("sun", "magnetic"))
-BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag", flight="Tea First", trouble="Red Phone")
+BUTTONS = dict(flood="Build Ark", storm="Unplug Mac", snow="Make Cocoa", heat="Find Shade", cold="Find Mittens", wind="Hold Hat", fog="Squint", sun="Look North", station="Wave", jets="Pack a Bag", flight="Tea First", money="Buy a Mac", trouble="Red Phone")
 
 
 def trouble(headline):
@@ -66,7 +66,7 @@ def _near(lat, lon, w, h):
 
 
 def show_trouble(kind, w, h, t, flying=None):
-    """A moving picture of it, white on black. flying: the counts of planes, for a graph of the jets. For trouble, it's where: (latitude, longitude)."""
+    """A moving picture of it, white on black. flying: the counts of planes, for a graph of the jets. For trouble, it's where: (latitude, longitude). For money, how many percent."""
     f = black()
     if kind == "jets" and not flying:
         kind = "plane"
@@ -78,6 +78,20 @@ def show_trouble(kind, w, h, t, flying=None):
         if tip:
             ink, mask = art.JET
             art.stamp(f, (mask & ~ink, mask), int(tip[0]) + 6, int(np.clip(tip[1] - 16 + 2 * np.sin(t * 4), 0, h - 32)))
+    elif kind == "money":                                   # up or down the stairs, as Wall Street does
+        up, wide = (flying or 0) > 0, w - 70
+        steps = np.cumsum([0, .9, -.35, .8, .5, -.4, .7, -.2, .9, .4])
+        steps = steps / steps.max() if up else 1 - steps / steps.max()
+        xs, ys = np.linspace(14, wide, len(steps)), h - 14 - steps * (h - 30)
+        at = min(t / 2.2, 1) * wide
+        with pen(f) as d:
+            for y in range(12, h, 18):
+                d.line([(x, y) for x in (0, w)], 1) if y % 36 == 12 else [d.point((x, y), 1) for x in range(0, w, 6)]
+            line = [(x, y) for x, y in zip(np.arange(14, max(at, 16)), np.interp(np.arange(14, max(at, 16)), xs, ys))]
+            d.line(line, 0, 11); d.line(line, 1, 5)
+            x, y = line[-1]
+            y += 2 * np.sin(t * 5) * (t > 2.2)
+            d.polygon([(x + 26, y + (-14 if up else 14)), (x - 4, y + (-10 if up else 10)), (x + 14, y + (12 if up else -12))], 1, 0)
     elif kind == "quake":                                 # Tokyo sways, and the needle goes mad
         x = 10
         for n, c in enumerate("RTQWRTQ"):

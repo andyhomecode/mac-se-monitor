@@ -1324,7 +1324,70 @@ class Others(unittest.TestCase):
         with mock.patch.object(q, "_get", lambda span, step: asked.append(span) or day):
             self.assertEqual(q.fetch(None)["decade"]["close"], [5])
             q.fetch(None)
-        self.assertEqual(asked, ["1d", "1y", "10y", "1d", "1y"])
+        self.assertEqual(asked, ["1d", "1y", "10y", "1d"])
+
+    def test_adding_a_stock(self):
+        from feeds import watched
+        said = dict(quotes=[dict(symbol="AAPL-USD", quoteType="CRYPTOCURRENCY", shortname="x"), dict(symbol="AAPL", quoteType="EQUITY", longname="Apple Inc.")])
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(watched.net, "get_json", return_value=said) as asked:
+            store = Store(folder)
+            self.assertEqual(watched.add(store, " aapl "), dict(id="AAPL", name="Apple"))
+            for words, wrong in (("AAPL", "on the list"), ("", "needs a name")):
+                with self.assertRaisesRegex(watched.Unknown, wrong):
+                    watched.add(store, words)
+            asked.return_value = dict(quotes=[dict(symbol="^GSPC", quoteType="INDEX", shortname="S&P 500")])
+            with self.assertRaisesRegex(watched.Unknown, "there already"):
+                watched.add(store, "sp")
+            asked.return_value = {}
+            with self.assertRaisesRegex(watched.Unknown, "heard of"):
+                watched.add(store, "zzzz")
+            asked.return_value = dict(quotes=[dict(symbol="^DJI", quoteType="INDEX", shortname="Dow", longname="Longer")])
+            self.assertEqual(watched.add(store, "dow"), dict(id="^DJI", name="Dow Jones"))
+            f, facts = watched.Watched(), dict(price=1)
+            with mock.patch.object(quotes.Quote, "fetch", lambda self, store: facts if self.symbol == "AAPL" else [][0]):
+                self.assertEqual(f.fetch(store), dict(stocks=[dict(id="AAPL", name="Apple", price=1)]))          # the other one didn't answer
+            with mock.patch.object(quotes.Quote, "fetch", side_effect=OSError("no")):
+                self.assertEqual(len(f.fetch(store)["stocks"]), 1)                      # what it was, for a day
+                f.last.clear()
+                self.assertRaises(OSError, f.fetch, store)
+            self.assertEqual(f.quotes["^DJI"].symbol, "%5EDJI")
+            watched.drop(store, "AAPL"); watched.drop(store, "^DJI")
+            self.assertRaises(KeyError, watched.drop, store, "AAPL")
+            self.assertTrue(f.empty(f.fetch(store)))
+        for name, short in (("Berkshire Hathaway Inc.", "Berkshire Hathaway"), ("The Coca-Cola Company", "The Coca-Cola"), ("Group", "Group"), ("Alphabet Inc. Holdings", "Alphabet"), ("Costco", "Costco"), ("Shell plc", "Shell")):
+            self.assertEqual(watched.tidy(name), short)
+
+    def test_yields(self):
+        from feeds import yields
+        head = "Date," + ",".join(f'"{n}"' for n in [*list(yields.LOANS)[:1], "1.5 Month", *list(yields.LOANS)[1:]])
+        row = lambda day, first="1": f"{day},{first}," + ",".join(map(str, range(12)))
+        got = yields.read("\n".join([head, row("12/24/2026"), row("12/18/2026"), row("12/17/2026"), row("12/16/2026", ""), row("01/02/2026")]))
+        self.assertEqual(got["2026-12-24"], [1, *range(1, 12)])                         # not the one for a month and a half
+        self.assertEqual([d for d, _ in yields.weekly(got)], ["2026-01-02", "2026-12-17", "2026-12-24"])
+
+        def get(url, *a):
+            if "2027" in url:
+                raise net.Refused(404, {})
+            return "\n".join([head, row("12/31/2026")]).encode()
+        with mock.patch.object(yields.net, "get", get), mock.patch.object(yields, "today", return_value=dt.date(2027, 1, 1)):
+            self.assertEqual(len(yields.Yields().fetch(None)["days"]), 1)                # a new year has none yet
+
+    def test_economy(self):
+        from feeds import economy
+        months = {(y, m): 100 + 12 * (y - 2024) + m for y in (2024, 2025) for m in range(1, 13) if (y, m) != (2025, 10)}
+        self.assertEqual(economy.yearly(months)[-2:], [[2025, 11, 10.8], [2025, 12, 10.7]])
+        self.assertEqual([m for _, m, _ in economy.added(months)][-3:], [8, 9, 12])     # nobody counted in October
+        self.assertEqual(economy.fred("observation_date,X\n2026-10-01,1.5\n2026-11-01,.\n"), [("2026-10-01", 1.5)])
+        now = dt.datetime(2027, 1, 7, 9, tzinfo=economy.ZONE).timestamp()               # a Thursday, half an hour after
+        soon = economy.coming(["2027-01-28T13:30:00+00:00", "2026-12-23T13:30:00+00:00"], now)
+        self.assertEqual([(r["what"], dt.datetime.fromtimestamp(r["at"], economy.ZONE).strftime("%m-%d %H:%M"), r["month"]) for r in soon[:5]],
+                         [("jobs", "01-08 08:30", 12), ("cpi", "01-13 08:30", 12), ("claims", "01-14 08:30", 12), ("ppi", "01-14 08:30", 12), ("pce", "01-28 08:30", 12)])
+        f = economy.Economy()
+        f.times = [soon[0]["at"]]
+        at = soon[0]["at"]
+        self.assertEqual([f.next(t) - at for t in (at - 60, at + 120, at + 1200, at + 1201)], [120, 1200, 3600, 3600])
+        self.assertEqual(f.next(at + 10800), at + 10800 + f.every)
+        self.assertTrue(all(len(days) == 12 and days == sorted(days) and all(dt.date.fromisoformat(d).weekday() < 5 for d in days) for days in economy.BUREAU.values()))
 
     def test_history_puts_the_pictured_one_first(self):
         page = dict(titles=dict(normalized="T"), thumbnail=dict(source="http://p"))
