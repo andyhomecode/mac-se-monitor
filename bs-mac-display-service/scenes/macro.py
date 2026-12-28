@@ -21,7 +21,7 @@ class Macro:
     nothing = "nobody knows how the economy is."
     box, enter, title = (4, 24, 502, 312), "wipe", "Macro Econ"
     loading = "Adjusting for the season\u2026", art.bigger(icons.DOLLAR)
-    turns, short_for, too_for, extras = True, 24, 12, ()    # a slider that nobody has hold of has no more to show
+    turns, short_for, too_for, extras = True, 24, 16, ()    # a slider that nobody has hold of has no more to show
     too = property(lambda self: range(len(self.pages)))     # when it's on for long: all of them
     paged, settle = True, None                              # it takes a click, and not only a rest
     visit = 0                                               # which of those that take turns come next

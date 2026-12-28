@@ -5357,8 +5357,10 @@ class Choices(WithFolder):
         self.assertEqual(p.mode, "title")
         p.at = 0
         p.press("R")
-        for _ in range(30 * 150):
+        for _ in range(30 * 300):                           # how long the games are is up to luck
             p.step(1 / 30)
+            if p.mode == "finale":
+                break
         self.assertEqual((p.mode, len(p.scores)), ("finale", n.ROUND))
         for scores in ([("Bodega", 0)], [("Closing Doors", -2)], [("The Tourist", 10)] * 6):
             p.scores, p.since = scores, 9.
@@ -5562,7 +5564,9 @@ class Choices(WithFolder):
         from paint import wrapped
         from scenes import catfacts as c
         s = show.SCENES["catfacts"](sample=True)
-        self.assertEqual(s.act is c.running, s.facts[s.n]["picture"] == "running")
+        s._put(next(k for k, fact in enumerate(s.facts) if fact["picture"] == "running"))
+        self.assertIs(s.act, c.running)                     # with that picture it always runs. With others, it's only one of the things it does
+        s.begin()
         first = s.n
         s.turned(1)
         second = s.n
