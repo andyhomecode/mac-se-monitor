@@ -68,8 +68,8 @@ class Lottery(Slides):
         return out
 
     def _ticket(self, t, plays, result, age, say):
-        won = bool(result and result["won"])
-        self.din.follow(id(result), age, [(slip.ready(result, plays), "Jackpot")] * won)
+        if result and result["won"]:
+            self.din.follow(id(result), age, [(slip.ready(result, plays), "Jackpot")])
         return slip.ticket(t, plays, result, age, say)
 
     @staticmethod

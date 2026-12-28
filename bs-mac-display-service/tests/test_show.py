@@ -1205,6 +1205,7 @@ class Scenes(WithFolder):
         self.put("tickets", dict(tickets=some))
         s = show.SCENES["lottery"]()
         self.assertEqual(s.stops(), 1 + 2 + 2 + 1)            # a win; two pages of plays; one that lost and is still good; and the drawing
+        self.assertEqual([[k for _, k in Choices._listen(self, s, 8, lambda t: s.pick(n, False, t, t))].count("Jackpot") for n in range(s.stops())], [1, 0, 0, 0, 0, 0])
         for n in range(s.stops()):
             for t in (.1, 2, 8):
                 self.assertEqual((s.pick(n, False, t, t).shape, s.pick(n, True, t, t).shape), ((H, W),) * 2)
