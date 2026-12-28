@@ -28,25 +28,28 @@ def sheep(p, x, y, t):
 
 class Nap(Mini):
     letter, title, goal = "L", "Subway Sleep", "Shut your eyes. Open them at your stop, and get off."
-    push, seconds, after = "Eyes shut, eyes open", 14.5, 4.2
+    push, seconds, after = "Eyes shut, eyes open", 24., 4.2
+    usual = 14.
     clock = False                                           # no looking at the time
-    STAND, NOD, NEAR = 1., 1.7, .8                          # before it leaves, how many stops one lasts, and how near is near enough
+    STAND, NEAR = 1.2, .7                                   # before it leaves, and how near is near enough, in stops
+    DOZE = 4.4, 5.8                                         # how long one's asleep, if one does it right: about 5 seconds (Andy, December 27, 2026)
 
     def setup(self):
         r = self.rng
         self.letter = r.choice(sorted(LINES))
         line = LINES[self.letter] if r.random() < .5 else LINES[self.letter][::-1]
-        self.n = r.randint(4, 8)                            # stops to go
+        self.n = r.randint(6, 9)                            # stops to go
         first = r.randint(0, len(line) - 1 - self.n - 1)
         self.stops = line[first:]
-        self.pace = r.uniform(.95, 1.15)                    # seconds from one to the next
+        self.pace = r.uniform(1.45, 1.8)                    # seconds from one to the next
+        self.nod = self.n - r.uniform(*self.DOZE) / self.pace                                                                  # how many stops one lasts
         self.them = [folk(r, shades=False) for _ in range(3)]
         self.me = folk(r, bag=False)
         self.dream, self.odd = r.choice(DREAMS), r.uniform(0, 6)
         self.bits = r.sample(galleries.ART, 3)
         self.shut = self.woke = None
         self.off = 0                                        # where one gets off
-        self.when, self.err = r.uniform(.6, 1.3), min(max(r.gauss(0, .32), -1.1), 1.1)
+        self.when, self.err = self.STAND + max(self.nod - r.uniform(0, .8), .2) * self.pace, min(max(r.gauss(0, .3), -1.1), 1.1)
 
     def guests(self):
         return self.them
@@ -82,9 +85,9 @@ class Nap(Mini):
 
     def step(self, dt):
         if self.over is None:
-            if self.shut is None and self.at > self.NOD:    # it's warm in here
+            if self.shut is None and self.at > self.nod:    # it's warm in here
                 self.shut = self.t
-            if self.at >= self.n + 2.4:
+            if self.at >= self.n + 2.2:
                 self._up()
 
     def time_up(self):
@@ -104,7 +107,7 @@ class Nap(Mini):
             return ease(t / .35) if t < .45 else 1 - .9 * max(1 - abs(t - .6) / .1, 0)
         if self.shut is not None:
             return 1 - ease((self.t - self.shut) / .35)
-        heavy = min(self.at / self.NOD, 1)
+        heavy = min(self.at / self.nod, 1)
         return ease(self.t / .3) * (1 - .3 * heavy * (.5 + .5 * math.sin(self.t * 5)))
 
     def _car(self, p):

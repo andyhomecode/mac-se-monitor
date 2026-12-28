@@ -414,6 +414,7 @@ class Mini:
     clock = True                                            # whether the time that's left shows
     months = tuple(range(1, 13))                            # when it's in season
     seconds, lead, after = 5., 0., 1.8                      # how long it's on. lead: a look at it first. after: what became of it
+    closing = 4.4                                           # and how long the picture at the very end is (endings.py)
 
     def __init__(self, rng=None):
         self.rng = rng or random.Random()

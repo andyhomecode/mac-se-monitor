@@ -3889,10 +3889,11 @@ class Choices(WithFolder):
                             won.append(g.tokens)
                 self.assertGreater(sum(won) / len(won), 4)  # it's pretty good at it
 
-    def test_santa_con_is_only_in_season(self):
+    def test_santa_con_is_all_year(self):
         from minigames import GAMES, SantaCon, in_season
-        self.assertEqual([m for m in range(1, 13) if SantaCon in in_season(m)], [10, 11, 12])
-        self.assertEqual(len(in_season(5)), len(GAMES) - 1)
+        self.assertIn(SantaCon, GAMES)
+        for month in range(1, 13):
+            self.assertEqual(in_season(month), GAMES)
 
     def test_cryptids_come_to_the_party(self):
         import cryptids
@@ -4119,7 +4120,8 @@ class Choices(WithFolder):
             for late, want in ((0, range(9, 11)), (.6, range(4, 7)), (-1.2, (-1,)), (-3, (-2,)), (1.2, (0,)), (None, (0,))):
                 with self.subTest(seed=seed, late=late):
                     g = Nap(random.Random(seed))
-                    self.assertIn(g.n, range(4, 9))
+                    self.assertIn(g.n, range(6, 10))
+                    self.assertTrue(4 <= (g.n - g.nod) * g.pace <= 6)                 # about five seconds with one's eyes shut
                     g.tick(.5)
                     g.does("press", "R")
                     while g.over is None:
@@ -4130,9 +4132,51 @@ class Choices(WithFolder):
                     self.assertEqual(g.off == g.n, late in (0, .6))
                     self.assertLess(g.t, g.seconds)         # it's woken up at the end by itself
         g = Nap(random.Random(1))                           # nobody stays awake
-        while g.t < 4:
+        while g.t < 12 and g.shut is None:
             g.tick(.1)
         self.assertIsNotNone(g.shut)
+
+    def test_how_every_game_ends(self):
+        """With a picture of its own, for whoever did well and for whoever didn't. A press of the knob, and it's the next game."""
+        import minigames
+        from minigames import endings, endings_indoors
+        from minigames.kit import Pen
+        from scenes import nycparty as n
+        kinds = [g for g in minigames.GAMES if g.closing]
+        self.assertEqual([g.title for g in minigames.GAMES if not g.closing], ["The Gallerist"])
+        self.assertEqual({g.__name__ for g in kinds}, set(endings.ENDS) | set(endings_indoors.ENDS))
+        for kind in part(kinds):
+            with self.subTest(kind.title):
+                seen = set()
+                for seed in range(6):
+                    g = kind(random.Random(seed))
+                    while g.over is None:
+                        for e in g.bot() if seed < 3 else ():
+                            g.does(*e)
+                        g.tick(1 / 30)
+                    pictures = []
+                    for t in (0., 1.2, 2.6, g.closing):
+                        p = Pen(0.)
+                        endings.draw(p, g, t)
+                        pictures.append(p.dots()[11:258])
+                        self.assertTrue(pictures[-1].any() and not pictures[-1].all())
+                    self.assertTrue((pictures[0] != pictures[1]).any())                      # it moves
+                    seen.add(pictures[1].tobytes())
+                self.assertGreater(len(seen), 1)
+        p = n.Party(True, lambda: minigames.Brunch)
+        p.press("R")
+        p._go("play")
+        g = p.game
+        g.finish(5, "")
+        while g.t < g.over + g.after + .3:
+            p.step(1 / 30)
+            p.press("R")                                    # not so fast
+        self.assertIs(p.game, g)
+        while p.game is g:
+            self.assertLess(g.t, g.over + g.after + 1.)
+            p.press("R")
+            p.step(1 / 30)
+        self.assertEqual(p.scores, [(g.title, 5)])
 
     def test_buying_the_block(self):
         from minigames.downtown import Gallerist
@@ -4220,7 +4264,7 @@ class Choices(WithFolder):
                 for _ in range(4):
                     s.begin()
                     r, i, games = tour.plan(s, time_, 50)[0], 0, []
-                    self.assertAlmostEqual(r.seconds, 12 + many * 14.7, delta=1)
+                    self.assertAlmostEqual(r.seconds, 12 + many * (n.SPLASH + n.EACH), delta=1)
                     for again in range(2):                  # and again, if nothing else comes
                         while not games or s.party is games[0] or i < r.frames:
                             r.frame(i)
@@ -4233,7 +4277,7 @@ class Choices(WithFolder):
                         games.append(s.party)
                     self.assertIsNot(*games)
                     if many == 1:
-                        self.assertLess(r.seconds, 45)
+                        self.assertLess(r.seconds, 50)
         p = n.Party(True, s._deal)
         p.turn("R", 1)
         p.press("R")                                        # only the first one

@@ -478,8 +478,9 @@ def _new(name, art):
 
 
 class Gallerist(Mini):
-    letter, title, goal = "F", "Gallerist", "Ten $100,000 checks. Everyone has a price, but don\u2019t spend too much."
+    letter, title, goal = "F", "The Gallerist", "Ten $100,000 checks. Everyone has a price, but don\u2019t spend too much."
     right, push, seconds, after = "Walk the block", "Write a check", 15., 7.
+    closing = 0                                             # it has its own
     EACH, STEP = 300, 100
     LAST = 1.3                                              # and then how it ended
 

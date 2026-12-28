@@ -46,7 +46,6 @@ def _street():
 class SantaCon(Mini):
     letter, title, goal = "L", "SantaCon", "Get down St. Marks without touching one."
     right, push, seconds, after = "Dodge", "Be rude", 13.5, 2.
-    months = 10, 11, 12
     MANY = 17
     still = None
 

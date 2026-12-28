@@ -10,7 +10,7 @@ import time
 
 import art
 import icons
-from minigames import in_season
+from minigames import endings, in_season
 from minigames.kit import Pen, bullet, ease, folk, front, hand, head, knob, token
 from paint import wrapped
 from scenes.catfacts import Deck
@@ -21,8 +21,8 @@ TITLE, SPLASH, FINALE, READ = 2.4, 2.7, 9.5, 3.4            # seconds. READ: the
 ROUND = 6                                                   # games in one, for somebody
 GAMES = {"Short": 1, "Medium": 2, "Long": 3}                # and by itself (tour.py)
 ALL = 170                                                   # seconds that it's on when somebody opened it
-QUICK = 20                                                  # seconds that the only one may take
-EACH = 12                                                   # seconds for a game, about
+QUICK = 24                                                  # seconds that the only one may take
+EACH = 16                                                   # seconds for a game, about
 HOLD = 3                                                    # seconds that the backpack waits for the next app, if that's late
 AWAY = 45                                                   # seconds until they've gone
 WHOLE = "The Whole Party"
@@ -56,7 +56,7 @@ class Party:
         many = self.many if not self.live else 1 if self.only else ROUND
         if len(self.scores) < many:
             kind = self.only or self.deal()
-            while not self.live and many == 1 and (kind.usual or kind.seconds) + kind.after > QUICK:
+            while not self.live and many == 1 and (kind.usual or kind.seconds) + kind.after + kind.closing > QUICK:
                 kind = self.deal()
             self.game, self.touched = kind(self.rng), set()
             self._go("splash")
@@ -83,7 +83,7 @@ class Party:
             for m in moves:
                 g.does(*m)
             g.tick(dt)
-            if g.over is not None and g.t > g.over + g.after:
+            if g.over is not None and g.t > g.over + g.after + g.closing:
                 self.scores.append((g.title, g.tokens))
                 self.next()
 
@@ -101,7 +101,10 @@ class Party:
         if self.mode == "play":
             if which in self.game.on and self.game.push:
                 self.game.does("press", which)
+                self._skip()
                 return True
+            if which == "R":
+                self._skip()
             return which == "R"
         if which == "L":
             return False
@@ -115,6 +118,12 @@ class Party:
             self.scores = []
             self._go("title")
         return True
+
+    def _skip(self):
+        """They've seen this ending."""
+        g = self.game
+        if g.over is not None and g.t > g.over + g.after + min(.7, g.closing):
+            g.t = g.over + g.after + g.closing
 
     # -- the pictures
 
@@ -178,7 +187,11 @@ class Party:
 
     def _play(self, p):
         g = self.game
-        g.draw(p)
+        end = g.t - g.over - g.after if g.over is not None else -1
+        if end >= 0 and g.closing:
+            endings.draw(p, g, end)
+        else:
+            g.draw(p)
         p.box(0, 0, W, 11, 0., None)
         if g.clock:
             p.box(2, 2, 2 + (W - 5) * (g.left_s / g.seconds if g.over is None else 0), 8, 1., None)
