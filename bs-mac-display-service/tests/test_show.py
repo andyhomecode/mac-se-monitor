@@ -4160,7 +4160,10 @@ class Choices(WithFolder):
             w = show.SCENES["warroom"](sample=True)
             for n in range(w.stops()):
                 heard = self._listen(w, 8, lambda t: w.pick(n, False, t, t))
-                self.assertEqual([k for _, k in heard], ["+Chatter", "-"], n)            # while it's writing
+                self.assertEqual([k for _, k in heard], ["+Chatter", "-"] * (len(heard) // 2), n)       # while it's writing
+                self.assertTrue(heard and heard[-1][0] < 4, n)
+                if w.pages[n][0] in (w._spot, w._defcon):   # and not between the title and the rest
+                    self.assertEqual(len(heard), 4, n)
             self.assertTrue(w.fresh)
             page = lambda: [k for _, k in self._listen(w, 1, lambda t: w.pick(w.stops() - 1, False, t, t))]
             self.assertNotIn("Klaxon", page())

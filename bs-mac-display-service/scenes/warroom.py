@@ -35,7 +35,7 @@ _typing = []                                                # is something in th
 
 
 def write(d, x, y, text, *how, most=None, **more):
-    if most is not None and most < len(text):
+    if most is not None and 0 < most < len(text):           # one that hasn't begun is a pause
         _typing.append(text)
     put(d, x, y, text, *how, most=most, **more)
 
@@ -52,6 +52,7 @@ class WarRoom:
         self.at, self.now = dt.datetime.fromtimestamp(at), time.time()
         self.carriers = (feeds.maybe("carriers", sample) or {}).get("carriers", [])
         self.defcon, self.din = feeds.maybe("defcon", sample), effects.Din()
+        self.wrote = None, 0                                # the page that was last being written on, and when
         self.fresh = False                                  # for the show: is there something new to keep?
         newest = max((c["seen"] for c in self.carriers), default=0)
         self.at_sea = [c for c in self.carriers if not c["in_port"] and newest - c["seen"] < 15 * 86400]
@@ -282,7 +283,10 @@ class WarRoom:
         last = self.pages[n - 1][1] if n > 1 and draw in (self._carrier, self._spot) else None
         _typing.clear()
         f = draw(what, t, age, (last["lon"], last["lat"])) if last else draw(what, t, age)
-        self.din.loop = "Chatter" if _typing else ""
+        if _typing:
+            self.wrote = n, age
+        page, then = self.wrote                             # a picture more, so it doesn't stutter from one line to the next
+        self.din.loop = "Chatter" if page == n and 0 <= age - then < 1.5 / FPS else ""
         return f
 
     def frame(self, i):
