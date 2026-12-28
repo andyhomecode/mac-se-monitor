@@ -37,6 +37,8 @@ JETS_FOR = 2 * 3600                                         # seconds that a war
 JAPAN = 24, 46, 122, 149                                    # south, north, west, east
 # Magnitudes: worth a mention, a notice, and an emergency, within 300 km of Tokyo and then anywhere in Japan
 QUAKES = (("tokyo_quakes", 4.5, 5., 5.5), ("quakes", 6.5, 6.5, 6.5))
+LINK = re.compile(r"https?://[^\s<>\"]+|(?<![\w@.-])(?:[a-z0-9-]+\.)+(?:gov|com|org|net|edu|nyc)\b(?![\w@-])(?:/[^\s<>\"]*)?", re.I)
+MARKS = ".,;:!?'*-"                                         # what can come after an address, and isn't part of it
 WAYS = "north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"
 LEVELS = dict(Minor=1, Moderate=2, Severe=4, Extreme=5)
 
@@ -59,8 +61,19 @@ def official(alert):
 def whole(text):
     """All of a message, for its details: only without the links, and with its headings as words, each on a line of its own."""
     text = re.sub(r"\*\s*([A-Z ]+)\.\.\.", lambda m: "\0" + m[1].capitalize() + ": ", plain(text).split(" To view this message")[0])
-    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", text)).replace(" \0", "\n").replace("\0", "").strip()
+    text = re.sub(r"\s+", " ", re.sub(r"https?://\S+", " ", text)).replace(" \0", "\n").replace("\0", "").strip().removesuffix(" -")            # that was for the link
     return text if text[-1:] in ".!?)" or " " not in text else text.rsplit(" ", 1)[0].rstrip(",;:") + "..."      # it came cut short
+
+
+def address(text):
+    """The first web address in a message, or None. Many leave out the http, and the city ends all of its messages with one that's for other languages."""
+    found = LINK.search(text.split("To view this message")[0])
+    if not found:
+        return None
+    there = found[0].rstrip(MARKS)
+    while there.endswith(")") and there.count(")") > there.count("("):              # that one was around it
+        there = there[:-1].rstrip(MARKS)
+    return there if "://" in there else "http://" + there
 
 
 def tidy(text):
@@ -155,7 +168,7 @@ def standing(sample=False):
 def bulletins(sample=False, fits=lambda b: True):
     """[(id, headline, words, from whom, is it serious?, more)], the worst first.
 
-    more: rank; level, how bad it is, 1 to 5; and perhaps sent, until and kind, which picks the picture."""
+    more: rank; level, how bad it is, 1 to 5; and perhaps sent, until, link, and kind, which picks the picture."""
     out, now = [], time.time()
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
@@ -180,7 +193,7 @@ def bulletins(sample=False, fits=lambda b: True):
     if w and now - w["time"] < JETS_FOR:                    # what the jets are doing, and not that it's the end: it's been wrong before
         said = f"Business jets worldwide: {w['words']}." if w["words"] else "Far more business jets than usual are in the air."
         out.append((f"jets{dt.date.fromtimestamp(w['time'])}", "The Jets Are Up", f"{said} Kyle McDonald\u2019s early warning says 5 out of 5. It may only be a holiday.", "Air Traffic", True,
-                    dict(level=5, rank=EMERGENCY, kind="jets", sent=w["time"])))
+                    dict(level=5, rank=EMERGENCY, kind="jets", sent=w["time"], link=w.get("link"))))
     elif jets.get("level") == 5:                            # our own count, which is what Early Warning shows. Once a day, however long it lasts
         more = f", {jets['over']:,.0f} more than usual" if jets.get("over") else ""
         out.append((f"jets{dt.date.today()}", "The Jets Are Up", f"{jets['now']:,} business jets are in the air worldwide{more}. That\u2019s 5 out of 5, the most in a year. It may only be a holiday.", "Air Traffic", True,
@@ -195,10 +208,10 @@ def bulletins(sample=False, fits=lambda b: True):
                     + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, *{"7500": (dict(level=5, rank=EMERGENCY),), "7600": (dict(level=2, rank=INFO),)}.get(p["squawk"], (dict(level=4, rank=NOTICE),))))
     for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
         out.append((f"{a['event']}{a['until']}", a["event"], tidy(a["words"]), "National Weather Service", serious(a),
-                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), rank=official(a))))
+                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), link=address(a["words"]), rank=official(a))))
     for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
         if serious(a) and a.get("category") != "Health" and not NOT_NEWS.search(a["headline"]):
-            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]),
+            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]), link=address(a["words"]),
                                                                                                 rank=min(official(a), NOTICE if a.get("category") == "Transport" else EMERGENCY))))
     out += wins((feeds.maybe("tickets") or {}).get("tickets", ()) if not sample else (), now)
     ours = (feeds.maybe("tracker", sample) or {}).get("flights", ()) if not sample else ()                      # nobody's waiting for a made-up one

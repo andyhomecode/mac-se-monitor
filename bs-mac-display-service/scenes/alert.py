@@ -400,7 +400,7 @@ class Alert:
         return reader.show(self, self.details[n], age - .3)
 
     def _details(self, bulletin, kind):
-        """Everything about it, on one long page that goes up by itself."""
+        """Everything about it, on one long page that goes up by itself. If there's an address in it, its code is at the bottom."""
         _, head, text, who, _, more = bulletin
         facts = []
         if kind not in ("message", "station"):
@@ -410,7 +410,8 @@ class Alert:
             facts.append(f"Still to go: {f'{hours:.0f} hours' if hours >= 1.5 else f'{hours * 60:.0f} minutes'}")
         under = f"From {who}" + (f", {ago(more['sent'], self.now)}" if more.get("sent") else "")
         said = [p.strip() for p in (more.get("whole") or text).split("\n")]
-        return reader.Page("Alarm Center", head, under, [*facts, *[""] * bool(facts), *said])
+        link = more.get("link") or more.get("click") or alarms.address(more.get("whole") or text)
+        return reader.Page("Alarm Center", head, under, [*facts, *[""] * bool(facts), *said], link=link)
 
 
 class Popup(Alert):

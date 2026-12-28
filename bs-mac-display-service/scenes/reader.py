@@ -5,11 +5,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
 import macui
+import qr
 from paint import pattern, words, wrapped
 from screen import H, W, atkinson, bits, font
 
 PAPER = 5, 5, W - 12, H - 12                                # the window
 REST = 4                                                    # seconds it waits before it scrolls, and after
+CODE, POINT = 262, 20                                       # how large the code for a link may be, and seconds more that it's left there, to get a telephone out
 SPEED = 15                                                  # dots a second: about as fast as it's read
 STEP, GLIDE = 58, .25                                       # dots that a click of the knob scrolls, two lines, and the seconds that takes
 
@@ -58,15 +60,33 @@ def show(scene, page, age):
 
 
 class Page:
-    def __init__(self, title, head, under, rows, photo=None):
+    def __init__(self, title, head, under, rows, photo=None, link=None):
         """title: the window's. head: large, at the top, with a line under it. rows: paragraphs. One that starts with "- " gets a bullet, and an empty one is a gap.
-        photo: a picture to put over all that, across the window."""
+        photo: a picture to put over all that, across the window. link: an address, to put under it as a code for a telephone."""
         x, y, w, h = PAPER
         self.title, self.high = title, h - macui.TITLE_H - 1
         self.paper = self._set(w - macui.SCROLL_H - 28, [(head, 36, "bold"), (under, 18, ""), ("", 0, ""), *((r, 24, "") for r in rows)])
         if photo is not None:
             self.paper = np.vstack([self._photo(photo, self.paper.shape[1]), self.paper])
+        code = qr.picture(link, CODE) if link else None
+        if code is not None:
+            self.paper = np.vstack([self.paper, self._code(code, self.paper.shape[1])])
         self.scroll = Scroll(max(len(self.paper) - self.high, 0))
+        self.scroll.long += POINT * (code is not None)
+
+    @staticmethod
+    def _code(code, wide):
+        """A link's code, and what to do with it."""
+        (high, across), f = code.shape, font(24)
+        im = Image.new("1", (wide, high + 16), 1)
+        d = ImageDraw.Draw(im)
+        d.fontmode = "1"
+        d.line((0, 3, wide, 3), 0)
+        for k, row in enumerate(("Point a", "telephone", "at this.")):
+            d.text(((across + wide - int(f.getlength(row))) // 2, 10 + high // 2 - 48 + 32 * k), row, 0, f)
+        out = bits(im).copy()
+        out[10:10 + high, :across] = code
+        return out
 
     @staticmethod
     def _photo(im, wide):

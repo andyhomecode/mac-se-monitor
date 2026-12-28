@@ -2346,8 +2346,8 @@ class Scenes(WithFolder):
         """Whichever app it's in."""
         from scenes import reader
         tall = reader.Page.__init__
-        def longer(page, title, head, under, rows, photo=None):
-            tall(page, title, head, under, [*rows, *["More of the same, and then some."] * 30], photo)
+        def longer(page, title, head, under, rows, photo=None, link=None):
+            tall(page, title, head, under, [*rows, *["More of the same, and then some."] * 30], photo, link)
         found = set()
         with mock.patch.object(reader.Page, "__init__", longer):
             for name in ("streets", "oem", "lookup", "scotus", "tracker", "astronauts", "volcanoes", "alert"):
@@ -3700,6 +3700,32 @@ class Choices(WithFolder):
         s.go_to("atc")                                      # it has nothing, and a box says so
         self.assertTrue(wait(s, lambda: s.change))
         self.assertEqual(s.heard(), ["Simple Beep"])
+
+    def test_an_address_in_an_alert(self):
+        for said, there in (("Rain. - http://www.weather.gov/safety/flood", "http://www.weather.gov/safety/flood"), ("Info: www.weather.gov/okx/. To view this message in ASL: http://on.nyc.gov/2g", "http://www.weather.gov/okx/"),
+                            ("Visit NYC.gov/snow, or call 311.", "http://NYC.gov/snow"), ("(see https://a.org/b?c=1&d=(e)).", "https://a.org/b?c=1&d=(e)"), ("(see coned.com)", "http://coned.com"),
+                            ("There may be flooding.Info: write to bob@nyc.gov, 0.5-1.5 inches.To view this message: http://x.gov", None), ("Stay in.Use stairs", None), ("", None)):
+            self.assertEqual(alarms.address(said), there, said)
+
+    def test_an_alerts_address_is_a_code_at_the_bottom(self):
+        import qr
+        from scenes import reader
+        now = int(time.time())
+        a = dict(event="Flood Watch", severity="Severe", urgency="Expected", headline="Flood Watch", words="Water. " * 80 + "- http://www.weather.gov/safety/flood", sent=now, until=now + 9000)
+        self.put("weather_alerts", dict(alerts=[a, dict(a, event="High Wind Warning", words="Wind. " * 80)]))
+        s = show.SCENES["alert"]()
+        code = qr.picture("http://www.weather.gov/safety/flood", reader.CODE)
+        high, wide = code.shape
+        shown = {}
+        for n, b in enumerate(s.found):
+            s.pick(n, True, 5, 5)
+            f = s.pick(n, True, 500, 500)                   # the end of it
+            self.assertTrue(b[5]["whole"].endswith(("Water.", "Wind.")))
+            shown[b[1]] = any((f[y:y + high, x:x + wide] == code).all() for y in range(H - high) for x in range(10, 30)), s.reading.long - s.reading.far / reader.SPEED
+        self.assertEqual({k: v[0] for k, v in shown.items()}, {"Flood Watch": True, "High Wind Warning": False})
+        self.assertGreater(shown["Flood Watch"][1], shown["High Wind Warning"][1] + 15)         # time to get a telephone out
+        many = len(reader.Page("a", "b", "c", ["d"]).paper)
+        self.assertEqual(len(reader.Page("a", "b", "c", ["d"], link="http://a.b/" + "x" * 400).paper), many)          # too long for one
 
     def test_the_alarm_center_beeps(self):
         self._tapes("Simple Beep", "Click", "Quack")
