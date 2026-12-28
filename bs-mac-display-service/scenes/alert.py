@@ -31,7 +31,7 @@ POP, BYE = 8, 2                                             # frames between box
 
 BOX_W, BOX_H, STEP = 486, 300, 4                            # an alert box, and how far each one is from the last
 SCAN, CODE_H = 8, 312                                       # a box has to be up for this many seconds to show a link's code, and be this tall
-NEVER, NEVER_W, THINK = "Don\u2019t Show This Again", 150, 12      # the other button of one that pops up, how wide it is, and how many more seconds a box stays once somebody's at the knob
+ACKNOWLEDGE, CLOSE, WIDE, THINK = "Acknowledge", "Close", 122, 12                     # the buttons of one that pops up, how wide they are, and how many more seconds it stays once somebody's at the knob
 SHOW_H = 72                                                 # how tall the moving picture is
 ROWS, LINE = 4, 28                                          # of words under it. If there's more, the rest comes halfway through
 KINDS = (("quake", "quake|tsunami"), ("flood", "flood|coastal|surge|water main|high surf"), ("storm", "thunder|tornado|lightning|hurricane|tropical"), ("snow", "snow|blizzard|ice|winter|sleet|squall"),
@@ -433,22 +433,22 @@ class Popup(Alert):
     """One alert, over whatever's on: the same box as in the Alarm Center, with its moving picture. A message from somebody is plain on purpose: the face, a title, and the words as big as they fit. If it came with a link, the box goes back and forth between those and
     its code, when it's up for long enough to get a telephone out.
 
-    It has a second button, Don't Show This Again. turned(way) goes from one to the other, and the one that's picked has the ring. never: is it that one?"""
-    never, touched = False, False
+    It has two buttons: Close, and Acknowledge, for one that needn't come back. turned() goes from one to the other, and the one that's picked has the ring and the arrow. never: is it Acknowledge?"""
+    never, touched, hand = False, False, False              # hand: has somebody used the knob?
 
     def turned(self, way):
-        """The knob, while it's up: to the button at the left, or back to the right. It stays for a while, since somebody's there."""
-        self.never, self.touched = way < 0, True
+        """The knob, while it's up: to the other button, whichever way it goes. The box stays for a while, since somebody's there."""
+        self.never, self.touched, self.hand = not self.never, True, True
 
     def _buttons(self, f, pressed, code):
-        """Both of them, over the one that's in the picture. code: is that up? There's no room beside it, so then one's above the other."""
-        x, y, w, h = self.box
+        """Both of them, over what the picture has there. code: is that up? There's no room beside it, so then one's above the other. Returns where the arrow goes for the picked one."""
         bx, by, wide = self.ok_at
-        other = (x + w - 10 - NEVER_W, by - 34) if code else (x + 24, by)
+        ox, oy = (bx, by - 34) if code else (bx - wide - 20, by)
         with pen(f) as d:
-            for at, wide, label, picked in ((other, NEVER_W, NEVER, self.never), ((bx, by), wide, self.ok, not self.never)):
-                d.rectangle((at[0] - 4, at[1] - 4, at[0] + wide + 3, at[1] + 23), 1)
-                macui.button(d, *at, wide, label, picked, pressed and picked)
+            d.rectangle((ox - 4, oy - 4, bx + wide + 3, by + 23), 1)
+            macui.button(d, ox, oy, wide, ACKNOWLEDGE, self.never, pressed and self.never)
+            macui.button(d, bx, by, wide, CLOSE, not self.never, pressed and not self.never)
+        return (ox if self.never else bx) + 66, (oy if self.never else by) + 12
 
     def __init__(self, bulletin):
         _, title, text, *rest = bulletin
@@ -459,12 +459,11 @@ class Popup(Alert):
         if self.kind != "message":
             self.found, self.kinds, self.flying, self.each = [bulletin], [self.kind], feeds.maybe("flying"), self.long
             self._place = lambda k: ((W - BOX_W) // 2, (H - BOX_H) // 2, BOX_W, BOX_H)
-            if self.loud:
-                self.ok, self.wide_ok = "Don\u2019t Panic", 108
             self.box = self._place(0)
             self.boxes = [self._box(bulletin, 0, 1)]
-            self.ok_at = self.boxes[0][2]
-            self.button = self.ok_at[0] + 50, self.ok_at[1] + 10
+            x, y, w, h = self.box
+            self.ok_at = x + w - 20 - WIDE, y + h - 34, WIDE
+            self.button = self.ok_at[0] + 66, self.ok_at[1] + 12
             return
         w, wide = 456, 456 - 48
         rows = Alert._rows
@@ -479,14 +478,14 @@ class Popup(Alert):
         x, y = (W - w) // 2, (H - h) // 2
         self.box, self.looks = (x, y, w, h), []
         self.button = x + w - 80, y + h - 28                 # where the arrow clicks
-        self.ok, self.ok_at = "Don\u2019t Panic" if self.loud else "OK", (x + w - 146, y + h - 40, 122)
+        self.ok_at = x + w - 24 - WIDE, y + h - 40, WIDE
         for pressed in (False, True):
             f = black()
             with pen(f) as d:
                 macui.alert(d, w, h, x, y)
                 lines(d, x + 104, y + ((30 if head.line > 40 else 38) if many == 1 else 22), w - 124, title, head, 0, 2, 27)
                 lines(d, x + 24, y + 98 + spare // 2, wide, text, body, 0, most, step)
-                macui.button(d, *self.ok_at, self.ok, pressed=pressed)
+                macui.button(d, *self.ok_at, CLOSE, pressed=pressed)
             art.stamp(f, face(rest[-1] if rest else {}), x + 22, y + 20)
             self.looks.append(f)
         self.codes = [self._code(p, code, more, self.box, x + w - 146) for p in self.looks] if code is not None else []
@@ -505,14 +504,14 @@ class Popup(Alert):
                 f[y:y + h, x:x + w] = (self.codes if code else self.looks)[pressed][y:y + h, x:x + w]
             else:
                 self._draw(f, 0, n / transitions.FPS, pressed)
-            self._buttons(f, pressed, code)
-            art.stamp(f, art.POINTER, *macui.glide((W - 40, 40), self.button, (n - end + 44) / 28))        # a second on its way, then a click
+            at = self._buttons(f, pressed, code)
+            art.stamp(f, art.POINTER, *macui.glide(at if self.hand else (W - 40, 40), self.button, (n - end + 44) / 28))        # a second on its way, then a click
             return f
         n, end = -24 * self.loud, long
         while n < end:
             if self.touched:                                # somebody's at the knob, so there's time to think
                 self.touched, end = False, max(end, n + THINK * transitions.FPS)
-            if n >= end - 44:                               # nobody clicked, so the arrow does, and it always clicks OK
+            if n >= end - 44:                               # nobody clicked, so the arrow does, and it always clicks Close
                 self.never = False
             if (yield look(n, end - 10 <= n < end - 3) if n >= 0 else ~was if n // 6 % 2 == 0 else was):
                 yield from [look(max(n, 0), True)] * transitions.FLASH

@@ -266,7 +266,7 @@ def popping():
 
 
 def hush(bulletin, hushed, now):
-    """Somebody clicked Don't Show This Again. That one never pops up again, and for a day nothing else about the same thing does, unless it's worse. hushed: {id or subject: (until when, up to which rank)}"""
+    """Somebody clicked Acknowledge. That one never pops up again, and for a day nothing else about the same thing does, unless it's worse. hushed: {id or subject: (until when, up to which rank)}"""
     more = bulletin[-1]
     return {k: v for k, v in hushed.items() if v[0] > now} | {bulletin[0]: (now + 30 * 86400, EMERGENCY)} | ({more["about"]: (now + 86400, more["rank"])} if more.get("about") else {})
 

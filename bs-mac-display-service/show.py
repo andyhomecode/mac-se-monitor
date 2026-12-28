@@ -498,6 +498,8 @@ class Show:
             self._chosen()
             self.list = None
             return self._open(name) if name in self.names else None
+        if self._popped_up() and (what in KEYS or what in HOLDS[:2]):                        # it's in front, even of a screen saver
+            return self.key(what) if what in KEYS else self.back_out(what)
         if self.saver and what in ("left", "right", "down"):
             self._deal(-1 if what == "left" else 1)
             self.saver["note"] = now + NOTE
@@ -662,7 +664,7 @@ class Show:
         if self.change and self.back:                       # a box is up
             if not way:
                 self._click()
-            elif what in ("left", "right") and self.up and self.up[2] is self.change and hasattr(self.up[1], "turned"):
+            elif what in ("left", "right") and self._popped_up() and hasattr(self.up[1], "turned"):
                 self.up[1].turned(way)                      # to its other button
             return
         if self.asking and what in ("left", "right", "down"):
@@ -983,10 +985,14 @@ class Show:
             self.wheel["when"] = now
         self.start = max(self.start, now - self._seconds() + long)
 
+    def _popped_up(self):
+        """Is the box that's up an alert?"""
+        return bool(self.change and self.back and self.up and self.up[2] is self.change)
+
     def _click(self):
         """The button of the box that's up: it goes black for a moment, as a Mac's do, and then the box is gone."""
         self.cues = [c for c in self.cues if c[0] <= time.time()]                           # no more beeps: they've seen it
-        if self.up and self.up[2] is self.change and getattr(self.up[1], "never", False):
+        if self._popped_up() and getattr(self.up[1], "never", False):
             self.hushed = alarms.hush(self.up[0], self.hushed, time.time())
             self._keep()
         try:
@@ -1003,7 +1009,12 @@ class Show:
         with settings() brings those up instead (prefs.py), and one with a held() has its own idea."""
         now = time.time()
         if self.change:
-            if self.back:                                   # a box is up
+            if what == "down-hold" and self._popped_up():   # to where they all are
+                self.start, self.change, self.back = self.back[1] + now - self.back[0], None, None
+                self.cues = [c for c in self.cues if c[0] <= now]
+                self.wake()
+                self._open("alert")
+            elif self.back:                                 # a box is up
                 self._click()
         elif self.list and self.list["options"]:
             self._shut()

@@ -3754,7 +3754,7 @@ class Choices(WithFolder):
         s.tick(); s.press("down"); s.press("down"); s.tick()  # two clicks: it's gone at once
         self.assertIsNone(s.change)
 
-    def test_dont_show_this_again(self):
+    def test_acknowledged_or_only_closed(self):
         from scenes import alert
         self.put("moon")
         now, was = time.time(), np.zeros((H, W), bool)
@@ -3770,10 +3770,15 @@ class Choices(WithFolder):
             return bool(s.change)
         self.assertTrue(pops(flood("a")))
         s.tick(); s.press("left"); s.press("right"); s.press("down")
-        self.assertFalse(s.hushed)                          # back on OK
+        self.assertFalse(s.hushed)                          # back on Close
+        self.assertTrue(pops(flood("a")))
+        s.tick(); s.press("right")
+        self.assertTrue(s.up[1].never)                      # either way goes to the other one
+        s.press("right"); s.press("pagedown")
+        self.assertFalse(s.up[1].never)                     # and the knob for apps doesn't
         self.assertTrue(pops(flood("a")))
         s.tick(); s.press("left"); f = s.tick()[0]
-        x, y = s.up[1].box[0] + 24, s.up[1].ok_at[1]
+        x, y = s.up[1].ok_at[0] - 142, s.up[1].ok_at[1]
         self.assertFalse(f[y - 3, x + 20:x + 100].any())    # the ring's round that one
         s.press("down")
         self.assertEqual([pops(flood("a")), pops(flood("b")), pops(flood("b", alarms.EMERGENCY)), pops(("c", "Heat", "Hot.", "NWS", True, dict(rank=alarms.INFO, level=3)))], [False, False, True, True])
@@ -3785,10 +3790,27 @@ class Choices(WithFolder):
             g, frames = box.over(was), []
             for k in range(24 + 19 * transitions.FPS):
                 next(g)
-            box.turned(-1)                                  # late, so it stays for longer. Then the arrow clicks OK, whatever was picked
+            box.turned(-1)                                  # late, so it stays for longer. Then the arrow clicks Close, whatever was picked
             frames = list(g)
             self.assertEqual((len(frames), box.never), (alert.THINK * transitions.FPS, False))
             self.assertTrue((frames[0] != frames[-20]).any())
+
+    def test_holding_the_knob_opens_the_alerts(self):
+        now = int(time.time())
+        for saver in (False, True):
+            self.put("message", dict(latest=None, urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))
+            with mock.patch.object(show, "LOOK", 0):
+                s = show.Show(["numbers", "alert"], skip=True)
+                self.assertTrue(wait(s, lambda: not s.change))
+                if saver:
+                    s.press("saver")
+                self.assertTrue(wait(s, lambda: s._popped_up()))
+                s.press("right"); s.tick()
+                self.assertEqual((s.up[1].never, bool(s.saver)), (True, saver))         # the knob's for the box, whatever's behind it
+                s.press("down-hold")
+                self.assertFalse(s.hushed)
+                self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change and not s.steps))
+                self.assertIsNone(s.saver)
 
     def test_each_step_of_quiet_has_its_face(self):
         s, faces = show.Show(["moon"], sample=True), set()
