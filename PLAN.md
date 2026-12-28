@@ -3,7 +3,7 @@
 What's next, what's done, and what we've learned. The design itself is in
 [DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
 
-Last updated 2026-12-27.
+Last updated 2026-12-28.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
 The scenes are ahead of the hardware: there are 94.
@@ -17,9 +17,9 @@ running on the thinkcentre.
 |---|---|
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
-| ESP32 player | Not started |
+| Code for both ESP32s, the Mac's and the console's | Not started. Its half of the job already works on the web page |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 95 feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 94 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 94 scenes, and sends them live, with sounds, to whatever's watching. That's the web page so far |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -41,15 +41,11 @@ Nothing here needs hardware.
 - [x] **4. Nano project.** `fpga/`: the Happy Mac alone, with new pins, clock and memory. Builds in 15 s, meets
       timing (120 MHz possible, 15.66 needed), and uses 1% of the logic and 10 of 46 block RAMs.
       In simulation all 175,104 pixels are right. Not yet run on a real board.
-- [ ] **5. Clip format.** A clip needs a "play once, then go on to this one" mark, for the way into a scene. Measure compression on the real clips (plane and toasters are about 7 MB raw,
-      nearly all of the ESP32's PSRAM).
-      It also needs an "interrupt": drop the current clip partway through, for keys and alerts.
-      *Done when:* it's written down, and a decoder gives back identical frames.
-- [ ] **6. ESP32 player.** Wi-Fi, fetch a clip, hold it in PSRAM, send frames on time, fall back when
-      the server's gone.
-      *Done when:* it compiles, and its clip decoder passes tests on the PC.
-- [ ] **7. Smallest useful server.** Serves one clip, then a rotation.
-      *Done when:* a pretend ESP32 on the PC can fetch and play from it.
+- [x] **5. The stream** (2026-12-26). One for every screen, of only what's changed. It's in DESIGN.md, under [Talking to the server](DESIGN.md#talking-to-the-server). The web page uses it. It took the place of clips.
+- [ ] **6. The shared ESP32 code.** Wi-Fi, the stream, the sounds, sending what's pressed, and what to show when something's wrong. For the Mac's ESP32 and the console's alike.
+      *Done when:* it builds for both chips and on a PC.
+- [ ] **7. A pretend ESP32 on the PC,** which is that code with a window in place of the screen.
+      *Done when:* for an hour its picture is the same as the server's, dot for dot, and it comes back by itself after the server restarts.
 
 ## Server structure
 
@@ -58,7 +54,7 @@ come to this server later. Before adding any, split the server into four parts, 
 thinkcentre. Decided 2026-12-23. The two services were split 2026-12-24; the display service is still being divided up.
 
 - **The data service** runs the feeds: it fetches, prepares and saves.
-- **The display service** runs the scenes, the director and the clip maker, and handles the keys. It never uses the
+- **The display service** runs the scenes and the director, sends out the pictures, and handles the keys. It never uses the
   internet, so a slow website can't hold up a key press.
 
 They share a folder of saved data, one entry per feed, with the time it was fetched. The data service writes each file under a
@@ -75,7 +71,7 @@ planes. Anything about looks (dithering, fonts, layout, wording) stays in the sc
   whether it has anything to say right now. Today that's spread over lists in `preview.py` and `macui.py`.
 - **The director** picks what's next: alerts first, then key presses, then a weighted random pick. It also handles
   night hours and burn-in. The PC preview uses the same director as the real display.
-- **The clip maker** draws clips ahead of time, so the next one is ready when it's needed.
+- **The stream** sends the pictures out as they're drawn. The next scene is got ready ahead of time, but its pictures aren't.
 
 This server gets its own copy of every feed and shares no code with the other project. The other display may read this data service
 instead of fetching for itself: [how that would work](bs-data-service/README.md#for-andys-bullshit-display). The ntfy topic and any keys
@@ -123,7 +119,6 @@ In this order:
 - [x] **S4. Add new sources** (2026-12-24). All of them, each with a feed and a scene to show it. ATC now draws the paths planes have
       really flown, and ends with the last hour and a half played back.
 
-Step 7, the smallest useful server, doesn't have to wait for this.
 
 ## The keyboard
 
@@ -131,8 +126,7 @@ A small battery-powered Bluetooth keypad with two knobs, one to pick an app and 
 
 - **It connects to the thinkcentre,** not the Mac's ESP32. The director lives there, keys can change meaning without
   reflashing anything, and the power key has to work while the Mac, and the ESP32 inside it, is off.
-- **It should feel instant.** The ESP32 drops the current clip partway through (the "interrupt" in step 5). If there's
-  room, it keeps a few favorite clips in memory so they start at once.
+- **It should feel instant.** The pictures are live, so a key changes the very next one.
 
 We're building our own, with a printed case and keycaps. That's a separate project, in `~/code/mac-se-keyboard`.
 It's a plain Bluetooth LE keyboard: each key sends one code, and this server decides what each means.
@@ -215,8 +209,7 @@ Estimates, except the drawing times, which were measured on the ThinkPad. Nothin
 
 That needs three things:
 
-- **A live path.** The server sends single frames as they're drawn, and the ESP32 shows them at once. Fetching a whole clip
-  first would take seconds. Guest mode (under Later) needs the same thing.
+- **A live path.** The server sends pictures as they're drawn, and the ESP32 shows them at once. The stream does that.
 - **Wi-Fi power saving off** on the ESP32, or it can add 100 ms or more.
 - **Scenes ready before they're asked for.** Building ATC took 0.14 s with live data. The radar took 20 s the
   first time, nearly all of it downloading, and 0.8 s once the pictures were saved. So S1 fixes this, not a faster language.
@@ -224,7 +217,7 @@ That needs three things:
 - [ ] **K1. Range test.** Pair any Bluetooth keyboard with the thinkcentre and type from where the Mac will sit.
       *Done when:* it works reliably from there. If not, try a USB Bluetooth adapter on an extension cord.
 - [ ] **K2. Keys in the preview.** *Done when:* a key press zooms the right window open. Needs the director (S2).
-- [ ] **K3. Keys on the CRT,** once clips play there.
+- [ ] **K3. Keys on the CRT,** once the show plays there.
 - [ ] **K4. Moving around.** ATC first, then decide what the knob and Magnifier do in each other scene.
 - [ ] **K5. Time it.** Film the key and the CRT together in slow motion. *Done when:* the knob is typically under 100 ms.
 
@@ -342,15 +335,14 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
   - *Move or squash the pictures:* slides, stretches, rotates, page turns. The FPGA reads from a different address.
   - Loading the next frame during a transition would take a third buffer: about 33 of 46 block RAMs.
 - **Sprites:** toasters or a plane gliding at 60 fps over a still background, for almost no data.
-- **Guest mode: share a screen to the SE.** Not started; needs a "live" mode on the ESP32 that shows frames
-  as they arrive (about 5 Mbit/s at 30 fps, uncompressed).
+- **Guest mode: share a screen to the SE.** Not started. It would be one more app, so the stream carries it as it is.
   - Mac: [UxPlay](https://github.com/FDH2/UxPlay) on the server is an AirPlay receiver, can act as a second
     display, and can hand the video to our program (`-vrtp`). Linux: send plain video with ffmpeg or GStreamer.
   - Hard parts: text is unreadable when 1080p is shrunk to 512 × 342 (use big type, or zoom near the pointer);
     Atkinson shimmers on moving video (fixed pattern where it moves) and needs to be in C, not Python.
   - First test: UxPlay into the PC preview window. No hardware needed.
 - **The server's own 512 × 342 desktop.** Not started; simpler than guest mode, so try it first. Xvfb gives Linux
-  a virtual screen of exactly that size, and our program grabs it and sends it to the ESP32 (same "live" mode).
+  a virtual screen of exactly that size, and our program grabs it and shows it like any other app.
   - Nothing is shrunk, so bitmap fonts stay sharp. With a 1-bit theme only photos and video need dithering, and
     a still screen sends nothing.
   - Hands-off, it's another scene: a terminal, now playing, a text adventure. Hands-on, control it over VNC.
@@ -365,14 +357,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 
 ## Open questions
 
-- Does the Mac's ESP32 need clips at all? There's a live stream now, of only what's changed ([The stream](DESIGN.md#the-stream)), and a key press gets through it at once.
-  Clips would ride out bad Wi-Fi better. Try the stream first, inside the Mac.
+- Is the Wi-Fi inside the Mac good enough for the live stream? If not, try a short delay first.
 - Can J12's 5 V supply both boards, including Wi-Fi peaks?
-- What should the ESP32 show when it has no clip at all? Andy's answer (2026-12-26), for when we get to it:
-  - **While the server's coming up:** the Happy Mac, as if it's booting.
-  - **No Wi-Fi:** an error that says to join its hotspot to set it up, with a QR code for joining, if there's room.
-  - **Wi-Fi, but anything else goes wrong,** such as a TCP error or a 500: that error, on the Mac's screen.
-  - **The server's side:** if it can still send a picture, it draws an error screen. If not, an HTTP error with a message for the ESP32 to show.
 
 ## Decisions
 
@@ -388,7 +374,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Open-source FPGA tools** (Yosys, nextpnr, Apicula) instead of Gowin's. Free Gowin Education for Linux is the fallback.
 - **Power from the Mac's 5 V,** with jumper JP1 to break it for USB.
 - **Smart outlet for blanking.** Short blanks are black frames; the syncs never stop.
-- **Structure before sources** (2026-12-23). Feeds, scenes, director and clip maker come before any new data source.
+- **Structure before sources** (2026-12-23). Feeds, scenes and director come before any new data source.
 - **Bluetooth keyboard, for this display only** (2026-12-23), instead of a wired remote for two displays.
 - **The keyboard is its own project** (2026-12-23), `mac-se-keyboard`. What the keys do stays here.
 - **The Sleep key is the power key** (2026-12-23). It switches the smart outlet instead of blanking the screen. Holding it
@@ -397,6 +383,7 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 - **Docker on the thinkcentre** (2026-12-24), one container each. The shared folder is a volume the display can only read.
 - **Names: `bs-data-service` and `bs-mac-display-service`** (2026-12-24), for folders and containers alike, in the Compose project `bs-displays`. They were `data-service` and `server`.
 - **The web service is the folder over HTTP** (2026-12-24): same names, same JSON. It grows by adding fields, never by changing them.
+- **One design for every screen, and no clips** (2026-12-28): the web page, the console and the Mac all show the same live stream. We'll change it if we need to.
 - **Made-up data is only for the preview** (2026-12-24). The display skips a scene instead.
 - **No passwords or tokens** (2026-12-25). Nothing here is secret, and anyone at home can already use the lights, the speakers and the ntfy topic.
 - **No lights or shades** (2026-12-25). The House app worked, but it was the one thing besides music that did something in the real world. It's in git, up to commit `a9e9ef8`.

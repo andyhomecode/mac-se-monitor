@@ -16,14 +16,17 @@ card this repo started as.
 
 ## Architecture
 
-    thinkcentre  --Wi-Fi-->  ESP32-S3  --SPI-->  FPGA  -->  Mac SE analog board
-    data, scenes,            clips, frame        framebuffer,   CRT
-    rendering                timing              Mac video timing
+                               +-->  web page
+    thinkcentre  --network-->  +-->  console:  ESP32-P4  -->  LCD
+    data, scenes,              +-->  Mac SE:   ESP32-S3  --SPI-->  FPGA  -->  analog board, CRT
+    drawing                                                        framebuffer, Mac video timing
+
+The server draws one show, live, and every screen shows it. They all get it the same way: see [One design for every screen](#one-design-for-every-screen).
 
 | Part | Does | Doesn't |
 |---|---|---|
 | **thinkcentre** | Gets the data, renders finished 1-bit frames, picks the scenes, hides the menu bar now and then against burn-in, controls the smart outlet | |
-| **ESP32-S3** | Receives clips over Wi-Fi, holds them in PSRAM, cuts them into frames, plays them on its own clock. Shows the last loop or a clock if the server is gone | Render scenes or process data |
+| **ESP32** | Holds the stream open, keeps the picture up to date, and passes it on: to the FPGA in the Mac, to the LCD in the console. Plays the sounds. Draws only one thing itself, what's wrong when there's no server | Render scenes, process data, or keep pictures for later |
 | **FPGA** | Receives frames over SPI into a back buffer, swaps at vertical sync, generates Mac video, wanders the picture against burn-in | Sprites or effects, at least at first |
 
 Changing how something looks should only ever mean changing server code.
@@ -32,6 +35,26 @@ Changing how something looks should only ever mean changing server code.
 
 All that a device needs to know: the ESP32 in the Mac, the console, the keypad, or anything else. Other projects link here instead of keeping a copy, so if any of it changes, change it here
 (Andy, December 28, 2026). The server is the display service on the thinkcentre, port 8343, over plain HTTP. Make its address a setting.
+
+### One design for every screen
+
+The web page, the console and the Mac work the same way (Andy, December 28, 2026). If something works on the page, the server's side of it is right for the others. A screen has five jobs, and only the last step of each is its own:
+
+| Job | Web page | Console (ESP32-P4) | Mac SE (ESP32-S3) |
+|---|---|---|---|
+| Hold `/stream.bin` open, and keep one picture by flipping what's changed | JavaScript | The shared code | The shared code |
+| Show it | A canvas | Doubled and turned, on the LCD | Over SPI to the FPGA, which swaps it in at vertical sync |
+| Play the sounds | The browser | A speaker, if it gets one | The Mac's own speaker |
+| Send what's pressed | Its knobs and buttons, or a PC's keys | Its own knobs and buttons | Has none. The keypad talks to the thinkcentre |
+| When there's no server | Fades the picture, and keeps trying | Says what's wrong, and keeps trying | The same |
+
+- **Nothing's made ahead of time.** An earlier plan had the server make clips, which the ESP32 would fetch, keep and play by its own clock. That can't answer a knob, so it's dropped. If the Wi-Fi inside the Mac turns out to be bad,
+  the first thing to try is a short delay there. We'll change the design only if we need to.
+- **Nothing's special to one screen on the server.** It doesn't know who's asking. What a screen needs, all of them can have.
+- **The code for both ESP32s is written once** and kept here, next to the server it talks to: Wi-Fi, the stream, the sounds, sending what's pressed, and the error screens. Each device adds how to show a picture, how to make a sound, and which pins its controls are on.
+  Not started. It should build on a PC as well, so it can be tested against the real server without any hardware.
+- **What it says when something's wrong** (Andy, December 26, 2026): the Happy Mac while the server's coming up, as if it's booting. With no Wi-Fi, how to join its hotspot to set it up, with a QR code if there's room. For anything else, such as a TCP error or a 500, that error.
+  If the server can still send a picture, it draws the error itself.
 
 ### Who's watching
 
@@ -44,7 +67,7 @@ The display service sleeps when nobody is: it draws nothing, and uses next to no
 - **The web page** holds `/stream.bin` only while it can be seen. In a hidden tab it hangs up.
 - **A viewer that vanishes without a goodbye,** as the ESP32 will when the Mac is switched off, is given up on after about 20 seconds.
 
-The ESP32 should connect the same way: hold one stream open while it's on.
+An ESP32 connects the same way: it holds one stream open while its screen is on.
 
 ### The stream
 
@@ -113,14 +136,14 @@ anything can change them, so don't keep count by yourself.
   overhead. 10 MHz is enough for 30 fps. 4-bit SPI is there if we need it.
 - **FPGA block RAM:** 828 Kbit. One frame takes about 11 of 46 blocks at 1 bit
   wide, so two buffers take about 22.
-- **ESP32 with 8 MB PSRAM:** about 320 raw frames in 7 MB, or 10 s at 30 fps.
-  Compression would stretch that.
+- **The stream** is about 0.07 Mbit/s on average, and 0.22 in the busiest second we've measured (2026-12-26).
+- **ESP32 with 8 MB of PSRAM:** a picture is 22 KB and all the sounds 1.9 MB, so there's plenty of room.
 
 ## Hardware
 
 - **FPGA: Tang Nano 20K**, replacing the Tang Primer 20K. Same class of chip and
   same block RAM, on simple pin headers. No need for more LUTs: buffering uses
-  block RAM, and the long buffer is in the ESP32. The Nano's 8 MB of in-chip
+  block RAM. The Nano's 8 MB of in-chip
   SDRAM stays unused.
 - **ESP32-S3 N16R8** (16 MB flash, 8 MB PSRAM; two clone boards) with an external antenna connector, so the antenna can
   sit away from the CRT and the metal chassis.
@@ -183,7 +206,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Occupancy sensor (maybe):** mmWave rather than PIR, so it notices someone
   sitting still. Turn off after 30–60 minutes empty, to avoid constantly power-cycling an
   old supply.
-- The ESP32 loses power too, so the server sends a fresh clip after every boot.
+- The ESP32 loses power too. When it's back it opens the stream again, and the first message is always a whole picture.
 
 ## Drawing for this tube
 
@@ -389,8 +412,8 @@ Long, unshielded wires ruined the HDMI signals, so:
   inside the app: Settings, or Add More. The box goes away after 6 seconds if nobody touches the knob, and the scene that's on carries on. An app does this with a `bare()`. When the last notice is thrown away, the next app comes on. The bomb is still there for trouble, such as no word from ntfy.
   The board's own web page is always up, so with no notices it has its two cards about the moon.
 - **Add More** (`macui.add_more`) is in the settings of the Notice Board, the Flight Tracker and the Lottery: a card with a QR code for the page where all three are posted, and its address in letters. It's up for two minutes, or until a press. The Notice Board's settings have Throw This Away, too, which still asks first. In settings that's a `prefs.Button`.
-- The way in plays once and the scene loops, so they're separate clips.
-- No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
+- The way in plays once, and then the scene loops.
+- No clock in the menu bar. That was because pictures were going to be drawn ahead of time. They're live now, so there could be one.
 - **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Our own are the moon,
   radar, plane, newspaper, scope and chart, in `bs-mac-display-service/art.py`, and most of those in folders, in `icons.py`: 1984 had no
   satellite dish. Cairo supplies the rest, and most of the little pictures inside the scenes.
@@ -416,8 +439,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   that runs them. They're written for 8 characters, so we'd want the data
   underneath, not the finished text. **Decided 2026-12-22:** leave that project alone
   and use it as inspiration; this repo has its own small feeds in `bs-data-service/feeds/`. It may read ours instead one day.
-- `~/code/led-weather`: radar fetching, and the same send-a-clip,
-  play-it-locally plan.
+- `~/code/led-weather`: radar fetching.
 
 ## Plan, status and open questions
 

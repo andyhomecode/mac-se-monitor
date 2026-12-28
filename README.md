@@ -2,8 +2,8 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 94 scenes. A server draws the pictures, an
-ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
+well in New Paltz is. There are 94 scenes. A server draws them, live, for
+whatever's watching: a web page, or the Mac, where an ESP32 gets the pictures and an FPGA pretends to be the logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
 
@@ -161,7 +161,7 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 ## What's here
 
 - `bs-data-service/`: gets the data and shares it
-- `bs-mac-display-service/`: the display service. Draws the scenes, with a preview for the PC. It will send them to the ESP32
+- `bs-mac-display-service/`: the display service. Draws the scenes, with a preview for the PC, and sends them live to every screen
 - `compose.yaml`: runs both
 - `check-packages.py`: looks for known security problems in what they use
 - `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
