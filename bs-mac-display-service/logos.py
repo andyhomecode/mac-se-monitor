@@ -50,7 +50,7 @@ def mta(t):
 
 
 def big_apple(t):
-    """New York's skyline in an apple, white on black, as a television would have shown it. From reference-docs/fakenyclogo.jpeg."""
+    """New York's skyline in an apple, white on black, as a television would have shown it."""
     lit = np.pad(_ink("bigapple"), 14)
     return lit, np.ones_like(lit)
 

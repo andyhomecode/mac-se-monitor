@@ -4540,6 +4540,9 @@ class Choices(WithFolder):
     def test_what_the_post_it_says(self):
         """It's about today, and it fits, whatever the month and the week."""
         from minigames import indoors
+        for asks in indoors.CHAT:                           # at the cocktail party: a question, and a good, a fair and a bad answer, that fit
+            self.assertEqual(len(asks), 4, asks)
+            self.assertGreaterEqual(min(map(indoors.Cocktail.size, asks[1:])), 18, asks)
         self.assertIn("Happy Month 12", indoors.stickies(dt.date(2026, 12, 27)))
         self.assertIn("Happy Week 52", indoors.stickies(dt.date(2026, 12, 27)))
         every = {w for k in range(0, 366 * 6, 5) for w in indoors.stickies(dt.date(2026, 1, 1) + dt.timedelta(k))}

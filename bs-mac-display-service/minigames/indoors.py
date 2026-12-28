@@ -118,7 +118,7 @@ STICKY = ("TGIF", "Hang in there!", "Did you order food?", "Who took my yogurt?"
           "Rent is due", "Buy milk", "Call Mom", "Mom called. Call Mom", "Bigfoot called", "Password: PASSWORD", "Lunch?", "Lunch at 11:15", "No cake left", "Cake in 9B", "Free bagels", "The bagels are gone", "Ask Pam", "Pam knows", "Out sick (beach)", "Save your work!",
           "Fix this", "Fixed it", "Do not touch", "This is Doug\u2019s Mac", "I quit", "Never mind", "Look busy", "He\u2019s behind you", "Water the plant", "Sorry about the plant", "Meeting about meetings", "Live, laugh, lunch", "Printer is mad", "It\u2019s on floor 9", "Turn me over", "$5 for Jan\u2019s gift")
 SEASON = {1: ("Happy New Year", "It\u2019s 1988 now"), 2: ("Be my Valentine", "28 days. Hurry"), 3: ("Clocks go ahead", "Go Mets"), 4: ("April Fool!", "Taxes!!!"), 5: ("Happy May Day", "Wear shorts?"), 6: ("Summer Fridays!", "Too nice out"), 7: ("Happy 4th", "AC is broken"),
-          8: ("Everybody\u2019s away", "AC works. Too well"), 9: ("Back to school", "Not summer"), 10: ("Boo!", "Candy in 9B"), 11: ("Gobble gobble", "Bring a pie"), 12: ("Merry Xmas", "Happy New Year", "Secret Santa: Doug", "Party in 9B")}
+          8: ("Everybody\u2019s away", "AC works. Too well"), 9: ("Back to school", "Not summer"), 10: ("Boo!", "Candy in 9B"), 11: ("Gobble gobble", "Bring a pie"), 12: ("Merry Xmas", "Happy New Year", "Secret Santa: Doug", "Party in 9B", "Happy Month 12!", "Happy Week 52!")}
 
 
 def stickies(day):
@@ -472,7 +472,10 @@ class Revolving(Mini):
 CHAT = (("So, what do you do?", "Too much. You?", "I\u2019m in computers", "I have a list with me"), ("What\u2019s your rent?", "Don\u2019t. I\u2019ll cry.", "$600. It\u2019s a closet", "I own, actually"), ("How did you get here?", "Don\u2019t get me started", "The F, then the bus", "I drove"),
         ("Do you know Karen?", "THE Karen?", "From work?", "I am Karen"), ("Seen any good plays?", "I walked out of one", "Cats. Again.", "I like the TV"), ("Where are you from?", "Originally?", "Queens", "A happy place"), ("Isn\u2019t this dip great?", "Zabar\u2019s. I looked.", "What\u2019s in it?", "I dropped a tooth"),
         ("We\u2019re moving upstate", "You\u2019ll be back", "Oh, how nice", "Can I have your bed?"), ("I ran the Marathon", "I was stuck behind it", "Wow. Why?", "Prove it"), ("My kid\u2019s in pre-K", "How did you get IN?", "They grow so fast", "What for?"), ("Do you like jazz?", "I like leaving at ten", "Sure, some", "I brought my flute"),
-        ("I\u2019m writing a novel", "Isn\u2019t everybody", "What about?", "I\u2019ll wait here"), ("Best pizza?", "The one that closed", "John\u2019s", "Chicago"), ("I just love your loft", "It\u2019s not legal", "Thanks!", "It\u2019s for rent"))
+        ("I\u2019m writing a novel", "Isn\u2019t everybody", "What about?", "I\u2019ll wait here"), ("Best pizza?", "The one that closed", "John\u2019s", "Chicago"), ("I just love your loft", "It\u2019s not legal", "Thanks!", "It\u2019s for rent"),
+        ("I\u2019m near Myrtle", "Popeyes, Dunkin, or Checkers?", "East Williamsburg, nice", "I got bedbugs at Broadway Organics there"),
+        ("The subway was awful!", "Ugh! When isn\u2019t it!", "I took an Uber", "Sorry about that"),
+        ("What high school did you go to?", "Brooklyn Tech", "Our Lady of Perpetual Sorrows", "Rikers, mostly"))
 
 
 class Cocktail(Mini):
@@ -493,6 +496,11 @@ class Cocktail(Mini):
 
     def guests(self):
         return self.back
+
+    @staticmethod
+    def size(answer):
+        """A long one is smaller, so that it fits."""
+        return next((s for s in (24, 18) if font(s, "Geneva", "bold").getlength(answer) <= W - 72), 12)
 
     def turn(self, which, way):
         if self.said is None:
@@ -543,7 +551,8 @@ class Cocktail(Mini):
             y = 226 + k * 38
             if on:
                 p.box(6, y, W - 7, y + 36, 0., None, r=6)
-            p.say(ask[1 + which], 60, y + 2, 24, 1. if on else 0., 0)
+            size = self.size(ask[1 + which])
+            p.say(ask[1 + which], 60, y + 2 + (24 - size) // 2, size, 1. if on else 0., 0)
             if on:
                 p.cairo("p", 30, y + 18, 1)
 
