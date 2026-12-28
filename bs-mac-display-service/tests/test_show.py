@@ -1389,8 +1389,8 @@ class Scenes(WithFolder):
         self.assertEqual(len(top.inside[top.stops[top.at]]), max(map(len, top.inside.values())))                             # it starts where there are the most
         for n in range(0, len(s.ids), 7):
             way = s._way(n)
-            self.assertTrue(way[-1].few); self.assertLess(len(way), 9)
-            self.assertEqual(way[-1].stops[way[-1].at], n)
+            self.assertLess(len(way), 9)
+            self.assertEqual(way[-1].alone(), n)            # by itself, or the only one in its square
             self.assertTrue((0 <= way[-1].on(s.places[[n]])).all() and (way[-1].on(s.places[[n]]) <= cams.DOTS).all())
             for a, b in zip(way, way[1:]):
                 self.assertEqual(a.inside[a.stops[a.at]], b.some)
@@ -1412,11 +1412,12 @@ class Scenes(WithFolder):
             c = s.scene
             c.hands_on(True)
             for _ in range(9):
-                if c.up:
+                if c.trail[-1].few:
                     break
                 deep = len(c.trail)
                 s.press("down"); s.tick()
-                self.assertTrue(c.up or len(c.trail) == deep + 1)
+                self.assertEqual(len(c.trail), deep + 1)
+            s.press("down"); s.tick()
             some, k = c.up
             self.assertLessEqual(len(some), 12)
             s.press("right"); s.tick()
@@ -1430,7 +1431,7 @@ class Scenes(WithFolder):
             self.assertIsNone(s.asking)
             s.press("down"); s.tick()                       # back to the map, at the same camera
             v = c.trail[-1]
-            self.assertEqual((c.up, v.stops[v.at]), (None, n))
+            self.assertEqual((c.up, v.alone()), (None, n))
             deep = len(c.trail)
             s.press("down-hold"); s.tick()                  # out, and then the rest of the way with the button
             self.assertEqual(len(c.trail), deep - 1)
@@ -1459,16 +1460,52 @@ class Scenes(WithFolder):
             c = show.SCENES["cams"](sample=True)
             prefs.put("cams", "favorites", ["gone", *c.ids[5:9]])
             c.begin()
-            self.assertEqual(sorted(c.round), [5, 6, 7, 8])                                    # only those, and not one that's been taken down
+            for i in range(0, c.frames, 18 * c.fps):
+                c.frame(i)
+            self.assertEqual((sorted(c.round[:4]), c.round[4:8]), ([5, 6, 7, 8], c.round[:4]))                             # only those, round and round, and not one that's been taken down
+            c.begin()
             c.frame((18 * c.fps) - 1)                       # the first one's up
             c.turned(1)
-            self.assertEqual(c.up, (c.round, 1))
+            self.assertEqual(c.up, (c.round[:4], 1))
             c.begin()
             c.frame(int(2.5 * c.fps))                       # it's zooming in
             c.pressed()
             self.assertIsNone(c.up); self.assertEqual(len(c.trail), 3)
             c.begin()
             self.assertFalse(c.hand)
+            c.hands_on(True)                                # somebody who opens it is at the favorites
+            c.pressed()
+            self.assertEqual(c.up, ([5, 6, 7, 8], 0))
+            prefs.put("cams", "favorites", c.ids[5:6])      # just one: it's first, and then come others
+            c.begin()
+            c.frame(c.frames - 1)
+            self.assertEqual(c.round[0], 5); self.assertEqual(len(set(c.round)), 12)
+
+    def test_the_only_traffic_camera_in_its_square(self):
+        c = show.SCENES["cams"](sample=True)
+        c.hands_on(True)
+        ways = (c._way(n) for n in range(len(c.ids)))
+        way = next(w for w in ways if not w[-1].few)
+        n = way[-1].alone()
+        c.trail = way
+        c.frame(0)
+        c.pressed()                                         # straight to it, and the knob goes on to the ones around it
+        self.assertEqual(c.up[0][c.up[1]], n)
+        self.assertEqual(sorted(c.up[0]), sorted(way[-1].some))
+        c.pressed()
+        self.assertEqual(c.trail[-1].alone(), n)
+
+    def test_by_itself_it_takes_the_sharpest_traffic_camera(self):
+        from scenes import cams, corner
+        self.put("cameras")
+        with mock.patch.object(cams, "lookout", cams.Lookout()):
+            s, own = show.SCENES["cams"](), cams.lookout
+            some = s._few()
+            own._keep(s.ids[some[0]], None)                 # being repaired
+            own._keep(s.ids[some[1]], np.full((240, 352), 90, np.uint8))                      # nothing to see
+            own._keep(s.ids[some[2]], corner.made_up(3))
+            self.assertEqual(s._next(), some[2])
+            self.assertFalse(set(s._few()) & set(some))
 
     def test_a_traffic_camera_is_only_asked_while_somebody_looks(self):
         from scenes import cams, corner
@@ -1479,8 +1516,10 @@ class Scenes(WithFolder):
             asked.append(name)
             return shots[min(len(asked), len(shots)) - 1]
         with mock.patch.object(cams, "lookout", cams.Lookout()), mock.patch.object(feeds, "can_ask", return_value=True), mock.patch.object(feeds, "traffic_camera", side_effect=see), \
-                mock.patch.multiple(cams, QUIET=.4, SETTLE=0, EVERY=.05):
-            s, own = show.SCENES["cams"](), cams.lookout
+                mock.patch.multiple(cams, QUIET=.4, EVERY=.05):
+            with mock.patch.object(cams.lookout, "ask"):    # not yet
+                s = show.SCENES["cams"]()
+            own = cams.lookout
             s.hands_on(True)
             s._look([3], 0)
 
@@ -1503,15 +1542,22 @@ class Scenes(WithFolder):
             shots[:] = [None]                               # being repaired
             until(lambda: own.look(name, 440, 300)[1])
             with mock.patch.object(feeds, "traffic_camera", side_effect=OSError("no answer")):
-                until(lambda: own.shots.get(s.ids[4]) is None)
+                s._look([4], 0)
+                until(lambda: s.ids[4] in own.done)
+                self.assertEqual(own.look(s.ids[4], 440, 300), (None, False))                  # we don't know that there's nothing
                 self.assertEqual(s._seen(4, 0, 0).shape, (H, W))
+            shots[:], asked[:] = [np.repeat(corner.made_up(3)[:, :, None], 3, 2)], []
+            s._look(list(range(20, 60)), 0)                 # and a few on either side, before the knob gets there
+            until(lambda: len(set(asked)) == 1 + cams.AHEAD)
+            self.assertEqual(asked[0], s.ids[20])
+            self.assertEqual(set(asked), {s.ids[20 + k % 40] for k in range(-6, 7)})
 
     def test_what_traffic_cameras_are_called(self):
         from camnames import called
         for name, want in {"Grand St. @ Clinton St": "Grand St at Clinton St", "C2-BQE-02_WB_at_Union_St-Ex26": "BQE at Union St", "Sands St @ Jay St - quad - ptz - 149.26": "Sands St at Jay St",
                            "3 Ave @ E 86 St": "3rd Ave at E 86th St", "FDR Dr @ 111 ST": "FDR Dr at 111th St", "11 Ave/Rt 9A @ 14 St": "11th Ave / Route 9A at 14th St", "MLK Expy @ Walker St": "MLK Expwy at Walker St",
                            "WBB-6 North Rdwy @ Delancey St & Clinton St": "Williamsburg Bridge at Delancey St & Clinton St", "BB-64 South Rdwy @ Bklyn Twr Side Sapn": "Brooklyn Bridge at Brooklyn Tower Side Span",
-                           "West st and Battery place": "West St at Battery Place", "C5-LIE-27-WB_at_Clearview_Exwy-Ex27": "LIE at Clearview Expwy", "Grand Army Plaza": "Grand Army Plaza", "@": "@"}.items():
+                           "West st and Battery place": "West St at Battery Place", "C5-LIE-27-WB_at_Clearview_Exwy-Ex27": "LIE at Clearview Expwy", "Grand Army Plaza": "Grand Army Plaza", "@": "@", "Delancy St @ Essex St": "Delancey St at Essex St", "Houston St @ Lafeyette St": "Houston St at Lafayette St"}.items():
             self.assertEqual(called(name), want)
 
     def test_the_corner_with_and_without_a_picture(self):

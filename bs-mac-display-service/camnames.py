@@ -10,7 +10,8 @@ SHORT = dict(Avenue="Ave", Av="Ave", Street="St", Boulevard="Blvd", Parkway="Pkw
              Concrse="Concourse", Edwrd="Edward", Crry="Curry", Frsh="Fresh", Crk="Creek", Bloomngdale="Bloomingdale", Twn="Town", Brx="Bronx", Tun="Tunnel", Qns="Queens", Dekalb="DeKalb", Ped="Pedestrian", Walk="Walk", Entr="Entrance", Ent="Entrance", ENT="Entrance",
              Jt="Joint", Parson="Parsons", Jct="Junction", Bet="Between", Btwn="Between", Rt="Route", Intr="Interchange", Amst="Amsterdam", Br="Bridge", Bl="Blvd", Cr="Circle", Pk="Park", Mtrpolitan="Metropolitan", Stewrt="Stewart", Kosc="& Kosciuszko",
              Vrrazano="& Verrazzano", Hamltn="Hamilton", Tyrllan="Tyrellan", Outrbr="& Outerbridge", Walkr="Walker", QnCnt="Queens Center", CBX="Cross Bronx", Hutch="& Hutchinson", SIE="Staten Island Expwy", WSE="West Shore Expwy", QMT="Midtown Tunnel",
-             CPN="Central Park North", CPW="Central Park West", QBB="Queensboro Bridge", UL="", MLK="MLK Expwy", Sur="", NSR="", EB="", WB="", NB="", SB="", Med="", Ctr="", Cntr="")
+             CPN="Central Park North", CPW="Central Park West", QBB="Queensboro Bridge", UL="", MLK="MLK Expwy", Audobon="Audubon", Sheridian="Sheridan", Delancy="Delancey", Drumgoogle="Drumgoole", Christies="Chrystie", Lafeyette="Lafayette", Erickson="Ericsson",
+             Cortland="Cortlandt", Malcom="Malcolm", Cater="Carter", Hanger="Hangar", Boscobe="Boscobel", Verrazano="Verrazzano", Narrow="Narrows", Terr="Terrace", Midspan="Middle", Sur="", NSR="", EB="", WB="", NB="", SB="", Med="", Ctr="", Cntr="")
 KEPT = {"FDR", "BQE", "LIE", "GCP", "GWB", "JFK", "NYC", "LGA", "9A", "II", "III", "BBT", "BRT"}
 SMALL = {"and", "of", "to", "from", "the", "at", "between", "south", "north", "west", "east", "above", "before", "bound", "ramp", "exit", "entrance", "in", "on"}
 KIND = r"(?:st|street|ave?|avenue|rd|road|dr|drive|pl|place|ln|lane)\b"
@@ -44,7 +45,7 @@ def tidy(text):
     text = re.sub(r"(?<=\d)(?=(?:Ave?|St)\b)|(?<=\b[EW])(?=\d)", " ", text)
     text = re.sub(r"\s*/\s*", " / ", text)
     text = re.sub(rf"\b(\d+)(?=\s+{KIND})", lambda m: ordinal(int(m[1])), text, flags=re.I)
-    return " ".join(filter(None, (_word(w) for w in text.split()))).strip(" -,/").replace("Expwy Expwy", "Expwy")
+    return " ".join(filter(None, (_word(w) for w in text.split()))).strip(" -,/").replace("Expwy Expwy", "Expwy").replace("Under Cliff", "Undercliff").replace("Vander Voort", "Vandervoort")
 
 
 def called(name):
