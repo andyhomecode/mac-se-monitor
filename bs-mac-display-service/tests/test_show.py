@@ -1585,8 +1585,9 @@ class Scenes(WithFolder):
             self.assertGreater(len(seen), 7, who)
             path, steps, _ = etch.drawing(who)              # and all of them can draw themselves
             self.assertGreater(len(steps), 60)
-        self.assertEqual({cryptids.deal() for _ in range(3 * len(cryptids.WHO))}, set(cryptids.WHO))
-        self.assertEqual(cryptids.deal(("yeti",)), "yeti")
+        with mock.patch.object(cryptids, "_deck", []):      # a new one: other tests may have left some in it
+            self.assertEqual({cryptids.deal() for _ in range(3 * len(cryptids.WHO))}, set(cryptids.WHO))
+            self.assertEqual(cryptids.deal(("yeti",)), "yeti")
 
     def test_somebody_looks_in(self):
         with mock.patch.object(cryptids, "hiding", False), mock.patch("cryptids.random.randrange", return_value=0):
@@ -4119,6 +4120,37 @@ class Choices(WithFolder):
         self.assertNotEqual(ours, b"a recording")
         self.assertEqual(sounds.data("Klaxon")[:4], b"RIFF")                            # the others are still ours
 
+    def test_the_fortune_tellers_chimes(self):
+        s = show.SCENES["horoscope"](sample=True)
+        s.begin()
+        heard = self._listen(s, 45)
+        self.assertEqual({k for _, k in heard}, {"Sparkle"})
+        self.assertEqual([when for when, _ in heard], [8, 20, 28, 40])                  # to the words, the next sign, and so on
+        s.on = None
+        self.assertEqual([when for when, _ in self._listen(s, 6, lambda t: s.pick(2, False, t, t))], [3])
+
+        def curtain(by_hand, **more):
+            """What's heard while it opens, and then while it closes."""
+            out, w = [], show.Show(["numbers", "horoscope"], sample=True)
+            w.change, w.touched, w.muted = None, time.time(), more.get("muted", False)
+            for name in ("horoscope", "numbers"):
+                w._switch(w.names.index(name), w._ready(name)) if not by_hand else (setattr(w, "steps", 1), setattr(w, "opened", True), w._switch(w.names.index(name), w._ready(name)))
+                some = []
+                while w.change:
+                    w.tick()
+                    some += [n for n in w.overheard() if n]
+                out.append([n for n in some if n.startswith("Chimes")])
+            return out
+        plain = mock.patch("mystic.cloth", side_effect=lambda f, *a: f)                   # it takes a while to draw
+        plain.start()
+        self.addCleanup(plain.stop)
+        with mock.patch("sounds.quiet", return_value=False), mock.patch.dict(prefs.KEPT, {}, clear=True):
+            self.assertEqual(curtain(True), [["Chimes, Falling", "Chimes, Rising"]] * 2)
+            self.assertEqual(curtain(False), [[], []])      # it's only come round by itself
+            self.assertEqual(curtain(True, muted=True), [[], []])
+        with mock.patch("sounds.quiet", return_value=True):
+            self.assertEqual(curtain(True), [[], []])
+
     def test_a_din(self):
         d = effects.Din()
         rows = [(.2, "Pop"), (1, "Ball"), (5, "Bell")]
@@ -4310,6 +4342,11 @@ class Choices(WithFolder):
         run = lambda seconds: [n for _ in range(round(seconds * 30)) for n in (game.step(1 / 30), game.din.take())[1]]
         game.alone = False
         game._walk("lounge")
+        self.assertEqual(game.hum(), "Dance, Next Door")
+        game.going = "lounge", next(n for n, t in enumerate(game.things()) if t[5] == "jukebox")
+        game._do()                                          # a quarter's worth of it, out loud
+        self.assertEqual(game.hum(), "Dance")
+        run(gta.SONG + 1); game.says = None
         self.assertEqual(game.hum(), "Dance, Next Door")
         n = next(n for n, t in enumerate(game.things()) if t[5] == "dance")
         game.going = "lounge", n

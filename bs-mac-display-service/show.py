@@ -193,6 +193,7 @@ class Show:
         self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
         self.cues = []                                      # [(when, which sound)] still to be played
         self.noises = {}                                    # the sounds that go with this app's pictures, and haven't been played yet
+        self.stage, self.staged = [], []                    # who has a curtain in this change, and is there anybody to hear it: [(scene, bool)]. And what it's played
         self.touched, self.heeded = 0, False                # when somebody last did something, and was anybody listening to the app?
         self.inside, self.under = [], ""                    # what it's just had to say for itself (effects.py), and what goes on under that
         self.before = None                                  # the app that was on before this one
@@ -451,7 +452,8 @@ class Show:
     def overheard(self):
         """What an app has had to say for itself since the last time somebody asked. If nobody's listening any more, it's "", and whatever's playing stops."""
         some, self.inside, was, self.heeded = self.inside, [], self.heeded, bool(self._listening())
-        return [""] if was and not self.heeded else some
+        staged, self.staged = self.staged, []
+        return ([""] if was and not self.heeded else some) + staged
 
     @property
     def humming(self):
@@ -1097,10 +1099,12 @@ class Show:
         self.resume = self.k if scene.name == "alert" and not self.steps and k != self.k else self.resume if k == self.k else None
         self.told |= getattr(scene, "urgent", set())
         self.job, self.steps, self.i, self.wheel, self.asking = None, 0, 0, None, None
+        here, self.stage = time.time() - self.touched < EARSHOT, []
         if k == self.k and scene is not old:                # the same scene with new data
             self._plan(scene, self.by_hand, True)
             self.scene, self.change, self.start, self.noises = scene, None, time.time(), {}
         elif scene is not old:
+            self.stage = [(s, here and heard) for s, heard in ((old, self.by_hand or by_hand), (scene, by_hand)) if hasattr(s, "curtain") and hasattr(s, "din")]
             self._plan(scene, by_hand)
             self.noises = dict(getattr(scene, "noises", {}))
             self.mix.shown(scene.name)
@@ -1184,7 +1188,13 @@ class Show:
                 self._switch(*found)
             else:
                 self.job, self.steps, self.start = None, 0, time.time()
+        for s, heard in self.stage if self.change else ():
+            s.din.on = heard and not self.muted and sounds.inside() and not sounds.quiet()
         f, delay = next(self.change, None) if self.change else None, 1 / transitions.FPS
+        for s, _ in self.stage:
+            self.staged += s.din.take()
+        if f is None:
+            self.stage = []
         if f is None:
             if self.change:
                 now = time.time()                           # after a box, the scene still gets its full time

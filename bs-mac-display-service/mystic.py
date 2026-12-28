@@ -125,9 +125,10 @@ def cloth(f, c, lag, t, top=1.):
 CLOSE, HOLD, OPEN = 26, 20, 34                              # frames
 
 
-def curtain(a, b):
-    """It closes in front of one picture, and opens on the other."""
+def curtain(a, b, play=lambda name: None):
+    """It closes in front of one picture, and opens on the other. play: what makes the chimes on it sound."""
     n = 0
+    play("Chimes, Falling")
     for k in range(1, CLOSE + 1):
         q = k / CLOSE
         yield cloth(a.copy(), HALF * ease(q), 46 * np.sin(np.pi * min(q, 1)), n / FPS, ease(q * 2.5))
@@ -135,6 +136,7 @@ def curtain(a, b):
     for k in range(HOLD):
         yield cloth(b.copy(), HALF, 0, n / FPS)
         n += 1
+    play("Chimes, Rising")
     for k in range(1, OPEN + 1):
         q = k / OPEN
         yield cloth(b.copy(), HALF * (1 - ease(q)), -46 * np.sin(np.pi * q) * (1 - q), n / FPS, 1 - ease((q - .6) * 2.5))

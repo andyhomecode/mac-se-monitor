@@ -218,6 +218,39 @@ def _gavel():
     return mix(.4, (0, dying(hiss(.03, 600, 5000), .003, .0005), .7), (0, ring((335, 790, 1310), .4, .035)), (.012, dying(wavy([190, 120], .3, "round"), .05), .8))
 
 
+# -- the fortune teller --------------------------------------------------------------
+
+BELLS = [n for n in range(84, 116) if n % 12 in (0, 2, 4, 7, 9)]           # five notes, over and over, so any of them go together
+
+
+def _chimes(long, order, each, half, seed):
+    """Little tubes of metal on strings, touched one after another. order: which of BELLS. each: seconds from one to the next, near enough."""
+    r, when, parts = np.random.default_rng(seed), 0., []
+    for n in order:
+        high = note(n) * r.uniform(.997, 1.003)
+        rest = max(long - when, .05)
+        parts.append((when, ring([p for p in (high, high * 2.756, high * 5.404) if p < 9500], min(rest, half * 7), half * r.uniform(.8, 1.2)), r.uniform(.45, 1)))
+        when += each * r.uniform(.6, 1.4)
+    return mix(long, *parts)
+
+
+@sound("Chimes, Falling", .5)
+def _chimes_falling():
+    """A hand along all of them, from the smallest."""
+    return _chimes(1.7, BELLS[::-1], .05, .16, 7)
+
+
+@sound("Chimes, Rising", .5)
+def _chimes_rising():
+    return _chimes(2., [*BELLS, BELLS[-3], BELLS[-1]], .055, .2, 3)
+
+
+@sound("Sparkle", .38)
+def _sparkle():
+    """Only a few of the smallest, in no order."""
+    return _chimes(1.1, [BELLS[k] for k in (6, 9, 8, 11, 10, 13, 12, 9, 13)], .055, .11, 5)
+
+
 # -- the casino and the lottery ----------------------------------------------------
 
 @sound("Peg", .5)
@@ -530,10 +563,10 @@ def _song():
 
 @sound("Dance", .95, True)
 def _dance():
-    return np.tanh(_song() * 1.1)
+    return np.tanh(_song() * 1.8)
 
 
-@sound("Dance, Next Door", .3, True)
+@sound("Dance, Next Door", .65, True)
 def _next_door():
-    """The same song, from across the room."""
-    return between(_song(), 30, 420)
+    """The same song, from across the room. Not much of it is bass, or a small loudspeaker would have nothing to play."""
+    return np.tanh(between(_song(), 140, 1300) * 2.2)

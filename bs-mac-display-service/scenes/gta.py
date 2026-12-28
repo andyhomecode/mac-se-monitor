@@ -27,7 +27,7 @@ from screen import H, W
 
 FPS = 30
 HANDS, AWAY = 90, 25                                        # seconds after the last touch that it stays, and until it plays by itself
-LOAD, DANCE = 7.5, 11                                       # seconds of the loading screen, and on the floor
+LOAD, DANCE, SONG = 7.5, 11, 48                             # seconds of the loading screen, on the floor, and that the jukebox plays for a quarter
 TALL = 4                                                    # one time in so many, he's there
 CLICK, WALK, BEHIND = 13, 62, 21                            # how far a click of the knob walks, how fast, in fat dots a second, and how far behind the other one is
 TWICE = .45                                                 # seconds: two presses closer than that are one, twice
@@ -61,7 +61,7 @@ THINGS = {
     "lounge": [
         ("Order a drink", 44, ["One pi\u00f1a colada. It's mostly umbrella.", "This one's only umbrella."], 5, -4, None),
         ("Talk to the white suit", 74, ["\"Hi. I'm Barry,\" he says. \"Is this seat taken?\" It's his own seat.", "He's 38, and still looking for love. He lost the manual."], 10, 0, None),
-        ("Play the jukebox", 214, ["It's Phil Collins. It's always Phil Collins. You wait for the drums."], 5, -.25, None),
+        ("Play the jukebox", 214, ["It's Phil Collins. It's always Phil Collins. You wait for the drums."], 5, -.25, "jukebox"),
         ("Dance", 146, ["You moonwalk into a table. The table gets more applause.", "Somebody asks if you're all right. You've never been better."], 20, 0, "dance"),
         ("Start a fight", 80, [""], 25, 0, "fight")],
     "shop": [
@@ -640,6 +640,7 @@ class Game:
 
     def __init__(self, room="hotel", quiz=True):
         self.t, self.mode, self.since, self.asks = 0., "title", 0., quiz
+        self.juke = -SONG                                   # when somebody last put a quarter in it
         self.room, self.x, self.target, self.way, self.stride = room, 60., 60., 1, 0.
         self.mate, self.mateway, self.matestride = 38., 1, 0.
         self.score, self.cash, self.count, self.tried = 0, 40., 0, collections.Counter()
@@ -811,6 +812,7 @@ class Game:
         elif leads == "dance":
             self.dance = dict(since=self.t, move=random.randrange(m.MOVES), then=said[many % len(said)], said=("", -9))
         else:
+            self.juke = self.t if leads == "jukebox" else self.juke
             self.say(said[many % len(said)], self._job if leads == "drive" else None)
         self.score += points if many < len(said) else 0
         self.cash += money
@@ -944,7 +946,9 @@ class Game:
                 return "Siren"
             if self.chore and self.chore["what"] == "vacuum":
                 return "Vacuum"
-            return "Dance, Next Door" if self.room == "lounge" and not self.fight else ""
+            if self.room == "lounge" and not self.fight:
+                return "Dance" if self.t - self.juke < SONG else "Dance, Next Door"            # somebody's paid for it
+            return ""
         busy = self.says or self.menu or self.big
         return "Siren" if self.mode == "drive" and not busy and self.drive.stars and self.drive.police else ""
 
@@ -1358,7 +1362,7 @@ def autopilot(g):
         else:
             things = g.things()
             fresh = [n for n in range(len(things)) if things[n][5] != "drive" and g.tried[g.room, n] == min(g.tried[g.room, k] for k in range(len(things)) if things[k][5] != "drive")]
-            crimes = [n for n in fresh if things[n][5] or things[n] is TALK]
+            crimes = [n for n in fresh if things[n][5] not in (None, "jukebox") or things[n] is TALK]
             n = rng.choice(crimes if crimes and rng.random() < .75 else fresh)
             if g.room == "hotel" and (been or not g.tried["hotel", 0]):
                 n = 0

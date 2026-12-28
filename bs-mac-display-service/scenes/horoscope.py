@@ -6,6 +6,7 @@ import os
 
 import numpy as np
 
+import effects
 import feeds
 import glyphs
 import mystic
@@ -51,16 +52,19 @@ class Horoscope:
     name, fps = "horoscope", FPS
     turns, short_for, extra_for = True, 20, 14
     uses = needs = "horoscope",
-    box, enter, title, curtain = None, "iris", "Horoscope", mystic.curtain
+    box, enter, title = None, "iris", "Horoscope"
     first = -VISIT                                          # which sign this visit starts with; kept when new data comes
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("horoscope", sample)
-        self.sky = _sky()
+        self.sky, self.din = _sky(), effects.Din()
         found = {s["sign"]: s["words"] for s in d["signs"]}
         self.words, self.pages = found, {}
         self.on = self.last = self.turning = None           # which sign's up, its latest picture, and what it's turning from: (that one's picture, how, since when)
         self._choose()
+
+    def curtain(self, a, b):
+        return mystic.curtain(a, b, self.din.play)
 
     def settings(self):
         return [ZODIAC, *(prefs.Check(s, s.title(), group="sign") for s in glyphs.SIGNS)]
@@ -126,6 +130,8 @@ class Horoscope:
         """Its picture, but first it comes in over the last sign's, some mystical way. t: seconds that count up while it's on."""
         if sign != self.on:
             how = mystic.WAYS[(mystic.WAYS.index(self.turning[1]) + 1) % len(mystic.WAYS)] if self.turning else mystic.WAYS[0]
+            if self.on:
+                self.din.play("Sparkle")
             self.turning = (self.last if self.on else None), how, t
             self.on = sign
         was, how, since = self.turning
@@ -134,6 +140,7 @@ class Horoscope:
 
     def _draw(self, sign, t, stars=STARS):
         """Its stars for so long, and then its words, which come in some other way than the sign did."""
+        self.din.follow((sign, stars), t, [(stars, "Sparkle")])
         if t < stars:
             return self._stars(sign, t)
         if t >= stars + TURN:
