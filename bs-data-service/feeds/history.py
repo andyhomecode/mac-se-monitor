@@ -11,15 +11,19 @@ KINDS = {b"\xff\xd8": "jpg", b"\x89P": "png", b"GI": "gif"}
 
 
 def stories(reply):
-    """[dict(year, title, text, picture)], the one Wikipedia illustrates first. picture: a web address, or None."""
+    """[dict(year, title, text, picture, about, words, link)], the one Wikipedia illustrates first. picture: a web address, or None. The last three are the page with more about it, and how that begins."""
     out = []
     for e in reply["selected"]:
         shown = re.search(r" \([^()]*\b(pictured|shown|depicted)\)", e["text"])
         pages = [p for p in e["pages"] if p.get("thumbnail")]
         first = (pages or e["pages"] or [{}])[0]
+        war = e["text"].split(":")[0]                       # as in "World War II: Somebody took a town"
+        own = [p for p in e["pages"] if p.get("titles", {}).get("normalized") != war] or [first]
+        about = next((p for p in own if str(e["year"]) in (p.get("extract") or "")), first if first in own else own[0])     # the story's own page, more likely than whoever's in it
         out.append((not shown, not pages, dict(
             year=e["year"], text=e["text"].replace(shown[0], "") if shown else e["text"],
-            title=first.get("titles", {}).get("normalized", ""), picture=first.get("thumbnail", {}).get("source"))))
+            title=first.get("titles", {}).get("normalized", ""), picture=first.get("thumbnail", {}).get("source"),
+            about=about.get("titles", {}).get("normalized", ""), words=about.get("extract") or "", link=about.get("content_urls", {}).get("desktop", {}).get("page"))))
     return [s for _, _, s in sorted(out, key=lambda e: e[:2])]          # stable: newest first after that
 
 

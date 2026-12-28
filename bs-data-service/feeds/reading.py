@@ -22,7 +22,14 @@ WORD = "https://www.merriam-webster.com/wotd/feed/rss2"
 ODD = "https://rss.upi.com/news/odd_news.rss"
 STARS = "https://freehoroscopeapi.com/api/v1/get-horoscope/daily?day=TODAY&sign="
 NOT_PAGES = re.compile(r"Main_Page|(Special|Wikipedia|Portal|File|Help|Category|Template|Talk|User):|Deaths_in_|\.|-$")
+WHOLE, AGAIN = 6, 3600                                     # how many stories we get all of, and seconds until we look whether one's been rewritten
 PLAIN = {"User-Agent": "Python-urllib"}                     # NPR turns away anything that says it's Mozilla but isn't
+
+
+def article(page):
+    """The paragraphs of a story, from NPR's own pages of only words."""
+    body = re.search(r'<div class="paragraphs-container">(.*?)</div>', page, re.S)
+    return [p for p in (text(p) for p in re.findall(r"<p>(.*?)</p>", body[1], re.S)) if p] if body else []
 
 
 def text(markup):
@@ -45,7 +52,7 @@ def stories(rss, most=8):
                 address = html.unescape(got[1]).replace(size[0], f"/resize/480x{round(480 * h / w)}!/").replace("/format/webp/", "/format/jpeg/")
         out.append((dict(title=text(item.findtext("title")), words=text(item.findtext("description") or ""), picture=None,
                          shows=shows, credit=text(credit[1]) if credit else "", by=item.findtext("{http://purl.org/dc/elements/1.1/}creator") or "",
-                         sent=round(email.utils.parsedate_to_datetime(item.findtext("pubDate")).timestamp())), address))
+                         sent=round(email.utils.parsedate_to_datetime(item.findtext("pubDate")).timestamp()), link=item.findtext("link") or "", whole=[]), address))
     return out[:most]
 
 
@@ -59,8 +66,24 @@ class News(Feed):
             raise ValueError("no headlines")
         return dict(headlines=[text(h) for h in found[:12]], stories=self._stories(store))
 
-    @staticmethod
-    def _stories(store):
+    def __init__(self):
+        self.read = {}                                      # {a story's number: (when, its paragraphs)}
+
+    def _whole(self, story):
+        """All of a story. Nice to have, so it may be empty."""
+        number = re.search(r"/((?:nx|g)-s\d+-\d+|\d{6,})(?:/|$)", story["link"])
+        if not number:
+            return []
+        when, was = self.read.get(number[1], (0, []))
+        if time.time() - when > AGAIN:
+            try:
+                was = article(net.get(NEWS + number[1], headers=PLAIN).decode()) or was
+            except (OSError, ValueError) as e:
+                print("news: not all of a story,", net.clean(e), flush=True)
+            self.read[number[1]] = time.time(), was
+        return was
+
+    def _stories(self, store):
         """Nice to have, so the headlines don't depend on them."""
         try:
             out = stories(net.get(STORIES, headers=PLAIN))
@@ -79,6 +102,9 @@ class News(Feed):
                     story["picture"] = name
                 except OSError as e:
                     print("news: no picture,", net.clean(e), flush=True)
+        self.read = {n: r for n, r in self.read.items() if time.time() - r[0] < 86400}
+        for story, _ in out[:WHOLE]:
+            story["whole"] = self._whole(story)
         return [s for s, _ in out]
 
 

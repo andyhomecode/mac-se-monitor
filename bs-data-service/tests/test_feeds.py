@@ -626,6 +626,27 @@ class Reading(unittest.TestCase):
                                                           "https://npr.brightspotcdn.com/x/resize/480x320!/format/jpeg/3"])
         self.assertEqual((got[0][0]["title"], got[0][0]["shows"], got[0][0]["credit"], got[2][0]["shows"]), ("One & 1", "A dog", "Pat Doe", ""))
 
+    def test_all_of_a_story(self):
+        page = '<p>By Pat</p><div class="paragraphs-container"> <p>One <a href="x">link</a> &amp; more.</p><p> </p><p>Two.</p></div><p>Topics</p>'
+        self.assertEqual(reading.article(page), ["One link & more.", "Two."])
+        self.assertEqual(reading.article("<p>Moved</p>"), [])
+        n, asked = reading.News(), []
+
+        def get(url, **_):
+            asked.append(url)
+            if len(asked) == 3:
+                raise OSError("no")
+            return page.encode()
+        with mock.patch.object(reading.net, "get", get), mock.patch.object(reading.time, "time", side_effect=lambda: now):
+            now = 1e9
+            story = dict(link="https://www.npr.org/2026/12/28/nx-s1-6093984/world-react")
+            self.assertEqual([len(n._whole(story)) for _ in range(2)], [2, 2])
+            self.assertEqual(asked, ["https://text.npr.org/nx-s1-6093984"])             # once
+            self.assertEqual(n._whole(dict(link="https://www.npr.org/2026/12/28/g-s1-161274/up-first")), ["One link & more.", "Two."])
+            now += 2 * reading.AGAIN
+            self.assertEqual(len(n._whole(story)), 2)       # it didn't answer, so what we had
+            self.assertEqual(n._whole(dict(link="https://www.npr.org/sections/news/")), [])
+
     def test_word(self):
         got = reading.word("""<rss><channel><item><title>advent</title><description><![CDATA[<p><strong>Merriam-Webster's Word of the Day for December 24 is:</strong></p>
             <p><strong>advent</strong> &#149; \\AD-vent\\&nbsp; &#149; <em>noun</em><br /><p>It means <em>arrival</em>.</p><p>// The <em>advent</em> of X.</p>
@@ -1310,6 +1331,13 @@ class Others(unittest.TestCase):
         got = history.stories(dict(selected=[dict(year=1, text="No picture.", pages=[{}]), dict(year=2, text="A.", pages=[page]),
                                              dict(year=3, text="B (statue pictured) fell.", pages=[page])]))
         self.assertEqual([(s["year"], s["text"]) for s in got], [(3, "B fell."), (2, "A."), (1, "No picture.")])
+
+    def test_history_has_the_page_about_it(self):
+        page = lambda name, said: dict(titles=dict(normalized=name), extract=said, content_urls=dict(desktop=dict(page="https://" + name)))
+        got, = history.stories(dict(selected=[dict(year=2018, text="Netflix released it.", pages=[page("Netflix", "It streams."), page("Bandersnatch", "A film from 2018.")])]))
+        self.assertEqual((got["about"], got["words"], got["link"]), ("Bandersnatch", "A film from 2018.", "https://Bandersnatch"))
+        got, = history.stories(dict(selected=[dict(year=1943, text="World War II: They took Ortona.", pages=[page("World War II", "It ended in 1945, not 1943."), page("Ortona", "A town.")])]))
+        self.assertEqual(got["about"], "Ortona")
 
     def test_radar_colors(self):
         from PIL import Image

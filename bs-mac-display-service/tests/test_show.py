@@ -3701,6 +3701,23 @@ class Choices(WithFolder):
         self.assertTrue(wait(s, lambda: s.change))
         self.assertEqual(s.heard(), ["Simple Beep"])
 
+    def test_a_click_on_the_paper_has_all_of_it(self):
+        story = lambda n, **k: dict(dict(title=f"Story {n}", words="How it starts.", picture=None, shows="", credit="", by="Pat Doe", sent=int(time.time()) - 7200, link=f"https://www.npr.org/{n}", whole=["More of it. " * 9] * 9), **k)
+        old = dict(year=1950, title="Pat", picture=None, text="Something happened.")
+        self.put("history", dict(date=f"{dt.date.today()}", stories=[dict(old, about="The Event", words="It was in 1950.", link="https://en.wikipedia.org/wiki/E"), old]))
+        self.put("news", dict(headlines=["x"], stories=[story(1), story(2, whole=[]), story(3, whole=[], words="")]))
+        g = show.SCENES["gazette"]()
+        self.assertEqual((g.first_news, [g.has_more(n) for n in range(g.stops())]), (2, [True, False, True, True, False]))
+        for n, far in ((0, 0), (1, None), (2, 600), (3, 0), (4, None)):
+            f = g.pick(n, True, 5, 5)
+            self.assertEqual((f == g.pages[n]).all(), far is None, n)
+            if far is not None:
+                self.assertGreaterEqual(g.reading.far, far, n)
+        first = g.pick(2, True, 5, 5)
+        g.reading.turn(1)
+        time.sleep(.3)
+        self.assertTrue((first != g.pick(2, True, 5, 5)).any())                         # the knob goes through it
+
     def test_an_address_in_an_alert(self):
         for said, there in (("Rain. - http://www.weather.gov/safety/flood", "http://www.weather.gov/safety/flood"), ("Info: www.weather.gov/okx/. To view this message in ASL: http://on.nyc.gov/2g", "http://www.weather.gov/okx/"),
                             ("Visit NYC.gov/snow, or call 311.", "http://NYC.gov/snow"), ("(see https://a.org/b?c=1&d=(e)).", "https://a.org/b?c=1&d=(e)"), ("(see coned.com)", "http://coned.com"),

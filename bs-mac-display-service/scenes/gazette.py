@@ -1,7 +1,9 @@
 """The Daily Macintosh, a story to a page: today in history, then today's news. London for the masthead, New York for the news.
 
-The pages turn by themselves. The history is Wikipedia's hand-picked stories for the date. The news is NPR's, and a click on a story reads the start of it."""
+The pages turn by themselves. The history is Wikipedia's hand-picked stories for the date. The news is NPR's, and a click on a story reads all of it. One from history goes on as Wikipedia's page about it does."""
+import time
 import unicodedata
+
 import numpy as np
 from PIL import Image, ImageOps
 from screen import W, H, atkinson, font
@@ -51,7 +53,7 @@ def wrap(d, text, f, width, most):
 
 class Gazette:
     name, fps = "gazette", 15
-    short, extra_for = (1, 2), 10                            # the news, not the front page
+    short, extra_for = (1, 2), 18                            # the news, not the front page
     uses, needs = ("history", "news"), ("history",)
     box = 6, 24, W - 14, H - 30
     paged, settle = True, None
@@ -64,7 +66,7 @@ class Gazette:
         many = 1 + len(rest) + len(news)
         self.pages = [self._front(day, stories[0])]
         self.pages += [self._page("Today in History", n, many, str(s["year"]), s["text"], s["picture"]) for n, s in enumerate(rest, 2)]
-        self.first_news, self.news = len(self.pages), news
+        self.first_news, self.news, self.history = len(self.pages), news, [stories[0], *rest]
         self.pages += [self._page("Today\u2019s News", n, many, "", s["title"], s["picture"]) for n, s in enumerate(news, len(self.pages) + 1)]
         self.read = {}
         self.frames = self.fps * EACH * len(self.pages)
@@ -82,7 +84,8 @@ class Gazette:
                     pic.load()
                 except OSError as e:
                     print("gazette:", e, flush=True)
-            out.append(dict(title=plain(s["title"]), text=plain(s["words"]), picture=pic))
+            out.append(dict(title=plain(s["title"]), text=plain(s["words"]), picture=pic, by=plain(s.get("by") or ""), sent=s.get("sent"), link=s.get("link"),
+                            whole=[plain(p) for p in s.get("whole") or ()]))
         return out
 
     # -- the pages --------------------------------------------------------------
@@ -158,15 +161,15 @@ class Gazette:
         return atkinson(a ** .8)                            # a little lighter: the tube is small
 
     def _story(self, n):
-        """The start of a news story, in its own words."""
-        from paint import paragraph, pen, sentences
-        s = self.news[n]
-        f, left, right, top, foot = self._window("Today\u2019s News")
-        with pen(f) as d:
-            big = font(36, "New York")
-            text = sentences(s["text"] or s["title"], 3, big, right - left, (foot - top - 8) // big.line)
-            paragraph(d, left, top + 8, text, right - left, foot - top - 8, (36, 24), 0)
-        return f
+        """All there is about what's on a page, as long as that is."""
+        from paint import ago
+        from scenes import reader
+        if n < self.first_news:
+            s = self.history[n]
+            return reader.Page("The Daily Macintosh", plain(s.get("about") or s["title"]), f"In {s['year']}. From Wikipedia", [s["text"], "", plain(s["words"])], link=s.get("link"))
+        s = self.news[n - self.first_news]
+        under = ", ".join(w for w in (f"By {s['by']}" if s["by"] else "NPR", ago(s["sent"], time.time()) if s["sent"] else "") if w)
+        return reader.Page("The Daily Macintosh", s["title"], under, s["whole"] or [s["text"]], link=s["link"])
 
     def frame(self, i):
         from paint import turn_page
@@ -182,13 +185,18 @@ class Gazette:
     def stops(self):
         return len(self.pages)
 
+    def has_more(self, n):
+        s = self.history[n] if n < self.first_news else self.news[n - self.first_news]
+        return bool(s.get("words") or s.get("whole") or n >= self.first_news and s["text"])
+
     def first_stop(self, i):
         return i // (self.fps * EACH)
 
     def pick(self, n, opened, t, age):
-        """A page, or the story that's on it."""
-        if not opened or n < self.first_news:
+        """A page, or all of the story that's on it, which goes by itself until somebody turns the knob."""
+        if not opened or not self.has_more(n):
             return self.pages[n].copy()
         if n not in self.read:
-            self.read[n] = self._story(n - self.first_news)
-        return self.read[n].copy()
+            self.read[n] = self._story(n)
+        from scenes import reader
+        return reader.show(self, self.read[n], age)
