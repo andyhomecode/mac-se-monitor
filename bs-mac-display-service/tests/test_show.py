@@ -1030,7 +1030,7 @@ class Scenes(WithFolder):
         first, going, end = (s.pick(0, True, t, t) for t in (0, 20, 900))
         self.assertFalse((first == going).all() or (going == end).all())
         self.assertTrue((end == s.pick(0, True, 999, 999)).all())                      # it stops at the end
-        self.assertGreater(s.open_for, 40)                  # and it's left open long enough to get there
+        self.assertGreater(s.reading.long, 40)                  # and it's left open long enough to get there
 
     def test_streets(self):
         what = lambda words, event=False: streets.what(dict(words=words, event=event))[1]
@@ -1044,7 +1044,7 @@ class Scenes(WithFolder):
         self.assertEqual({kind for kind, _ in s.order}, {"sign", "parade"})
         for n in range(s.stops()):
             self.assertFalse((s.pick(n, False, 3, 3) == s.pick(n, True, 3, 3)).all())
-            self.assertGreaterEqual(s.open_for, 30)
+            self.assertGreaterEqual(s.reading.long, 10)
         self.put("street_closures", dict(closures=[]))
         self.put("parade_routes", dict(parades=[]))
         with self.assertRaises(feeds.Nothing):
@@ -2270,6 +2270,99 @@ class Scenes(WithFolder):
             moon = notice.Notice(sample=True, always=True)  # as on its own web page
             self.assertEqual((len(moon.notices), moon.question(0), moon.more(0, 3)), (2, None, None))
         self.assertGreater(len(notice.engravings()), 150)
+
+    def _reads(self, s, screens=2):
+        """Something long is open: the knob goes down to its end and back up to the top, and never on to the next thing."""
+        from scenes import reader
+        look = lambda: (time.sleep(.27), s.tick()[0].copy())[1]
+        s.tick()
+        n, top = s.wheel["n"], look()
+        self.assertGreater(s.reading.far, 0)
+        s.key("right")
+        seen = [top, look()]
+        self.assertFalse((seen[0] == seen[1]).all())
+        self.assertTrue((seen[1] == look()).all())          # and it stays where it was put
+        for _ in range(s.reading.far // reader.STEP + 3):
+            s.key("right")
+        look()
+        self.assertEqual((s.reading.here, s.wheel["n"], s.wheel["open"]), (s.reading.far, n, True))
+        for _ in range(s.reading.far // reader.STEP + 3):
+            s.key("left")
+        self.assertTrue((look() == top).all())
+        self.assertEqual((s.reading.here, s.wheel["n"], s.wheel["open"]), (0, n, True))
+        s.wheel["when"] -= show.HANDS + 1                   # it's left there for as long as it takes to read
+        s.tick()
+        self.assertEqual(s.wheel["open"], s.reading.long > show.HANDS + 1)
+
+    def test_the_knob_scrolls_what_is_long(self):
+        from scenes import reader
+        long = "The boiler will be off on Tuesday from nine until three, while somebody replaces a valve. " * 14
+        now = int(time.time())
+        with mock.patch("feeds.notices", return_value=self._notices(dict(text="Lunch", click="https://example.com/"), dict(text=long))):
+            s = show.Show(["notice", "numbers"])
+            s.change = None
+            s.key("down"); s.tick()
+            self.assertIsNone(s.reading)                    # a code isn't long, so the knob goes on
+            s.key("right"); s.tick()
+            self.assertEqual((s.wheel["n"], s.wheel["open"], s.reading.down(time.time() - s.wheel["moved"])), (1, True, 0))    # and the next one begins at the top
+            self._reads(s)
+            s.key("down"); s.tick()
+            self.assertEqual((s.wheel["open"], s.reading), (False, None))
+            s.key("right"); s.tick()
+            self.assertEqual(s.wheel["n"], 0)               # closed, the knob is for the notices again
+        self.put("message", dict(latest=None, notices=[], urgent=dict(title="Boiler", text=long, sent=now, until=now + 600)))
+        self.put("moon")
+        s = show.Show(["alert", "numbers"], skip=True)
+        s.told |= {b[0] for b in alarms.standing()}
+        s.change, s.popped = None, {b[0]: (now, now) for b in alarms.standing()}
+        self.assertEqual(s.scene.stops(), 1)
+        s.key("right")                                      # it's the only one, so that opens it
+        self.assertTrue(s.wheel["open"])
+        s.wheel["moved"] -= .4
+        self._reads(s)
+        page = reader.Scroll(100)
+        self.assertEqual([page.down(t) for t in (0, 4, 6, 99)], [0, 0, 30, 100])
+        page.begin(9)
+        self.assertEqual([page.down(t) for t in (9, 13, 15)], [0, 0, 30])
+        self.assertFalse(reader.Scroll(0).turn(1))
+
+    def test_the_knob_scrolls_a_sign_and_then_goes_on(self):
+        from scenes import reader
+        s = show.Show(["departures"], sample=True)
+        s.change = None
+        s.scene.signs = [(t, np.zeros((900, W), bool)) for t, _ in s.scene.signs]
+        s.key("down"); s.tick()
+        first = s.wheel["n"]
+        self.assertEqual(first, s.scene.boards)
+        turns = 0
+        while s.wheel["n"] == first and turns < 40:
+            s.key("right"); s.tick(); turns += 1
+        self.assertEqual((s.wheel["n"], turns), (first + 1, -(-s.reading.far // reader.STEP) + 1))
+        self.assertEqual(s.reading.here, 0)                 # the next one's from the top
+        s.key("left"); s.tick()
+        self.assertEqual((s.wheel["n"], s.reading.here), (first, 0))
+
+    def test_every_long_page_scrolls(self):
+        """Whichever app it's in."""
+        from scenes import reader
+        tall = reader.Page.__init__
+        def longer(page, title, head, under, rows, photo=None):
+            tall(page, title, head, under, [*rows, *["More of the same, and then some."] * 30], photo)
+        found = set()
+        with mock.patch.object(reader.Page, "__init__", longer):
+            for name in ("streets", "oem", "lookup", "scotus", "tracker", "astronauts", "volcanoes", "alert"):
+                s = show.Show([name], sample=True)
+                s.change = None
+                for n in range(s.scene.stops()):
+                    now = time.time()
+                    s.wheel = dict(n=n, open=True, turned=False, began=now - 1, moved=now - 1, when=now)
+                    s.tick()
+                    if s.reading:
+                        s.key("right"); s.tick()
+                        self.assertEqual((s.wheel["n"], s.wheel["open"], s.reading.hand[1]), (n, True, reader.STEP), name)
+                        found.add(name)
+                        break
+        self.assertEqual(len(found), 8, found)
 
     def test_a_notice_arrives_every_way_there_is(self):
         import engraved

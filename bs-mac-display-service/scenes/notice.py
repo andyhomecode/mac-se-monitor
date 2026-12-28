@@ -502,7 +502,7 @@ class Notice(Slides):
         if ("more", n) not in self.cards:
             self.cards["more", n] = self._closer(m, self._card(n)[3])
         extra = self.cards["more", n]
-        return extra.at(age) if isinstance(extra, reader.Page) else extra
+        return reader.show(self, extra, age) if isinstance(extra, reader.Page) else extra
 
     def _closer(self, m, whole):
         photo = self._photo(m["picture"], W, H, 0) if m["picture"] else None

@@ -13,6 +13,7 @@ import icons
 import art
 import macui
 from paint import clause, fill, large, paragraph, pattern, pen, sentences, shape, words, wrapped
+from scenes import reader
 from scenes.reader import Page
 from scenes.slides import Slides
 from screen import W, font
@@ -331,7 +332,7 @@ class Scotus(Slides):
             return self._bench(age) if self.bench else None
         if n not in self.pages:
             self.pages[n] = self._page(kind, c)
-        return self.pages[n].at(age)
+        return reader.show(self, self.pages[n], age)
 
     def _page(self, kind, c):
         if kind == "news":

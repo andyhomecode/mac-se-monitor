@@ -252,19 +252,17 @@ class OEM(Slides):
     # -- by hand ----------------------------------------------------------------
 
     def more(self, n, age):
-        self.open_for = reader.OPEN
         if n < self.first_day:
             a = self.notices[n] if self.notices else self.last
             return a and self._whole(a, age)
         return self._week()
 
     def _whole(self, a, age):
-        """It goes down by itself, and stops at the end."""
+        """It goes down by itself, and stops at the end, or wherever the knob puts it."""
         key = a["headline"], a["sent"]
         if key not in self.still:
             self.still[key] = reader.Page("Notify NYC", called(a["headline"]), f"Sent {ago(a['sent'], self.now)}", body(a))
-        self.open_for = self.still[key].long
-        return self.still[key].at(age)
+        return reader.show(self, self.still[key], age)
 
     def _week(self):
         """The next days: which ones are ordinary, and which aren't."""

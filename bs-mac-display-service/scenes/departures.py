@@ -13,6 +13,7 @@ import feeds
 import logos
 from paint import black, large, pen, words
 from scenes.gazette import plain
+from scenes.reader import Scroll
 from scenes.slides import Slides
 from screen import H, W, font
 
@@ -88,7 +89,7 @@ class Departures(Slides):
         pages = 2 if len(self.rows) > ROWS + 1 else 1           # one more isn't worth a board to itself
         self.boards = pages
         wrong = (self.service or {}).get("alerts", [])
-        self.signs = [self._sign(a) for a in wrong]
+        self.signs, self.scrolls = [self._sign(a) for a in wrong], {}
         if self.service is None or not wrong or self.service["others"]:
             self.signs.append(self._others(bool(wrong)))
         self.lay_out([(lambda t, p=p: self._board(p, t), EACH) for p in range(pages)] + [(lambda t: self._up(0, t), self._long(0))] * bool(wrong and wrong[0]["now"]))
@@ -141,13 +142,13 @@ class Departures(Slides):
         far = max(len(roll) - (H - SIGN - 6), 0) if roll is not None else 0
         return min(max(9, 2 * REST + far / SPEED), 40)
 
-    def _up(self, k, t):
-        """A sign, with its words going up if there's more than fits."""
+    def _up(self, k, t, down=None):
+        """A sign, with its words going up if there's more than fits. down: how far, if the knob says."""
         top, roll = self.signs[k]
         f = top.copy()
         if roll is not None:
             room = H - SIGN - 6
-            down = min(max(int((t - REST) * SPEED), 0), max(len(roll) - room, 0))
+            down = down if down is not None else min(max(int((t - REST) * SPEED), 0), max(len(roll) - room, 0))
             part = roll[down:down + room]
             f[SIGN:SIGN + len(part), 14:] = part[:, :W - 14]
         return f
@@ -158,7 +159,16 @@ class Departures(Slides):
         return self.boards + len(self.signs)
 
     def pick(self, n, opened, t, age):
-        return self._board(n, age) if n < self.boards else self._up(n - self.boards, age)
+        if n < self.boards:
+            return self._board(n, age)
+        k = n - self.boards
+        roll = self.signs[k][1]
+        if roll is None:
+            return self._up(k, age)
+        if k not in self.scrolls:
+            self.scrolls[k] = Scroll(max(len(roll) - (H - SIGN - 6), 0), SPEED, False)              # past its end is the next sign
+        self.reading = self.scrolls[k]
+        return self._up(k, age, self.reading.down(age))
 
     def turn(self, n, way):
         """The boards go round, and so do the signs."""

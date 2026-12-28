@@ -316,6 +316,9 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **ATC has only the coast, the runways and triangles.** Rings and heading marks hid the map. Tails are the last six miles. The knob picks from the scope that's up, the region or an airport, and begins with the plane it's talking about (`looking_at`). It opens with its antenna going round and a signal bouncing off an airliner (`antenna.py`).
 - **Deep Space has the Voyagers in it** (`scenes/voyagers.py` is only a part now): who's on the line, then the two farthest things there are.
 - **An alert's details are one long page** that goes up by itself (`scenes/reader.py`): its title again, large, how bad, how long, then every word.
+- **Anything longer than its window follows the knob** (`Scroll` in `scenes/reader.py`, Andy, December 28, 2026). It goes down by itself, for people who only look, until somebody turns the right knob: from then on it's two lines a click, up or down, and it stays where it's put. At either end it
+  stops, and a press closes it, so the knob never leaves in the middle of reading. It stays open for as long as it takes to read. One that fits its window lets the knob go on to the next thing, as before. The signs about trouble on the subway scroll too, but aren't opened, so past the end of one is the next.
+  With only one alert, a turn opens it. A scene does this with `reader.show()`, or by leaving a `Scroll` in its `reading`.
 - **The lessons in the Japan folder teach beginner's Japanese:** an abacus, a practice sheet with a brush, flash cards that turn over, Japanese first in one app and English first in another, and two of
   Cairo's people talking with subtitles. The Japanese always comes first, then a few seconds to guess. The click has more: how to count
   things with that number, the letter's whole column, a sentence with the word, when to say the phrase. Each visit goes on from the last.

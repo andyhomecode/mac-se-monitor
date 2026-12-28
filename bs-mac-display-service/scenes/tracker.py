@@ -104,7 +104,7 @@ class Tracker(Slides):
         self.some = d["flights"][:MOST]
         if not self.some:
             raise feeds.Nothing
-        self.maps, slides, self.whose = {}, [], []
+        self.maps, self.pages, slides, self.whose = {}, {}, [], []
         for f in self.some:
             for draw in [self._clock] + [self._map] * bool(f["from"] and f["to"]):
                 slides.append(lambda t, draw=draw, f=f: draw(f, t))
@@ -303,6 +303,10 @@ class Tracker(Slides):
             rows.append("We don\u2019t know where it goes. It isn\u2019t on anybody\u2019s list.")
         rows.append("")
         rows.append("Heard by people with antennas: adsb.fi, adsb.lol and Airframes.")
-        page = reader.Page(self.title, called(f), " ".join(filter(None, (f["airline"], f["flight"]))), rows)
-        self.open_for = page.long
-        return page.at(age)
+        was, said = self.pages.get(n, (None, None))
+        if said != rows:                                    # some of it changes while somebody's reading
+            page = reader.Page(self.title, called(f), " ".join(filter(None, (f["airline"], f["flight"]))), rows)
+            if was:
+                page.scroll.follow(was.scroll)
+            self.pages[n] = page, rows
+        return reader.show(self, self.pages[n][0], age)

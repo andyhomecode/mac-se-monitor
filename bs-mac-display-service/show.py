@@ -185,6 +185,7 @@ class Show:
         self.came = None                                    # (the folder the last app was opened from in the list of apps, that app)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when)
+        self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.silent, self.muted = False, None, False, False                   # quiet: only emergencies, until then. silent: and not even those. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
@@ -553,6 +554,7 @@ class Show:
         wait for a click. story: an open one runs from its beginning, so a turn goes to the next one before it's opened.
         clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says, or if that's None, it opens as usual.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
+        reading: a reader.Scroll, set by pick() if something long is in sight. Then the knob scrolls that, and it stays for as long as it takes. opens_alone: with just one thing, a turn opens it.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
@@ -606,6 +608,8 @@ class Show:
                 first = self.scene.looking_at(self.tour.frame_of(self.i) if self.tour else self.i % self.scene.frames, self.tour.first_stop(self.i) if self.tour else 0)
             many = self.scene.stops() if hasattr(self.scene, "stops") else 0
             paged, flat = getattr(self.scene, "paged", False), getattr(self.scene, "flat", False)
+            if way and many == 1 and getattr(self.scene, "opens_alone", False) and not (self.wheel and self.wheel["open"]):
+                way = None                                  # there's no next one to go to, so it's as good as a click
             if not way and hasattr(self.scene, "clicked"):
                 self._surprise()
             elif getattr(self.scene, "resets", False) and not (way and many):
@@ -622,6 +626,9 @@ class Show:
             else:
                 w = self.wheel
                 w["when"] = now
+                if way and self.reading and self.reading.turn(way):
+                    return
+                w["began_reading"] = False
                 if way:
                     w["n"], w["turned"] = self._turned(w["n"], way, many), True
                     if getattr(self.scene, "story", False):
@@ -892,6 +899,20 @@ class Show:
                             ((*spin, t) for spin, t in zip([*self.list.get("spins", (STILL, STILL)), self.list.get("spins", (STILL, STILL))[1]], (now, now, now - 1 / 30))))
         return left, right, was - right if abs(was - right) > .4 else 0
 
+    def _picked_picture(self, w, now):
+        """What the wheel's on. If that's something long, it begins at the top."""
+        look = lambda: self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
+        self.scene.reading, was = None, self.reading
+        f = look()
+        self.reading = self.scene.reading
+        if was and was is not self.reading:
+            was.begin()
+        if self.reading and not w.get("began_reading"):
+            self.reading.begin(now - w["moved"])
+            f = look()
+        w["began_reading"] = bool(self.reading)
+        return f
+
     def _turned(self, n, way, many):
         """The stop after this one, or before it. A scene with chapters says which, with turn()."""
         return self.scene.turn(n, way) if hasattr(self.scene, "turn") and way else (n + way) % many
@@ -908,7 +929,8 @@ class Show:
             self.list = None
         if self.asking and now - self.asking["when"] > HANDS:
             self._chosen()
-        w, long = self.wheel, getattr(self.scene, "open_for", HANDS)
+        read = self.reading.long if self.reading else 0     # something long is left there until it's been read
+        w, long = self.wheel, max(getattr(self.scene, "open_for", HANDS), read)
         if w and w["open"] and now - w["when"] > long:      # close it, and wait a little before going on
             w.update(open=False, turned=False, moved=now, when=now - HANDS + 6)
         if w and w["open"] and getattr(self.scene, "finished", False):          # it did what it was asked
@@ -916,7 +938,7 @@ class Show:
         settle = None if getattr(self.scene, "flat", False) else getattr(self.scene, "settle", SETTLE)
         if w and w["turned"] and not w["open"] and not self.list and settle is not None and now - w["moved"] >= settle:
             w.update(open=True, turned=False, moved=now, when=now)
-        if self.wheel and not self.wheel["open"] and now - self.wheel["when"] > getattr(self.scene, "hands", HANDS):
+        if self.wheel and not self.wheel["open"] and now - self.wheel["when"] > max(getattr(self.scene, "hands", HANDS), 0 if w["open"] else read):
             self.wheel, self.i, self.start = None, 0, now
         return bool(self.list or self.wheel or self.asking)
 
@@ -1038,8 +1060,11 @@ class Show:
             delay = 1 / max(self.scene.fps, 10)
             if self.wheel:
                 w, now = self.wheel, time.time()
-                f = self.scene.pick(w["n"], w["open"], now - w["began"], now - w["moved"])
+                f = self._picked_picture(w, now)
             else:
+                if self.reading:                            # it's from the top again when it comes round by itself
+                    self.reading.begin()
+                    self.reading = None
                 f = self._frame(self.i)
                 if self.peek and self.peek.who and not (self.paused or self.by_hand):
                     f = f.copy()

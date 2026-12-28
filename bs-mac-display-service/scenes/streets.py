@@ -240,5 +240,4 @@ class Streets(Slides):
                 way = on[0] if len(on) == 1 else ", then ".join(on[:-1]) + f", and ends on {on[-1]}"
                 self.pages[n] = reader.Page("Permit", it["called"], f"{a:%A, %B %-d}, {clock(a)} to {clock(b)}",
                                             [f"It goes along {way}.", "", f"That's {it['miles']:.1f} miles, or {int(round(it['miles'] * STEPS, -2)):,} steps for a marching band."])
-        self.open_for = self.pages[n].long
-        return self.pages[n].at(age)
+        return reader.show(self, self.pages[n], age)

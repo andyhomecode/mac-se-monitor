@@ -122,4 +122,4 @@ class Volcanoes(Slides):
             if high:
                 where += f". {abs(high):,} feet {'high' if high > 0 else 'underwater'}"
             self.pages[n] = reader.Page("Volcanoes", v["name"], where, [f"{SAYS.get(v['color'], 'On watch').rstrip('!.')}.", *([v["words"]] if v.get("words") else [])], photo or None)
-        return self.pages[n].at(age)
+        return reader.show(self, self.pages[n], age)

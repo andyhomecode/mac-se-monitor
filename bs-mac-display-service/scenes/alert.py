@@ -380,7 +380,7 @@ class Alert:
 
     # -- by hand ----------------------------------------------------------------
 
-    paged, settle = True, None
+    paged, settle, opens_alone = True, None, True
 
     def stops(self):
         return len(self.found)
@@ -389,7 +389,7 @@ class Alert:
         return min(max(i - self.opening, 0) // (EACH * FPS), len(self.found) - 1)
 
     def pick(self, n, opened, t, age):
-        """One of the alerts on top. Opened: what it's about again, how bad it is and how long it has to go, then everything it says, going by."""
+        """One of the alerts on top. Opened: what it's about again, how bad it is and how long it has to go, then everything it says, going by, or as the knob turns."""
         f = self.desk.copy()
         for m in range(len(self.found) - 1, n - 1, -1):
             self._draw(f, m, age if not opened else 3, False, m == n)
@@ -400,8 +400,7 @@ class Alert:
             return f
         if n not in self.details:
             self.details[n] = self._details(self.found[n], self.kinds[n])
-        self.open_for = self.details[n].long
-        return self.details[n].at(age - .3)
+        return reader.show(self, self.details[n], age - .3)
 
     def _details(self, bulletin, kind):
         """Everything about it, on one long page that goes up by itself."""

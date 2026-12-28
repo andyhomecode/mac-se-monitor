@@ -365,4 +365,4 @@ class Astronauts(Slides):
             return self._list(what, age)
         if what not in self.pages:
             self.pages[what] = reader.Page("Astronauts", STATIONS[what][0], "", [STATIONS[what][1]])
-        return self.pages[what].at(age)
+        return reader.show(self, self.pages[what], age)

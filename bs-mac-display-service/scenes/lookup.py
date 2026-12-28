@@ -260,5 +260,4 @@ class LookUp(Slides):
             return None
         if n not in self.pages:
             self.pages[n] = reader.Page(*self.sights[n]["page"])
-        self.open_for = self.pages[n].long
-        return self.pages[n].at(age)
+        return reader.show(self, self.pages[n], age)
