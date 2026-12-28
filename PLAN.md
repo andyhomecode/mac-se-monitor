@@ -160,7 +160,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |
 | Play/Pause, held | `play-hold` | Brings up the Stereo app, from anywhere: from another app, a dark screen or a screen saver |
 | Quiet | `quiet` | Once: only emergencies, until 4 AM. Twice: no alerts at all, and a crossed-out bell shows in the menu bar. A third time: all of them again |
-| Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. There's no sound yet, so it only remembers |
+| Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. Turning it off beeps |
 | Screen Saver | `saver` | One of the Screen Savers folder, over whatever's on, from a shuffled deck. Another takes over every five minutes, or when the Inside knob is turned or pressed. Anything else wakes the screen. They never come round by themselves. Picking one in the folder starts it too |
 
 With the screen off or the screen saver on, the first press of anything only wakes it up (but the Inside knob changes the screen saver), and the show goes on from where it was. A restart forgets all of these.
@@ -296,7 +296,7 @@ Under way on the branch `couch-pass`. The rule, and how each scene is doing: [do
 
 ### The speaker
 
-Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not started.
+Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. The web page has sounds; the Mac's speaker isn't started.
 
 - **Where it plugs in:** the SE's speaker goes to the logic board, not the analog board (service guide, volume 1, page 2), so with our
   electronics in place of the logic board nothing else drives it. Measure it before choosing an amplifier: resistance, and which wire is which.
@@ -308,8 +308,7 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not star
 - **Never drive the speaker straight from a pin** of either one.
 - **How it would work:** a scene names a sound along with its picture, and the server sends it before it's needed, so it plays at once.
   Volume, a mute key, and quiet at night. Critical alerts beep first, since the menu bar only blinks because there's no sound.
-- **What we have** (decoded 2026-12-28, in `reference-docs/macicons/`, which stays out of git since they're Apple's): Sosumi, Quack, Droplet, Wild Eep, Indigo, ChuToy, Glass, Laugh, Logjam, Pong2003, Purr, Submarine, Temple, Uh oh, Voltage, Single Click and Whit, and one that's
-  only called -16504. All are under a second, and 900 KB together. The unnamed one is two clacks, perhaps the camera shutter of a screenshot. Still missing are the ones an SE had: Simple Beep, Boing, Clink-Klank and Monkey.
+- **The server's part is done** (2026-12-28): it says what to play and when, in `/stream.bin?sounds` (DESIGN.md), and the web page plays it. We have an SE's own four sounds and 18 later ones, all at `/sounds`. The ESP32 only has to fetch the WAVs in `/sounds.json` and play them. They're 8 or 16 bits, at 11 to 44 kHz.
 - *Done when:* an urgent message beeps on the real speaker as its box opens.
 
 ### Asked for on December 25, 2026

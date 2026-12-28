@@ -6,6 +6,8 @@ RUN pip install --no-cache-dir --root-user-action=ignore --require-hashes --only
 COPY . .
 # Apple's 1984 fonts and icons aren't in the repo. Get them, unless they came along with the files.
 RUN test -f data/fonts.npz -a -f data/icons.npz || python3 getfonts.py
+# And the four sounds of the SE.
+RUN test -f "data/sounds/Simple Beep.wav" || python3 getsounds.py
 # A new volume copies its owner from here, so the service can write to it without being root.
 RUN mkdir /keep && chown 1000:1000 /keep
 USER 1000:1000

@@ -12,6 +12,7 @@ config/*
 bs-mac-display-service/out/
 bs-mac-display-service/data/fonts.npz
 bs-mac-display-service/data/icons.npz
+bs-mac-display-service/data/sounds/
 __pycache__/
 
 # Screenshots of other people's icons

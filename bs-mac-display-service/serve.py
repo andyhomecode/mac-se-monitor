@@ -9,6 +9,9 @@
   GET  /stream          every picture, one after another (multipart PNG). One that hasn't changed is sent once more, then
                         only every 5 seconds, to say it's still here: after 15 with nothing, take it for lost and connect again
   GET  /stream.bin      the same as only what's changed, for the web page and the ESP32s. See Changes, and DESIGN.md
+                        With ?sounds on the end, it says what to play, too
+  GET  /sounds.json     what a device should have ready to play: [{name, url}], and each url is a WAV
+  GET  /sounds          every sound there is, on a web page, to listen to
   GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
@@ -42,6 +45,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import feeds
 import gallery
+import sounds
 from scenes.notice import Notice
 from screen import pack
 from show import BUTTONS, HOLDS, KEYS, SCENES, Show
@@ -53,6 +57,7 @@ WAITING = 50                                                # most key presses t
 TWICE = .1                                                  # seconds until a picture that hasn't changed is sent once more: Chrome only shows one when the next begins
 STILL = 5                                                   # seconds until a picture that hasn't changed is sent again, to say we're still here
 WHOLE = 30                                                  # seconds until /stream.bin sends a whole picture again, in case a viewer has got a dot wrong
+LATE = 1                                                    # seconds after which a sound isn't worth sending any more
 STREAMS = 8                                                 # most watchers at once
 PAGE = """<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mac SE</title><style>
@@ -175,18 +180,38 @@ function paint(bits) {
   pen.putImageData(image, 0, 0)
   picture.style.opacity = 1
 }
+// Sounds. The show says when, and this page plays them. A browser won't let it until somebody has touched the page once
+const tapes = {}, speaker = window.AudioContext && new AudioContext(), volume = speaker && speaker.createGain()
+if (speaker) { volume.gain.value = .35; volume.connect(speaker.destination) }
+async function load() {
+  if (!speaker || Object.keys(tapes).length) return
+  try {
+    for (const s of await (await fetch("/sounds.json")).json()) tapes[s.name] = await speaker.decodeAudioData(await (await fetch(s.url)).arrayBuffer())
+  } catch { }                                               // the next time the picture comes back, then
+}
+for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => { if (speaker && speaker.state != "running") speaker.resume().catch(() => {}) }, {capture: true, passive: true})
+function play(name) {
+  if (!speaker || !tapes[name]) return
+  if (speaker.state != "running") {                         // the first touch has only just turned it on. Any later, and it's too late
+    const asked = Date.now()
+    speaker.resume().then(() => { if (Date.now() - asked < 400) play(name) }).catch(() => {})
+    return
+  }
+  const s = speaker.createBufferSource()
+  s.buffer = tapes[name]; s.connect(volume); s.start()
+}
 let caller = null                                          // the connection we have, to hang up
 async function watch() {                                    // only while the page can be seen, so the server can sleep
   if (caller) caller.abort()
   caller = null
   if (document.hidden) return
-  look()
+  look(); load()
   const mine = caller = new AbortController()
   let timer, have = new Uint8Array(0), bits = null
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => mine.abort(), 15000) }     // it says something every 5 seconds
   try {
     alive()
-    const reader = (await fetch("/stream.bin", {signal: mine.signal, cache: "no-store"})).body.getReader()
+    const reader = (await fetch("/stream.bin?sounds", {signal: mine.signal, cache: "no-store"})).body.getReader()
     for (;;) {
       const {done, value} = await reader.read()
       if (done) break
@@ -196,7 +221,8 @@ async function watch() {                                    // only while the pa
       let news = false
       while (have.length >= 3 && have.length >= 3 + (have[1] << 8 | have[2])) {
         const kind = String.fromCharCode(have[0]), end = 3 + (have[1] << 8 | have[2])
-        if (end > 3) {
+        if (kind == "S") play(new TextDecoder().decode(have.subarray(3, end)))
+        else if (end > 3) {
           const got = await unpack(have.subarray(3, end))
           if (got.length != 21888 || !(kind == "K" || kind == "C" && bits)) throw "not a picture"
           if (kind == "C") for (let i = 0; i < got.length; i++) got[i] ^= bits[i]
@@ -249,6 +275,7 @@ class Screen:
     def __init__(self, show):
         self.show, self.changed, self.wake = show, threading.Condition(), threading.Event()
         self.frame, self.number, self.looked, self.beat, self.streams = show.shown, 0, 0, time.time(), 0
+        self.sounds = []                                    # [(the number of the picture it came with, when, its name)], the last few
         self.keys, self.stopping = [], False                # keys: things for the show to do, between two pictures
         self.asleep = False
 
@@ -264,6 +291,7 @@ class Screen:
             start = time.time()
             frame, delay = self.show.tick()
             with self.changed:
+                self.sounds = [s for s in self.sounds if start - s[1] < LATE] + [(self.number + 1, start, name) for name in self.show.heard() if sounds.data(name)]
                 self.frame, self.number, self.beat, self.asleep = frame, self.number + 1, time.time(), False
                 self.changed.notify_all()
             due = max(due + delay, start)
@@ -292,6 +320,11 @@ class Screen:
             self.keys.append(what)
         self.look()
         self.wake.set()
+
+    def heard(self, first, last):
+        """The sounds that came after that picture, up to that one."""
+        now = time.time()
+        return [name for n, when, name in list(self.sounds) if first < n <= last and now - when < LATE]
 
     def after(self, number):
         """The first picture newer than that one, and its number. If the show's asleep, the first one after it wakes."""
@@ -328,6 +361,8 @@ class Pngs:
 class Changes:
     """What one viewer of /stream.bin gets. Each message is a letter, a length in two bytes, high one first, and that many bytes, packed with zlib.
     K is a whole picture, as in /screen.bin. C is the dots to flip in the last one, laid out the same way. With a length of 0, nothing's changed.
+
+    With ?sounds there's S, too: the name of a sound to play right now, as it is and not packed. Only for those who ask, since others hang up on a letter they don't know.
 
     It's always against the last picture this viewer was sent, so one that's too slow for them all can miss some."""
     kind = "application/octet-stream"
@@ -410,13 +445,20 @@ def handler(screen):
             elif self.path.split("?")[0] == "/stream" and self.command == "GET":
                 self.stream(Pngs())
             elif self.path.split("?")[0] == "/stream.bin" and self.command == "GET":
-                self.stream(Changes())
+                self.stream(Changes(), self.path.endswith("?sounds"))
+            elif self.path == "/sounds.json":
+                self.reply(200, sounds.ready())
+            elif self.path in ("/sounds", "/sounds/"):
+                self.reply(200, sounds.page(), "text/html; charset=utf-8", "no-cache")
+            elif self.path.startswith("/sounds/") and self.path.endswith(".wav"):
+                body = sounds.data(urllib.parse.unquote(self.path[8:-4]))
+                self.reply(200, body, "audio/wav", "max-age=3600") if body else self.reply(404, dict(error="no such sound"))
             else:
                 self.reply(404, dict(error="nothing here"))
 
         do_HEAD = do_GET
 
-        def stream(self, pictures):
+        def stream(self, pictures, loud=False):
             if screen.streams >= STREAMS:
                 return self.reply(503, dict(error="too many people watching"))
             screen.streams += 1
@@ -430,7 +472,10 @@ def handler(screen):
                 self.end_headers()
                 n = 0
                 while not screen.stopping:
+                    was = n
                     frame, n = screen.after(n)
+                    for name in screen.heard(was, n) if loud and was else ():               # first, since a picture can take longer
+                        self.wfile.write(b"S" + len(name.encode()).to_bytes(2, "big") + name.encode())
                     if news := pictures.next(frame, time.monotonic()):
                         self.wfile.write(news)
             except OSError:                                 # they left

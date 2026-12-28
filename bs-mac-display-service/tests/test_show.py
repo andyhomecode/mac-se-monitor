@@ -3650,6 +3650,87 @@ class Choices(WithFolder):
                 screen.wake.set()
                 server.shutdown(); server.server_close()
 
+    def test_sounds(self):
+        import serve, sounds
+        s = show.Show(["numbers", "alert"], skip=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        for key, name in (("right", sounds.TURN), ("pagedown", sounds.TURN), ("up", sounds.PRESS), ("down-hold", sounds.TURN)):
+            s.press(key)
+            self.assertEqual((s.heard(), s.heard()), ([name], []), key)
+        s.press("right"); s.press("right")
+        self.assertEqual(s.heard(), [sounds.TURN])          # at once, they're one
+        s.press("lock"); s.press("lock")
+        self.assertEqual(s.heard(), [])                     # only the knobs click
+        s.press("mute"); s.press("right"); s.tick()
+        self.assertEqual((s.muted, s.cues), (True, []))
+        s.press("mute")
+        self.assertEqual(s.heard(), [sounds.BEEP])          # it says how loud it is
+        now = int(time.time())
+        note = lambda rank: ("x", "Hello", "You", "ntfy", False, dict(rank=rank))
+        for rank, beeps in ((alarms.NOTICE, 1), (alarms.EMERGENCY, 3)):
+            s.list = s.asking = s.change = s.back = None
+            s.popped = {}
+            s.looking = mock.Mock(done=lambda: True, result=lambda: [note(rank)])
+            s._interrupt()
+            self.assertEqual([n for _, n in s.cues], [sounds.BEEP] * beeps)
+            self.assertEqual(s.heard(), [sounds.BEEP])
+            s.press("down")                                 # closed, so that's enough beeping
+            self.assertEqual([n for _, n in s.cues], [sounds.PRESS])
+            s.cues = []
+
+    def test_the_stream_says_what_to_play(self):
+        import serve, sounds, wave
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(sounds, "FOLDER", folder):
+            sounds.data.cache_clear()
+            self.addCleanup(sounds.data.cache_clear)
+            self.assertEqual((sounds.names(), sounds.ready()), ([], []))
+            for name in (sounds.BEEP, sounds.PRESS):
+                with wave.open(os.path.join(folder, name + ".wav"), "wb") as w:
+                    w.setparams((1, 1, 1000, 0, "NONE", "")); w.writeframes(bytes(170))
+            sounds.data.cache_clear()
+            self.assertEqual([r["name"] for r in sounds.ready()], [sounds.BEEP, sounds.PRESS, sounds.TURN])
+            self.assertEqual((len(sounds.data(sounds.PRESS)), len(sounds.data(sounds.TURN)), sounds.data("../numbers")), (214, 144, None))
+            s = show.Show(["numbers"], sample=True)
+            screen = serve.Screen(s)
+            server = serve.Server(("127.0.0.1", 0), serve.handler(screen))
+            for run in (server.serve_forever, screen.run):
+                threading.Thread(target=run, daemon=True).start()
+            home = f"http://127.0.0.1:{server.server_port}"
+            try:
+                self.assertIn(b"Single Click", urllib.request.urlopen(home + "/sounds").read())
+                self.assertEqual(urllib.request.urlopen(home + json.load(urllib.request.urlopen(home + "/sounds.json"))[1]["url"]).read(), sounds.data(sounds.PRESS))
+                with urllib.request.urlopen(home + "/stream.bin?sounds", timeout=5) as loud, urllib.request.urlopen(home + "/stream.bin", timeout=5) as quiet:
+                    def heard(r, long):
+                        found, end = [], time.time() + long
+                        while time.time() < end:
+                            kind, n = r.read(1), int.from_bytes(r.read(2), "big")
+                            body = r.read(n)
+                            found += [body.decode()] if kind == b"S" else []
+                            self.assertIn(kind, (b"K", b"C", b"S"))
+                        return found
+                    heard(loud, .3); heard(quiet, .1)
+                    screen.press(lambda: s.press("down"))
+                    screen.press(lambda: s.sound("No Such Sound"))
+                    self.assertEqual(heard(loud, .6), [sounds.PRESS])
+                    self.assertEqual(heard(quiet, .3), [])
+            finally:
+                screen.stopping = True
+                screen.wake.set()
+                server.shutdown(); server.server_close()
+
+    def test_the_sounds_of_an_se(self):
+        import getsounds, struct
+        recorded = struct.pack(">IIIIIBB", 0, 100, 11127 << 16, 0, 0, 0, 60) + bytes(range(100))
+        made = lambda *cmds: b"\0\1\0\1\0\5\0\0\0\0" + struct.pack(">H", len(cmds)) + b"".join(struct.pack(">HHi", *c) for c in cmds)
+        at = 12 + 8
+        x, rate = getsounds.play(made((0x8051, 0, at)) + recorded)
+        self.assertEqual((len(x), rate, x[64]), (100, 11127, -.5))
+        x, _ = getsounds.play(made((0x8050, 0, 12 + 24), (40, 10, 60), (40, 10, 48)) + recorded)
+        self.assertEqual((len(x), x[55], x[57]), (110, x[0], x[1]))                      # an octave down is half as fast
+        x, rate = getsounds.play(made((44, 90, 0), (43, 255, 0), (42, 0, 69), (10, 2000, 0)))
+        self.assertAlmostEqual(np.abs(np.fft.rfft(x)).argmax() * rate / len(x), 440, 0)
+        self.assertEqual(getsounds.wav(np.array([-1, 0, 1.]), 8000)[-3:], b"\x00\x80\xff")
+
     def test_the_stream_skips_what_has_not_changed(self):
         import serve
         s = show.Show(["moon"], sample=True)

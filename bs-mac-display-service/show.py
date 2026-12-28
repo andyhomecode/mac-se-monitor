@@ -21,6 +21,7 @@ import feeds
 import macui
 from mix import Mix
 import prefs
+import sounds
 import tour
 import transitions
 from screen import W, H
@@ -143,6 +144,7 @@ HANDS, LIST = 30, 10                                        # seconds after the 
 SPIN, WHIRL, AROUND = .3, .8, 26                            # seconds a wheel in the list of apps takes to turn, and the one with the apps for another folder's, and how many apps go by then
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
+BLINK = 12 / transitions.FPS                                # seconds that the screen takes to blink once for an emergency (Popup.over)
 BARE, SCAN = 6, 120                                         # seconds that a box says an app is empty, if nobody touches it, and that the card for adding more is up
 ADD = "http://thinkcentre.local:8342/post"                  # where that is: the data service's page
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
@@ -188,9 +190,10 @@ class Show:
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
         self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when). Or with ask, a question; with bare, that an app is empty; with card, where to add more. name: which app it's about, if that isn't on
         self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
+        self.cues = []                                      # [(when, which sound)] still to be played
         self.wanted = None                                  # the last app that was asked for
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
-        self.off, self.quiet, self.silent, self.muted = False, None, False, False                   # quiet: only emergencies, until then. silent: and not even those. muted: no sound, once there is any
+        self.off, self.quiet, self.silent, self.muted = False, None, False, False                   # quiet: only emergencies, until then. silent: and not even those. muted: no sound
         self.recent = []                                    # what was opened by hand, latest first
         self.pins, self.hidden, self.times = [], set(), {}  # what's pinned, in order; what never comes on by itself; {app: "Short" or "Long"}
         self.by_hand = self.opened = False                  # did somebody open the app that's on? And the one that's coming?
@@ -393,9 +396,24 @@ class Show:
                 self._keep()
                 self.back = now, self.start
                 self.change = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0]).over(self.shown)
+                for k in range(3 if found[0][5]["rank"] >= EMERGENCY else 1):               # an emergency's come with the two blinks, and the box
+                    self.sound(sounds.BEEP, k * BLINK)
         elif not self.looking and time.time() - self.looked > LOOK:
             self.looked = time.time()
             self.looking = self.lookout.submit(popping)
+
+    # -- sounds -----------------------------------------------------------------
+
+    def sound(self, name, after=0):
+        """Play one, in that many seconds, unless it's muted."""
+        if not self.muted:
+            self.cues.append((time.time() + after, name))
+
+    def heard(self):
+        """The sounds that are due, each only once. Whoever draws the pictures asks after each one, and passes them on."""
+        now = time.time()
+        due, self.cues = [n for when, n in self.cues if when <= now], [c for c in self.cues if c[0] > now]
+        return list(dict.fromkeys(due))
 
     # -- keys -------------------------------------------------------------------
 
@@ -405,6 +423,8 @@ class Show:
         But the knob for what's inside an app goes through the screen savers. Held down, it wakes the screen too.
         And Play is about the stereo, not the screen, so it works either way, and leaves the screen as it is."""
         now = time.time()
+        if what in KEYS or what in HOLDS[:2]:
+            self.sound(sounds.PRESS if what in ("up", "down") else sounds.TURN)
         if what == "play":
             return self.music()
         if what == "play-hold":                             # and held, it brings that up
@@ -438,7 +458,8 @@ class Show:
             words, pic = ("No alerts", art.silent()) if self.silent else ("Only emergencies", art.original("note")) if self.quiet else ("Alerts are on", art.original("remark"))
             self.note = words, now + 2 * NOTE, pic, f"until {MORNING} in the morning" if self.quiet else ""
         elif what == "mute":
-            self.muted = not self.muted
+            self.muted, self.cues = not self.muted, []
+            self.sound(sounds.BEEP)                         # as the Control Panel does, to say how loud it is
             self._keep()
             self.note = "Sound off" if self.muted else "Sound on", now + NOTE
 
@@ -472,6 +493,7 @@ class Show:
 
         After a nap it goes on as if nothing happened. After longer, what was up is old, so it starts again from the desktop with
         something new, or if it's locked or paused, with the same app and its latest data."""
+        self.cues = []
         if long < NAP:
             self.start += long
             return
@@ -880,6 +902,7 @@ class Show:
 
     def _click(self):
         """The button of the box that's up: it goes black for a moment, as a Mac's do, and then the box is gone."""
+        self.cues = [c for c in self.cues if c[1] != sounds.BEEP]                           # they've seen it
         try:
             self.change.send(True)
         except TypeError:                                   # it hasn't begun

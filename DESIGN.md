@@ -58,6 +58,12 @@ The ESP32 should connect the same way: hold one stream open while it's on.
 - **Do every message in order,** since each builds on the one before. If several have come, only the last needs to be shown.
 - **A slow device is no trouble.** Changes are always from the last picture sent to that device, so the server skips the ones it had no time for.
 
+**Sounds** come the same way, for a device that asks for `/stream.bin?sounds` (December 28, 2026). Between the pictures there's a third letter:
+
+- **`S` is a sound to play right now.** What follows is its name, as plain text and not packed. It comes before the picture it belongs to, and never more than a second late. It isn't a picture, so the next `C` is still against the last picture.
+- **Get the sounds first.** `/sounds.json` is a list of `{name, url}` of the ones the show uses, and each url is a small WAV. Fetch them when starting, and keep them. Play one over another, if two come close together.
+- **Mute is the server's business.** When it's on, no `S` comes.
+
 `GET /stream` is the same show as PNGs, for anything else. A picture that stays up comes once more after a tenth of a second, because Chrome only shows one when the next begins,
 and then every 5 seconds.
 
@@ -329,6 +335,8 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.
+- **What makes a sound** (`sounds.py`, December 28, 2026), to begin with: an alert that pops up beeps once, and an emergency three times, with its blinks. A knob ticks when it's turned and clicks when it's pressed. Turning Mute off beeps, as the Control Panel did, to say how loud it is. The other buttons say nothing. In code: `Show.sound(name, after)`.
+  Simple Beep, Clink-Klank, Boing and Monkey are an SE's own four, sample for sample from the April 1987 system disk (`getsounds.py`). The rest are from later Macs. All of them can be heard at `/sounds`. They're Apple's, so none are in git.
 - **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.
 - **An empty app stays out of the rotation, and says so in a few large words** (`macui.empty`, Andy, December 28, 2026): Alerts and the Flight Tracker with the talking face, the Notice Board with an engraving, dealt from a deck of empty chairs, an open trunk and people who shrug. Beside OK is a button for whatever could only be done
   inside the app: Settings, or Add More. The box goes away after 6 seconds if nobody touches the knob, and the scene that's on carries on. An app does this with a `bare()`. When the last notice is thrown away, the next app comes on. The bomb is still there for trouble, such as no word from ntfy.
