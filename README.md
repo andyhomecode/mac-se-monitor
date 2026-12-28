@@ -163,6 +163,7 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 - `bs-data-service/`: gets the data and shares it
 - `bs-mac-display-service/`: the display service. Draws the scenes, with a preview for the PC, and sends them live to every screen
 - `compose.yaml`: runs both
+- `copy-projects.sh`: puts this project and its two neighbors on the thinkcentre, which is backed up
 - `check-packages.py`: looks for known security problems in what they use
 - `docs/`: the Notice Board, and how each scene does from the couch
 
@@ -170,10 +171,11 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 
 This project is the server. What it talks to has projects of its own:
 
-- **`mac-se-analog`:** the FPGA, the wiring, and how to drive a Mac SE's CRT. It was part of this one until December 28, 2026, and it isn't on GitHub yet, so here's how it was that day:
-  [driving the Mac's CRT](https://github.com/andyhomecode/mac-se-monitor/blob/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/docs/driving-the-mac-crt.md), with the connector, the timing and oscilloscope traces, the [build log](https://github.com/andyhomecode/mac-se-monitor/blob/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/docs/build-log.md), late nights included,
-  the [wiring list](https://github.com/andyhomecode/mac-se-monitor/blob/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/hardware/WIRING.md), and the [FPGA project](https://github.com/andyhomecode/mac-se-monitor/tree/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/fpga)
-- **`mac-se-keyboard`:** the keypad with two knobs, and a little console with an LCD
+- **[`mac-se-analog`](https://github.com/andyhomecode/mac-se-analog):** the FPGA, the wiring, and [how to drive a Mac SE's CRT](https://github.com/andyhomecode/mac-se-analog/blob/main/docs/driving-the-mac-crt.md), with the connector, the timing, oscilloscope traces, and what went wrong.
+  The [build log](https://github.com/andyhomecode/mac-se-analog/blob/main/docs/build-log.md) is there too, late nights included. It was part of this project until December 28, 2026
+- **[`mac-se-keyboard`](https://github.com/andyhomecode/mac-se-keyboard):** the keypad with two knobs, and a little console with an LCD
+
+They belong next to each other in one folder, since their notes link to each other. `./copy-projects.sh` puts all three on the thinkcentre that way.
 
 ## Disclaimer
 
