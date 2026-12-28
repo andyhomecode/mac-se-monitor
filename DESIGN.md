@@ -28,6 +28,11 @@ card this repo started as.
 
 Changing how something looks should only ever mean changing server code.
 
+## Talking to the server
+
+All that a device needs to know: the ESP32 in the Mac, the console, the keypad, or anything else. Other projects link here instead of keeping a copy, so if any of it changes, change it here
+(Andy, December 28, 2026). The server is the display service on the thinkcentre, port 8343, over plain HTTP. Make its address a setting.
+
 ### Who's watching
 
 The display service sleeps when nobody is: it draws nothing, and uses next to no CPU. There's one rule, and it's about HTTP, not about who's asking:
@@ -68,8 +73,35 @@ The ESP32 should connect the same way: hold one stream open while it's on.
   - **`M` goes round and round under the rest,** such as a siren or the dance music, until the next `M`. With no name, it's quiet. Somebody who connects in the middle is told, too. If the connection's lost, stop it.
   - `/sounds.json` lists them as well, unless they're turned off. All 57 come to 1.9 MB, at 22 kHz and 8 bits, so they fit in the ESP32's 8 MB.
 
+`GET /screen.bin` is one whole picture, 21,888 bytes and not packed. It's the easiest to begin with.
 `GET /stream` is the same show as PNGs, for anything else. A picture that stays up comes once more after a tenth of a second, because Chrome only shows one when the next begins,
 and then every 5 seconds.
+
+### The controls
+
+Two knobs that press, and six buttons. A device says what was done, with `POST /key/<name>` and no body, and the server decides what that means. It answers 202, and closes the connection.
+
+| Control | Back | On | Pressed | Held |
+|---|---|---|---|---|
+| **Apps knob** (left) | `pageup` | `pagedown` | `up` | `up-hold` |
+| **Inside knob** (right) | `left` | `right` | `down` | `down-hold` |
+| **Play/Pause** | | | `play` | `play-hold` |
+| **Mute** | | | `mute` | `mute-hold` |
+| **Power, Lock, Quiet, Screen Saver** | | | `power`, `lock`, `quiet`, `saver` | |
+
+What each one does is in [PLAN.md](PLAN.md#the-keyboard), and a device needn't know. Clockwise is on. These are only names: `pageup` doesn't mean a keyboard's Page Up.
+
+1. **A press or a hold, never both.** For the four controls that can be held, a press goes out when it's let go, if that's within half a second. The hold goes out at half a second, while it's still down, since people keep holding until
+   something happens. Then nothing when it's let go. The other buttons can go out at once.
+2. **One for each click of a knob,** never skipping or adding any, and no acceleration.
+3. **In the order they were made,** one at a time, from a queue of their own, so a slow one never holds up the picture. Turning and then pressing at once is the most common thing anyone does.
+4. **Holding doesn't repeat it,** and there's no press-and-turn and no double press.
+5. **The left knob is only for apps,** and everything inside an app is the right one. The words on the screen say "the right knob", so it has to be on the right.
+
+### How it's doing
+
+`GET /status.json`, once a second at most. `off` says that somebody has pressed Power: a device with a backlight should turn it off, and let go of the stream. A key press wakes the show. `locked`, `quiet`, `silent` and `muted` are there, too, for a device that wants to show them:
+anything can change them, so don't keep count by yourself.
 
 ## The numbers
 
