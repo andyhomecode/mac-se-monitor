@@ -192,6 +192,7 @@ class Show:
         self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when). Or with ask, a question; with bare, that an app is empty; with card, where to add more. name: which app it's about, if that isn't on
         self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
         self.cues = []                                      # [(when, which sound)] still to be played
+        self.before = None                                  # the app that was on before this one
         self.wanted = None                                  # the last app that was asked for
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.silent, self.muted = False, None, False, False                   # quiet: only emergencies, until then. silent: and not even those. muted: no sound
@@ -564,6 +565,15 @@ class Show:
         self.steps, self.opened, self.wanted = 1, True, name
         self._ask(self._only, self.names.index(name))
 
+    def _close(self):
+        """Out of this app by its own button, and back to the one that was on before it. That's not opening one, so it goes on as if it had come round by itself."""
+        self.steps, self.opened = 1, False
+        self._ask(self._before, self.before)
+
+    def _before(self, name):
+        scene = self._ready(name, True) if name else None
+        return (self.names.index(name), scene) if scene else self._next(self.k)
+
     def lock(self):
         """Stay on one scene, or stop staying. It keeps moving and gets new data. Changing scene by hand locks on the new one.
 
@@ -595,7 +605,7 @@ class Show:
         reading: a reader.Scroll, set by pick() if something long is in sight. Then the knob scrolls that, and it stays for as long as it takes. opens_alone: with just one thing, a turn opens it.
         cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
-        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up.
+        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up, and if it says "close", what was on before it does.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
         It hears who brought it on, with hands_on(did somebody open it?)."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
@@ -642,6 +652,8 @@ class Show:
             self._linger(now, getattr(self.scene, "hands", HANDS))
             if said == "options":                           # two quick ones, in an app that does that
                 self.ask()
+            elif said == "close":
+                self._close()
         elif not self.change:
             first = self._first_stop()
             if not self.wheel and hasattr(self.scene, "looking_at"):
@@ -1047,7 +1059,7 @@ class Show:
             self.mix.shown(scene.name)
             if by_hand:
                 self.sound("open")
-            self.k, self.scene, self.stirred = k, scene, time.time()
+            self.k, self.scene, self.stirred, self.before = k, scene, time.time(), old.name
             self.change = transitions.change(old, was, scene, self._frame(0))
             self.peek = cryptids.Peek(PEEKS)
             if not by_hand and scene.name not in ALONE:

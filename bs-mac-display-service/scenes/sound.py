@@ -1,6 +1,6 @@
 """Sounds: which one is for what, and the hours when there are none. A control panel, so it's only there when somebody opens it, or holds down the Mute button.
 
-The right knob goes from one menu to the next, and a press opens it. In an open one, each sound plays as the knob gets to it, and another press picks it. Held, it closes the menu and leaves it as it was.
+The right knob goes from one menu to the next, and a press opens it. In an open one, each sound plays as the knob gets to it, and another press picks it. Held, it closes the menu and leaves it as it was. After the last menu comes OK, which goes back to whatever was on before.
 What was picked is kept with the show's other settings (prefs.py). sounds.py knows what it means."""
 import art
 import macui
@@ -25,7 +25,7 @@ class Sounds:
         self.begin()
 
     def begin(self):
-        self.at, self.to = 0, None                          # which menu the knob's on, and if that's open, where in it
+        self.at, self.to = 0, None                          # which menu the knob's on, or past the last one, OK. And if that's open, where in it
 
     # -- the menus --------------------------------------------------------------
 
@@ -41,7 +41,8 @@ class Sounds:
 
     def frame(self, i):
         f, menus, big, small = self.desk.copy(), self._menus(), font(24), font(18, "New York")
-        self.at = min(self.at, len(menus) - 1)
+        self.at = min(self.at, len(menus))
+        ok = self.at == len(menus)
         with pen(f) as d:
             for k, (_, name, _) in enumerate(sounds.EVENTS):
                 d.text((22, TOP + k * DEEP + 4), name, 0, big)
@@ -51,7 +52,10 @@ class Sounds:
                 d.text((LEFT + 36, y + 4), "until", 0, big)
             for _, some, now, box in menus:
                 macui.menu_shut(d, box, now)
-            words(d, W // 2, y + DEEP + 1, f"It\u2019s quiet now, until {sounds.hours()[1]}" if sounds.quiet() else "Press for a menu, and turn to hear what\u2019s in it", small, 0, .5)
+            words(d, 22, y + DEEP + 1, f"It\u2019s quiet now, until {sounds.hours()[1]}" if sounds.quiet() else "Press for a menu, and turn to listen", small, 0)
+            macui.button(d, LEFT + WIDE - 88, y + DEEP + 3, 82, "OK", ok, ok)
+        if ok:
+            return f
         _, some, now, (x, y, w, h) = menus[self.at]
         if self.to is None:
             f[y:y + h, x:x + w] ^= True
@@ -65,7 +69,7 @@ class Sounds:
     def turned(self, way):
         menus = self._menus()
         if self.to is None:
-            self.at = (self.at + way) % len(menus)
+            self.at = (self.at + way) % (len(menus) + 1)
             return
         key, some, _, _ = menus[self.at]
         self.to = min(max(self.to + way, 0), len(some) - 1)
@@ -73,7 +77,10 @@ class Sounds:
             self.cue = some[self.to]
 
     def pressed(self):
-        key, some, now, _ = self._menus()[self.at]
+        menus = self._menus()
+        if self.at >= len(menus):
+            return "close"
+        key, some, now, _ = menus[self.at]
         if self.to is None:
             self.to = some.index(now) if now in some else 0
             return

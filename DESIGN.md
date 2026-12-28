@@ -336,7 +336,7 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.
 - **What makes a sound** is picked in the Sounds app (`scenes/sound.py`, `sounds.py`, December 28, 2026), in the Control Room folder, or by holding Mute. It never comes round by itself. There are five things to pick for:
-  an alert, an emergency (three times, with its blinks), a message box, the knobs, and opening an app, which starts as None. Turning in a menu plays each one, a press keeps it, and holding the knob changes nothing.
+  an alert, an emergency (three times, with its blinks), a message box, the knobs, and opening an app, which starts as None. Turning in a menu plays each one, a press keeps it, and holding the knob changes nothing. OK goes back to the app that was on before.
   Turning Mute off plays the alert, as the Control Panel did, to say how loud it is. The other buttons say nothing. In code: `Show.sound(event, after)`.
 - **It's quiet from 10 PM to 8 AM,** unless the Sounds app says otherwise. Quiet is quiet: even an emergency only blinks then. Picking a sound in the app makes none either, so the app says it's quiet now.
 - **Where the sounds are from:** Simple Beep, Clink-Klank, Boing and Monkey are an SE's own four, sample for sample from the April 1987 system disk (`getsounds.py`), and so is the app's loudspeaker, which was the Control Panel's. The rest are from later Macs.

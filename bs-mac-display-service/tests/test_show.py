@@ -3740,12 +3740,23 @@ class Choices(WithFolder):
             s.press("down"); s.press("left"); s.press("left"); s.press("down")
             self.assertEqual((sounds.chosen("alert"), s.scene.cue), ("None", None))
             many = len(s.scene._menus())
-            s.press("left"); s.press("left"); s.press("down")
+            s.press("left"); s.press("left"); s.press("left"); s.press("down")      # past OK, and until
             self.assertEqual(s.scene._menus()[s.scene.at][0], "from")
             for _ in range(24):
                 s.press("left")
             s.press("down"); s.tick()
             self.assertEqual((sounds.hours()[0], len(s.scene._menus())), ("Never", many - 1))
+            before = s.scene.frame(0)
+            s.press("right")                                # OK
+            self.assertTrue((before != s.scene.frame(0))[300:].any())
+            s.press("down")
+            self.assertTrue(wait(s, lambda: s.scene.name == "numbers" and not s.change))    # where we were
+            self.assertFalse(s.by_hand)
+            s.press("mute-hold")
+            self.assertTrue(wait(s, lambda: s.scene.name == "sounds" and not s.change))
+            s.before = None                                 # or if there's no such place, what's next
+            s.press("left"); s.press("down")
+            self.assertTrue(wait(s, lambda: s.scene.name != "sounds"))
         os.remove(os.path.join(sounds.FOLDER, "Quack.wav"))
         prefs.put("sounds", "alert", "Quack")
         self.assertEqual(sounds.chosen("alert"), "Simple Beep")                         # it's gone
