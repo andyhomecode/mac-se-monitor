@@ -708,7 +708,7 @@ class CatFacts:
             self.since += 1.8
 
     def pressed(self):
-        self.act = self.acts.deal(ACTS)
+        self.act = self.acts.deal([a for a in ACTS if a is not self.act])
         self.coat, self.chance = self.coats.deal(kitty.COATS), random.random()
         self._took()
         self.since -= ZOOM

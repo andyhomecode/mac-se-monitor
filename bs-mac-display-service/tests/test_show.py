@@ -2744,7 +2744,9 @@ class Scenes(WithFolder):
         def counter(at, many=3):
             f = np.zeros((H, W), bool)
             stereo.odometer(f, at, many)
-            return [f[y - 29:y + 29, x - 37 + k * 25:x - 37 + k * 25 + 23] for k in range(3)] if many == 3 else f
+            wide = stereo.WHEEL
+            left = x - 3 * wide // 2
+            return [f[y - 20:y + 20, left + k * wide:left + (k + 1) * wide - 2] for k in range(3)] if many == 3 else f
         same = lambda a, b: [bool((p == q).all()) for p, q in zip(counter(a), counter(b))]
         self.assertEqual(same(227, 227.5), [True] * 3)       # 3:47, and long enough to read it
         self.assertEqual(same(227, 227.8), [True, True, False])
@@ -2766,7 +2768,7 @@ class Scenes(WithFolder):
         self.assertEqual([t[0] for t in stereo.LABELS], ["VOLUME", "PRESS: PLAY/PAUSE", "HOLD: CATALOG"])
         x, y = stereo.COUNTER
         taken = np.zeros((H, W), int)
-        taken[y - 37:y + 37, x - 58:x + 57] = 1             # as wide as it gets, for ten minutes and more
+        taken[y - 26:y + 26, x - 42:x + 41] = 1             # as wide as it gets, for ten minutes and more
         for text, x, y, tall, tilt in stereo.LABELS:
             self.assertTrue(.5 < abs(tilt) < 3)
             on = dymo.label(text, tall, tilt)[1]
@@ -4572,6 +4574,10 @@ class Choices(WithFolder):
         act = s.act
         s.pressed()
         self.assertEqual((s.n, s.act is act), (second, False))
+        for act in c.ACTS:                                  # whatever it's doing, a press is something else, even if that was next
+            s.act, s.acts.left = act, [act]
+            s.pressed()
+            self.assertIsNot(s.act, act)
         s.turned(-1)
         self.assertEqual(s.n, first)
         seen = set()

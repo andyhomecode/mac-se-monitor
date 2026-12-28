@@ -3,10 +3,10 @@
 What's next, what's done, and what we've learned. The design itself is in
 [DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
 
-Last updated 2026-12-26.
+Last updated 2026-12-27.
 
 **Priority: the core first.** Get any picture from the server to the CRT, reliably.
-The scenes are ahead of the hardware: there are 83.
+The scenes are ahead of the hardware: there are 94.
 
 ## Where things stand
 
@@ -18,8 +18,8 @@ running on the thinkcentre.
 | Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
 | SPI receiver, two frame buffers | Not started |
 | ESP32 player | Not started |
-| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 90 feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 83 scenes, for a web page so far. Clips for the ESP32 aren't started |
+| Data service | `bs-data-service/` runs in Docker on the thinkcentre: 95 feeds, as files and over HTTP, with a status page |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 94 scenes, for a web page so far. Clips for the ESP32 aren't started |
 | Carrier board | Schematic and wiring list done. Not built |
 | Parts | All ordered or on hand, as of 2026-12-22 |
 
@@ -154,6 +154,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Inside knob, in the Stereo | the same | Turned: the next song, or the one before. Pressed: pauses the music, or lets it go on. Held: the catalog of playlists and favorite albums, and out of it again. In the catalog, turning goes through them and a press plays one: in the living room, the dining room and at the desk together, at their usual volumes |
 | Apps knob, in the Stereo | the same | Turned: the volume, in all the rooms that play together, with the balance between them as it is. Pressed or held, it's the same as everywhere: the list of apps, and what's pinned. With the list up, it goes through the folders as usual |
 | Both knobs, in Etch A Mac | the same | Once somebody has opened it, or touched the Inside knob in it: the Apps knob draws left and right, and the Inside knob down and up. The Apps knob pressed quits, which brings up the list of apps where it was, and held still brings up what's pinned. The Inside knob pressed shakes it clean, and held brings up its box |
+| Both knobs, in NYC Party, Tetris, Missile Command and Mario Bros. | the same | While somebody's playing, both are for the game, and the screen says first what each does. The Apps knob pressed leaves, except in NYC Party's Eat a Slice, where it bites. When they play by themselves, the Apps knob still picks apps |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |

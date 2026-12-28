@@ -178,7 +178,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   - *Splash screen:* the program's moving logo, for 1.25 seconds (stocks: our own, in 1980s stripes).
   - *Loading box:* a picture, a progress bar and the wristwatch (horoscope, Magic 8 Ball, gas).
   - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`), and ATC its antenna (`antenna.py`).
-- **The desktop has eleven folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only News (the paper, `gazette`), the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
+- **The desktop has twelve folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026, and Games since): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only News (the paper, `gazette`), the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
 - **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
 - **It's 1987:** no words of ours mention AI, or sound like it: no "Thinking…", and no "Reticulating splines…" either. A loading message says what somebody with that job would be
@@ -252,7 +252,7 @@ Long, unshielded wires ruined the HDMI signals, so:
   A new app gets all that from its stops; the attributes at the top of `tour.py` are for when it knows better.
 - **The Casino** (`scenes/casino.py`): each bet at Kalshi or Polymarket is on the game that suits it. A yes or no is a slot machine with Kare's fruit, a contest is a race,
   and the rest are wheels, with slices as wide as the odds. The inside knob's click plays one, and how it comes out is luck at the real odds. No money, and no way to bet.
-- **Etch A Mac is a toy with two knobs, and so is this** (`scenes/etch.py`). It breaks the rule that the left knob is only for apps, as only NYC Party, Tetris, Missile Command and Mario Bros. do besides (Andy, December 26 and 27, 2026): there it draws across, the right one draws
+- **Etch A Mac is a toy with two knobs, and so is this** (`scenes/etch.py`). It breaks the rule that the left knob is only for apps, as only NYC Party, Tetris, Missile Command, Mario Bros. and the Stereo's volume do besides (Andy, December 26 and 27, 2026): there it draws across, the right one draws
   up and down, the left button quits, back to the list of apps, and the right one shakes it. Only while it's in somebody's hands, though, and the buttons on the screen say so. When it comes round by itself, the left knob still picks apps, and it draws
   by itself: "hello" as in 1984, New York, or one of Kare's pictures from Cairo, turned into a single line by walking over its dots (`walk`). What somebody drew comes round first, until it's shaken or the server restarts.
   Anything else that needs both knobs says `both` and has `turned_left(way)` and `quit()`.

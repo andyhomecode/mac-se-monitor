@@ -2,7 +2,7 @@
 
 A 1-bit, 512 × 342 art piece on an original Macintosh SE CRT. It's 1988, but this Mac somehow knows where the space
 station is, which antenna is talking to Voyager, who's flying into LaGuardia, when the next F train comes, and how deep the
-well in New Paltz is. There are 83 scenes. A server draws the pictures, an
+well in New Paltz is. There are 94 scenes. A server draws the pictures, an
 ESP32 plays them, and an FPGA pretends to be the Mac's logic board.
 
 ![Eighteen of the scenes](docs/images/scenes.png)
@@ -67,7 +67,7 @@ patterns, `world.py` has maps, and `wx.py` and `craft.py` have weather and space
 and `bs-mac-display-service/feeds.py` turns the answers into what scenes like.
 
 Tests: `python3 -m unittest discover bs-data-service/tests`, and the same with `bs-mac-display-service/tests`. `python3 bs-mac-display-service/tests/fast.py` runs the display's
-in parallel, in half a minute. `couch.py NAME` in there shows a scene at the size it is from the couch.
+in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at the size it is from the couch.
 
 ### Where things come from
 

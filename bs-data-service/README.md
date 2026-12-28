@@ -146,7 +146,7 @@ The city, reading, and the rest:
 | `complaints` | 3 h | `complaints` to 311: `kind`, `what`, `last`, `calls` in `days` |
 | `power` | 10 min | `megawatts`: `gas_oil`, `nuclear`, `hydro`, `wind`, `other` |
 | `debt` | 6 h | `dollars`, `change`, `dollars_a_second` |
-| `yen`, `bitcoin`, `vix` | 5 min | The same as `sp500`. `vix` is how nervous Wall Street is: about 12 is calm, and over 40 is a panic |
+| `nasdaq`, `gold`, `yen`, `bitcoin`, `vix` | 5 min | The same as `sp500`. `gold` is dollars an ounce. `vix` is how nervous Wall Street is: about 12 is calm, and over 40 is a panic |
 | `gasoline` | 6 h | A gallon of regular in New York City: `dollars`, `week` (the Monday they asked), `weeks`: [date, dollars] since 2000; and `state_dollars`, `state_week` for the whole state |
 | `sports` | 30 min, 60 s during a game | `games`: `team`, `sport`, `state` (`soon`, `on`, `final`), `time`, `detail`, `record`, `us` and `them`: `code`, `name`, `city`, `score`, `home`, `won`; `watch`: null or how it's going, below |
 | `news` | 15 min | `headlines`, `stories`: `title`, `words`, `picture`, `shows` (what's in the picture), `credit`, `by`, `sent` |

@@ -25,21 +25,21 @@ LOOK, REST, IDLE = 3, .45, 30                              # seconds between loo
 DIALED, LOUDEST = 2.5, 60                                  # seconds the volume stays up, and how far it goes
 ROWS, ROW = 6, 49                                           # tapes on the screen at once, and how far apart
 LABELS = ("VOLUME", 86, 288, 20, 2.2), ("PRESS: PLAY/PAUSE", 396, 268, 15, -1.2), ("HOLD: CATALOG", 402, 307, 15, 1.4)               # what they say, where, how tall and how crooked
-COUNTER, WHEEL, TALL = (234, 288), 25, 58                   # the middle of the tape counter, and how wide and tall each of its wheels is
+COUNTER, WHEEL, TALL = (238, 288), 18, 40                   # the middle of the tape counter, and how wide and tall each of its wheels is
 WHEELS = (10, 1), (6, 10), (10, 60), (10, 600)              # from the right: how many numbers are on it, and the seconds from one to the next
 
 
 def _numbers(many):
     """What's painted on a wheel, unrolled: black on white, 0 at the top and again at the bottom."""
-    big, step = 4, 46
+    big, step = 6, 32
     im = Image.new("L", (WHEEL * big, step * (many + 1) * big), 255)
     d = ImageDraw.Draw(im)
     for n in range(many + 1):
         for run in dymo.DIGITS[str(n % many)]:
-            pts = [((5.5 + x * 3.5) * big, (n * step + 7.5 + y * 5.2) * big) for x, y in dymo.rounded(run)]
-            d.line(pts, 0, 5 * big)
+            pts = [((3.7 + x * 2.4) * big, (n * step + 5.2 + y * 3.6) * big) for x, y in dymo.rounded(run)]
+            d.line(pts, 0, 3 * big)
             for x, y in pts:
-                d.ellipse((x - 2.5 * big, y - 2.5 * big, x + 2.5 * big, y + 2.5 * big), 0)
+                d.ellipse((x - 1.5 * big, y - 1.5 * big, x + 1.5 * big, y + 1.5 * big), 0)
     return np.asarray(im.resize((WHEEL, step * (many + 1)), Image.BOX), float) / 255, step
 
 
@@ -58,7 +58,7 @@ def odometer(f, seconds, many):
     roll = min(max((seconds - whole - .55) / .45, 0), 1)
     roll = roll * roll * (3 - 2 * roll)
     with pen(f) as d:
-        d.rounded_rectangle((x0 - 8, y0 - 8, x0 + many * WHEEL + 6, y0 + TALL + 7), 7, 0, 1, 2)
+        d.rounded_rectangle((x0 - 6, y0 - 6, x0 + many * WHEEL + 4, y0 + TALL + 5), 6, 0, 1, 2)
     for k, (numbers, each) in enumerate(WHEELS[:many]):
         paint, step, arc, light = _wheel(numbers)
         at = whole // each % numbers + (roll if (whole + 1) % each == 0 else 0)
