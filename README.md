@@ -9,8 +9,8 @@ whatever's watching: a web page, or the Mac, where an ESP32 gets the pictures an
 
 ![Look at this happy Mac SE](photos/2025-04-26-Mac-Logo-from-framebuffer-2.jpg)
 
-**Status:** the FPGA drives the CRT. The server draws the scenes, but only for a web page and a preview on a PC so far. The Wi-Fi
-part isn't built. See [DESIGN.md](DESIGN.md) for how it works and [PLAN.md](PLAN.md) for
+**Status:** the server draws the scenes, but only for a web page and a preview on a PC so far. The FPGA drives the CRT. The Wi-Fi
+part between them isn't built. See [DESIGN.md](DESIGN.md) for how it works and [PLAN.md](PLAN.md) for
 what's next.
 
 > It started as an HDMI video card. That version worked, and it's archived, with
@@ -164,33 +164,16 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 - `bs-mac-display-service/`: the display service. Draws the scenes, with a preview for the PC, and sends them live to every screen
 - `compose.yaml`: runs both
 - `check-packages.py`: looks for known security problems in what they use
-- `fpga/`: the new FPGA project (Tang Nano 20K). `make sim` tests it, `make` builds it,
-  with [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build) in `~/tools/`
-- `docs/`: how the Mac's video works, and the build log
-- `Gowin/macse-tang-20k/`: the 2025 FPGA project (Tang Primer 20K), kept for reference
-- `bram_initializer/`: turns a 512 × 342 BMP into the FPGA's power-on picture
-- `hardware/`: schematic and [wiring list](hardware/WIRING.md) for the new board
-- `reference-docs/`: Mac SE schematics and timing, Gowin manuals, scope captures of
-  the working video signals
-- `photos/`: the happy Mac, and the wiring
+- `docs/`: the Notice Board, and how each scene does from the couch
 
-## How to drive a Mac SE's CRT
+## The Mac itself, and the keypad
 
-![Test pattern on the SE](photos/2025-04-26-test-pattern-1.jpg)
+This project is the server. What it talks to has projects of its own:
 
-The analog board wants just three digital signals, and 3.3 V from an FPGA is enough.
-
-- **[Driving the Mac's CRT](docs/driving-the-mac-crt.md):** the connector, the timing, oscilloscope traces, and what went wrong
-- **[Build log](docs/build-log.md):** how it got here, late nights included
-- **[Wiring for the new board](hardware/WIRING.md)**
-
-![vsync, hsync and video on the oscilloscope](docs/images/scope-syncs-and-video.png)
-
-## TODO
-
-- Only if the HDMI version is used again: check how its scale/crop switch on J16 is wired. The comment in
-  `main.v` says pull-down, but `macse-tang-20k.cst` sets `PULL_MODE=UP`.
-- Everything in [PLAN.md](PLAN.md)
+- **`mac-se-analog`:** the FPGA, the wiring, and how to drive a Mac SE's CRT. It was part of this one until December 28, 2026, and it isn't on GitHub yet, so here's how it was that day:
+  [driving the Mac's CRT](https://github.com/andyhomecode/mac-se-monitor/blob/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/docs/driving-the-mac-crt.md), with the connector, the timing and oscilloscope traces, the [build log](https://github.com/andyhomecode/mac-se-monitor/blob/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/docs/build-log.md), late nights included,
+  the [wiring list](https://github.com/andyhomecode/mac-se-monitor/blob/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/hardware/WIRING.md), and the [FPGA project](https://github.com/andyhomecode/mac-se-monitor/tree/0a7e09e09bc8938beaccf1e30a92deffe2f561dc/fpga)
+- **`mac-se-keyboard`:** the keypad with two knobs, and a little console with an LCD
 
 ## Disclaimer
 

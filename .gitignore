@@ -1,7 +1,3 @@
-# Gowin build output
-impl/
-*.gprj.user.bak
-
 # Server
 bs-mac-display-service/cache/
 bs-data-service/shared/
@@ -20,9 +16,6 @@ __pycache__/
 reference-docs/macicons/
 
 .DS_Store
-
-# FPGA build output
-fpga/build/
 
 # Scratch pictures
 temp/

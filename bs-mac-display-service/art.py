@@ -152,7 +152,7 @@ TINY_MAC = _from_text([" XXXXXXXXX ", "X.........X", "X.XXXXXXX.X", "X.X.....X.X
                        "X.X.XXX.X.X", "X.X.....X.X", "X.XXXXXXX.X", "X.........X", "X.....XXX.X", "X.........X",
                        "XXXXXXXXXXX", " X.......X ", " XXXXXXXXX "])
 
-# Kare's Happy Mac, which was in the Mac's ROM. The dots are from bram_initializer/macicon.bmp, this project's first picture
+# Kare's Happy Mac, which was in the Mac's ROM. The dots are from macicon.bmp in mac-se-analog, this project's first picture
 _HAPPY = ["  XXXXXXXXXXXXXXXXXXXXX",
                       " X.....................X",
                       "X.......................X",

@@ -1,7 +1,7 @@
 # Plan and notes
 
 What's next, what's done, and what we've learned. The design itself is in
-[DESIGN.md](DESIGN.md), and the wiring in [hardware/WIRING.md](hardware/WIRING.md).
+[DESIGN.md](DESIGN.md). The FPGA, the wiring and the CRT have a plan of their own, in `~/code/mac-se-analog`, and so does the keypad, in `~/code/mac-se-keyboard`.
 
 Last updated 2026-12-28.
 
@@ -10,41 +10,24 @@ The scenes are ahead of the hardware: there are 94.
 
 ## Where things stand
 
-**Start here next: S2, the director** (under Server structure), or the SPI protocol (step 2). The data service (S1) is done and
+**Start here next: S2, the director** (under Server structure), or the shared ESP32 code (E2). The data service (S1) is done and
 running on the thinkcentre.
 
 | Part | Status |
 |---|---|
-| Mac video timing in the FPGA | Worked on the real CRT in 2025, on the Primer. Moved to the Nano: passes simulation and builds |
-| SPI receiver, two frame buffers | Not started |
 | Code for both ESP32s, the Mac's and the console's | Not started. Its half of the job already works on the web page |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 95 feeds, as files and over HTTP, with a status page |
 | Display service | `bs-mac-display-service/` runs there too: picks and draws 94 scenes, and sends them live, with sounds, to whatever's watching. That's the web page so far |
-| Carrier board | Schematic and wiring list done. Not built |
-| Parts | All ordered or on hand, as of 2026-12-22 |
+| Inside the Mac | Its own project, `mac-se-analog`. The FPGA has driven the CRT, but nothing's connected to the server yet |
 
-## Before the parts arrive
+## The ESP32's code
 
-Nothing here needs hardware.
+What the Mac's ESP32 and the console's share, so it's kept here. None of it needs hardware. How to send a picture on to the FPGA, or to the LCD, is each project's own.
 
-- [x] **1. Set up tools.** OSS CAD Suite (2026-12-22) is in `~/tools/oss-cad-suite`: simulator, builder and
-      USB loader. PlatformIO was already here.
-- [ ] **2. Write down the SPI protocol.** How a frame starts and ends, how to
-      say "show it", and what happens to a broken one. Keep it tiny. **"Show it" carries a transition number
-      and a length in frames** from the start, so transitions fit later without changing the protocol. 0 is
-      a plain cut, and the only one the core needs; a number it doesn't know should also be a cut.
-- [ ] **3. FPGA core, in simulation.** SPI receiver, two buffers, swap at vertical sync,
-      ready signal.
-      *Done when:* frames from `bs-mac-display-service/` sent into the simulated SPI pins come out of the video pin
-      pixel for pixel, sync timing matches the current design, a swap never tears, and a
-      cut-off frame leaves the old picture up.
-- [x] **4. Nano project.** `fpga/`: the Happy Mac alone, with new pins, clock and memory. Builds in 15 s, meets
-      timing (120 MHz possible, 15.66 needed), and uses 1% of the logic and 10 of 46 block RAMs.
-      In simulation all 175,104 pixels are right. Not yet run on a real board.
-- [x] **5. The stream** (2026-12-26). One for every screen, of only what's changed. It's in DESIGN.md, under [Talking to the server](DESIGN.md#talking-to-the-server). The web page uses it. It took the place of clips.
-- [ ] **6. The shared ESP32 code.** Wi-Fi, the stream, the sounds, sending what's pressed, and what to show when something's wrong. For the Mac's ESP32 and the console's alike.
+- [x] **E1. The stream** (2026-12-26). One for every screen, of only what's changed. It's in DESIGN.md, under [Talking to the server](DESIGN.md#talking-to-the-server). The web page uses it. It took the place of clips.
+- [ ] **E2. The shared ESP32 code.** Wi-Fi, the stream, the sounds, sending what's pressed, and what to show when something's wrong. For the Mac's ESP32 and the console's alike.
       *Done when:* it builds for both chips and on a PC.
-- [ ] **7. A pretend ESP32 on the PC,** which is that code with a window in place of the screen.
+- [ ] **E3. A pretend ESP32 on the PC,** which is that code with a window in place of the screen.
       *Done when:* for an hour its picture is the same as the server's, dot for dot, and it comes back by itself after the server restarts.
 
 ## Server structure
@@ -221,19 +204,6 @@ That needs three things:
 - [ ] **K4. Moving around.** ATC first, then decide what the knob and Magnifier do in each other scene.
 - [ ] **K5. Time it.** Film the key and the CRT together in slow motion. *Done when:* the knob is typically under 100 ms.
 
-## When the parts arrive
-
-Each step uses only things already proven by the one before.
-
-- [ ] **8. Nano alone, on USB.** Happy Mac build. Scope hsync, vsync and video against
-      `reference-docs/oscope-saves/`.
-- [ ] **9. ESP32 alone, on USB.** Check PSRAM size, 5 V input, printed pin labels, Wi-Fi.
-- [ ] **10. ESP32 to Nano, short jumpers, no Mac.** Test patterns at 10 MHz, then faster. Needs a way to
-      see errors, such as a checksum light on the Nano.
-- [ ] **11. Build the carrier board** and do the checks in WIRING.md.
-- [ ] **12. On the CRT.** Happy Mac first, then a still, then 30 fps.
-- [ ] **13. Inside the case.** Wi-Fi with it closed, J12's 5 V under load, then a week of running.
-
 ## Later
 
 - **Micromorts,** an app Andy wants (2026-12-25): how likely different activities are to kill you, in micromorts, one-in-a-million chances of dying.
@@ -291,14 +261,7 @@ Under way on the branch `couch-pass`. The rule, and how each scene is doing: [do
 
 Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. The web page has sounds; the Mac's speaker isn't started.
 
-- **Where it plugs in:** the SE's speaker goes to the logic board, not the analog board (service guide, volume 1, page 2), so with our
-  electronics in place of the logic board nothing else drives it. Measure it before choosing an amplifier: resistance, and which wire is which.
-- **The right tool is the ESP32, with a small I2S amplifier** such as a MAX98357A. It can play recordings, so it can do any sound: the
-  real Beep, Boing, Clink-Klank, Monkey and Sosumi, a modem dialing for the news, a click for the knob. It already gets
-  things over Wi-Fi and has the memory. It needs three free pins, 5 V and ground.
-- **The FPGA could only do the Beep simply:** a square wave from a counter, on one pin, through a transistor and a capacitor. It's the
-  most like 1984, and has perfect timing, but any other sound would need memory and a player. Keep it as a quick first test.
-- **Never drive the speaker straight from a pin** of either one.
+- **The amplifier and the wiring** are in `mac-se-analog`. The ESP32 plays the sounds, so its share of that is in E2.
 - **How it would work:** a scene names a sound along with its picture, and the server sends it before it's needed, so it plays at once.
   Volume is still to do. Mute and quiet at night are done. Critical alerts beep first, since the menu bar only blinks because there's no sound.
 - **The server's part is done** (2026-12-28): it says what to play and when, in `/stream.bin?sounds` (DESIGN.md), and the web page plays it. We have an SE's own four sounds and 18 later ones, and 57 of ours for inside the apps, all at `/sounds`. For those the ESP32 has to mix up to five at once. The ESP32 only has to fetch the WAVs in `/sounds.json` and play them. They're 8 or 16 bits, one channel, at 11 to 44 kHz. Which is for what, and the quiet hours, are picked in the Sounds app.
@@ -320,21 +283,10 @@ Both services were gone through on 2026-12-25. Anyone at home, or on Tailscale, 
 - [ ] **No internet for the display service.** It never needs any. That's a firewall rule on the thinkcentre, so it's in that computer's own list.
 - [ ] **Run `python3 check-packages.py` once a month.**
 
-### Things the spare FPGA room could do
+### Other ideas
 
-The core needs about 22 of 46 block RAMs and very little logic. None of these need new hardware.
+What the FPGA could do with its spare room, such as real grays, transitions at 60 fps and sprites, is in `mac-se-analog`.
 
-- **Real grays.** Light a pixel for part of its time slot, so it glows dimmer: no flicker, no dither. An SE
-  never could. Unknown: whether its video circuit is fast enough. A scope experiment.
-- **Transitions at 60 fps** (we want these: first after the core works; the look is settled in
-  `bs-mac-display-service/transitions.py`: window zooms, plus HyperCard effects for full-screen scenes, no fades), done by the FPGA from the two frames it already holds. Inspiration: the gallery in
-  [Decker](https://beyondloom.com/decker/transitions.html#gallery), a modern take on HyperCard. Each of its
-  transitions is a small function of the old picture, the new one, and how far along it is (0 to 1). For us they fall into two kinds:
-  - *Choose, per pixel, old or new:* wipes, boxes, blinds, slits, dissolve, melt, circle, clock, star, heart. The
-    FPGA only needs a rule on x, y and time. Wipes, boxes and blinds are just comparisons, so start there.
-  - *Move or squash the pictures:* slides, stretches, rotates, page turns. The FPGA reads from a different address.
-  - Loading the next frame during a transition would take a third buffer: about 33 of 46 block RAMs.
-- **Sprites:** toasters or a plane gliding at 60 fps over a still background, for almost no data.
 - **Guest mode: share a screen to the SE.** Not started. It would be one more app, so the stream carries it as it is.
   - Mac: [UxPlay](https://github.com/FDH2/UxPlay) on the server is an AirPlay receiver, can act as a second
     display, and can hand the video to our program (`-vrtp`). Linux: send plain video with ffmpeg or GStreamer.
@@ -350,30 +302,18 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
     will lag a little, and the server still has to rotate scenes against burn-in.
   - [Trammell Hudson](https://trmm.net/Mac-SE_video/) drove an SE's CRT from a virtual Linux screen this way.
   - First test: a terminal in a bitmap font, in the PC preview window. No hardware needed.
-- **Self-running art,** such as Conway's Game of Life. Also a good fallback when the network is down.
-- **Longer loops** in the Nano's 8 MB of SDRAM, about 380 frames.
 - **A pop-up when somebody's caught at Clinton & Grand** (Andy, 2026-12-26: maybe, in the future). The camera draws a red crossed box around an illegal turn, so a new one could be spotted
   in the pictures as they come. One can stay on a parked car for minutes, so only new ones count. It would mean watching the video all the time, not just while the app's on.
-
-## Open questions
-
-- Is the Wi-Fi inside the Mac good enough for the live stream? If not, try a short delay first.
-- Can J12's 5 V supply both boards, including Wi-Fi peaks?
 
 ## Decisions
 
 2026-12-22 unless marked.
 
 - **Not HDMI.** Modern desktops look bad in 1-bit, so we draw every pixel. The old version is at tag `hdmi-final`.
-- **Server draws, ESP32 plays, FPGA displays.** Looks change without reflashing anything.
-- **SPI, one data line,** starting at 10 MHz. Fast enough for 30 fps.
-- **Tang Nano 20K** instead of the Primer: same block RAM, simple headers.
-- **Hand-wired perfboard,** not a custom PCB.
-- **Straight to the Nano.** An earlier plan tested the link on the Primer first.
-- **One repo.** `andysbullshitdisplay` stays as it is, for inspiration only.
-- **Open-source FPGA tools** (Yosys, nextpnr, Apicula) instead of Gowin's. Free Gowin Education for Linux is the fallback.
-- **Power from the Mac's 5 V,** with jumper JP1 to break it for USB.
-- **Smart outlet for blanking.** Short blanks are black frames; the syncs never stop.
+- **Server draws, ESP32 passes it on, FPGA displays.** Looks change without reflashing anything.
+- **Three projects** (2026-12-28), where there was one: this server, `mac-se-analog` for what's inside the Mac, and `mac-se-keyboard` for the keypad and the console. Neither of those keeps a copy of how to talk to the server: that's in DESIGN.md here. The ESP32 code they share is here, too.
+- **`andysbullshitdisplay` stays as it is,** for inspiration only.
+- **Smart outlet for blanking.** Short blanks are black frames.
 - **Structure before sources** (2026-12-23). Feeds, scenes and director come before any new data source.
 - **Bluetooth keyboard, for this display only** (2026-12-23), instead of a wired remote for two displays.
 - **The keyboard is its own project** (2026-12-23), `mac-se-keyboard`. What the keys do stays here.
@@ -400,22 +340,8 @@ The core needs about 22 of 46 block RAMs and very little logic. None of these ne
 
 ## Keeping the docs
 
-When updating the README and other docs, **keep the interesting parts**: how the FPGA talks to the Mac's
-analog board, the research, the testing, the oscilloscope traces, the photos, the mistakes. Move them
-if they're in the way, but don't cut them. They live in `docs/`. Add new traces and findings as we go.
+When updating the README and other docs, **keep the interesting parts**: the research, the testing, the photos, the mistakes. Move them
+if they're in the way, but don't cut them. They live in `docs/`. The oscilloscope traces, and how the FPGA talks to the Mac's analog board, are in `mac-se-analog`.
 
 Before adding a photo, shrink it to about 1400 pixels and strip its metadata. Phone photos are 4 MB each and
 carry GPS coordinates, and this repo is public.
-
-## Notes
-
-- 27 MHz × 29 / 50 gives 15.66 MHz, within 0.05% of the Mac's pixel clock.
-- The 2025 video code lost the last two pixels of every line. Fixed in `fpga/src/mac_video.v`.
-
-- J12 pins 6 and 7 are −5 V and −12 V, not "nc" as the old README said. That's from the
-  SE/30 diagram and Trammell Hudson's measurements on an SE.
-- The Nano has no diode between USB and its 5 V pin.
-- Nano pins 71–76 and 86 are shared with its USB chip.
-- GPIO35–37 on the ESP32 belong to the PSRAM.
-- `main.v` still has a leftover `assign J16 = scale_crop;`. It goes away with the HDMI code.
-- Lessons from the HDMI version are in [docs/driving-the-mac-crt.md](docs/driving-the-mac-crt.md).
