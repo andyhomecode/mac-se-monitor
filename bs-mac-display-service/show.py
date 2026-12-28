@@ -86,6 +86,7 @@ from scenes.scotus import Scotus
 from scenes.sea import Sea
 from scenes.spaceview import SpaceView
 from scenes.sports import Sports
+from scenes.sound import Sounds
 from scenes.stereo import Stereo
 from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.streets import Streets
@@ -114,7 +115,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
-          "plane": Plane, "apocalypse": Apocalypse, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "mario": MarioBros, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
+          "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "mario": MarioBros, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
@@ -134,7 +135,7 @@ AHEAD = 6                                                   # seconds before a c
 
 STILL = 0, 0, 1                                             # a wheel in the list of apps that isn't turning: (how far it had to go, since when, for how many seconds)
 KEYS = "pageup", "pagedown", "up", "left", "right", "down"  # the knob for apps, turned and pressed, then the same for the knob inside one
-HOLDS = "up-hold", "down-hold", "play-hold"                              # and each of them held down: what's pinned, or in the list of apps, options for one; and back out one level. And the Play button's: the Stereo
+HOLDS = "up-hold", "down-hold", "play-hold", "mute-hold"                              # and each of them held down: what's pinned, or in the list of apps, options for one; and back out one level. And the Play button's: the Stereo. And Mute's: Sounds
 BUTTONS = "power", "lock", "play", "quiet", "mute", "saver"
 SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come round by themselves
 NAP = 60                                                    # seconds of not being watched after which the show doesn't go on from where it was
@@ -397,17 +398,30 @@ class Show:
                 self.back = now, self.start
                 self.change = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0]).over(self.shown)
                 for k in range(3 if found[0][5]["rank"] >= EMERGENCY else 1):               # an emergency's come with the two blinks, and the box
-                    self.sound(sounds.BEEP, k * BLINK)
+                    self.sound("emergency" if found[0][5]["rank"] >= EMERGENCY else "alert", k * BLINK)
         elif not self.looking and time.time() - self.looked > LOOK:
             self.looked = time.time()
             self.looking = self.lookout.submit(popping)
 
     # -- sounds -----------------------------------------------------------------
 
-    def sound(self, name, after=0):
-        """Play one, in that many seconds, unless it's muted."""
-        if not self.muted:
+    def sound(self, event, after=0):
+        """Play what's for that (sounds.EVENTS), in that many seconds."""
+        self.play(sounds.chosen(event), after)
+
+    def play(self, name, after=0):
+        if name != sounds.NONE and not self.muted and not sounds.quiet():
             self.cues.append((time.time() + after, name))
+
+    def _wants(self):
+        """An app may have something to play, in place of the knob's click, or something to keep."""
+        if getattr(self.scene, "cue", None):
+            self.cues = []
+            self.play(self.scene.cue)
+            self.scene.cue = None
+        if getattr(self.scene, "fresh", False):
+            self.scene.fresh = False
+            self._keep()
 
     def heard(self):
         """The sounds that are due, each only once. Whoever draws the pictures asks after each one, and passes them on."""
@@ -424,14 +438,15 @@ class Show:
         And Play is about the stereo, not the screen, so it works either way, and leaves the screen as it is."""
         now = time.time()
         if what in KEYS or what in HOLDS[:2]:
-            self.sound(sounds.PRESS if what in ("up", "down") else sounds.TURN)
+            self.sound("knob")
         if what == "play":
             return self.music()
-        if what == "play-hold":                             # and held, it brings that up
+        if what in ("play-hold", "mute-hold"):              # and held, it brings that up. Mute has an app, too
+            name = "stereo" if what == "play-hold" else sounds.APP
             self.wake()
             self._chosen()
             self.list = None
-            return self._open("stereo") if "stereo" in self.names else None
+            return self._open(name) if name in self.names else None
         if self.saver and what in ("left", "right", "down"):
             self._deal(-1 if what == "left" else 1)
             self.saver["note"] = now + NOTE
@@ -459,7 +474,7 @@ class Show:
             self.note = words, now + 2 * NOTE, pic, f"until {MORNING} in the morning" if self.quiet else ""
         elif what == "mute":
             self.muted, self.cues = not self.muted, []
-            self.sound(sounds.BEEP)                         # as the Control Panel does, to say how loud it is
+            self.sound("alert")                             # as the Control Panel does, to say how loud it is
             self._keep()
             self.note = "Sound off" if self.muted else "Sound on", now + NOTE
 
@@ -578,6 +593,7 @@ class Show:
         clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says, or if that's None, it opens as usual.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         reading: a reader.Scroll, set by pick() if something long is in sight. Then the knob scrolls that, and it stays for as long as it takes. opens_alone: with just one thing, a turn opens it.
+        cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
@@ -622,6 +638,7 @@ class Show:
                 self._spin(l["folder"], (l["at"] + way) % len(apps), way)
         elif not self.change and hasattr(self.scene, "turned"):
             said = self.scene.turned(way) if way else self.scene.pressed()
+            self._wants()
             self._linger(now, getattr(self.scene, "hands", HANDS))
             if said == "options":                           # two quick ones, in an app that does that
                 self.ask()
@@ -902,7 +919,7 @@ class Show:
 
     def _click(self):
         """The button of the box that's up: it goes black for a moment, as a Mac's do, and then the box is gone."""
-        self.cues = [c for c in self.cues if c[1] != sounds.BEEP]                           # they've seen it
+        self.cues = [c for c in self.cues if c[0] <= time.time()]                           # no more beeps: they've seen it
         try:
             self.change.send(True)
         except TypeError:                                   # it hasn't begun
@@ -1028,6 +1045,8 @@ class Show:
         elif scene is not old:
             self._plan(scene, by_hand)
             self.mix.shown(scene.name)
+            if by_hand:
+                self.sound("open")
             self.k, self.scene, self.stirred = k, scene, time.time()
             self.change = transitions.change(old, was, scene, self._frame(0))
             self.peek = cryptids.Peek(PEEKS)
@@ -1092,6 +1111,7 @@ class Show:
         if self.job and self.job.done() and (self.steps or over):
             found = self.job.result()
             if found and found[0] is None:
+                self.sound("box")
                 self.job, self.steps = None, 0
                 self.back = None if self.change else (time.time(), self.start)
                 if isinstance(found[1], str):

@@ -160,7 +160,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Play/Pause | `play` | Pauses the Sonos, or lets it go on. Works with the screen off or a screen saver on, and leaves the screen as it is |
 | Play/Pause, held | `play-hold` | Brings up the Stereo app, from anywhere: from another app, a dark screen or a screen saver |
 | Quiet | `quiet` | Once: only emergencies, until 4 AM. Twice: no alerts at all, and a crossed-out bell shows in the menu bar. A third time: all of them again |
-| Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. Turning it off beeps |
+| Mute | `mute` | Sound on or off, until it's pressed again, even after an update. A loudspeaker shows in the menu bar. Turning it off beeps. **Held:** the Sounds app |
 | Screen Saver | `saver` | One of the Screen Savers folder, over whatever's on, from a shuffled deck. Another takes over every five minutes, or when the Inside knob is turned or pressed. Anything else wakes the screen. They never come round by themselves. Picking one in the folder starts it too |
 
 With the screen off or the screen saver on, the first press of anything only wakes it up (but the Inside knob changes the screen saver), and the show goes on from where it was. A restart forgets all of these.
@@ -307,8 +307,8 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. The web 
   most like 1984, and has perfect timing, but any other sound would need memory and a player. Keep it as a quick first test.
 - **Never drive the speaker straight from a pin** of either one.
 - **How it would work:** a scene names a sound along with its picture, and the server sends it before it's needed, so it plays at once.
-  Volume, a mute key, and quiet at night. Critical alerts beep first, since the menu bar only blinks because there's no sound.
-- **The server's part is done** (2026-12-28): it says what to play and when, in `/stream.bin?sounds` (DESIGN.md), and the web page plays it. We have an SE's own four sounds and 18 later ones, all at `/sounds`. The ESP32 only has to fetch the WAVs in `/sounds.json` and play them. They're 8 or 16 bits, at 11 to 44 kHz.
+  Volume is still to do. Mute and quiet at night are done. Critical alerts beep first, since the menu bar only blinks because there's no sound.
+- **The server's part is done** (2026-12-28): it says what to play and when, in `/stream.bin?sounds` (DESIGN.md), and the web page plays it. We have an SE's own four sounds and 18 later ones, all at `/sounds`. The ESP32 only has to fetch the WAVs in `/sounds.json` and play them. They're 8 or 16 bits, one channel, at 11 to 44 kHz. Which is for what, and the quiet hours, are picked in the Sounds app.
 - *Done when:* an urgent message beeps on the real speaker as its box opens.
 
 ### Asked for on December 25, 2026

@@ -61,8 +61,8 @@ The ESP32 should connect the same way: hold one stream open while it's on.
 **Sounds** come the same way, for a device that asks for `/stream.bin?sounds` (December 28, 2026). Between the pictures there's a third letter:
 
 - **`S` is a sound to play right now.** What follows is its name, as plain text and not packed. It comes before the picture it belongs to, and never more than a second late. It isn't a picture, so the next `C` is still against the last picture.
-- **Get the sounds first.** `/sounds.json` is a list of `{name, url}` of the ones the show uses, and each url is a small WAV. Fetch them when starting, and keep them. Play one over another, if two come close together.
-- **Mute is the server's business.** When it's on, no `S` comes.
+- **Get the sounds first.** `/sounds.json` is a list of `{name, url}` of the ones picked now, and each url is a small WAV with one channel. Fetch them when starting, and keep them. Somebody can pick another at any time, so an `S` may name one that isn't there yet: fetch `/sounds/` and its name, and play it if that was quick. An SE has one voice: a new one cuts off the last.
+- **Mute is the server's business.** When it's on, no `S` comes, and none come in the quiet hours.
 
 `GET /stream` is the same show as PNGs, for anything else. A picture that stays up comes once more after a tenth of a second, because Chrome only shows one when the next begins,
 and then every 5 seconds.
@@ -335,8 +335,12 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **Japanese names** are in KanjiTalk's kind of letters, by `kanji.py`: the 1984 fonts would leave a blank.
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.
-- **What makes a sound** (`sounds.py`, December 28, 2026), to begin with: an alert that pops up beeps once, and an emergency three times, with its blinks. A knob ticks when it's turned and clicks when it's pressed. Turning Mute off beeps, as the Control Panel did, to say how loud it is. The other buttons say nothing. In code: `Show.sound(name, after)`.
-  Simple Beep, Clink-Klank, Boing and Monkey are an SE's own four, sample for sample from the April 1987 system disk (`getsounds.py`). The rest are from later Macs. All of them can be heard at `/sounds`. They're Apple's, so none are in git.
+- **What makes a sound** is picked in the Sounds app (`scenes/sound.py`, `sounds.py`, December 28, 2026), in the Control Room folder, or by holding Mute. It never comes round by itself. There are five things to pick for:
+  an alert, an emergency (three times, with its blinks), a message box, the knobs, and opening an app, which starts as None. Turning in a menu plays each one, a press keeps it, and holding the knob changes nothing.
+  Turning Mute off plays the alert, as the Control Panel did, to say how loud it is. The other buttons say nothing. In code: `Show.sound(event, after)`.
+- **It's quiet from 10 PM to 8 AM,** unless the Sounds app says otherwise. Quiet is quiet: even an emergency only blinks then. Picking a sound in the app makes none either, so the app says it's quiet now.
+- **Where the sounds are from:** Simple Beep, Clink-Klank, Boing and Monkey are an SE's own four, sample for sample from the April 1987 system disk (`getsounds.py`), and so is the app's loudspeaker, which was the Control Panel's. The rest are from later Macs.
+  Some of those were in stereo, and an SE has one speaker, so they're mixed to one. All of them can be heard at `/sounds`. They're Apple's, so none are in git.
 - **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.
 - **An empty app stays out of the rotation, and says so in a few large words** (`macui.empty`, Andy, December 28, 2026): Alerts and the Flight Tracker with the talking face, the Notice Board with an engraving, dealt from a deck of empty chairs, an open trunk and people who shrug. Beside OK is a button for whatever could only be done
   inside the app: Settings, or Add More. The box goes away after 6 seconds if nobody touches the knob, and the scene that's on carries on. An app does this with a `bare()`. When the last notice is thrown away, the next app comes on. The bomb is still there for trouble, such as no word from ntfy.

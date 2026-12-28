@@ -40,7 +40,7 @@ They share a folder (a Docker volume). The data service also hands out the same 
 ## Seeing the scenes on a PC
 
     python3 bs-mac-display-service/getfonts.py             # once: get the 1984 Mac fonts and icons
-    python3 bs-mac-display-service/getsounds.py            # and, for the web page, the sounds of an SE
+    python3 bs-mac-display-service/getsounds.py            # and the sounds of an SE, with their icon
     export MAC_DATA=http://thinkcentre.local:8342
     python3 bs-mac-display-service/preview.py              # all the scenes, in a window
     python3 bs-mac-display-service/preview.py radar        # just one
@@ -62,7 +62,7 @@ unpacks them into `bs-mac-display-service/data/fonts.npz`. In a scene: `font(12)
 `font(24, "New York", "bold")`, and `art.cairo("z")` is the dogcow.
 
 The sounds are Apple's, too: `getsounds.py` gets the SE's four from the April 1987 system disk (System 4.1), into `bs-mac-display-service/data/sounds/`. Any other WAV in
-that folder shows up at <http://thinkcentre.local:8343/sounds>. The page with the show can't play anything until it's been touched once: that's the browser's rule.
+that folder shows up at <http://thinkcentre.local:8343/sounds>. Hold Mute to pick which is for what, and when it's quiet. The page with the show can't play anything until it's been touched once: that's the browser's rule.
 
 To add a scene, put a class with `name`, `fps`, `frames` and `frame(i)` in
 `bs-mac-display-service/scenes/`, and list it in `show.py`. `uses` names the feeds it reads, and `needs` the ones it can't do without. How it opens (window, dialog, loading box) is a few

@@ -16,7 +16,7 @@
   GET  /pictures        every picture a notice can have by name
   GET  /status.json     which scene is on, and which could be
   POST /key/<key>       pageup, pagedown and up are the knob for apps, turned back, turned on and pressed: it goes from folder to folder, and left and right then go through the apps. left, right and down
-                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). In Etch A Mac both knobs draw, and up quits it. The buttons are power, lock, play (the stereo, or pause; held down, play-hold, it brings up the Stereo app), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute and saver
+                        are the one for what's inside an app. up-hold is the first one held down, for what's pinned, or for an app's options in the list of apps. down-hold is the other, to go back (but it opens the catalog in the Stereo app, and calls the saucer in the Planetarium). In Etch A Mac both knobs draw, and up quits it. The buttons are power, lock, play (the stereo, or pause; held down, play-hold, it brings up the Stereo app), quiet (once for emergencies only until 4 in the morning, twice for no alerts at all), mute (held down, mute-hold, it brings up the Sounds app) and saver
   POST /next /previous /pause /again /show/<scene>      for programs
 
 Scenes with nothing real and recent to show are skipped. The data comes from $MAC_DATA, the data service's folder
@@ -80,7 +80,7 @@ button:focus-visible{outline:3px solid #06c;outline-offset:3px}
 <label><button class="dial" data-back="pageup" data-on="pagedown" data-press="up" aria-label="Apps knob: turn to go through the folders, and the other knob for the apps in them, press to open one, hold for what's pinned, or in the list of apps, for the options of one"></button>Apps</label>
 <div id="keys">
 <button data-do="power" aria-pressed="false">Power</button><button data-do="lock" aria-pressed="false">Lock</button><button data-do="play" data-hold="play-hold" title="Hold for the Stereo">Play/Pause</button>
-<button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
+<button data-do="quiet" aria-pressed="false">Quiet</button><button data-do="mute" data-hold="mute-hold" title="Hold for Sounds" aria-pressed="false">Mute</button><button data-do="saver" aria-pressed="false">Screen Saver</button></div>
 <label><button class="dial" data-back="left" data-on="right" data-press="down" aria-label="Inside knob: press to open or close the details, hold to go back"></button>Inside</label>
 </div>
 <button id="wide"><span>Full Screen</span><br>Only in this browser. The Mac doesn\u2019t change. Tap the picture to come back</button>
@@ -183,22 +183,26 @@ function paint(bits) {
 // Sounds. The show says when, and this page plays them. A browser won't let it until somebody has touched the page once
 const tapes = {}, speaker = window.AudioContext && new AudioContext(), volume = speaker && speaker.createGain()
 if (speaker) { volume.gain.value = .35; volume.connect(speaker.destination) }
-async function load() {
+const tape = async url => speaker.decodeAudioData(await (await fetch(url)).arrayBuffer())
+async function load() {                                     // the ones it uses, so they're here in time. Any other comes when it's needed
   if (!speaker || Object.keys(tapes).length) return
   try {
-    for (const s of await (await fetch("/sounds.json")).json()) tapes[s.name] = await speaker.decodeAudioData(await (await fetch(s.url)).arrayBuffer())
+    for (const s of await (await fetch("/sounds.json")).json()) tapes[s.name] = await tape(s.url)
   } catch { }                                               // the next time the picture comes back, then
 }
 for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => { if (speaker && speaker.state != "running") speaker.resume().catch(() => {}) }, {capture: true, passive: true})
-function play(name) {
-  if (!speaker || !tapes[name]) return
-  if (speaker.state != "running") {                         // the first touch has only just turned it on. Any later, and it's too late
-    const asked = Date.now()
-    speaker.resume().then(() => { if (Date.now() - asked < 400) play(name) }).catch(() => {})
-    return
-  }
+let voice = null, last = 0                                 // an SE has one voice: a new sound cuts off the last
+async function play(name) {
+  if (!speaker) return
+  const asked = Date.now(), mine = ++last
+  try {
+    if (!tapes[name]) tapes[name] = await tape("/sounds/" + encodeURIComponent(name) + ".wav")
+    if (speaker.state != "running") await speaker.resume()  // the first touch has only just turned it on
+  } catch { return }
+  if (mine != last || Date.now() - asked > 400) return      // there's a newer one, or it's too late
+  if (voice) voice.stop()
   const s = speaker.createBufferSource()
-  s.buffer = tapes[name]; s.connect(volume); s.start()
+  s.buffer = tapes[name]; s.connect(volume); s.start(); voice = s
 }
 let caller = null                                          // the connection we have, to hang up
 async function watch() {                                    // only while the page can be seen, so the server can sleep

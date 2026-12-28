@@ -26,7 +26,7 @@ FOLDERS = {
     "Space": [("moon", art.MOON, "Moon"), ("planetarium", icons.PLANETARIUM, "Planetarium"), ("iss", icons.STATION, "ISS"), ("astronauts", icons.HELMET, "Astronauts"),
               ("launch", icons.ROCKET, "Launch"), ("dsn", icons.DISH, "Deep Space"), ("asteroids", icons.SHIP, "Asteroids"), ("spaceview", art.as_icon(art.cairo("g")), "Space View")],
     "Earth": [("quakes", icons.QUAKE, "Quakes"), ("volcanoes", icons.VOLCANO, "Volcanoes"), ("sea", icons.WAVES, "The Sea"), ("iceberg", icons.ICEBERG, "Iceberg"), ("wildfires", icons.SMOKEY, "Wildfires"), ("well", icons.WELL, "New Paltz"), ("geology", icons.HAMMER, "Geology")],
-    "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("tracker", icons.GLOBETROT, "Flight Tracker"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning")],
+    "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("tracker", icons.GLOBETROT, "Flight Tracker"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning"), ("sounds", art.loudspeaker(), "Sounds")],
     "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("lookup", icons.BINOCULARS, "Look Up"), ("thoughts", icons.THOUGHT, "Deep Thoughts"), ("quest", icons.RING, "Middle-earth"), ("lottery", icons.BALLS, "Lottery"), ("catfacts", icons.CAT, "Cat Facts"),
                 ("casino", icons.DICE, "Casino")],
     "Games": [("nycparty", icons.TOKEN, "NYC Party"), ("gta", art.as_icon(art.cairo("1")), "GTA VI"), ("tetris", icons.TETROMINO, "Tetris"), ("missiles", icons.MISSILE, "Missiles"), ("mario", icons.PLUMBER, "Mario Bros."), ("oregon", icons.WAGON, "Oregon Trail"), ("etch", icons.ETCH, "Etch A Mac"), ("arithmetic", icons.OWL, "Arithmetic")],
@@ -401,14 +401,7 @@ def settings(f, name, title, rows, at, held=False, to=0):
         places.append(box)
         if r.words:
             d.text((x + 18, top + 4), r.words, 0, big)
-        rx, ry, rw, rh = box
-        d.rectangle((rx + 5, ry + 5, rx + rw - 6, ry + rh - 6), 1, 0)
-        d.line((rx + 8, ry + rh - 5, rx + rw - 5, ry + rh - 5, rx + rw - 5, ry + 8), 0)
-        words = r.now(name)
-        while big.getlength(words) > rw - 46:
-            words = words[:-1]
-        d.text((rx + 14, ry + 4), words, 0, big)
-        d.polygon([(rx + rw - 28, ry + 16), (rx + rw - 14, ry + 16), (rx + rw - 21, ry + 23)], 0)
+        menu_shut(d, box, r.now(name))
         top += 46
     for r in slides:
         places.append((x + 10, top, w - 20, 104))
@@ -456,7 +449,7 @@ def settings(f, name, title, rows, at, held=False, to=0):
     f[:] = np.asarray(im)
     if held and not moving:
         r, (rx, ry, rw, rh) = rows[at], places[at]
-        _menu_open(f, r.choices, r.choices.index(r.now(name)), to, rx + 5, ry, rw - 10)
+        menu_open(f, r.choices, r.choices.index(r.now(name)), to, rx + 5, ry, rw - 10)
     return f
 
 
@@ -522,7 +515,18 @@ def add_more(f, url):
     return f
 
 
-def _menu_open(f, some, was, to, x, y, w):
+def menu_shut(d, box, words):
+    """A pop-up menu that isn't open, with what's picked in it."""
+    (rx, ry, rw, rh), big = box, font(24)
+    d.rectangle((rx + 5, ry + 5, rx + rw - 6, ry + rh - 6), 1, 0)
+    d.line((rx + 8, ry + rh - 5, rx + rw - 5, ry + rh - 5, rx + rw - 5, ry + 8), 0)
+    while big.getlength(words) > rw - 46:
+        words = words[:-1]
+    d.text((rx + 14, ry + 4), words, 0, big)
+    d.polygon([(rx + rw - 28, ry + 16), (rx + rw - 14, ry + 16), (rx + rw - 21, ry + 23)], 0)
+
+
+def menu_open(f, some, was, to, x, y, w):
     """A pop-up menu, open, with the knob's place at the height the menu was, if there's room. The check mark is on the one that's chosen."""
     deep, big, most = 30, font(24), 9
     first = min(max(to - most // 2, 0), max(len(some) - most, 0))

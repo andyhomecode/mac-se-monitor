@@ -216,6 +216,15 @@ def original(name):
         return tuple(z[name])
 
 
+def loudspeaker():
+    """The Control Panel's own icon for Sound, off the April 1987 system disk."""
+    path = os.path.join(DATA, "loudspeaker.npz")
+    if not os.path.exists(path):
+        raise SystemExit("The Mac's sounds aren't here yet. Get them with: python3 bs-mac-display-service/getsounds.py")
+    with np.load(path) as z:
+        return z["ink"], z["mask"]
+
+
 @functools.lru_cache(None)
 def silent():
     """Apple's talking face, the one on its alerts, with nothing to say: its balloon's gone."""

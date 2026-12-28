@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Get the four sounds of a Macintosh SE, sample for sample, from Apple's April 1987 system disk (System 4.1).
+"""Get the four sounds of a Macintosh SE, and the icon for them, sample for sample, from Apple's April 1987 system disk (System 4.1).
 
   python3 bs-mac-display-service/getsounds.py               download the disk image and pull out the sounds
   python3 bs-mac-display-service/getsounds.py disk.img      use an image you already have
 
-Writes Simple Beep, Clink-Klank, Boing (the disk says Bong) and Monkey in bs-mac-display-service/data/sounds/, which stays out of git: they're Apple's.
+Writes Simple Beep, Clink-Klank, Boing (the disk says Bong) and Monkey in bs-mac-display-service/data/sounds/, and the Control Panel's icon for Sound in data/loudspeaker.npz. They stay out of git: they're Apple's.
 System 6.0.8 has the very same ones. Any other .wav in that folder can be played, too: the later ones there came from Andy's collection."""
 import hashlib
 import io
@@ -110,9 +110,12 @@ def main():
             disk = r.read()
     if hashlib.sha256(disk).hexdigest() != SHA256:
         raise SystemExit("that's not the disk we know")
-    system = next(fork for name, fork in files(disk) if name == "System")
+    found = dict(files(disk))
+    icon, = (b for num, _, b in resources(found["Sound"], b"ICN#") if num == -4064)
+    ink, mask = np.unpackbits(np.frombuffer(icon[:256], np.uint8)).reshape(2, 32, 32) == 1
+    np.savez(os.path.join(os.path.dirname(OUT), "loudspeaker.npz"), ink=~ink & mask, mask=mask | ink)               # the waves aren't in its mask
     os.makedirs(OUT, exist_ok=True)
-    for num, name, b in resources(system, b"snd "):
+    for num, name, b in resources(found["System"], b"snd "):
         samples, rate = play(b)
         with open(os.path.join(OUT, NAMES[num] + ".wav"), "wb") as f:
             f.write(wav(samples, rate))
