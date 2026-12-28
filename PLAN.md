@@ -68,7 +68,7 @@ eleven folders on the desktop, and a few are loose on it: alerts, the Notice Boa
 | Folder | Scenes |
 |---|---|
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, hurricanes, aurora, air quality |
-| NYC | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, the city's Emergency Management, events around town, the bus to New Paltz, and what's going to be in the sky (Look Up) |
+| NYC | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, all the city's traffic cameras (Traffic Cams), the city's Emergency Management, events around town, the bus to New Paltz, and what's going to be in the sky (Look Up) |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, Macro Econ (the yield curve, jobs, inflation and the debt clock), the yen, gasoline, bitcoin, sports |
 | Reading | The newspaper, news by modem, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |

@@ -8,6 +8,7 @@
   GET  /v1/messages/a44212.json?flight=UAL1875        what a plane has been saying, by its hex address. Asks when you do
   GET  /v1/corner/live.json       the latest pieces of video from the camera at Clinton & Grand, oldest first. Asks when you do
   GET  /v1/corner/<piece>.jpg     one of them: its pictures, one under the other
+  GET  /v1/cameras/<id>.jpg       what one of the city's traffic cameras sees. Asks when you do. The ids are in the cameras feed
   POST /v1/feeds/moon/refresh     look again now, then say how that feed is doing
   POST /v1/sonos/play/fv76        put one of the playlists or albums in feeds/sonos_playlists.json on the stereo, in the rooms and as loud as SONOS_ROOMS says
   POST /v1/sonos/toggle           pause the music, or let it go on
@@ -38,6 +39,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import net
 import post
 import stereo
+from feeds.cameras import lookout
 from feeds.corner import camera
 from feeds.message import throw_away
 from feeds import tickets, watched
@@ -129,6 +131,8 @@ def handler(runner):
                 return self.messages(name[9:].removesuffix(".json"), parse_qs(url.query).get("flight", [""])[0])
             if name.startswith("corner/"):
                 return self.corner(name[7:])
+            if name.startswith("cameras/"):
+                return self.traffic(name[8:].removesuffix(".jpg"))
             when = parse_qs(url.query).get("when")
             if when:
                 return self.replay(name, when[0])
@@ -158,6 +162,13 @@ def handler(runner):
             except (OSError, ValueError) as e:
                 return self.reply(502, dict(error=net.clean(e)))
             self.reply(200, body, "jpg") if body else self.reply(404, dict(error="no such piece, or not any more"))
+
+        def traffic(self, name):
+            try:
+                body = lookout.picture(name)
+            except (OSError, ValueError) as e:
+                return self.reply(502, dict(error=net.clean(e)))
+            self.reply(200, body, "jpg") if body else self.reply(404, dict(error="no picture from that one"))
 
         def replay(self, name, when):
             m = re.fullmatch(r"feeds/(\w+)\.json", name)

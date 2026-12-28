@@ -1122,6 +1122,48 @@ class Trailways(unittest.TestCase):
             self.assertRaises(ValueError, trailways.Trailways().fetch, None)
 
 
+class Cameras(unittest.TestCase):
+    ID = "42799ffa-1718-43ff-947f-9b678cbf41c5"
+
+    def test_the_list(self):
+        from feeds import cameras
+        one = dict(id=self.ID, name="Grand St.  @ Clinton St", latitude=40.7159, longitude=-73.98716, area="Manhattan", isOnline="true", imageUrl="https://elsewhere.example/")
+        self.assertEqual(cameras.listed([one]), [dict(id=self.ID, name="Grand St. @ Clinton St", lat=40.7159, lon=-73.98716, borough="Manhattan")])
+        for bad in dict(isOnline="false"), dict(id="../../secret"), dict(latitude=0, longitude=0), dict(name=" "):
+            self.assertEqual(cameras.listed([dict(one, **bad)]), [], bad)
+        with mock.patch.object(net, "get_json", lambda url: [one]), self.assertRaises(ValueError):
+            cameras.Cameras().fetch(None)                   # one camera in all of New York: the last list is better
+
+    def test_a_picture_only_from_a_camera(self):
+        from feeds import cameras
+        asked, body, c = [], [b"\xff\xd8\xff..."], cameras.Lookout()
+
+        def get(url, *a):
+            asked.append(url)
+            if isinstance(body[0], Exception):
+                raise body[0]
+            return body[0]
+        with mock.patch.object(net, "get", get):
+            for bad in "", "x", "../../etc/passwd", self.ID + "/../..", self.ID.upper():
+                self.assertIsNone(c.picture(bad))
+            self.assertEqual(asked, [])
+            self.assertEqual((c.picture(self.ID), c.picture(self.ID)), (body[0],) * 2)
+            self.assertEqual(asked, [f"{cameras.SITE}/{self.ID}/image"])                        # the second one's still fresh
+            with mock.patch.object(cameras, "FRESH", 0):
+                body[0] = b"\x89PNG..."
+                self.assertIsNone(c.picture(self.ID))       # the sign that says it's being repaired
+                body[0] = net.Refused(404, {})
+                self.assertIsNone(c.picture(self.ID))
+                body[0] = net.Refused(503, {})
+                self.assertRaises(ValueError, c.picture, self.ID)
+                body[0] = b"\xff\xd8\xff" + bytes(cameras.HEAVY)
+                self.assertRaises(ValueError, c.picture, self.ID)
+                body[0] = b"\xff\xd8\xff"
+                for n in range(30):
+                    c.picture(f"{n:08x}{self.ID[8:]}")
+            self.assertEqual(len(c.kept), cameras.KEPT)
+
+
 class Corner(unittest.TestCase):
     def test_the_counts(self):
         from feeds import corner

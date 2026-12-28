@@ -36,6 +36,7 @@ from scenes.asteroids import Asteroids
 from scenes.atc import ATC
 from scenes.aurora import Aurora
 from scenes.calendar import Calendar
+from scenes.cams import Cams
 from scenes.chart import Chart
 from scenes.citibike import CitiBike
 from scenes.complaints import Complaints
@@ -113,7 +114,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "tower": Tower, "complaints": Complaints, "stocks": Stocks, "macro": Macro, "news": News, "oldpaper": OldPaper,
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "geology": Geology, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC, "tracker": Tracker,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
-          "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
+          "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "cams": Cams, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,

@@ -82,6 +82,8 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 - Dr. Gneiss's vacation slides: the Library of Congress (the [Detroit Publishing Company](https://www.loc.gov/collections/detroit-publishing-company/) and Carol M. Highsmith), NASA, the U.S. Geological Survey, and Wikimedia Commons, all in the public domain but two, which are cropped and made gray:
   the [San Andreas Fault](https://commons.wikimedia.org/wiki/File:Aerial-SanAndreas-CarrizoPlain.jpg) by John Wiley, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), and [Shiprock](https://commons.wikimedia.org/wiki/File:Shiprock.snodgrass3.jpg) by Bowie Snodgrass, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). `bs-mac-display-service/getplaces.py` lists them
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
+- The map in Traffic Cams: streets, boroughs and neighborhoods from [NYC Open Data](https://opendata.cityofnewyork.us), and the counties around them from the US Census Bureau. `bs-mac-display-service/getcity.py` packs them into `data/city.npz`.
+  The cameras are the [NYC Department of Transportation's](https://webcams.nyctmc.org)
 - Planets, and the sun up close: photographs by NASA and its missions, in the public domain, through Wikimedia Commons. `bs-mac-display-service/getplanets.py` lists them.
   This isn't a NASA project, and NASA doesn't endorse it
 - The constellations' figures: [d3-celestial](https://github.com/ofrohn/d3-celestial), © 2015 Olaf Frohn, BSD 3-Clause, in `bs-mac-display-service/data/constellations-LICENSE.txt`

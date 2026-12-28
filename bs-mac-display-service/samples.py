@@ -198,6 +198,19 @@ def corner():
                 month=dict(vehicles=280748, illegal=9626, turns=dict(right=8724, left=901, u=1)), week=week, week_days=28)
 
 
+def cameras():
+    """Traffic cameras along the avenues and the highways, more of them in Manhattan, as there really are. The corners are made up."""
+    with np.load(os.path.join(DATA, "city.npz")) as z:
+        west, north, east_m, south_m = z["corner"]
+        spots = z["streets"][z["streets_at"][:-1][z["rank"] > 1]].astype(float)
+    rng = np.random.default_rng(970)
+    lon, lat = west + spots[:, 0] / east_m, north - spots[:, 1] / south_m
+    odds = np.where((abs(lat - 40.755) < .05) & (abs(lon + 73.98) < .03), 6, 1.)
+    some = np.sort(rng.choice(len(spots), 900, False, odds / odds.sum()))
+    streets, avenues = ("Canal St", "14 St", "23 ST", "42 St", "Delancey St", "125 St", "Fulton St", "Atlantic Ave"), ("1 Ave", "Broadway", "3 Ave", "Queens Blvd", "FDR Dr", "Flatbush Ave", "Hylan Blvd")
+    return dict(cameras=[dict(id=f"{n:08x}-0000-4000-8000-000000000000", name=f"{avenues[n % 7]} @ {streets[n * 5 % 8]}", lat=round(float(lat[k]), 6), lon=round(float(lon[k]), 6), borough="") for n, k in enumerate(some)])
+
+
 def street_closures():
     """A week of them, with dates that keep up."""
     say = lambda n: f"{dt.date.today() + dt.timedelta(n):%A %B %-d, %Y}"
@@ -292,5 +305,5 @@ def economy():
                 coming=[dict(what=what, at=at(days), year=months[-1][0], month=months[-1][1]) for what, days in (("claims", 1), ("jobs", 6), ("cpi", 11), ("ppi", 12), ("claims", 8), ("pce", 30))])
 
 
-ALL = {f.__name__: f for f in (cat_facts, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, watched, yields, economy, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (cat_facts, cameras, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, watched, yields, economy, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *(_again(name) for name in _captured()["feeds"] if name != "countdowns"))}

@@ -136,6 +136,21 @@ def corner_piece(name):
     return np.asarray(im.convert("RGB")).reshape(-1, 240, 432, 3)
 
 
+def traffic_camera(name):
+    """What one of the city's traffic cameras sees now, in color: rows x dots x 3. None if it's being repaired."""
+    base = WHERE if on_the_web() else ASK
+    try:
+        with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/cameras/{urllib.parse.quote(name, safe='')}.jpg", timeout=12) as r:
+            im = Image.open(io.BytesIO(r.read()), formats=("JPEG",))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        raise
+    if im.width * im.height > PIXELS or min(im.size) < 60:
+        raise ValueError(f"a picture of {im.width} x {im.height}")
+    return np.asarray(im.convert("RGB"))
+
+
 def _ask(name, timeout, otherwise, **options):
     """Something the data service only does when it's asked. otherwise: what to say if we don't know its web address."""
     base = WHERE if on_the_web() else ASK

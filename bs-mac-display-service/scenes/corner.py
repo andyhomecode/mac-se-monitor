@@ -139,6 +139,21 @@ def made_up(t):
     return f.astype(np.uint8)
 
 
+def snow(w, h, n, says):
+    """No picture: a television's snow, and why, in words. n: which picture this is, as they're all different."""
+    f = (np.random.default_rng(n).random((h // 2 + 1, w // 2 + 1)) < .3).repeat(2, 0).repeat(2, 1)[:h, :w]
+    big = font(24, "New York") if w > 300 else font(18, "New York")
+    wide = int(big.getlength(says))
+    x, y = (w - wide) // 2, h // 2 - 20
+    f[y - 6:y + 38, max(x - 14, 0):x + wide + 14] = False
+    g = np.zeros((h, w), bool)
+    im = Image.fromarray(g)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    words(d, x, y + (32 - big.line) // 2, says, big)
+    return f | np.asarray(im)
+
+
 @functools.lru_cache(None)
 def sign(size, left=False):
     """No right turn, or no left turn: (picture, mask). White, with a black edge."""
@@ -201,16 +216,7 @@ class Corner(Slides):
         dots = self.own.develop(made_up(t), int(t * FPS), w, h) if self.sample else self.own.picture(w, h)
         if dots is not None:
             return dots
-        rng = np.random.default_rng(int(t * FPS))           # no picture: a television's snow
-        f = (rng.random((h // 2 + 1, w // 2 + 1)) < .3).repeat(2, 0).repeat(2, 1)[:h, :w]
-        says, big = "Looking out of the window\u2026", font(24, "New York")
-        wide = int(big.getlength(says))
-        x, y = (w - wide) // 2, h // 2 - 20
-        f[y - 6:y + 38, x - 14:x + wide + 14] = False
-        g = np.zeros((h, w), bool)
-        with pen(g) as d:
-            words(d, x, y, says, big)
-        return f | g
+        return snow(w, h, int(t * FPS), "Looking out of the window\u2026")
 
     @functools.cached_property
     def _window(self):
