@@ -1336,6 +1336,12 @@ class Scenes(WithFolder):
             s = show.Show(["corner", "numbers"], sample=True)
             s.change = None
             self.assertEqual((s.scene.stops(), s.scene.flat, bool(s.scene.box)), (3, False, True))
+            with mock.patch.object(s.scene, "_full", side_effect=AssertionError("nobody asked for that")):              # not with a click, nor when it's on for long
+                s.scene.pick(0, True, 5, 5)
+                for time in tour.TIMES:
+                    t = tour.plan(s.scene, time, s.scene.seconds)[0] or s.scene
+                    for i in range(0, t.frames, 12):
+                        t.frame(i)
             s.press("down-hold")
             self.assertEqual([r.now("corner") for r in s.asking["rows"]], [False])
             s.tick()
@@ -1348,8 +1354,11 @@ class Scenes(WithFolder):
             other = show.SCENES["numbers"](sample=True)
             for a, b in ((s.scene, other), (other, s.scene)):
                 self.assertEqual(list(transitions.change(a, a.frame(0), b, b.frame(0)))[-1].shape, (H, W))
-            for time in tour.TIMES:
-                self.assertEqual((tour.plan(s.scene, time, s.scene.seconds)[0] or s.scene).frame(5).shape, (H, W))
+            with mock.patch.multiple(s.scene, **{n: mock.Mock(side_effect=AssertionError("no figures")) for n in ("_live", "_alert", "_hours", "_month", "_week")}):
+                for time in tour.TIMES:
+                    t = tour.plan(s.scene, time, s.scene.seconds)[0] or s.scene
+                    for i in range(0, t.frames, 12):
+                        self.assertEqual(t.frame(i).shape, (H, W))
             s.press("down-hold"); s.key("down"); s.key("right"); s.key("down")
             self.assertEqual((s.scene.stops(), s.scene.flat), (3, False))
 
@@ -1372,7 +1381,8 @@ class Scenes(WithFolder):
             s = show.SCENES["corner"]()
             for n in range(3):
                 for t in (0, 5.1, 7.9):
-                    self.assertEqual((s.slides[n](t).shape, s.more(n, t).shape), ((H, W), (H, W)))
+                    self.assertEqual(s.slides[n](t).shape, (H, W))
+                    self.assertEqual(s.more(n, t) is not None and s.more(n, t).shape, n > 0 and (H, W))
 
     def test_wildfires_closes_in_evenly(self):
         s = show.SCENES["wildfires"](sample=True)
@@ -2983,16 +2993,21 @@ class Scenes(WithFolder):
         def counter(at, many=3):
             f = np.zeros((H, W), bool)
             stereo.odometer(f, at, many)
-            wide = stereo.WHEEL
-            left = x - 3 * wide // 2
-            return [f[y - 20:y + 20, left + k * wide:left + (k + 1) * wide - 2] for k in range(3)] if many == 3 else f
-        same = lambda a, b: [bool((p == q).all()) for p, q in zip(counter(a), counter(b))]
-        self.assertEqual(same(227, 227.5), [True] * 3)       # 3:47, and long enough to read it
-        self.assertEqual(same(227, 227.8), [True, True, False])
-        self.assertEqual(same(229, 229.8), [True, False, False])                         # 3:49 takes the tens along
-        self.assertEqual(same(239, 239.8), [False] * 3)      # and 3:59 all of them
-        self.assertEqual(same(227, 287), [False, True, True])
-        self.assertTrue((counter(599.8, 4) != counter(599, 4)).any())
+            wide, tall = stereo.WHEEL, stereo.TALL // 2
+            left = x - many * wide // 2
+            return [f[y - tall:y + tall, left + k * wide:left + (k + 1) * wide - 1] for k in range(many)]
+        same = lambda a, b, *many: [bool((p == q).all()) for p, q in zip(counter(a, *many), counter(b, *many))]
+        self.assertEqual(same(227, 227.5), [True, True, False])
+        self.assertEqual(same(59, 59.5), [True, False, False])                           # 059 takes the tens along
+        self.assertEqual(same(60, 160), [False, True, True])                             # to 060, and not to 100
+        self.assertEqual(same(199, 199.5), [False] * 3)
+        self.assertEqual(same(1239, 1239.5, 4), [True, True, False, False])
+        paint = stereo._wheel()[0] > .5                     # a dot at a time, all the way round, and at an even pace
+        middle = lambda at: counter(at)[2][8:12]
+        for k in range(150):
+            rows = (np.arange(4) + 5 + k) % 150
+            self.assertTrue((middle(k / 15 + 1e-6) == paint[rows, :stereo.WHEEL - 1]).all(), k)
+        self.assertTrue((counter(9.5)[1] == counter(.5)[2]).all())                  # the tens are just as far along
         s, _ = self.deck(dict(playing=None, paused=self.SONG))
         s.frame(0)
         self.assertEqual(s.count, 10)
@@ -3000,6 +3015,31 @@ class Scenes(WithFolder):
         seen = [s.frame(0) is not None and s.count for _ in range(40)]
         self.assertTrue(10 < seen[0] < seen[3] < 90)
         self.assertEqual(seen[-1], 90)
+
+    def test_the_tape_counter_keeps_time(self):
+        """Sonos tells whole seconds, and when it was in whole seconds, too. The wheels turn evenly all the same."""
+        s, _ = self.deck(dict(playing=self.SONG, paused=None))
+        begin = now = 1_800_000_000.
+        with mock.patch("scenes.stereo.time.time", side_effect=lambda: now):
+            look = lambda at, old=None, on=True, **more: s._read(dict(playing=dict(self.SONG, at_s=at, of_s=300, **more) if on else None, paused=None if on else dict(self.SONG, at_s=at, of_s=300)), int(now), old)
+            s.tape, s.last, seen = look(10), None, []
+            for k in range(1, 901):
+                now = begin + k / 15
+                if k % 45 == 0:
+                    s.tape = look(10 + int(now - begin + k % 7 / 7), s.tape)
+                s._run()
+                seen.append(s.count)
+            self.assertLess(abs(np.diff(seen) - 1 / 15).max(), 1e-3)
+            s.tape = look(int(s.count), s.tape, False)      # paused, and it stays where it was
+            s._run()
+            self.assertAlmostEqual(s.count, seen[-1], 3)
+            s.tape = look(200, s.tape)                      # somebody went on to another place
+            s._run()
+            self.assertTrue(seen[-1] < s.count < 199)
+            for k in range(60):
+                now += 1 / 15
+                s._run()
+            self.assertAlmostEqual(s.count, 204, 1)
 
     def test_the_labels_are_on_crooked_and_inside_the_deck(self):
         import dymo

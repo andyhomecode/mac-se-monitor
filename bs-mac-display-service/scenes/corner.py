@@ -1,8 +1,8 @@
 """Clinton & Grand, as a Macintosh application: the corner live, from a neighbor's camera, and who turns there where they mustn't.
 
 The camera and the counts are Traffi's, by SKC Future Industries, who ask for credit, so it's on the screen. The boxes round the cars are theirs too: a crossed one
-is an illegal turn. The video's fetched only while this is on. A click makes it as wide as the screen, and on the figures it shows more of them. Holding the knob
-brings up a check box for only the video, that wide, and nothing else."""
+is an illegal turn. The video's fetched only while this is on. On the figures, a click shows more of them. Holding the knob brings up a check box for only the video, as wide
+as the screen, and nothing else. That's the only way to have it that large."""
 import collections
 import datetime as dt
 import functools
@@ -281,8 +281,11 @@ class Corner(Slides):
 
     # -- a click ------------------------------------------------------------------
 
+    def has_more(self, n):
+        return n > 0
+
     def more(self, n, age):
-        return (lambda: self._full(age), lambda: self._month(), lambda: self._week())[n]()
+        return (lambda: None, self._month, self._week)[n]()
 
     def _full(self, t):
         """All of the camera's picture, as wide as the screen."""

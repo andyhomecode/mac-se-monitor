@@ -25,46 +25,41 @@ LOOK, REST, IDLE = 3, .45, 30                              # seconds between loo
 DIALED, LOUDEST = 2.5, 60                                  # seconds the volume stays up, and how far it goes
 ROWS, ROW = 6, 49                                           # tapes on the screen at once, and how far apart
 LABELS = ("VOLUME", 86, 288, 20, 2.2), ("PRESS: PLAY/PAUSE", 396, 268, 15, -1.2), ("HOLD: CATALOG", 402, 307, 15, 1.4)               # what they say, where, how tall and how crooked
-COUNTER, WHEEL, TALL = (238, 288), 18, 40                   # the middle of the tape counter, and how wide and tall each of its wheels is
-WHEELS = (10, 1), (6, 10), (10, 60), (10, 600)              # from the right: how many numbers are on it, and the seconds from one to the next
-
-
-def _numbers(many):
-    """What's painted on a wheel, unrolled: black on white, 0 at the top and again at the bottom."""
-    big, step = 6, 32
-    im = Image.new("L", (WHEEL * big, step * (many + 1) * big), 255)
-    d = ImageDraw.Draw(im)
-    for n in range(many + 1):
-        for run in dymo.DIGITS[str(n % many)]:
-            pts = [((3.7 + x * 2.4) * big, (n * step + 5.2 + y * 3.6) * big) for x, y in dymo.rounded(run)]
-            d.line(pts, 0, 3 * big)
-            for x, y in pts:
-                d.ellipse((x - 1.5 * big, y - 1.5 * big, x + 1.5 * big, y + 1.5 * big), 0)
-    return np.asarray(im.resize((WHEEL, step * (many + 1)), Image.BOX), float) / 255, step
+COUNTER, WHEEL, TALL = (238, 288), 9, 20                    # the middle of the tape counter, and how wide and tall each of its wheels is
+STEP = 15                                                   # dots from one number to the next, so at 15 pictures a second the last wheel turns by one dot each time
+NEAR = 1.25                                                 # Sonos counts in whole seconds. If it's no further off than this, our own clock is right
 
 
 @functools.lru_cache(None)
-def _wheel(many):
-    """That, and how the light falls on it: for each row of the window, how far round the wheel it is, and how bright."""
-    paint, step = _numbers(many)
-    round_ = np.arcsin((np.arange(TALL) - TALL / 2 + .5) / (TALL * .55))
-    return paint, step, round_ * TALL * .55, np.clip(np.cos(round_) / .85, 0, 1) ** 1.8
+def _wheel():
+    """What's painted on a wheel, unrolled: black on white, from 0 at the top to 9. And for each row of the window, how far round the wheel it is, and how bright."""
+    big = 12
+    im = Image.new("L", (WHEEL * big, STEP * 10 * big), 255)
+    d = ImageDraw.Draw(im)
+    for n in range(10):
+        for run in dymo.DIGITS[str(n)]:
+            pts = [((1.5 + x * 1.25) * big, (n * STEP + 1.75 + y * 1.75) * big) for x, y in dymo.rounded(run)]
+            d.line(pts, 0, round(1.5 * big))
+            for x, y in pts:
+                d.ellipse((x - .75 * big, y - .75 * big, x + .75 * big, y + .75 * big), 0)
+    at = np.arange(TALL) - TALL / 2 + .5
+    round_ = TALL * .8
+    return np.asarray(im.resize((WHEEL, STEP * 10), Image.BOX), float) / 255, np.round(np.arcsin(at / round_) * round_ - .5).astype(int) + STEP // 2, np.clip(np.cos(np.arcsin(at / (TALL * .55))) / .75, 0, 1) ** 1.8
 
 
 def odometer(f, seconds, many):
-    """A tape counter's wheels, minutes and seconds. The last one rolls over late in each second, and takes the next one along when it's been all the way round."""
+    """A tape counter's wheels. It counts seconds, not minutes: 059 and then 060. The last one never stops turning, and when it goes from 9 to 0 it takes the next one along with it, and so on."""
     x0, y0 = COUNTER[0] - many * WHEEL // 2, COUNTER[1] - TALL // 2
     whole = int(seconds)
-    roll = min(max((seconds - whole - .55) / .45, 0), 1)
-    roll = roll * roll * (3 - 2 * roll)
     with pen(f) as d:
-        d.rounded_rectangle((x0 - 6, y0 - 6, x0 + many * WHEEL + 4, y0 + TALL + 5), 6, 0, 1, 2)
-    for k, (numbers, each) in enumerate(WHEELS[:many]):
-        paint, step, arc, light = _wheel(numbers)
-        at = whole // each % numbers + (roll if (whole + 1) % each == 0 else 0)
-        rows = np.round(at * step + step / 2 + arc).astype(int) % (numbers * step)
+        d.rounded_rectangle((x0 - 4, y0 - 4, x0 + many * WHEEL + 2, y0 + TALL + 3), 4, 0, 1, 2)
+    paint, arc, light = _wheel()
+    for k in range(many):
+        each = 10 ** k
+        at = whole // each % 10 + (seconds - whole if (whole + 1) % each == 0 else 0)
+        rows = (round(at * STEP) + arc) % (10 * STEP)
         x = x0 + (many - 1 - k) * WHEEL
-        f[y0:y0 + TALL, x:x + WHEEL - 2] = (bayer(np.repeat(light[:, None], WHEEL, 1)) & (paint[rows] > .5))[:, :WHEEL - 2]
+        f[y0:y0 + TALL, x:x + WHEEL - 1] = (bayer(np.repeat(light[:, None], WHEEL, 1)) & (paint[rows] > .5))[:, :WHEEL - 1]
 
 
 class Stereo:
@@ -92,7 +87,7 @@ class Stereo:
         self.looked = time.time()
         self.dialed = self.clicks = self.sent = 0           # when the volume was last touched, clicks of it that aren't sent yet, and those that are on their way
         self.dial = None                                    # the thread that sends them
-        self.count = None                                   # what the tape counter says
+        self.count, self.last, self.behind = None, None, 0  # what the tape counter says; where the tape was in the last picture, and when; and how far the wheels still have to spin
         self.tape = self._read(d, at)
 
     def _shelf(self):
@@ -111,8 +106,12 @@ class Stereo:
         """What's in the deck: dict(still, on, at, since, of, song). at: how far into the song, at the time since."""
         p = d["playing"] or d.get("paused")
         song = p and (p["room"], p["artist"], p["title"], p["album"], p.get("cover"))
-        still = old["still"] if old and old["song"] == song else self._deck(p or dict(room="", artist="", title="No tape", album=""))
-        return dict(still=still, on=bool(d["playing"]), at=(p["at_s"] or 0) if p else 0, since=at, of=(p["of_s"] or 0) if p else 0, song=song)
+        same = old and old["song"] == song
+        still = old["still"] if same else self._deck(p or dict(room="", artist="", title="No tape", album=""))
+        tape = dict(still=still, on=bool(d["playing"]), at=(p["at_s"] or 0) if p else 0, since=at, of=(p["of_s"] or 0) if p else 0, song=song)
+        if same and abs(self._at(old) - self._at(tape)) <= NEAR:                # so the wheels turn evenly
+            tape.update(at=self._at(old), since=time.time())
+        return tape
 
     @staticmethod
     def _at(tape):
@@ -243,9 +242,15 @@ class Stereo:
                     d.line((x + 6 * np.cos(a), REEL_Y + 6 * np.sin(a), x + 10 * np.cos(a), REEL_Y + 10 * np.sin(a)), 0, 3)
                 d.ellipse((x - 5, REEL_Y - 5, x + 5, REEL_Y + 5), 0)
             d.line((328, REEL_Y, 362, REEL_Y), 1, 5); d.polygon([(358, REEL_Y - 12), (374, REEL_Y), (358, REEL_Y + 12)], 1)      # which way the tape goes, for anyone who never had one
-        away = at - self.count if self.count is not None else 0
-        self.count = self.count + away * .2 if abs(away) > .4 else at      # another song, and the wheels spin back
-        odometer(f, max(self.count, 0), 4 if max(at, of) >= 600 else 3)
+        now = time.time()
+        if self.last:
+            was, then = self.last
+            jump = at - was - (now - then) * tape["on"]
+            if abs(jump) > .3:                              # another song, or another place in it, and the wheels spin there
+                self.behind += jump
+        self.last, self.behind = (at, now), self.behind * .8 if abs(self.behind) > .03 else 0
+        self.count = at - self.behind
+        odometer(f, max(self.count, 0), 4 if max(at, of) >= 1000 else 3)
         return f
 
     # -- by hand ----------------------------------------------------------------
