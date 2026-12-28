@@ -59,7 +59,9 @@ class Missiles(Game):
             k = min(have, key=lambda k: abs(SILOS[k] - self.x) / FAST[k])
             self.ammo[k] -= 1
             self.shots.append(dict(x0=SILOS[k], y0=GROUND - 16, tx=self.x, ty=self.y, at=0., speed=FAST[k]))
+            self.din.play("Launch")
             return True
+        self.din.play("Empty")
 
     # -- what happens
 
@@ -73,7 +75,8 @@ class Missiles(Game):
         v = (speed or self.speed) * self.rng.uniform(.8, 1.2)
         self.foes.append(dict(x0=x, y0=y, x=x, y=y, vx=(tx - x) / far * v, vy=(GROUND - y) / far * v, tx=tx, splits=self.wave > 1 and self.rng.random() < .22 and self.rng.uniform(90, 170), n=self.rng.random()))
 
-    def _boom(self, x, y, big=BIG):
+    def _boom(self, x, y, big=BIG, name="Burst"):
+        self.din.play(name)
         self.booms.append([x, y, 0., big])
 
     @staticmethod
@@ -86,6 +89,7 @@ class Missiles(Game):
         for b in self.booms:
             b[2] += dt
         self.booms = [b for b in self.booms if b[2] < GROW + .12 + SHRINK]
+        self.din.follow(self.phase, self.since, [(.1, "Red Alert")] * (self.phase == "ready"))
         if self.phase == "ready" and self.since > 1.8:
             self.phase, self.since = "play", 0.
         elif self.phase == "play":
@@ -130,7 +134,7 @@ class Missiles(Game):
                 self._boom(f["x"], f["y"], 22)
                 continue
             if f["y"] >= GROUND - 6:
-                self._boom(f["x"], GROUND - 8, 28)
+                self._boom(f["x"], GROUND - 8, 28, "City")
                 for k, x in enumerate(CITIES):
                     if abs(x - f["tx"]) < 5:
                         self.cities[k] = False
@@ -154,6 +158,7 @@ class Missiles(Game):
         a, c = self.owed
         want = min(int(max(self.since - .7, 0) / .05), a), min(int(max(self.since - 1. - a * .05, 0) / .28), c)
         self.score += ((want[0] - self.counted[0]) * 5 + (want[1] - self.counted[1]) * 100) * self.times
+        self.din.step("missiles", want[0], "Count"); self.din.step("cities", want[1], "Beep")
         self.counted = list(want)
         if self.since > 2.6 + a * .05 + c * .28:
             while self.score >= self.extra:
@@ -166,6 +171,7 @@ class Missiles(Game):
                 self._start()
             else:
                 self.phase = "end"
+                self.din.play("City"); self.din.play("Game Over")
                 self.end()
 
     # -- somebody pretty good

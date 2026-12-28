@@ -63,6 +63,10 @@ The ESP32 should connect the same way: hold one stream open while it's on.
 - **`S` is a sound to play right now.** What follows is its name, as plain text and not packed. It comes before the picture it belongs to, and never more than a second late. It isn't a picture, so the next `C` is still against the last picture.
 - **Get the sounds first.** `/sounds.json` is a list of `{name, url}` of the ones picked now, and each url is a small WAV with one channel. Fetch them when starting, and keep them. Somebody can pick another at any time, so an `S` may name one that isn't there yet: fetch `/sounds/` and its name, and play it if that was quick. An SE has one voice: a new one cuts off the last.
 - **Mute is the server's business.** When it's on, no `S` comes, and none come in the quiet hours.
+- **With `/stream.bin?sounds=all` come the ones from inside the apps, too,** as two more letters, made up like `S`:
+  - **`E` is an effect:** a flap, a honk. Up to three play at once, along with an `S`, and a fourth cuts off the first. With no name, all of them stop: whoever was listening has gone on.
+  - **`M` goes round and round under the rest,** such as a siren or the dance music, until the next `M`. With no name, it's quiet. Somebody who connects in the middle is told, too. If the connection's lost, stop it.
+  - `/sounds.json` lists them as well, unless they're turned off. All 57 come to 1.9 MB, at 22 kHz and 8 bits, so they fit in the ESP32's 8 MB.
 
 `GET /stream` is the same show as PNGs, for anything else. A picture that stays up comes once more after a tenth of a second, because Chrome only shows one when the next begins,
 and then every 5 seconds.
@@ -341,6 +345,10 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **What makes a sound** is picked in the Sounds app (`scenes/sound.py`, `sounds.py`, December 28, 2026), in the Control Room folder, or by holding Mute. It never comes round by itself. There are five things to pick for:
   an alert, an emergency (three times, with its blinks, or once in the Alarm Center, where each box of the stack beeps as it pops up), a message box, the knobs, and opening an app, which starts as None. Turning in a menu plays each one, a press keeps it, and holding the knob changes nothing. OK goes back to the app that was on before.
   Turning Mute off plays the alert, as the Control Panel did, to say how loud it is. The other buttons say nothing. In code: `Show.sound(event, after)`, or for a sound that goes with a picture, a scene's `noises`. Those play once each time it comes on.
+- **The sounds inside the apps are ours** (`effects.py`, December 28, 2026): made out of numbers, so they're in git, and listed at `/sounds` under the Mac's own. They're heard only when somebody has opened the app or is using its knob, and for 3 minutes after the last touch. An app that comes round by itself is silent.
+  "Inside apps" in the Sounds app turns them off. In code: a scene has an `effects.Din`, and tells it what happens as it draws: `play`, `follow` for what goes by the clock, `step` for what turns over, and `loop`. The show decides if it's heard. An app's own sound takes the place of the knob's click.
+  Who has them: the Modem (its call takes 2 seconds longer when somebody's opened it), the War Room, the flaps of Flight Tracker and MTA, Trailways' horn, the Casino, the Lottery, the Supreme Court, ATC, The Daily Macintosh, Tetris, Missile Command, Oregon Trail and GTA VI. Not Mario Bros. The War Room's klaxon is for a DEFCON that isn't what it was when somebody last looked.
+  A lottery ticket that wins rings by itself, since that's an alert.
 - **It's quiet from 10 PM to 8 AM,** unless the Sounds app says otherwise. Quiet is quiet: even an emergency only blinks then. Picking a sound in the app makes none either, so the app says it's quiet now.
 - **Where the sounds are from:** Simple Beep, Clink-Klank, Boing and Monkey are an SE's own four, sample for sample from the April 1987 system disk (`getsounds.py`), and so is the app's loudspeaker, which was the Control Panel's. The rest are from later Macs.
   Some of those were in stereo, and an SE has one speaker, so they're mixed to one. All of them can be heard at `/sounds`. They're Apple's, so none are in git.

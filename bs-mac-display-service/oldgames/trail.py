@@ -195,7 +195,10 @@ class Trail(Game):
             c.get("then", self.road)()
         elif c["kind"] == "road":
             self.stop()
-        elif c["kind"] == "hunt" and self.have["bullets"] and self.went < HUNT:
+        elif c["kind"] == "hunt" and self.went < HUNT:
+            if not self.have["bullets"]:
+                return self.din.play("Empty")
+            self.din.play("Shot")
             self.have["bullets"] -= 1
             a = math.radians(c["aim"])
             c["shots"].append([256 + 34 * math.sin(a), 300 - 34 * math.cos(a), 430 * math.sin(a), -430 * math.cos(a)])
@@ -228,6 +231,7 @@ class Trail(Game):
     def _leave(self):
         if not self.have["oxen"]:
             return self.say("No oxen? Who\u2019s going to pull it, Doug? Go back and get some.", lambda: self.shop(0), "town")
+        self.din.play("Harmonica")
         self.say(f"Five of you leave Independence on {self.date()}. It\u2019s 1,907 miles. Are we there yet?", None, "town")
 
     def date(self):
@@ -252,6 +256,7 @@ class Trail(Game):
                 self._a_day(False)
             self.health = max(self.health - 24, 0)
             if self.card["kind"] == "menu":
+                self.din.play("Harmonica")
                 self.say("You rest for 3 days. Somebody plays the harmonica the whole time.")
         elif k == 3:
             self.pace = (self.pace + 1) % 3
@@ -276,6 +281,7 @@ class Trail(Game):
         m["sick"] = None
         if quiet:
             return
+        self.din.play("Dirge")
         self.why = f"{m['name']} died of {why}" if m["name"] != "You" else f"You have died of {why}"
         you = m["name"] == "You"
         last = not self.alive
@@ -366,6 +372,7 @@ class Trail(Game):
             self._event()
 
     def _arrive(self, name, what):
+        self.din.play(dict(valley="Fanfare", river="Splash").get(what, "Harmonica"))
         if what == "valley":
             self.score = (len(self.alive) * 400 + self.have["oxen"] * 8 + int(self.have["food"]) // 25 * 1 + self.have["bullets"] // 50 + int(self.money) // 5) * self.times
             return self.say(f"Oregon! It\u2019s {self.date()}, and {len(self.alive)} of you made it. It\u2019s raining.", self.end, "valley")
@@ -394,6 +401,7 @@ class Trail(Game):
         c, h = self.card, self.have
         if not c["bad"]:
             return self.say(("You made it across. The food is only a little damp.", "It floats! Somebody\u2019s very proud of that.", "The ferry gets you across. The ferryman never looked up.")[c["how"]])
+        self.din.play("Splash")
         lost = int(h["food"] * .4), h["bullets"] // 3
         h["food"] -= lost[0]; h["bullets"] -= lost[1]
         if self.rng.random() < .3 and len(self.alive) > 1:
@@ -421,7 +429,7 @@ class Trail(Game):
             for b in list(c["beasts"]):
                 big = GAME[b["kind"]][2]
                 if abs(s[0] - b["x"]) < big + 3 and -4 < b["y"] - s[1] < big * 1.6 + 6:
-                    c["beasts"].remove(b); c["got"].append(b["kind"]); c["hit"].append((b, self.t))
+                    c["beasts"].remove(b); c["got"].append(b["kind"]); self.din.play("Pow"); c["hit"].append((b, self.t))
                     s[1] = -99
                     break
         c["shots"] = [s for s in c["shots"] if -10 < s[0] < W + 10 and s[1] > 24]

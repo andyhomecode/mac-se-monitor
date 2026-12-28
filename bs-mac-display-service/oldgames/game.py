@@ -1,7 +1,8 @@
 """What every old game is made with. scenes/oldgames.py tells it that time has gone by (step), and of every click of a knob (turn) and every press; and it draws itself.
-bot(dt) is somebody pretty good playing it. When it's over, over is when that was."""
+What it makes a noise about, it tells its din (effects.py). bot(dt) is somebody pretty good playing it. When it's over, over is when that was."""
 import random
 
+import effects
 from screen import H, W, font
 
 
@@ -14,7 +15,7 @@ class Game:
 
     def __init__(self, rng=None, live=False):
         self.rng, self.live = rng or random.Random(), live
-        self.t, self.over, self.score = 0., None, 0
+        self.t, self.over, self.score, self.din = 0., None, 0, effects.Din()
         self.setup()
 
     def setup(self):

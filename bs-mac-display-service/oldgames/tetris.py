@@ -124,6 +124,7 @@ class Tetris(Game):
         self.turns, self.x, self.y = 0, 3 if self.kind != "O" else 4, -1 if self.kind == "I" else 0
         self.fell, self.rest, self.plan, self.waited = 0., 0., None, 0.
         if not self._fits(self.x, self.y, self.turns):
+            self.din.play("Game Over")
             self.end()
 
     def _fits(self, x, y, turns, kind=None):
@@ -149,6 +150,7 @@ class Tetris(Game):
         for dx, dy in ((0, 0), (-1, 0), (1, 0), (0, -1), (-2, 0), (2, 0)):                     # against a wall, it moves over
             if self._fits(self.x + dx, self.y + dy, self.turns + way):
                 self.x, self.y, self.turns, self.rest = self.x + dx, self.y + dy, (self.turns + way) % 4, 0.
+                self.din.play("Blip")
                 return
 
     def press(self):
@@ -158,6 +160,7 @@ class Tetris(Game):
         self.streak = self.t, [(self.x + a, self.y + b, y - self.y) for a, b in cells(self.kind, self.turns)]
         self.score += 2 * (y - self.y)
         self.y = y
+        self.din.play("Drop")
         self._land()
 
     def _fix(self):
@@ -170,6 +173,7 @@ class Tetris(Game):
         self.gone = [y for y, row in enumerate(self.grid) if all(row)]
         if self.gone:
             n = len(self.gone)
+            self.din.play("Four Rows" if n > 3 else "Row")
             self.gone_at, self.dance, self.score = self.t, self.t + n, self.score + POINTS[n] * self.level
         else:
             self._new()

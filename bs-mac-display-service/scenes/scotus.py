@@ -7,6 +7,7 @@ import functools
 
 import numpy as np
 
+import effects
 import feeds
 import flags
 import icons
@@ -19,6 +20,7 @@ from scenes.slides import Slides
 from screen import W, font
 
 FPS, EACH = 15, 12                                          # seconds for a case
+HITS = .55, 1.15, 1.75                                      # when the gavel comes down
 WEIGH, BANG = 5, 3                                          # of which on the scales, and under the gavel
 CASES, DECIDED, NEW, SAID = 4, 3, 3, 2                      # how many of each
 SEATS = 4, 3, 5, 2, 6, 1, 7, 0, 8                           # where they sit, seen from the front: the chief in the middle, then by how long they've been there, one side and then the other
@@ -139,7 +141,7 @@ class Scotus(Slides):
         self.term, self.waiting, self.bench, self.next = d["term"], d["waiting"], d["bench"], d["coming"][0]["date"] if d["coming"] else None
         self.today = dt.date.fromtimestamp(when or self.time)
         new = [c for c in d["granted"] if c["question"]][:NEW]
-        self.new, self.pages = new, {}
+        self.new, self.pages, self.din = new, {}, effects.Din()
         what = [("court", None, 9, self._court)]
         what += [("case", c, EACH, self._case) for c in d["coming"][:CASES]]
         what += [("decided", c, EACH, self._decided) for c in d["decided"][:DECIDED]]
@@ -266,11 +268,11 @@ class Scotus(Slides):
         return f
 
     def _decided(self, c, t):
+        self.din.follow(c["name"], t, [(h, "Gavel") for h in HITS])
         if t < BANG:
             f = window("Decided")
-            hits = .55, 1.15, 1.75
-            up = min(abs(t - h) / .3 for h in hits) if t < hits[-1] else 0
-            hit = any(0 <= t - h < .14 for h in hits)
+            up = min(abs(t - h) / .3 for h in HITS) if t < HITS[-1] else 0
+            hit = any(0 <= t - h < .14 for h in HITS)
             gavel(f, .5 * min(up, 1) ** .7)
             f[:43] = window("Decided")[:43]                 # it's inside the window
             with pen(f) as d:

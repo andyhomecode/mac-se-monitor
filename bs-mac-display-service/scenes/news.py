@@ -1,12 +1,13 @@
 """The headlines, over the phone: Mac Kermit, a modem with a row of red lights, and somebody else's big computer.
 
-The modem dials behind the frog's hello. When that goes away, NPR's 1971 logo scrolls by in letters, and then it's straight to the news.
+The modem dials behind the frog's hello, and takes its time over it when somebody's opened the app, so they can hear it (effects.py). When that goes away, NPR's 1971 logo scrolls by in letters, and then it's straight to the news.
 A click on a headline asks the big computer for the start of the story."""
 import datetime as dt
 
 import numpy as np
 
 import art
+import effects
 import feeds
 import macui
 from paint import clause, pen, plain, sentences, words, wrapped
@@ -58,9 +59,18 @@ class News:
             for k, name in enumerate(("HS", "AA", "CD", "OH", "RD", "SD", "TR", "MR")):
                 words(p, x + 27 + k * 30, y + 24, name, small, 1, .5)
 
+        self.day, self.din = dt.datetime.fromtimestamp(at), effects.Din()
+        self.heads = [plain(h) for h in d["headlines"][:MOST]]
+        self.more = {plain(s["title"]).lower(): plain(s["words"]) for s in d.get("stories") or ()}
+        self._call(False)
+
+    def hands_on(self, by_hand):
+        self._call(by_hand)
+
+    def _call(self, slowly):
+        """All of it, from the first number. slowly: with time for the modems to sing to each other."""
         # What gets typed, how tall each line is, and when each letter arrives. "you" is slower than the computer at the other end.
         self.shown, self.tall, self.when, self.starts, self.noise, t = [], [], [], [], [], .2
-        day = dt.datetime.fromtimestamp(at)
 
         def send(text, speed=SPEED, wait=0., you=False, tall=BIG):
             nonlocal t
@@ -72,12 +82,14 @@ class News:
                 self.noise.append((t, t + len(line) / speed, you))
                 t += len(line) / speed
             t += wait
-        send("ATDT 212 555-1988", 14, .7, True)
+        number = "ATDT 212 555-1988"
+        send(number, 14, effects.CONNECTED - len(number) / 14 if slowly else .7, True)
         send("CONNECT 2400")
-        self.online, t = t, HELLO                           # connected by the time the frog goes
+        self.online, self.hello = t, max(t + .4, HELLO)     # connected by the time the frog goes
+        t = self.hello
         send(LOGO, 420, 1.2, tall=SMALL)
-        send(f"\nNATIONAL PUBLIC RADIO\n{day:%A, %B %-d}", 60, .6)
-        self.heads, self.ends = [plain(h) for h in d["headlines"][:MOST]], []
+        send(f"\nNATIONAL PUBLIC RADIO\n{self.day:%A, %B %-d}", 60, .6)
+        self.ends = []
         for n, head in enumerate(self.heads, 1):
             send("", tall=SMALL)
             send("\n".join(wrapped(f"{n}. {head}", self.large, ACROSS)))
@@ -87,7 +99,6 @@ class News:
         self.off = t - 1.6
         self.frames = round(t * FPS)
         self.seconds = t
-        self.more = {plain(s["title"]).lower(): plain(s["words"]) for s in d.get("stories") or ()}
 
     @staticmethod
     def _hello(f):
@@ -122,6 +133,10 @@ class News:
         return f
 
     def frame(self, i):
+        self.din.follow("call", i / FPS, [(.2, "Modem"), (self.off, "Hang Up")])
+        return self._at(i)
+
+    def _at(self, i):
         t = i / FPS
         rows = [(line[:int(np.searchsorted(at, t, "right"))], tall) for line, tall, at, a in zip(self.shown, self.tall, self.when, self.starts) if a <= t]
         lit = {"TR", "MR", "HS"}
@@ -133,7 +148,7 @@ class News:
         if .2 < t < self.off:
             lit.add("OH")
         f = self._draw(rows, i, any(a <= t < b for a, b, _ in self.noise), lit)
-        if t < HELLO:
+        if t < self.hello:
             self._hello(f)
         return f
 
@@ -151,7 +166,7 @@ class News:
         """A headline, just as it's come in. Opened, we ask for the story."""
         if not opened:
             i = round((self.ends[n] - .4 + min(age, .4)) * FPS) + 1
-            return self.frame(i + int(max(age - .4, 0) * FPS) // 7 % 2 * 7 if age > .4 else i)
+            return self._at(i + int(max(age - .4, 0) * FPS) // 7 % 2 * 7 if age > .4 else i)
         ask = f"READ {n + 1}"
         text, most = self.more.get(self.heads[n].lower()), (TALL - BIG - SMALL) // BIG
         if text:

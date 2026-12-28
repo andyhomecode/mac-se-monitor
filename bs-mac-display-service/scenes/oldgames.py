@@ -48,6 +48,11 @@ class OldGame:
             self._mine()
 
     @property
+    def din(self):
+        """It only makes a noise when it's somebody's. In the arcade they never stopped."""
+        return self.game.din if self.live else None
+
+    @property
     def both(self):
         return self.live and self.kind.both
 

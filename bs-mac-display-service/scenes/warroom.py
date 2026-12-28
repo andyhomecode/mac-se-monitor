@@ -8,11 +8,14 @@ import time
 
 import numpy as np
 
+import effects
 import feeds
+import prefs
 import tank
 from paint import black, pattern, pen
 from screen import H, W
-from vector import Globe, on_sphere, width, wrapped, write
+from vector import Globe, on_sphere, width, wrapped
+from vector import write as put
 
 FPS, EACH, MOVE = 15, 8, 1.6                                # seconds for each page, and to swing round to it
 LEFT, EDGE = 14, 232                                        # where words start, and where the globe's side does
@@ -28,6 +31,15 @@ def number(v):
     return f"{v:,.0f}" if float(v).is_integer() or abs(v) >= 10 else f"{v:.1f}"
 
 
+_typing = []                                                # is something in this picture still being written?
+
+
+def write(d, x, y, text, *how, most=None, **more):
+    if most is not None and most < len(text):
+        _typing.append(text)
+    put(d, x, y, text, *how, most=most, **more)
+
+
 class WarRoom:
     name, fps = "warroom", FPS
     short = property(lambda self: [k for what in (self._defcon, self._spot, self._status) for k, (draw, _) in enumerate(self.pages) if draw == what])
@@ -39,7 +51,8 @@ class WarRoom:
         self.d, at, _ = feeds.facts("flying", sample)
         self.at, self.now = dt.datetime.fromtimestamp(at), time.time()
         self.carriers = (feeds.maybe("carriers", sample) or {}).get("carriers", [])
-        self.defcon = feeds.maybe("defcon", sample)
+        self.defcon, self.din = feeds.maybe("defcon", sample), effects.Din()
+        self.fresh = False                                  # for the show: is there something new to keep?
         newest = max((c["seen"] for c in self.carriers), default=0)
         self.at_sea = [c for c in self.carriers if not c["in_port"] and newest - c["seen"] < 15 * 86400]
         some = self.at_sea[:MOST]
@@ -194,7 +207,12 @@ class WarRoom:
         return f
 
     def _defcon(self, _, t, age):
-        f, level = black(), self.defcon["level"]
+        f, level, was = black(), self.defcon["level"], prefs.get(self.name, "level")
+        if self.din.on and was != level:                    # not what it was when somebody last looked
+            prefs.put(self.name, "level", level)
+            self.fresh = True
+            if was:
+                self.din.play("Klaxon")
         for n in range(1, 6):                               # the sign on the wall
             y, on = 14 + (n - 1) * 63, n == level
             tall = 54
@@ -261,10 +279,11 @@ class WarRoom:
 
     def _draw(self, n, t, age):
         draw, what = self.pages[n]
-        if draw in (self._carrier, self._spot):
-            last = self.pages[n - 1][1] if n > 1 else None
-            return draw(what, t, age, (last["lon"], last["lat"]) if last else None)
-        return draw(what, t, age)
+        last = self.pages[n - 1][1] if n > 1 and draw in (self._carrier, self._spot) else None
+        _typing.clear()
+        f = draw(what, t, age, (last["lon"], last["lat"])) if last else draw(what, t, age)
+        self.din.loop = "Chatter" if _typing else ""
+        return f
 
     def frame(self, i):
         n, k = divmod(i % self.frames, FPS * EACH)

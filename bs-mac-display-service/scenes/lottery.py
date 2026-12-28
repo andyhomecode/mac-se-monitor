@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 import art
+import effects
 import feeds
 import icons
 import prefs
@@ -40,12 +41,12 @@ class Lottery(Slides):
             raise feeds.Nothing("no drawings")
         r = np.random.default_rng(1130)
         self.speed, self.phase = r.uniform(4, 9, (26, 2)), r.uniform(0, 6.28, (26, 2))
-        self.still = self._studio()
+        self.still, self.din = self._studio(), effects.Din()
         self.about, slides = [], []                         # (game, chances at the top prize) of each page
         for t in (feeds.maybe("tickets", sample) or {}).get("tickets", ()):
             chances = len(t["plays"]) * max(t["left"], 1)
             for result, plays, say in self._pages(t):
-                slides.append((lambda age, t=t, plays=plays, result=result, say=say: slip.ticket(t, plays, result, age, say), EACH if result else 6))
+                slides.append((lambda age, t=t, plays=plays, result=result, say=say: self._ticket(t, plays, result, age, say), EACH if result else 6))
                 self.about.append((t["game"], chances))
         slides += [lambda t, g=g: self._draw(g, t) for g in self.games]
         self.about += [(g["game"], 1) for g in self.games]
@@ -65,6 +66,11 @@ class Lottery(Slides):
             for n, plays in enumerate(some := slip.pages(t)):
                 out.append((None, plays, f"And {more} more plays" if more > 0 and n + 1 == len(some) else f"Drawn at {slip.clock(t['next']['at'])}"))
         return out
+
+    def _ticket(self, t, plays, result, age, say):
+        won = bool(result and result["won"])
+        self.din.follow(id(result), age, [(slip.ready(result, plays), "Jackpot")] * won)
+        return slip.ticket(t, plays, result, age, say)
 
     @staticmethod
     def _studio():
@@ -91,6 +97,7 @@ class Lottery(Slides):
         f = self.still.copy()
         balls = [(n, False) for n in g["numbers"]] + ([(g["bonus"], True)] if g["bonus"] is not None else [])
         many = len(balls)
+        self.din.follow(g["name"], t, [(FIRST + n * NEXT + late, name) for n in range(many) for late, name in ((0, "Pop"), (.55, "Ball"))])
         step = min(84, (W - 16) / many)
         r = int(step / 2 - 3)
         left = W / 2 - step * (many - 1) / 2

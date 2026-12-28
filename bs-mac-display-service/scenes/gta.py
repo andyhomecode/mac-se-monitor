@@ -19,6 +19,7 @@ import time
 import numpy as np
 
 import art
+import effects
 import miami as m
 import prefs
 from paint import black, pen
@@ -185,7 +186,8 @@ class Traffic:
         self.x, self.y = lane(way, (m.XS[k], m.YS[j]))
         self.a, self.fast, self.v = math.atan2(way[1], way[0]), rng.uniform(34, 52), 0
         self.g, self.kind = rng.choice([(.5, ""), (.85, ""), (1., ""), (.6, ""), (.75, "taxi")])
-        self.hurt = 0
+        self.hurt = self.stuck = 0                          # stuck: how long it's been behind somebody
+        self.temper = random.uniform(.6, 1.8)               # and how long until it honks
         self._next()
 
     def _next(self):
@@ -193,6 +195,13 @@ class Traffic:
         can = [d for d in (EAST, SOUTH, WEST, NORTH) if d != (-self.way[0], -self.way[1]) and 0 <= self.k + d[0] < len(m.XS) and 0 <= self.j + d[1] < len(m.YS)]
         self.then = self.rng.choice(can + [d for d in can if d == self.way] * 2)
         self.goal = corner(self.way, self.then, (m.XS[self.k], m.YS[self.j]))
+
+    def honks(self, dt, near):
+        """What it says about whoever's in the way, if it's had enough."""
+        self.stuck = self.stuck + dt if near and self.v < 6 and self.hurt <= 0 else 0
+        if self.stuck > self.temper:
+            self.stuck, self.temper = 0, random.uniform(1.2, 3.5)
+            return "Taxi" if self.kind == "taxi" else random.choice(("Honk", "Honk Honk"))
 
     def step(self, dt, others):
         ahead = lambda c: 0 < (c.x - self.x) * self.way[0] + (c.y - self.y) * self.way[1] < 44 and abs((c.x - self.x) * self.way[1]) + abs((c.y - self.y) * self.way[0]) < 12
@@ -264,9 +273,10 @@ class Police:
 class Drive:
     """Behind the wheel, with somewhere to be."""
 
-    def __init__(self, job, seed=None, loot=None, flamingos=0):
+    def __init__(self, job, seed=None, loot=None, flamingos=0, din=None):
         """loot: they're getting away with this, or trying to: five, candy, bag, or fight, which is nothing. It never works: after a while something happens to the car."""
         self.rng, self.job, self.leg = random.Random(seed), job, 0
+        self.din = din or effects.Din()                     # where it makes its noise
         self.flamingos, self.alone = flamingos, True        # alone: it's playing itself, so the getaway's a short one
         self.loot, self.dead, self.fails = loot, None, self.rng.uniform(20, 31)
         self._aim()
@@ -349,6 +359,7 @@ class Drive:
                 (self.x, self.y), self.vx, self.vy, self.gear, self.stars, self.held = at, 0., 0., 0, 0, 0.
                 self.sprayed, self.hidden, self.fails = self.t, self.t + 11, self.fails if self.sprays else max(self.fails, self.t + 20)
                 self.shout("Psssshhht!", self.x, self.y)
+                self.din.play("Spray")
             return self.sprayed is not None
         if self.t - self.sprayed > 1.9:                     # and out they come, forward
             self.sprayed, self.a, self.police = None, math.pi / 2, []            # and there's nobody out there
@@ -358,6 +369,7 @@ class Drive:
 
     def _fail(self):
         self.dead, self.gear = self.t, 0
+        self.din.play("Skid"); self.din.play("Burst")
         self.shout(self.rng.choice(WHOOPS) if self.alone else WHOOPS[0], self.x, self.y)
 
     def shout(self, words, x, y):
@@ -400,21 +412,28 @@ class Drive:
         for c in self.cars:
             c.step(dt, [self, *self.police, *self.cars] if abs(c.x - self.x) < 260 and abs(c.y - self.y) < 220 else [self])
             d = math.hypot(c.x - self.x, c.y - self.y)
+            if honk := c.honks(dt, d < 60):
+                self.din.play(honk)
             if d < 19 and c.hurt < 1:
                 ux, uy = (self.x - c.x) / (d or 1), (self.y - c.y) / (d or 1)
                 self.x, self.y = c.x + ux * 20, c.y + uy * 20
                 if fast > 20:
                     self.vx, self.vy, c.hurt = ux * fast * .45, uy * fast * .45, 1.6
                     self.shout(random.choice(CLONKS), c.x, c.y)
+                    self.din.play("Crash")
                     self.wanted()
         for q in self.walkers:
+            calm = not any(q.hop)
             q.step(dt, self, fast, self.t)
+            if calm and any(q.hop):                         # out of the way!
+                self.din.play("Honk")
         for q in self.things:
             if q[3]:
                 q[0] += q[3][0] * dt; q[1] += q[3][1] * dt
             elif fast > 15 and math.hypot(q[0] - self.x, q[1] - self.y) < 13:
                 q[3] = self.vx * 1.4 + self.rng.uniform(-30, 30), self.vy * 1.4 + self.rng.uniform(-30, 30), self.t
                 self.shout({"flamingo": "Squawk!", "fruit": "My mangoes!", "hydrant": "Psssh!"}.get(q[2], "Clonk!"), q[0], q[1])
+                self.din.play({"fruit": "Squish", "hydrant": "Splash"}.get(q[2], "Clonk"))
                 self.wanted()
         self.things = [q for q in self.things if not q[3] or self.t - q[3][2] < 1.1]
         self._police(dt)
@@ -424,6 +443,7 @@ class Drive:
             if self.leg == len(self.job[1]) - 1:
                 self.leg = -1                               # there's always somewhere else to run to
             words = self.done
+            self.din.play("Row")
             self.leg += 1
             self._aim()
             self.told = f"{words} Next: {self.place}.", self.t
@@ -446,6 +466,7 @@ class Drive:
             self.x, self.y = x, y
         if hit and hard > 30:
             self.shout(random.choice(CLONKS), self.x, self.y)
+            self.din.play("Crash")
             self.wanted()
 
     @staticmethod
@@ -478,6 +499,7 @@ class Drive:
                 self.stars, self.clean = self.stars - 1, self.t
                 if not self.stars:
                     self.shout("Lost them!", self.x, self.y)
+                    self.din.play("Row")
         else:
             self.police = [c for c in self.police if far(c) < 190]
         for n, c in enumerate(self.police):
@@ -496,6 +518,7 @@ class Drive:
                 if c.ram <= 0 and self.stars and self.speed() >= 22 and not self.dead:
                     self.vx, self.vy, c.ram, c.v = self.vx * .8 + ux * 38, self.vy * .8 + uy * 38, .7, 0
                     self.shout(self.rng.choice(("Pull over!", "Freeze!", "License!", "Wham!", "Hey, you!")), c.x, c.y)
+                    self.din.play("Clonk")
         close = self.stars and any(far(c) < 30 for c in self.police)
         self.held = self.held + dt if close and self.speed() < 14 else max(self.held - 2 * dt, 0)
 
@@ -620,6 +643,7 @@ class Game:
         self.room, self.x, self.target, self.way, self.stride = room, 60., 60., 1, 0.
         self.mate, self.mateway, self.matestride = 38., 1, 0.
         self.score, self.cash, self.count, self.tried = 0, 40., 0, collections.Counter()
+        self.din, self.had = getattr(self, "din", None) or effects.Din(), self.cash             # had: what was in their pockets a moment ago
         self.menu = self.says = self.going = self.drive = self.job = self.big = None
         self.then, self.pressed = None, -9.
         self.fight = self.loot = self.flee = self.end = None
@@ -649,11 +673,13 @@ class Game:
     def turn(self, way):
         if self.menu:
             self.menu["at"] = (self.menu["at"] + way) % len(self.menu["rows"])
+            self.din.play("Boop")
         elif self.says:
             if self.mode == "walk" and not self.then and self.t - self.says["since"] > .8:
                 self.says = None                            # they're walking off
         elif self.trying:
             self.trying.update(at=(self.trying["at"] + way) % len(CLOTHES), when=self.t)
+            self.din.play("Boop")
         elif self.dance:
             self._groove(way)
         elif self.fight:
@@ -672,6 +698,7 @@ class Game:
     def press(self):
         if self.menu:
             menu, self.menu = self.menu, None
+            self.din.play("Beep")
             menu["do"](menu["at"])
         elif self.says:
             self._read()
@@ -695,6 +722,8 @@ class Game:
             d = self.drive
             twice = self.t - self.pressed < TWICE
             d.gear = 2 if twice else 0 if d.gear else 1
+            if d.gear:
+                self.din.play("Vroom")
             self.pressed = -9. if twice else self.t
 
     def _start(self):
@@ -804,6 +833,7 @@ class Game:
         elif c["what"] == "paint":
             c["n"] += 1
             c["up"] += way
+            self.din.play("Squish")
             c["path"] = [*c.get("path", [m.rolled(0, 0)]), m.rolled(c["n"] / STROKES, c["up"])]
             if c["n"] >= STROKES:
                 self.coats += 1
@@ -814,6 +844,7 @@ class Game:
                 c["low"] = True
             elif c["up"] == 1 and c["low"]:
                 c["low"], c["n"] = False, c["n"] + 1
+                self.din.play("Clank")
                 if c["n"] >= REPS:
                     self._quit(True)
 
@@ -855,10 +886,12 @@ class Game:
         if self.t - f["when"] > .3:
             f.update(word=Game.pows.deal(), when=self.t, x=random.uniform(110, 330), y=random.uniform(24, 130))
             self.score += 1
+            self.din.play("Pow")
 
     def _hold(self, what, money):
         """Look at that."""
         self.loot, self.cash = dict(since=self.t, what=what), self.cash + money
+        self.din.play("Four Rows")
 
     def _run(self, why):
         """Somebody's called the police. The car's in front of the hotel."""
@@ -883,7 +916,7 @@ class Game:
     def _go(self):
         if self.flee:
             self.job = "", random.sample(AWAYS, 3), 0, 0
-        self.drive, self.pressed = Drive(self.job, loot=self.flee["why"] if self.flee else None, flamingos=self.flamingos), -9.
+        self.drive, self.pressed = Drive(self.job, loot=self.flee["why"] if self.flee else None, flamingos=self.flamingos, din=self.din), -9.
         self._to("drive")
 
     def _read(self):
@@ -900,8 +933,27 @@ class Game:
 
     # -- a little later -------------------------------------------------------------------
 
+    def hum(self):
+        """What goes on and on, where they are now."""
+        if self.mode == "title":
+            return "Disk Drive"
+        if self.mode == "walk":
+            if self.dance:
+                return "Dance"
+            if self.flee:
+                return "Siren"
+            if self.chore and self.chore["what"] == "vacuum":
+                return "Vacuum"
+            return "Dance, Next Door" if self.room == "lounge" and not self.fight else ""
+        busy = self.says or self.menu or self.big
+        return "Siren" if self.mode == "drive" and not busy and self.drive.stars and self.drive.police else ""
+
     def step(self, dt):
         self.t += dt
+        if self.cash > self.had + .5:
+            self.din.play("Cash")
+        self.had = self.cash
+        self.din.follow(self.mode, self.t - self.since, [(.05, "Shutter"), (1.7, "Shutter")] if self.mode == "booked" else [])
         if self.mode == "title" and self.t - self.since > LOAD:
             self._start()
         elif self.mode == "booked":
@@ -919,7 +971,7 @@ class Game:
                 self._run("fight")
         elif self.dance:
             self.mate += (self.x + 34 - self.mate) * min(4 * dt, 1)
-            if self.t - self.dance["since"] > DANCE:
+            if self.t - max(self.dance["since"], 0 if self.alone else self.dance["said"][1]) > DANCE:              # somebody who's still at it can stay
                 self._sit()
         elif self.trying:
             pass
@@ -943,8 +995,10 @@ class Game:
             if what == "there":
                 self.score, self.cash = self.score + self.job[2], max(self.cash + self.job[3], min(self.cash, 0))
                 self.big = DONE, self.t
+                self.din.play("Fanfare")
             elif what:
                 self.big = "SOGGY" if what == "wet" and not self.flee else "BUSTED", self.t
+                self.din.play("Splash" if what == "wet" else "Skid")
             elif self.drive.still > PARKED:
                 self._parked()
 
@@ -1409,6 +1463,10 @@ class Gta:
         self.live, self.last, self.ticked, self.helped = False, 0, 0, -99
         self._fresh()
 
+    @property
+    def din(self):
+        return self.game.din
+
     def _fresh(self):
         quiz = random.random() < .4                         # there isn't time for that and for somewhere else first
         self.game = Game("hotel" if quiz else Gta.start.deal(), quiz)
@@ -1468,7 +1526,7 @@ class Gta:
             for _ in range(min(i - self.last, 4) if i >= self.last else 1):
                 self._step()
             self.last = i
-        mode = self.game.mode
+        mode, self.game.din.loop = self.game.mode, self.game.hum()
         if mode != getattr(self, "was", mode):              # it says how again when it's something else
             self.helped = time.time()
         self.was = mode

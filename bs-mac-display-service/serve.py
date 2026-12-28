@@ -9,7 +9,7 @@
   GET  /stream          every picture, one after another (multipart PNG). One that hasn't changed is sent once more, then
                         only every 5 seconds, to say it's still here: after 15 with nothing, take it for lost and connect again
   GET  /stream.bin      the same as only what's changed, for the web page and the ESP32s. See Changes, and DESIGN.md
-                        With ?sounds on the end, it says what to play, too
+                        With ?sounds on the end, it says what to play, too. With ?sounds=all, that has what goes on inside the apps
   GET  /sounds.json     what a device should have ready to play: [{name, url}], and each url is a WAV
   GET  /sounds          every sound there is, on a web page, to listen to
   GET  /noticeboard/    only the Notice Board, in a web page: whatever else the show is doing, and without waking it
@@ -191,23 +191,50 @@ async function load() {                                     // the ones it uses,
   } catch { }                                               // the next time the picture comes back, then
 }
 for (const touch of ["pointerdown", "pointerup", "keydown"]) addEventListener(touch, () => { if (speaker && speaker.state != "running") speaker.resume().catch(() => {}) }, {capture: true, passive: true})
+async function wound(name) {                                // the tape, ready to play
+  if (!tapes[name]) tapes[name] = await tape("/sounds/" + encodeURIComponent(name) + ".wav")
+  if (speaker.state != "running") await speaker.resume()    // the first touch has only just turned it on
+}
+function start(name, loop) {
+  const s = speaker.createBufferSource()
+  s.buffer = tapes[name]; s.loop = loop; s.connect(volume); s.start()
+  return s
+}
 let voice = null, last = 0                                 // an SE has one voice: a new sound cuts off the last
 async function play(name) {
   if (!speaker) return
   const asked = Date.now(), mine = ++last
-  try {
-    if (!tapes[name]) tapes[name] = await tape("/sounds/" + encodeURIComponent(name) + ".wav")
-    if (speaker.state != "running") await speaker.resume()  // the first touch has only just turned it on
-  } catch { return }
+  try { await wound(name) } catch { return }
   if (mine != last || Date.now() - asked > 400) return      // there's a newer one, or it's too late
   if (voice) voice.stop()
-  const s = speaker.createBufferSource()
-  s.buffer = tapes[name]; s.connect(volume); s.start(); voice = s
+  voice = start(name)
+}
+let voices = []                                            // but a game wants more: three at once, and a fourth cuts off the first
+async function effect(name) {
+  if (!speaker) return
+  if (!name) { for (const v of voices) v.stop(); return }  // they've gone, or it's quiet
+  const asked = Date.now()
+  try { await wound(name) } catch { return }
+  if (Date.now() - asked > 400) return
+  const s = start(name)
+  s.onended = () => voices = voices.filter(v => v != s)
+  voices.push(s)
+  if (voices.length > 3) voices.shift().stop()
+}
+let under = null, wanted = ""                              // and what goes round and round under those, until it's told to stop
+async function hum(name) {
+  if (!speaker || name == wanted) return
+  wanted = name
+  if (under) under.stop()
+  under = null
+  if (!name) return
+  try { await wound(name) } catch { return }
+  if (name == wanted && !under) under = start(name, true)
 }
 let caller = null                                          // the connection we have, to hang up
 async function watch() {                                    // only while the page can be seen, so the server can sleep
   if (caller) caller.abort()
-  caller = null
+  caller = null; hum(""); effect("")
   if (document.hidden) return
   look(); load()
   const mine = caller = new AbortController()
@@ -215,7 +242,7 @@ async function watch() {                                    // only while the pa
   const alive = () => { clearTimeout(timer); timer = setTimeout(() => mine.abort(), 15000) }     // it says something every 5 seconds
   try {
     alive()
-    const reader = (await fetch("/stream.bin?sounds", {signal: mine.signal, cache: "no-store"})).body.getReader()
+    const reader = (await fetch("/stream.bin?sounds=all", {signal: mine.signal, cache: "no-store"})).body.getReader()
     for (;;) {
       const {done, value} = await reader.read()
       if (done) break
@@ -225,7 +252,8 @@ async function watch() {                                    // only while the pa
       let news = false
       while (have.length >= 3 && have.length >= 3 + (have[1] << 8 | have[2])) {
         const kind = String.fromCharCode(have[0]), end = 3 + (have[1] << 8 | have[2])
-        if (kind == "S") play(new TextDecoder().decode(have.subarray(3, end)))
+        const does = {S: play, E: effect, M: hum}[kind]
+        if (does) does(new TextDecoder().decode(have.subarray(3, end)))
         else if (end > 3) {
           const got = await unpack(have.subarray(3, end))
           if (got.length != 21888 || !(kind == "K" || kind == "C" && bits)) throw "not a picture"
@@ -239,7 +267,7 @@ async function watch() {                                    // only while the pa
   } catch { }                                               // the server's gone, or it's nonsense: begin again
   clearTimeout(timer); mine.abort()
   if (caller != mine) return                               // we hung up, or there's a newer one
-  picture.style.opacity = .4
+  picture.style.opacity = .4; hum(""); effect("")
   setTimeout(() => { if (caller == mine) watch() }, 3000)
 }
 document.addEventListener("visibilitychange", watch)
@@ -279,7 +307,7 @@ class Screen:
     def __init__(self, show):
         self.show, self.changed, self.wake = show, threading.Condition(), threading.Event()
         self.frame, self.number, self.looked, self.beat, self.streams = show.shown, 0, 0, time.time(), 0
-        self.sounds = []                                    # [(the number of the picture it came with, when, its name)], the last few
+        self.sounds, self.humming = [], ""                  # [(the number of the picture it came with, when, its letter in the stream, its name)], the last few. And what goes on under them
         self.keys, self.stopping = [], False                # keys: things for the show to do, between two pictures
         self.asleep = False
 
@@ -295,7 +323,9 @@ class Screen:
             start = time.time()
             frame, delay = self.show.tick()
             with self.changed:
-                self.sounds = [s for s in self.sounds if start - s[1] < LATE] + [(self.number + 1, start, name) for name in self.show.heard() if sounds.data(name)]
+                self.sounds = [s for s in self.sounds if start - s[1] < LATE] + [
+                    (self.number + 1, start, letter, name) for letter, some in (("S", self.show.heard()), ("E", self.show.overheard())) for name in some if letter == "E" and not name or sounds.data(name)]
+                self.humming = self.show.humming
                 self.frame, self.number, self.beat, self.asleep = frame, self.number + 1, time.time(), False
                 self.changed.notify_all()
             due = max(due + delay, start)
@@ -326,9 +356,9 @@ class Screen:
         self.wake.set()
 
     def heard(self, first, last):
-        """The sounds that came after that picture, up to that one."""
+        """The sounds that came after that picture, up to that one: [(letter, name)]."""
         now = time.time()
-        return [name for n, when, name in list(self.sounds) if first < n <= last and now - when < LATE]
+        return [(letter, name) for n, when, letter, name in list(self.sounds) if first < n <= last and now - when < LATE]
 
     def after(self, number):
         """The first picture newer than that one, and its number. If the show's asleep, the first one after it wakes."""
@@ -367,6 +397,7 @@ class Changes:
     K is a whole picture, as in /screen.bin. C is the dots to flip in the last one, laid out the same way. With a length of 0, nothing's changed.
 
     With ?sounds there's S, too: the name of a sound to play right now, as it is and not packed. Only for those who ask, since others hang up on a letter they don't know.
+    With ?sounds=all there's also E, a sound from inside an app, or with no name, no more of those; and M, what goes round and round under those from now on, or nothing at all with no name.
 
     It's always against the last picture this viewer was sent, so one that's too slow for them all can miss some."""
     kind = "application/octet-stream"
@@ -449,7 +480,7 @@ def handler(screen):
             elif self.path.split("?")[0] == "/stream" and self.command == "GET":
                 self.stream(Pngs())
             elif self.path.split("?")[0] == "/stream.bin" and self.command == "GET":
-                self.stream(Changes(), self.path.endswith("?sounds"))
+                self.stream(Changes(), dict(sounds="S", all="SEM").get(self.path.split("?")[-1].split("=")[-1], ""))
             elif self.path == "/sounds.json":
                 self.reply(200, sounds.ready())
             elif self.path in ("/sounds", "/sounds/"):
@@ -462,7 +493,7 @@ def handler(screen):
 
         do_HEAD = do_GET
 
-        def stream(self, pictures, loud=False):
+        def stream(self, pictures, loud=""):
             if screen.streams >= STREAMS:
                 return self.reply(503, dict(error="too many people watching"))
             screen.streams += 1
@@ -474,12 +505,18 @@ def handler(screen):
                 self.send_header("Content-Type", pictures.kind)
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                n = 0
+                n, hums = 0, ""
+                def say(letter, name):
+                    self.wfile.write(letter.encode() + len(name.encode()).to_bytes(2, "big") + name.encode())
                 while not screen.stopping:
                     was = n
                     frame, n = screen.after(n)
-                    for name in screen.heard(was, n) if loud and was else ():               # first, since a picture can take longer
-                        self.wfile.write(b"S" + len(name.encode()).to_bytes(2, "big") + name.encode())
+                    for letter, name in screen.heard(was, n) if loud and was else ():       # first, since a picture can take longer
+                        if letter in loud:
+                            say(letter, name)
+                    if "M" in loud and hums != screen.humming:
+                        hums = screen.humming
+                        say("M", hums)
                     if news := pictures.next(frame, time.monotonic()):
                         self.wfile.write(news)
             except OSError:                                 # they left

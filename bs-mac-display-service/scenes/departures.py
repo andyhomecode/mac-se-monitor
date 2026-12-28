@@ -9,6 +9,7 @@ import time
 import numpy as np
 
 import art
+import effects
 import feeds
 import logos
 from paint import black, large, pen, words
@@ -85,7 +86,7 @@ class Departures(Slides):
         rows += [(b["line"].replace("-SBS", ""), b["to"], b["time"]) for b in buses if b["time"] > self.now + 20][:2 * ROWS - len(rows)]
         self.rows = sorted(rows, key=lambda r: r[2])
         self.places = list(dict.fromkeys(SHORT.get(r[1], r[1]) for r in self.rows)) + ["Canarsie", "Far Rockaway", "Woodlawn"]
-        self.flaps = {}
+        self.flaps, self.din = {}, effects.Din()
         pages = 2 if len(self.rows) > ROWS + 1 else 1           # one more isn't worth a board to itself
         self.boards = pages
         wrong = (self.service or {}).get("alerts", [])
@@ -222,6 +223,7 @@ class Departures(Slides):
 
     def _board(self, page, t):
         f = black()
+        self.din.follow(("board", page), t, [(.01, "Board")])
         with pen(f) as d:
             words(d, 14, 8, self.station, font(36, "New York", "bold"))
             words(d, W - 12, 22, "minutes", font(24, "New York"), 1, 1)
@@ -230,6 +232,7 @@ class Departures(Slides):
             k = page * ROWS + n
             line, to, at = self.rows[k] if k < len(self.rows) else ("", "", 0)
             to, y = SHORT.get(to, to), TOP + n * STEP
+            self.din.step(("minute", k), self._minutes(at, clock), "Flap")
             for kind, (x, wide), new, through in (("line", LINE, line, ["", "M14A", "F"]), ("to", TO, to, ["", *self.places[n:], *self.places[:n]]), ("min", MIN, self._minutes(at, clock), ["", "8", "15", "4", "23"])):
                 many = min(len(through), 4 + n)             # how many go by before the right one
                 step = (t - .1 * n) / FLIP

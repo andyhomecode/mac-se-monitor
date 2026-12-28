@@ -34,6 +34,7 @@ import transitions
 import vector
 import cockpit
 import cryptids
+import effects
 import moods
 from scenes import alert, around, etch, fronts, gas, genki, inspections, lookup, matchup, noir, oddnews, oem, planetarium, rats, stocks, streets, trailways, visitors
 from scenes.planetarium import Planetarium
@@ -3896,19 +3897,27 @@ class Choices(WithFolder):
             self.assertEqual((s.scene.to, sounds.chosen("alert")), (None, "Quack"))
             with open(show.KEEP) as f:
                 self.assertEqual(json.load(f)["prefs"], dict(sounds=dict(alert="Quack")))
-            self.assertEqual([r["name"] for r in sounds.ready()], ["Quack", "Simple Beep", "Click"])
+            self.assertEqual([r["name"] for r in sounds.ready()][:4], ["Quack", "Simple Beep", "Click", "Modem"])
             s.heard()
             s.press("down"); s.press("left"); s.press("left"); s.press("down")
             self.assertEqual((sounds.chosen("alert"), s.scene.cue), ("None", None))
             many = len(s.scene._menus())
-            s.press("left"); s.press("left"); s.press("left"); s.press("down")      # past OK, and until
+            s.press("left"); s.press("left")
+            self.assertEqual(s.scene.at, many)              # past OK, inside the apps
+            before = s.scene.frame(0)
+            for on in (False, True):
+                s.press("down")
+                self.assertEqual(sounds.inside(), on)
+                self.assertEqual("Modem" in [r["name"] for r in sounds.ready()], on)
+                self.assertEqual((s.scene.frame(0) == before).all(), on)
+            s.press("left"); s.press("left"); s.press("down")                       # and past until
             self.assertEqual(s.scene._menus()[s.scene.at][0], "from")
             for _ in range(24):
                 s.press("left")
             s.press("down"); s.tick()
             self.assertEqual((sounds.hours()[0], len(s.scene._menus())), ("Never", many - 1))
             before = s.scene.frame(0)
-            s.press("right")                                # OK
+            s.press("right"); s.press("right")              # OK
             self.assertTrue((before != s.scene.frame(0))[300:].any())
             s.press("down")
             self.assertTrue(wait(s, lambda: s.scene.name == "numbers" and not s.change))    # where we were
@@ -3944,7 +3953,8 @@ class Choices(WithFolder):
         try:
             self.assertIn(b"Simple Beep", urllib.request.urlopen(home + "/sounds").read())
             listed = json.load(urllib.request.urlopen(home + "/sounds.json"))
-            self.assertEqual([r["name"] for r in listed], ["Simple Beep", "Click"])
+            self.assertEqual([r["name"] for r in listed][:3], ["Simple Beep", "Click", "Modem"])
+            self.assertEqual(urllib.request.urlopen(home + "/sounds/Dance%2C%20Next%20Door.wav").read()[:4], b"RIFF")
             self.assertEqual(urllib.request.urlopen(home + listed[0]["url"]).read(), sounds.data("Simple Beep"))
             with urllib.request.urlopen(home + "/stream.bin?sounds", timeout=5) as loud, urllib.request.urlopen(home + "/stream.bin", timeout=5) as quiet:
                 def heard(r, long):
@@ -3960,10 +3970,301 @@ class Choices(WithFolder):
                 screen.press(lambda: s.play("No Such Sound"))
                 self.assertEqual(heard(loud, .6), ["Click"])
                 self.assertEqual(heard(quiet, .3), [])
+            s.scene.din = din = effects.Din()
+            s.scene.frame = lambda i, frame=s.scene.frame: (setattr(din, "loop", "Siren"), frame(i))[1]
+            s.wheel = s.change = None
+            with urllib.request.urlopen(home + "/stream.bin?sounds=all", timeout=5) as every, urllib.request.urlopen(home + "/stream.bin?sounds", timeout=5) as some:
+                def told(r, until, body=None):
+                    found, end = [], time.time() + 4
+                    while (not found or found[-1] != until) and time.time() < end:
+                        kind, n = r.read(1), int.from_bytes(r.read(2), "big")
+                        body = r.read(n)
+                        found += [(kind, body.decode())] if kind not in b"KC" else []
+                    return found
+                screen.press(lambda: (setattr(s, "by_hand", True), setattr(s, "touched", time.time())))
+                self.assertEqual(told(every, (b"M", "Siren")), [(b"M", "Siren")])
+                screen.press(lambda: din.play("Honk"))
+                self.assertEqual(told(every, (b"E", "Honk")), [(b"E", "Honk")])
+                with urllib.request.urlopen(home + "/stream.bin?sounds=all", timeout=5) as late:                                # somebody who's just come hears it, too
+                    self.assertEqual(told(late, (b"M", "Siren")), [(b"M", "Siren")])
+                screen.press(lambda: s.press("mute"))
+                self.assertEqual(sorted(told(every, (b"M", ""))), [(b"E", ""), (b"M", "")])
+                screen.press(lambda: s.press("mute"))
+                self.assertEqual(told(some, (b"S", "Simple Beep")), [(b"S", "Simple Beep")])                                    # and those who only want the Mac's get those
         finally:
             screen.stopping = True
             screen.wake.set()
             server.shutdown(); server.server_close()
+
+    def test_sounds_we_made(self):
+        import io, re, sounds, wave
+        self._tapes("Click")
+        self.assertEqual((sounds.names(), effects.LOOPS - set(effects.ALL)), (["Click"], set()))                        # they aren't in the menus
+        size = 0
+        for name in effects.ALL:
+            body = sounds.data(name)
+            size += len(body)
+            with wave.open(io.BytesIO(body)) as r:
+                self.assertEqual((r.getnchannels(), r.getsampwidth(), r.getframerate()), (1, 1, 22254), name)
+                x = np.frombuffer(r.readframes(10 ** 7), np.uint8).astype(int) - 128
+            self.assertTrue(.03 < len(x) / 22254 <= (16 if name in effects.LOOPS else 5), name)
+            self.assertTrue(30 < abs(x).max() < 127, name)
+            self.assertLess(abs(x[-1] - x[0]) if name in effects.LOOPS else abs(x[-1]), 30 if name in effects.LOOPS else 2, name)          # no tick at the end
+        self.assertLess(size, 2 * 2 ** 20)                  # an ESP32 has to keep them all
+        home, asked = os.path.dirname(os.path.abspath(effects.__file__)), set()
+        for folder in ("", "scenes", "oldgames"):
+            for file in os.listdir(os.path.join(home, folder)):
+                if file.endswith(".py") and file != "effects.py":
+                    with open(os.path.join(home, folder, file)) as f:
+                        code = f.read()
+                    asked |= {n for n in effects.ALL if f'"{n}"' in code}
+                    for n in re.findall(r'din\.(?:play|step)\([^\n]*?"([A-Z][A-Za-z ,]+)"\)', code):
+                        self.assertIn(n, effects.ALL, file)
+        self.assertEqual(set(effects.ALL) - asked, set())  # none that nobody plays
+
+    def test_a_din(self):
+        d = effects.Din()
+        rows = [(.2, "Pop"), (1, "Ball"), (5, "Bell")]
+        run = lambda what, *times: [n for t in times for n in (d.follow(what, t, rows), d.take())[1]]
+        self.assertEqual(run("a", 0, .5, 1.2), [])          # nobody's listening
+        d.on = True
+        self.assertEqual(run("a", 1.3, 1.4), [])            # and what they missed, they missed
+        self.assertEqual(run("a", 0, .1, .2, .3, .9, 1, 1.1), ["Pop", "Ball"])
+        self.assertEqual(run("b", .3, .3, .4), ["Pop"])     # another one
+        self.assertEqual(run("b", 5.1, 5.2), [])            # it was somewhere else for a while
+        self.assertEqual(run("c", 4.9, 5), ["Bell"])
+        for n, want in ((3, []), (3, []), (4, ["Peg"]), (4, []), (2, ["Peg"])):
+            d.step("wheel", n, "Peg")
+            self.assertEqual(d.take(), want)
+        d.play("Pop"); d.play("Ball"); d.play("Pop")
+        self.assertEqual((d.take(), d.take()), (["Pop", "Ball"], []))
+
+    def test_who_hears_the_apps(self):
+        import sounds
+        self._tapes("Click", "Simple Beep")
+        s = show.Show(["gazette", "numbers"], sample=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        g, page = s.scene, s.scene.fps * 8
+
+        def turn(key=None):
+            """A page goes by, or somebody turns to it."""
+            s.cues, s.inside = [], []
+            if key:
+                s.press(key)
+            else:
+                s.i = page * 2 if s.i // page != 2 else page
+            s.tick()
+            return s.heard(), s.overheard()
+        turn(); self.assertEqual(turn(), ([], []))          # it's come round by itself
+        self.assertEqual(turn("right"), ([], ["Page"]))     # in place of the click
+        self.assertEqual(turn("right"), ([], ["Page"]))
+        for patch in (mock.patch.object(sounds, "quiet", return_value=True), mock.patch.dict(prefs.KEPT, dict(sounds=dict(inside=False)))):
+            with patch:
+                self.assertNotIn("Page", turn("right")[1])
+        s.press("mute")
+        self.assertEqual(turn("right"), ([], []))
+        s.press("mute"); turn()
+        self.assertEqual(turn("right"), ([], ["Page"]))
+        s.touched -= show.EARSHOT; s.tick()
+        self.assertEqual(s.overheard(), [""])               # they've left, so whatever's still playing stops
+        self.assertEqual(s.overheard(), [])
+        s.wheel = None
+        self.assertEqual(turn(), ([], []))
+        s.by_hand, s.touched = True, time.time()            # opened by hand, it turns its pages out loud
+        turn(); self.assertEqual(turn(), ([], ["Page"]))
+        s.press("up"); s.tick()                             # the list of apps is up
+        self.assertEqual(s.overheard(), [""])
+        g.din.loop = s.under = "Siren"
+        self.assertEqual(s.humming, "")
+        s.list = None
+        self.assertEqual(s.humming, "Siren")
+
+    def _listen(self, scene, seconds, draw=None):
+        """[(when, what)] that it says in that long, with what hums as (when, "+Siren") and (when, "-")."""
+        out, was = [], ""
+        for i in range(round(seconds * scene.fps)):
+            din = scene.din
+            din.on, din.loop = True, ""
+            (draw or (lambda t: scene.frame(i)))(i / scene.fps)
+            din = scene.din
+            out += [(round(i / scene.fps, 1), n) for n in din.take()]
+            if din.loop != was:
+                was = din.loop
+                out.append((round(i / scene.fps, 1), "+" + was if was else "-"))
+        return out
+
+    def test_the_apps_by_the_clock(self):
+        make = lambda name: show.SCENES[name](sample=True)
+        news = make("news")
+        short = news.seconds
+        news.hands_on(True)
+        self.assertTrue(2 < news.seconds - short < 4)       # the call takes longer when somebody can hear it
+        self.assertEqual(self._listen(news, news.seconds), [(.2, "Modem"), (round(news.off + .03, 1), "Hang Up")])
+        self.assertAlmostEqual(news.online, .2 + effects.CONNECTED, delta=.3)
+        for n in range(news.stops()):                       # nor does it ring at every headline
+            self.assertEqual(self._listen(news, 1, lambda t: news.pick(n, False, t, t)), [])
+        news.hands_on(False)
+        self.assertEqual(news.seconds, short)
+        board = make("departures")
+        self.assertEqual(self._listen(board, 3)[0], (.1, "Board"))
+        paper = make("gazette")
+        self.assertEqual(self._listen(paper, 17), [(8, "Page"), (16, "Page")])
+        court = make("scotus")
+        n = next(n for n, w in enumerate(court.what) if w[0] == "decided")
+        self.assertEqual([k for _, k in self._listen(court, 5, lambda t: court.pick(n, False, t, t))], ["Gavel"] * 3)
+        bus = make("trailways")
+        self.assertEqual(self._listen(bus, 10), [(6.3, "Bus Horn")])
+        balls = make("lottery")
+        n = next(n for n, (_, chances) in enumerate(balls.about) if n >= balls.stops() - len(balls.games))
+        many = len(balls.games[0]["numbers"]) + (balls.games[0]["bonus"] is not None)
+        heard = [k for _, k in self._listen(balls, 8, lambda t: balls.pick(n, False, t, t))]
+        self.assertEqual((heard.count("Pop"), heard.count("Ball")), (many, many))
+        planes = make("atc")
+        planes.din.on, heard = bool(planes.stops()), []
+        for n, opened in ((0, False), (0, False), (1, False), (1, True), (1, True), (1, False)):
+            planes.pick(n, opened, .1, .1)
+            heard.append(planes.din.take())
+        self.assertEqual(heard, [["Mike"], [], ["Mike"], ["Radio"], [], ["Mike"]])
+        flight = make("tracker")
+        soon = dict(flight.some[0], state="ground", departs=int(flight.now) + 65, trouble=None)
+        heard = self._listen(flight, 9, lambda t: flight._clock(soon, t))
+        self.assertTrue(8 <= len(heard) <= 9, heard)
+        self.assertEqual({k for _, k in heard}, {"Flap", "Flaps"})                      # a second's one flap, and a minute's more
+
+    def test_the_war_room_talks(self):
+        with mock.patch.dict(prefs.KEPT, {}, clear=True):
+            w = show.SCENES["warroom"](sample=True)
+            for n in range(w.stops()):
+                heard = self._listen(w, 8, lambda t: w.pick(n, False, t, t))
+                self.assertEqual([k for _, k in heard], ["+Chatter", "-"], n)            # while it's writing
+            self.assertTrue(w.fresh)
+            page = lambda: [k for _, k in self._listen(w, 1, lambda t: w.pick(w.stops() - 1, False, t, t))]
+            self.assertNotIn("Klaxon", page())
+            w.defcon = dict(w.defcon, level=w.defcon["level"] % 5 + 1)
+            self.assertIn("Klaxon", page())                 # it's changed
+            self.assertNotIn("Klaxon", page())
+
+    def test_the_casino_is_loud(self):
+        c = show.SCENES["casino"](sample=True)
+        found = {}
+        for n, (play, b) in enumerate(c.games, 1):
+            found.setdefault(play.__name__, n)
+        for kind, n in found.items():
+            for won in (0, 1):
+                with mock.patch.object(c, "_luck", return_value=bool(won) if kind == "_slots" else 0):
+                    c.played = None
+                    heard = self._listen(c, 7, lambda t: c.pick(n, True, t, t))
+                names = [k for _, k in heard]
+                if kind == "_slots":
+                    self.assertEqual((names[0], names.count("Reel Stop"), names.count("Jackpot")), ("Lever", 3, won))
+                elif kind == "_race":
+                    self.assertEqual((names.count("Bell"), "+Gallop" in names), (2, True))
+                else:
+                    self.assertEqual((names[-1], heard[-1][0]), ("Bell", 4.5))
+                    at = [when for when, k in heard if k == "Peg"]
+                    self.assertGreater(at[-1] - at[-2], 2 * (at[2] - at[1]))             # slower and slower
+        self.assertEqual(set(found), {"_slots", "_race", "_wheel"})
+
+    def test_old_games_beep(self):
+        from oldgames.missiles import CITIES
+        for name in ("tetris", "missiles", "oregon", "mario"):
+            g = show.SCENES[name]()
+            self.assertIsNone(g.din)                        # by itself it's quiet
+            g.pressed()
+            g.din.on = True
+            self.assertEqual(g.din.take(), [])
+        t = show.SCENES["tetris"](); t.pressed(); game = t.game
+        game.din.on, game.kind = True, "T"
+        game.turn("R", 1)
+        self.assertEqual(game.din.take(), ["Blip"])
+        game.press()
+        self.assertEqual(game.din.take(), ["Drop"])
+        for many, name in ((1, "Row"), (4, "Four Rows")):
+            game.gone, game.grid = [], [["T" if y > 19 - many and x else None for x in range(10)] for y in range(20)]
+            game.kind, game.turns, game.x, game.y = "I", 1, 0, 0
+            game.x -= min(x for x in range(-3, 4) if game._fits(x, 8, 1)) * -1
+            game.press()
+            self.assertIn(name, game.din.take(), many)
+        m = show.SCENES["missiles"](); m.pressed(); game = m.game
+        game.din.on = True
+        run = lambda seconds: [n for _ in range(round(seconds * 30)) for n in (game.tick(1 / 30), game.din.take())[1]]
+        self.assertEqual(run(1.5), ["Red Alert"])
+        run(.5); game.press()
+        self.assertEqual(game.din.take(), ["Launch"])
+        self.assertIn("Burst", run(2))
+        game.foes = [dict(x0=0, y0=0, x=CITIES[0], y=290, vx=0, vy=60, tx=CITIES[0], splits=False, n=.5)]
+        self.assertIn("City", run(1))
+        game.ammo = [0] * 3; game.press()
+        self.assertIn("Empty", game.din.take())
+        o = show.SCENES["oregon"](); o.pressed(); game = o.game
+        game.din.on = True
+        game._dies(game.party[1]); self.assertEqual(game.din.take(), ["Dirge"])
+        for what, name in (("river", "Splash"), ("fort", "Harmonica"), ("valley", "Fanfare")):
+            game._arrive("Somewhere", what); self.assertEqual(game.din.take(), [name])
+        game.have["bullets"] = 1
+        game.hunt(); game.went = 1; game.press(); game.press()
+        self.assertEqual(game.din.take(), ["Shot", "Empty"])
+
+    def test_miami_is_noisy(self):
+        from scenes import gta
+        g = gta.Gta()
+        g.hands_on(True)
+        game = g.game
+        game.din.on = True
+        self.assertEqual((game.hum(), g.din), ("Disk Drive", game.din))
+        run = lambda seconds: [n for _ in range(round(seconds * 30)) for n in (game.step(1 / 30), game.din.take())[1]]
+        game.alone = False
+        game._walk("lounge")
+        self.assertEqual(game.hum(), "Dance, Next Door")
+        n = next(n for n, t in enumerate(game.things()) if t[5] == "dance")
+        game.going = "lounge", n
+        game._do()
+        self.assertEqual(game.hum(), "Dance")
+        for _ in range(4):                                  # as long as somebody's still at it
+            run(gta.DANCE - 2); game.turn(1)
+            self.assertTrue(game.dance)
+        run(gta.DANCE + 1)
+        self.assertFalse(game.dance)
+        game.says = None
+        game.cash += 5; self.assertEqual(run(.1), ["Cash"])
+        game._ask(); game.turn(1); game.press()
+        self.assertEqual(game.din.take(), ["Boop", "Beep"])
+        game.going = None
+        game._run("bag"); self.assertEqual(game.hum(), "Siren")
+        game.flee = None
+        game.job = gta.JOBS[0]; game._go(); d = game.drive
+        self.assertIs(d.din, game.din)
+        self.assertEqual(game.hum(), "")
+        game.press(); self.assertEqual(game.din.take(), ["Vroom"])
+        c = d.cars[0]
+        c.kind, c.v, c.hurt = "taxi", 0, 0
+        self.assertEqual([h for h in (c.honks(.1, True) for _ in range(19)) if h], ["Taxi"])       # it's had enough of them
+        d.stars, d.police = 2, [gta.Police(0, 0, 0, 0, 9)]
+        self.assertEqual(game.hum(), "Siren")
+        game.say("Hello."); self.assertEqual(game.hum(), "")
+        game.says = None; game._book("crash")
+        self.assertEqual(run(2), ["Shutter"] * 2)
+        random.seed(5); heard = set()                       # and all by itself, for a few minutes
+        g.begin(); game = g.game
+        for _ in range(30 * 240):
+            g.game.din.on = True
+            g._step(); heard |= {*g.game.din.take(), g.game.hum()}
+        self.assertEqual(heard - set(effects.ALL), {""})
+        self.assertGreater(len(heard), 8)
+
+    def test_a_winner_rings(self):
+        self._tapes("Simple Beep")
+        s = show.Show(["numbers", "alert"], skip=True)
+        self.assertTrue(wait(s, lambda: not s.change))
+        ticket = samples.tickets()["tickets"][0]
+        won = dict(ticket, results=[dict(ticket["results"][0], found=time.time())])
+        with mock.patch("alarms.feeds.maybe", lambda feed, *a: dict(tickets=[won]) if feed == "tickets" else None):
+            found, = alarms.bulletins()
+        s.looking = mock.Mock(done=lambda: True, result=lambda: [found])
+        s._interrupt()
+        self.assertEqual([n for _, n in s.cues][-3:], ["Reel Stop", "Reel Stop", "Jackpot"])
+        s.press("down")
+        self.assertNotIn("Jackpot", [n for _, n in s.cues])
 
     def test_the_sounds_of_an_se(self):
         import getsounds, struct

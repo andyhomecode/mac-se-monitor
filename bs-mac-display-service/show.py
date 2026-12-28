@@ -141,6 +141,7 @@ SAVERS = [n for n, *_ in macui.FOLDERS["Screen Savers"]]     # they never come r
 NAP = 60                                                    # seconds of not being watched after which the show doesn't go on from where it was
 SAVE_FOR = 300                                              # seconds until another screen saver takes over
 WAKE = 3                                                    # most seconds to wait for a new scene when somebody comes back
+EARSHOT = 180                                               # seconds after the last touch that an app somebody opened may still be heard
 HANDS, LIST = 30, 10                                        # seconds after the last key that a scene goes back to running itself, and that the list goes away
 SPIN, WHIRL, AROUND = .3, .8, 26                            # seconds a wheel in the list of apps takes to turn, and the one with the apps for another folder's, and how many apps go by then
 FAVORITES = 7                                               # how many of the last ones opened are kept
@@ -193,6 +194,8 @@ class Show:
         self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
         self.cues = []                                      # [(when, which sound)] still to be played
         self.noises = {}                                    # the sounds that go with this app's pictures, and haven't been played yet
+        self.touched, self.heeded = 0, False                # when somebody last did something, and was anybody listening to the app?
+        self.inside, self.under = [], ""                    # what it's just had to say for itself (effects.py), and what goes on under that
         self.before = None                                  # the app that was on before this one
         self.wanted = None                                  # the last app that was asked for
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
@@ -399,9 +402,12 @@ class Show:
                 self.popped[name] = self.popped.get(name, (now,))[0], now
                 self._keep()
                 self.back = now, self.start
-                self.change = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0]).over(self.shown)
+                up = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0])
+                self.change = up.over(self.shown)
                 for k in range(3 if found[0][5]["rank"] >= EMERGENCY else 1):               # an emergency's come with the two blinks, and the box
                     self.sound("emergency" if found[0][5]["rank"] >= EMERGENCY else "alert", k * BLINK)
+                for after, name in found[0][5].get("kind") == "win" and sounds.inside() and up.noises or ():
+                    self.play(name, after)
         elif not self.looking and time.time() - self.looked > LOOK:
             self.looked = time.time()
             self.looking = self.lookout.submit(popping)
@@ -421,6 +427,37 @@ class Show:
         event = self.noises.pop(self.tour.frame_of(self.i) if self.tour else self.i, None) if self.noises else None
         if event and not self.silent and (event == "emergency" or not self.quiet):
             self.sound(event)
+
+    def _listening(self):
+        """Does anybody want to hear the app that's on? Only if they've opened it, or have a hand on its knob. Then, for as long as they may still be there."""
+        return (self.by_hand or self.wheel or getattr(self.scene, "live", False)) and time.time() - self.touched < EARSHOT and not (
+            self.change or self.list or self.asking or self.paused or self.off or self.saver or self.muted or sounds.quiet()) and sounds.inside()
+
+    def _listen(self):
+        """Before an app draws. It tells its Din what happens in the picture."""
+        if din := getattr(self.scene, "din", None):
+            din.on, din.loop = bool(self._listening()), ""
+
+    def _overhear(self):
+        """And after. A sound of its own takes the place of the knob's click."""
+        din = getattr(self.scene, "din", None)
+        some, self.under = din.take() if din else [], din.loop if din and din.on else ""
+        if some and din.on:
+            self.inside += some
+            self.cues = [c for c in self.cues if c[1] != sounds.chosen("knob")]
+        if getattr(self.scene, "fresh", False):
+            self.scene.fresh = False
+            self._keep()
+
+    def overheard(self):
+        """What an app has had to say for itself since the last time somebody asked. If nobody's listening any more, it's "", and whatever's playing stops."""
+        some, self.inside, was, self.heeded = self.inside, [], self.heeded, bool(self._listening())
+        return [""] if was and not self.heeded else some
+
+    @property
+    def humming(self):
+        """What goes round and round under it all now, or ""."""
+        return self.under if self.under and self._listening() else ""
 
     def _wants(self):
         """An app may have something to play, in place of the knob's click, or something to keep."""
@@ -445,7 +482,7 @@ class Show:
 
         But the knob for what's inside an app goes through the screen savers. Held down, it wakes the screen too.
         And Play is about the stereo, not the screen, so it works either way, and leaves the screen as it is."""
-        now = time.time()
+        now = self.touched = time.time()
         if what in KEYS or what in HOLDS[:2]:
             self.sound("knob")
         if what == "play":
@@ -611,7 +648,7 @@ class Show:
         clicked(): what a click does instead, in the app's own frames from the first one on. stirs: while we're locked on it, that happens by itself every so many seconds. resets: a click goes back to the beginning. jump(which): a click goes to the one this says, or if that's None, it opens as usual.
         looking_at(frame, stop): the wheel's about to be used while that's on, so the scene can offer what's in that picture. It says which one is first. frame: None if it's that stop, from the long tour.
         reading: a reader.Scroll, set by pick() if something long is in sight. Then the knob scrolls that, and it stays for as long as it takes. opens_alone: with just one thing, a turn opens it.
-        noises: {which of its frames: what for (sounds.EVENTS)}, the sounds that go with its pictures. cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
+        din: an effects.Din, for the sounds that are its own. It says what's happening, and the show decides if that's heard. noises: {which of its frames: what for (sounds.EVENTS)}, the sounds that go with its pictures. cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
         instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up, and if it says "close", what was on before it does.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
@@ -803,6 +840,7 @@ class Show:
         """An app somebody picked."""
         if name in SAVERS:                                  # those aren't apps, so they're not recent ones either
             return self._save(name)
+        self.touched = time.time()
         self.mix.picked(name, time.time())
         self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
         self._keep()
@@ -1154,6 +1192,7 @@ class Show:
                 self.start = self.back[1] + now - self.back[0] if self.back else now
                 self.change = self.back = None
             delay = 1 / max(self.scene.fps, 10)
+            self._listen()
             if self.wheel:
                 w, now = self.wheel, time.time()
                 f = self._picked_picture(w, now)
@@ -1166,6 +1205,7 @@ class Show:
                 if self.peek and self.peek.who and not (self.paused or self.by_hand):
                     f = f.copy()
                     self.peek.draw(f, time.time() - self.start)
+            self._overhear()
             if self.list and any(abs(k) > .001 for k in self._going()):                       # the wheels turn smoothly, and what's behind them waits
                 delay = 1 / 30
             elif not self.paused:

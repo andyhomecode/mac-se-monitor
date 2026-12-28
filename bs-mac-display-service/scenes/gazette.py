@@ -7,6 +7,7 @@ import unicodedata
 import numpy as np
 from PIL import Image, ImageOps
 from screen import W, H, atkinson, font
+import effects
 import feeds
 import macui
 
@@ -68,7 +69,7 @@ class Gazette:
         self.pages += [self._page("Today in History", n, many, str(s["year"]), s["text"], s["picture"]) for n, s in enumerate(rest, 2)]
         self.first_news, self.news, self.history = len(self.pages), news, [stories[0], *rest]
         self.pages += [self._page("Today\u2019s News", n, many, "", s["title"], s["picture"]) for n, s in enumerate(news, len(self.pages) + 1)]
-        self.read = {}
+        self.read, self.din = {}, effects.Din()
         self.frames = self.fps * EACH * len(self.pages)
         self.seconds = EACH * len(self.pages)
 
@@ -175,6 +176,7 @@ class Gazette:
         from paint import turn_page
         k, n = divmod(i, self.fps * EACH)
         go = (n + 1) / (self.fps * TURN)
+        self.din.step("page", k, "Page")
         if k and go < 1:
             y, x = self.inside
             return turn_page(self.pages[k - 1], self.pages[k], go, x.start, x.stop, y.start, y.stop)
@@ -194,6 +196,7 @@ class Gazette:
 
     def pick(self, n, opened, t, age):
         """A page, or all of the story that's on it, which goes by itself until somebody turns the knob."""
+        self.din.step("page", n, "Page")
         if not opened or not self.has_more(n):
             return self.pages[n].copy()
         if n not in self.read:

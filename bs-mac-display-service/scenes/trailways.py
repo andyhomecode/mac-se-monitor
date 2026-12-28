@@ -8,6 +8,7 @@ import numpy as np
 
 import art
 import cryptids
+import effects
 import feeds
 import icons
 import macui
@@ -104,6 +105,7 @@ def _bus(turn, look, rider=None):
     return f[:h, :w], mask[:h, :w]
 
 
+STOP, GO = 6.2, 9.2                                         # it waits for somebody to cross
 SCENERY = [(20, "E", 3), (95, "R", 3), (170, "Q", 3), (215, "T", 3), (320, "E", 2), (385, "W", 3), (450, "Q", 2),
            (1010, "%", 2), (1090, "^", 2), (1170, "L", 2), (1225, "L", 2), (1290, "%", 2), (1380, "^", 2), (1450, "#", 2), (1500, "L", 3), (1580, "^", 2), (1660, "%", 2), (1750, "L", 2), (1810, "L", 3), (1890, "^", 3)]
 WORLD = 1960
@@ -112,7 +114,7 @@ WORLD = 1960
 def cartoon(f, way, t, rider=None, walker=None):
     """The bus on its way, with the scenery going by: the city, the bridge over the Hudson, and up to the mountains."""
     speed = 118
-    stop, go = 6.2, 9.2                                     # it waits for somebody to cross
+    stop, go = STOP, GO
     gone = speed * (min(t, stop) + max(t - go, 0))
     x0 = 150 + gone if way == "north" else WORLD - 480 - gone
     g = np.ones((H, W), bool)
@@ -200,7 +202,7 @@ class Trailways:
 
     def __init__(self, sample=False, when=None):
         self.d, self.as_of, _ = feeds.facts("trailways", sample, when)
-        self.when = when
+        self.when, self.din = when, effects.Din()
         self.rider, self.walker = cryptids.Somebody(6), cryptids.Somebody(6, (*cryptids.WOODS, "tsuchinoko"))
         if not any(self._next(w) for w in END):
             raise feeds.Nothing
@@ -257,6 +259,7 @@ class Trailways:
 
     def _cartoon(self, f, way, t):
         cartoon(f, way, t, self.rider.now(t), self.walker.now(t))
+        self.din.follow(way, t, [(STOP + .1, "Bus Horn")])
 
     def _board(self, way, t):
         f = self._window(way)

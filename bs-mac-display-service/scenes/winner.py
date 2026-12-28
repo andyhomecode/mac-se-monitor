@@ -18,6 +18,7 @@ from paint import black, halo, large, paragraph, pen, words
 from screen import H, W, bayer, font
 
 FPS = transitions.FPS
+DARK, STOPS = .3, (1.6, 2.6, 4.)                             # seconds the lights go out, and when each reel stops
 TAU = 2 * np.pi
 _Y, _X = np.mgrid[:H, :W]
 SMALL = ("Don\u2019t spend it all in one place.", "Lunch is on you.", "It\u2019s a start.", "Drinks! Well, a drink.", "Quit nothing.", "You\u2019re ahead. Stop now.")
@@ -124,6 +125,7 @@ class Winner:
         check = slip.ready(self.result, self.plays) + 2.6
         self.acts = [(self._hello, 4.2), (self._slots, 6.2), (self._sum, 6.), (self._check, check), (self._dance, 6.5 if self.big < 3 else 10.)]
         self.long = sum(s for _, s in self.acts)
+        self.noises = [(DARK + self.acts[0][1] + s, name) for s, name in zip(STOPS, ("Reel Stop", "Reel Stop", "Jackpot"))]             # (seconds after it began, which of effects.py)
 
     # -- the acts: each draws all of the screen, t seconds after it began ---------------------
 
@@ -148,7 +150,7 @@ class Winner:
     def _slots(self, t):
         f = black()
         f |= rays(t, W / 2, 150, 20, .2)
-        stops = 1.6, 2.6, 4.
+        stops = STOPS
         with pen(f) as d:
             d.rounded_rectangle((44, 46, 428, 300), 24, 1, 0, 4)
             d.rectangle((30, 296, 442, 342), 1, 0, 3)
@@ -266,7 +268,7 @@ class Winner:
 
     def over(self, was):
         """Every frame, at transitions.FPS. Send it True when somebody clicks, and it's over."""
-        for n in range(9):                                  # lights out, twice
+        for n in range(round(DARK * FPS)):                  # lights out, twice
             if (yield ~was if n // 3 % 2 == 0 else was):
                 return
         for n in range(round(self.long * FPS)):

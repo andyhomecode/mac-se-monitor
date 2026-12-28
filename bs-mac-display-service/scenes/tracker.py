@@ -10,6 +10,7 @@ import time
 import numpy as np
 
 import art
+import effects
 import feeds
 import icons
 import prefs
@@ -102,7 +103,7 @@ class Tracker(Slides):
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("tracker", sample)
-        self.now, self.sample = time.time(), sample
+        self.now, self.sample, self.din = time.time(), sample, effects.Din()
         self.some = d["flights"][:MOST]
         if not self.some:
             raise feeds.Nothing
@@ -160,6 +161,8 @@ class Tracker(Slides):
             left = then - now
             was = dict((name, n) for n, name in self.digits(left + 1))
             some, k = self.digits(left), (1 - left % 1) / FLIP
+            many = sum(a != b for n, name in some for a, b in zip(was.get(name, n), n))
+            self.din.step(f["id"], int(left), "Flaps" if many > 1 else "Flap")
             wide = sum(len(n) * (FLAP_W + 3) for n, _ in some) + 18 * (len(some) - 1)
             x = (W - wide) // 2
             for n, name in some:

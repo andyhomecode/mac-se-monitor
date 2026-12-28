@@ -8,6 +8,7 @@ import re
 import numpy as np
 
 import art
+import effects
 import feeds
 import icons
 from paint import black, fill, large, paragraph, pen, shape, words
@@ -113,7 +114,7 @@ class Casino:
         self.seconds = SIGN + EACH * len(self.tour)
         self.frames = FPS * self.seconds
         self.played = None                                  # (which, when, how it came out)
-        self.wheels = {}
+        self.wheels, self.din = {}, effects.Din()
 
     def _game(self, b):
         if b["one"] and len(b["outcomes"]) > 1:
@@ -150,6 +151,9 @@ class Casino:
     def _slots(self, f, b, t, won):
         """The reels stop at the odds. Played, they come up three of a kind for a yes."""
         p = b["outcomes"][0]["pct"]
+        stops = [1.3 + k * (.7 if won is None else 1.3) for k in range(3)]
+        self.din.follow((b["title"], won), t, [(.01, "Lever"), *((s, "Reel Stop") for s in stops)] + [(SPIN, "Jackpot")] * bool(won))
+        self.din.loop = "Reels" if .35 < t < stops[-1] else ""
         pull = max(0, 1 - abs(t - .35) / .35)               # the arm goes down and back
         two = f"{whole(p):02d}"
         if won is None:
@@ -178,7 +182,7 @@ class Casino:
             else:
                 large(d, 122, 277, f"$1 pays {pays(p)}", 172, (24, 18), 1, .5, style="bold")
         for k in range(3):
-            self._reel(f, 24 + k * 68, 86, stop[k], t, 1.3 + k * (.7 if won is None else 1.3), k)
+            self._reel(f, 24 + k * 68, 86, stop[k], t, stops[k], k)
         with pen(f) as d:
             y = paragraph(d, 276, 8, b["title"], 230, 220, (36, 24, 18))
             change = b["outcomes"][0].get("change")
@@ -215,6 +219,8 @@ class Casino:
     def _race(self, f, b, t, won):
         """Everyone as far along as their odds. Played, they run it."""
         field = b["outcomes"][:4]
+        self.din.follow((b["title"], won), t, [(.01, "Bell"), (SPIN, "Bell")] if won is not None else [])
+        self.din.loop = "Gallop" if t < (SPIN if won is not None else 2.6) else ""
         tall, top, start, line = {2: 110, 3: 74}.get(len(field), 56), 82, 214, 430
         big, middle = (3, 28) if tall > 100 else (2, (tall - 36) // 2)
         rng = np.random.default_rng(len(b["title"]))
@@ -262,6 +268,8 @@ class Casino:
             into = random.Random(self.played[1]).uniform(.2, .8)
             turn = 5 - (ends[won] + (ends[won + 1] - ends[won]) * into)
             turn *= slow(t, SPIN)
+            self.din.follow((b["title"], won), t, [(SPIN, "Bell")] * (won < len(field)))
+        self.din.step(b["title"], int(turn * 24), "Peg")    # they go by the pointer
         gy, gx = np.mgrid[0:H, 0:W]
         out = np.hypot(gx - cx, gy - cy)
         around = (np.arctan2(gx - cx, cy - gy) / (2 * np.pi) - turn) % 1             # clockwise from the top
