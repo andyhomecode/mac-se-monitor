@@ -474,8 +474,9 @@ CHAT = (("So, what do you do?", "Too much. You?", "I\u2019m in computers", "I ha
         ("We\u2019re moving upstate", "You\u2019ll be back", "Oh, how nice", "Can I have your bed?"), ("I ran the Marathon", "I was stuck behind it", "Wow. Why?", "Prove it"), ("My kid\u2019s in pre-K", "How did you get IN?", "They grow so fast", "What for?"), ("Do you like jazz?", "I like leaving at ten", "Sure, some", "I brought my flute"),
         ("I\u2019m writing a novel", "Isn\u2019t everybody", "What about?", "I\u2019ll wait here"), ("Best pizza?", "The one that closed", "John\u2019s", "Chicago"), ("I just love your loft", "It\u2019s not legal", "Thanks!", "It\u2019s for rent"),
         ("I\u2019m near Myrtle", "Popeyes, Dunkin, or Checkers?", "East Williamsburg, nice", "I got bedbugs at Broadway Organics there"),
-        ("The subway was awful!", "Ugh! When isn\u2019t it!", "I took an Uber", "Sorry about that"),
-        ("What high school did you go to?", "Rikers, mostly", "Brooklyn Tech", "Central Islip!" ))
+        ("The subway was awful!", "Ugh! When isn\u2019t it!", "I took an Uber", "My bad"),
+        ("What high school did you go to?", "Rikers, mostly", "Brooklyn Tech", "Central Islip!" ),
+        ("Do you have a car?","$500 for a garage?","Do I look poor?","Define \u2019have\u2019"))
 
 
 class Cocktail(Mini):
