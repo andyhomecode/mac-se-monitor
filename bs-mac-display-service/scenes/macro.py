@@ -1,12 +1,13 @@
-"""Macro Econ: how the whole economy's doing, in one app. The yield curve, a roller coaster; a hundred people, and who's out of work; inflation, four ways, and what a dollar's done
-since 1987; the national debt clock; and when the next numbers come out. The pages are drawn in money.py, inflation.py and debt.py.
+"""Macro Econ: how the whole economy's doing, as a set of Macintosh applications. The yield curve, a roller coaster; a hundred people, and who's out of work; inflation, four ways, and a century of it;
+what a dollar's done since 1987; the national debt clock; and when the next numbers come out. They're in money.py, inflation.py and debt.py, and each has windows, and a slider that works them (tools.py).
 
-By itself it shows the most important of them, and some of the others in turns. The knob goes through all, a click goes on to the next kind, and holding it says which kinds there are."""
+By itself it shows most of them, some in turns, and the arrow drags their sliders. The knob goes from one to the next. A click takes hold of the slider that's up, so the knob moves that, and another lets go. Holding it says which kinds there are."""
 import art
 import feeds
 import icons
 import prefs
 from scenes import debt, inflation, money
+from scenes.tools import Hold
 
 FPS = 15
 KINDS = ("yields", "Yield Curve"), ("work", "Jobs"), ("prices", "Inflation"), ("things", "Since 1987"), ("debt", "National Debt"), ("coming", "Coming Up")
@@ -18,15 +19,15 @@ class Macro:
     uses, needs = ("yields", "economy", "inflation", "debt"), ()
     any_of = uses                                           # one of them's enough
     nothing = "nobody knows how the economy is."
-    box, enter, title = None, "wipe", "Macro Econ"
+    box, enter, title = (4, 24, 502, 312), "wipe", "Macro Econ"
     loading = "Adjusting for the season\u2026", art.bigger(icons.DOLLAR)
-    turns, short_for, too_for = True, 24, 7
-    too = property(lambda self: sorted(range(len(self.pages)), key=lambda n: self.pages[n][0] == "things"))                 # when it's on for long: all the rest, and then as many things as fit
-    paged = flat = True
+    turns, short_for, too_for, extras = True, 24, 12, ()    # a slider that nobody has hold of has no more to show
+    too = property(lambda self: range(len(self.pages)))     # when it's on for long: all of them
+    paged, settle = True, None                              # it takes a click, and not only a rest
     visit = 0                                               # which of those that take turns come next
 
     def __init__(self, sample=False, when=None):
-        self.sample = sample
+        self.sample, self.hold, self.reading = sample, None, None
         self._open()
 
     @staticmethod
@@ -41,9 +42,8 @@ class Macro:
         if not found:
             raise feeds.Nothing("no numbers")
         order, wanted = [key for key, _ in KINDS], {r.key for r in self.settings() if r.now(self.name)}
-        found.sort(key=lambda p: order.index(p[0]))
-        # [(kind, is it always there?, seconds, its picture)], in order
-        self.pages = [p for p in found if p[0] in wanted] or found
+        found.sort(key=lambda p: order.index(p.kind))
+        self.pages, self.hold = [p for p in found if p.kind in wanted] or found, None
         self._lay()
 
     def _try(self, some):
@@ -55,37 +55,31 @@ class Macro:
 
     def _curve(self):
         d = feeds.maybe("yields", self.sample)
-        return [("yields", True, 14, lambda t: money.yields(d, t))] if d and d["days"] else []
+        return [money.Yields(d)] if d and d["days"] else []
 
     def _economy(self):
-        d = feeds.maybe("economy", self.sample) or {}
-        return [(kind, True, long, lambda t, draw=draw: draw(d, t)) for kind, has, long, draw in
-                (("work", "unemployment", 10, money.work), ("prices", "cpi", 9, money.prices), ("coming", "coming", 8, money.coming)) if d.get(has)]
+        d = feeds.maybe("economy", self.sample)
+        return money.apps(d) if d else []
 
     def _worth(self):
         d = feeds.maybe("inflation", self.sample)
-        if not d:
-            return []
-        worth = inflation.Inflation(d)
-        return [("prices" if n < 3 else "things", False, inflation.EACH, lambda t, n=n: worth.draw(n, t)) for n in range(len(worth.pages))]
+        return inflation.apps(d) if d else []
 
     def _debt(self):
         d = feeds.maybe("debt", self.sample)
-        if not d:
-            return []
-        clock = debt.Debt(d, feeds.facts("debt", self.sample)[1])
-        return [("debt", not back, debt.EACH[back], lambda t, back=back: clock.draw(t, back)) for back in (False, True)]
+        return [debt.Debt(d, feeds.facts("debt", self.sample)[1])] if d else []
 
     def _lay(self):
-        """What it shows by itself: those that are always there, some things from 1987, and one of the rest."""
-        things = [n for n, p in enumerate(self.pages) if p[0] == "things"]
-        rest = [n for n, p in enumerate(self.pages) if not p[1] and p[0] != "things"]
-        some = {things[(Macro.visit * THINGS + k) % len(things)] for k in range(THINGS)} if things else set()
-        some |= {rest[Macro.visit % len(rest)]} if rest else set()
-        self.tour = [n for n, p in enumerate(self.pages) if p[1] or n in some]
+        """What it shows by itself: those that are always there, and one of the rest. The shopping has other things in it each time."""
+        rest = [n for n, p in enumerate(self.pages) if not p.always]
+        some = {rest[Macro.visit % len(rest)]} if rest else set()
+        self.tour = [n for n, p in enumerate(self.pages) if p.always or n in some]
+        for p in self.pages:
+            if isinstance(p, inflation.Things):
+                p.shows(THINGS, Macro.visit * THINGS)
         self.starts = [0]
         for n in self.tour:
-            self.starts.append(self.starts[-1] + FPS * self.pages[n][2])
+            self.starts.append(self.starts[-1] + round(FPS * self.pages[n].seconds))
         self.frames = self.starts[-1]
         self.seconds = self.frames / FPS
 
@@ -102,7 +96,8 @@ class Macro:
 
     def frame(self, i):
         n, t = self._at(i)
-        return self.pages[n][3](t)
+        self.hold = None
+        return self.pages[n].picture(t)
 
     # -- by hand ----------------------------------------------------------------
 
@@ -112,10 +107,12 @@ class Macro:
     def first_stop(self, i):
         return self._at(i)[0]
 
-    def jump(self, n):
-        """The next kind of thing."""
-        kinds = [p[0] for p in self.pages]
-        return next((k for k in range(n + 1, len(kinds)) if kinds[k] != kinds[n]), 0)
-
     def pick(self, n, opened, t, age):
-        return self.pages[n][3](age)
+        """opened: somebody has hold of its slider."""
+        if not opened:
+            self.hold = None
+            return self.pages[n].picture(age)
+        if not self.hold or self.hold.n != n:
+            self.hold = Hold(n, self.pages[n])
+        self.reading = self.hold                            # so the knob's for that
+        return self.hold.picture(t)

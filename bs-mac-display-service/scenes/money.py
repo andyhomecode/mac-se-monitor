@@ -1,28 +1,28 @@
-"""Pages of Macro Econ (macro.py): the yield curve, as the roller coaster it is, and what the government says about work and prices.
+"""Applications in Macro Econ (macro.py): the yield curve, as the roller coaster it is, and what the government says about work and prices. Each has a slider for the time (tools.py).
 
 The curve is what the Treasury pays to borrow, from a month at the left to 30 years at the right. It should go uphill: a longer loan pays more. When it goes down,
-people expect worse times, and they've often been right. It runs through the past year first, and then somebody rides it.
-Each page is a function: (what its feed found, seconds since it came up) -> the picture."""
+people expect worse times, and they've often been right. The slider goes through the past year first, and then somebody rides it."""
 import datetime as dt
 import time
 
 import numpy as np
 
 import art
-from paint import black, large, pen, words
-from screen import H, W, font
+from paint import large, lines, pen, words
+from screen import font
+from scenes.tools import TOOL, App, slide, steps
 
-FILM, GROUND = 3.2, 244                                     # seconds for the year to go by, and where the coaster stands
-ENDS = 26, 486
+GROUND, FOOT, TALL = 212, 190, 98                           # where the coaster stands, and between which heights its track is
+ENDS = 28, 482
+WHOLE = 4, 24, 502, 242                                     # a window as wide as the screen
 MARKS = ((1, "1 month", 0), (24, "2 years", .5), (120, "10 yr", .5), (360, "30 yr", 1))
 MONTHS = "January February March April May June July August September October November December".split()
 PRICES = (("cpi", "Headline CPI"), ("core", "Core CPI"), ("ppi", "PPI"), ("pce", "PCE"))
-COMING = dict(jobs="Jobs Report", cpi="CPI", ppi="PPI", pce="PCE", claims="Jobless Claims")
+COMING = dict(jobs=("Jobs Report", "Who\u2019s working"), cpi=("CPI", "What we pay"), ppi=("PPI", "What makers charge"), pce=("PCE", "The one the Fed likes"), claims=("Jobless Claims", "Who just lost a job"))
 
 
-def title(d, left, right):
-    words(d, 12, 0, left, font(36, "New York", "bold"))
-    large(d, W - 12, 0, right, W - 40 - int(font(36, "New York", "bold").getlength(left)), (36, 24), 1, 1)
+def named(year, month):
+    return f"{MONTHS[month - 1][:3]} {year}"
 
 
 # -- the yield curve ------------------------------------------------------------
@@ -37,7 +37,7 @@ def verdict(months, rates):
 def track(rates, low, high):
     """How high the coaster is at each dot across, with its corners rounded off."""
     xs = np.arange(ENDS[0], ENDS[1] + 1)
-    ys = np.interp(xs, np.linspace(*ENDS, len(rates)), [222 - (r - low) / (high - low) * 138 for r in rates])
+    ys = np.interp(xs, np.linspace(*ENDS, len(rates)), [FOOT - (r - low) / (high - low) * TALL for r in rates])
     k = np.hanning(41)
     return xs, np.convolve(np.pad(ys, 20, "edge"), k / k.sum(), "valid")
 
@@ -51,44 +51,55 @@ def ride(ys):
     return out
 
 
-def yields(found, t):
-    months, days = found["months"], found["days"]
-    f, every = black(), [r for _, rates in days for r in rates]
-    low, high = min(every), max(max(every), min(every) + .5)
-    go = min(t / FILM, 1) * (len(days) - 1)
-    n = min(int(go), len(days) - 1)
-    after = days[min(n + 1, len(days) - 1)][1]
-    now = [a + (b - a) * (go - n) for a, b in zip(days[n][1], after)]
-    xs, ys = track(now, low, high)
-    day = dt.date.fromisoformat(days[n][0])
-    with pen(f) as d:
-        title(d, "Yield Curve", f"{day:%b %-d}" if n == len(days) - 1 else f"{day:%b %Y}")
-        for x in range(0, len(xs), 20):                     # the trestle
-            d.line((xs[x], ys[x] + 8, xs[x], GROUND), 1)
-            if x + 20 < len(xs):
-                for y in range(GROUND, int(max(ys[x], ys[x + 20])) + 26, -28):
-                    d.line((xs[x], y, xs[x + 20], y - 28) if x // 20 % 2 else (xs[x], y - 28, xs[x + 20], y), 1)
-        if n == len(days) - 1 and len(days) > 1:            # and where it was a year ago
-            _, was = track(days[0][1], low, high)
-            for x in range(0, len(xs) - 8, 14):
-                d.line((xs[x], was[x], xs[x + 8], was[x + 8]), 0, 5); d.line((xs[x], was[x], xs[x + 8], was[x + 8]), 1, 2)
-        rail = [(int(a), float(b)) for a, b in zip(xs[::3], ys[::3])]
-        d.line([(a, b + 3) for a, b in rail], 0, 13)
-        d.line(rail, 1, 4); d.line([(a, b + 7) for a, b in rail], 1, 2)
-        for x in range(4, len(xs), 10):
-            d.line((xs[x], ys[x], xs[x], ys[x] + 7), 1)
-        d.line((0, GROUND, W, GROUND), 1, 2)
-        if t > FILM:
-            where = ride(ys)
-            _train(d, xs, ys, where[int((t - FILM) * 30) % len(where)])
-        for m, name, side in MARKS:
-            k = months.index(m)
-            x = np.linspace(*ENDS, len(months))[k] + (12 - ENDS[0] if not side else W - 12 - ENDS[1] if side == 1 else 0)
-            words(d, x, GROUND + 3, name, font(18, "New York"), 1, side)
-            words(d, x, GROUND + 22, f"{now[k]:.1f}%", font(24, "New York", "bold"), 1, side)
-        if t > FILM:
-            large(d, W // 2, 300, verdict(months, days[-1][1]), W - 20, (36, 24), 1, .5)
-    return f
+class Yields(App):
+    kind, menus, seconds, room = "yields", ("File", "Edit", "Borrow", "Lend", "Scream"), 13, 172
+    windows, tool = ((WHOLE, "Yield Curve"),), (TOOL, "Date")
+    FILM = 3.2                                              # seconds for the year to go by
+
+    def __init__(self, found):
+        self.months, self.days = found["months"], found["days"]
+        self.many = len(self.days)
+        every = [r for _, rates in self.days for r in rates]
+        self.low, self.high = min(every), max(max(every), min(every) + .5)
+        self.ready()
+
+    def auto(self, t):
+        return slide(t, self.many - 1, self.FILM, .6)
+
+    def says(self, n):
+        day = dt.date.fromisoformat(self.days[n][0])
+        return f"{day:%b %-d}" if n == self.many - 1 else f"{day:%b %Y}"
+
+    def draw(self, f, at, t, age):
+        n = min(int(at), self.many - 1)
+        after = self.days[min(n + 1, self.many - 1)][1]
+        now = [a + (b - a) * (at - n) for a, b in zip(self.days[n][1], after)]
+        xs, ys = track(now, self.low, self.high)
+        with pen(f) as d:
+            for x in range(0, len(xs), 20):                 # the trestle
+                d.line((xs[x], ys[x] + 8, xs[x], GROUND), 0)
+                if x + 20 < len(xs):
+                    for y in range(GROUND, int(max(ys[x], ys[x + 20])) + 26, -28):
+                        d.line((xs[x], y, xs[x + 20], y - 28) if x // 20 % 2 else (xs[x], y - 28, xs[x + 20], y), 0)
+            if at == self.many - 1 and self.many > 1:       # and where it was a year ago
+                _, was = track(self.days[0][1], self.low, self.high)
+                for x in range(0, len(xs) - 8, 14):
+                    d.line((xs[x], was[x], xs[x + 8], was[x + 8]), 1, 5); d.line((xs[x], was[x], xs[x + 8], was[x + 8]), 0, 2)
+            rail = [(int(a), float(b)) for a, b in zip(xs[::3], ys[::3])]
+            d.line([(a, b + 3) for a, b in rail], 1, 13)
+            d.line(rail, 0, 4); d.line([(a, b + 7) for a, b in rail], 0, 2)
+            for x in range(4, len(xs), 10):
+                d.line((xs[x], ys[x], xs[x], ys[x] + 7), 0)
+            d.line((5, GROUND, 504, GROUND), 0, 2)
+            if at == round(at) and (at or self.many == 1 or age):
+                where = ride(ys)
+                _train(d, xs, ys, where[int(age * 30) % len(where)])
+            for m, name, side in MARKS:
+                k = self.months.index(m)
+                x = 14 if not side else 496 if side == 1 else np.linspace(*ENDS, len(self.months))[k]
+                words(d, x, GROUND + 2, name, font(18, "New York"), 0, side)
+                words(d, x, GROUND + 22, f"{now[k]:.1f}%", font(24, "New York", "bold"), 0, side)
+            large(d, 255, 46, verdict(self.months, self.days[round(at)][1]), 488, (36, 24), 0, .5)
 
 
 def _train(d, xs, ys, front):
@@ -103,11 +114,11 @@ def _train(d, xs, ys, front):
         put = lambda a, b: (x + a * c - b * s, y + a * s + b * c)
         for a in (-6, 6):                                   # who's in it
             hx, hy = put(a, -19)
-            d.ellipse((hx - 6, hy - 6, hx + 6, hy + 6), 1, 0, 1)
+            d.ellipse((hx - 6, hy - 6, hx + 6, hy + 6), 1, 0, 2)
             up = -30 if turn > .12 else -13
-            d.line((*put(a - 3, -12), *put(a - 5, up)), 0, 5); d.line((*put(a - 3, -12), *put(a - 5, up)), 1, 2)
-        d.polygon([put(-13, -13), put(13, -13), put(11, 0), put(-11, 0)], 1, 0)
-        d.line((*put(-9, -6), *put(9, -6)), 0, 2)
+            d.line((*put(a - 3, -12), *put(a - 5, up)), 1, 5); d.line((*put(a - 3, -12), *put(a - 5, up)), 0, 2)
+        d.polygon([put(-13, -13), put(13, -13), put(11, 0), put(-11, 0)], 0, 1)
+        d.line((*put(-9, -6), *put(9, -6)), 1, 2)
 
 
 # -- work ---------------------------------------------------------------------------
@@ -117,78 +128,102 @@ def _person(d, x, y, out, up=0):
     y -= round(4 * up)
     if up > .3:
         for a, b in ((x + 3, x), (x + 12, x + 15)):
-            d.line((a, y + 11, b, y + 11 - 10 * up), 1, 2)
-    d.ellipse((x + 4, y, x + 11, y + 7), None if out else 1, 1)
-    d.polygon([(x + 2, y + 9), (x + 13, y + 9), (x + 13, y + 20), (x + 10, y + 20), (x + 10, y + 31), (x + 5, y + 31), (x + 5, y + 20), (x + 2, y + 20)], None if out else 1, 1)
+            d.line((a, y + 11, b, y + 11 - 10 * up), 0, 2)
+    d.ellipse((x + 4, y, x + 11, y + 7), None if out else 0, 0)
+    d.polygon([(x + 2, y + 9), (x + 13, y + 9), (x + 13, y + 20), (x + 10, y + 20), (x + 10, y + 31), (x + 5, y + 31), (x + 5, y + 20), (x + 2, y + 20)], None if out else 0, 0)
 
 
-def work(found, t):
+class Work(App):
     """A hundred people who want to work, and how many of them can't find any. The others do the wave."""
-    rows, f = found["unemployment"], black()
-    year, month, rate = rows[-1]
-    out = round(rate)
-    with pen(f) as d:
-        title(d, "Unemployment", MONTHS[month - 1])
-        large(d, 12, 40, f"{rate:.1f}%", 200, (72,), 1)
-        was = next((r for y, m, r in rows if (y, m) == (year - 1, month)), None)
-        before = rows[-2][2] if len(rows) > 1 else rate
-        words(d, W - 12, 48, "The same as last time" if rate == before else f"{'Down' if rate < before else 'Up'} from {before:.1f}%", font(24, "New York"), 1, 1)
-        if was is not None:
-            words(d, W - 12, 76, f"and {was:.1f}% a year ago" if rate != before else f"A year ago, {was:.1f}%", font(24, "New York"), 1, 1)
-        n = min(int(t * 90), 100)                           # they come in one at a time
-        without = {(37 * j + 8) % 100 for j in range(out)}  # they're spread out, as in life
-        for k in range(n):
-            crest = (t - 2) * 13 % 45 - 6 - k % 25          # it goes round the stadium, and is out of sight for a while
-            up = max(np.cos(crest / 3 * np.pi / 2), 0) if t > 2 and abs(crest) < 3 and k not in without else 0
-            _person(d, 13 + k % 25 * 19.5, 120 + k // 25 * 37, k in without, up)
-        jobs = found["jobs"]
-        if jobs:
-            many = jobs[-1][2] * 1000
-            large(d, W // 2, 272, f"{abs(many):,} {'more' if many >= 0 else 'fewer'} jobs than in {MONTHS[jobs[-1][1] - 2]}", W - 20, (24, 18), 1, .5)
-        if found["claims"]:
-            large(d, W // 2, 304, f"{found['claims'][-1][1]:,} new claims in a week", W - 20, (24, 18), 1, .5)
-    return f
+    kind, menus, seconds, room = "work", ("File", "Edit", "Hire", "Fire", "Lunch"), 11, 172
+    RATE, JOBS = (4, 204, 228, 64), (238, 204, 268, 64)
+    windows, tool = (((4, 24, 502, 176), "One Hundred People"), (RATE, "Unemployment"), (JOBS, "Jobs Report")), (TOOL, "Month")
+
+    def __init__(self, found):
+        self.rows, self.jobs, self.claims = found["unemployment"], {(y, m): v for y, m, v in found.get("jobs") or ()}, found.get("claims")
+        self.rows = [r for r in self.rows if not self.jobs or tuple(r[:2]) >= min(self.jobs)] or self.rows[-1:]         # as far back as we know both
+        self.many = len(self.rows)
+        self.ready()
+
+    def auto(self, t):
+        return slide(t, self.many - 1, 3.5, 1.4)
+
+    def says(self, n):
+        return named(*self.rows[n][:2])
+
+    def draw(self, f, at, t, age):
+        y, m, rate = self.rows[round(at)]
+        without = {(37 * j + 8) % 100 for j in range(round(rate))}                  # they're spread out, as in life
+        with pen(f) as d:
+            for k in range(min(int(t * 90), 100)):          # they come in one at a time
+                crest = (t - 2) * 13 % 45 - 6 - k % 25      # it goes round the stadium, and is out of sight for a while
+                up = max(np.cos(crest / 3 * np.pi / 2), 0) if t > 2 and abs(crest) < 3 and k not in without else 0
+                _person(d, 13 + k % 25 * 19.5, 53 + k // 25 * 37, k in without, up)
+            x, top, w, _ = self.RATE
+            end = words(d, x + 12, top + 21, f"{rate:.1f}%", font(36, "New York", "bold"), 0)
+            large(d, end + 8, top + 28, "jobless", x + w - end - 12, (24,), 0)
+            x, top, w, _ = self.JOBS
+            many = self.jobs.get((y, m))
+            if round(at) == self.many - 1 and self.claims and (many is None or age % 6 > 3):
+                large(d, x + w // 2, top + 28, f"{self.claims[-1][1]:,} new claims", w - 12, (24, 18), 0, .5)
+            else:
+                large(d, x + w // 2, top + 21, "No number" if many is None else f"{many * 1000:+,} jobs".replace("-", "\u2013"), w - 12, (36, 24), 0, .5)
 
 
 # -- prices -------------------------------------------------------------------------
 
-def prices(found, t):
-    """How much more things cost than a year before, four ways, each for the past two years. A truck (Kare's, from Cairo) brings each line along. The dashes are the 2 percent that the Fed's after."""
-    f, some, loads = black(), [(name, found[k]) for k, name in PRICES if found.get(k)], []
-    most = max([v for _, rows in some for *_, v in rows] + [4])
-    least = min([v for _, rows in some for *_, v in rows] + [0])
-    x0, x1, deep = 206, 362, 70
-    truck = art.cairo("l", 2, night=True)
-    high, long = truck[0].shape
-    with pen(f) as d:
-        title(d, "Inflation", MONTHS[found["cpi"][-1][1] - 1])
-        for n, (name, rows) in enumerate(some):
-            y = 54 + n * deep
-            words(d, 12, y + 14, name, font(24, "New York"))
-            words(d, W - 12, y + 4, f"{rows[-1][2]:.1f}%", font(48, "New York", "bold"), 1, 1)
-            at = lambda v: y + 62 - (v - least) / (most - least) * 38
-            for x in range(x0, x1, 10):
-                d.line((x, at(2), x + 4, at(2)), 1)
-            last = rows[-1][0] * 12 + rows[-1][1]
-            line = [(x1 - (last - yy * 12 - m) * (x1 - x0) / 24, at(v)) for yy, m, v in rows if last - yy * 12 - m <= 24]
-            k = min(max((t - n * .35) / 3, 0), 1)
-            here = x0 + long + (line[-1][0] - x0 - long) * k * (2 - k)                      # its front bumper
-            xs, ys = zip(*line)
-            shown = [p for p in line if p[0] < here] + [(here, float(np.interp(here, xs, ys)))]
-            if len(shown) > 1:
-                d.line(shown, 1, 4)
-            under = float(np.interp(np.linspace(here - long + 6, here - 4, 9), xs, ys).mean()) - 1
-            loads.append((round(here) - long, round(under) - high - 1 - int(t * (9 if k < 1 else 5)) % 2))
-            for puff in range(3) if k < 1 else ():
-                r = 1 + puff
-                q = here - long - 5 - puff * 8 - t * 20 % 8
-                if q > x0 - 14:
-                    d.ellipse((q - r, under - 8 - puff * 3 - r, q + r, under - 8 - puff * 3 + r), 1)
-            if n:
-                d.line((12, y, W - 12, y), 1)
-    for x, y in loads:
-        art.stamp(f, truck, x, y)
-    return f
+class Prices(App):
+    """How much more things cost than a year before, four ways, each in its own window for the past two years. The slider drives four trucks (Kare's, from Cairo), and each brings its line along.
+    The dashes are the 2 percent that the Fed's after."""
+    kind, menus, seconds, room = "prices", ("File", "Edit", "Haul", "Unload", "Honk"), 10, 172
+    BOXES = (4, 24, 248, 118), (258, 24, 248, 118), (4, 148, 248, 118), (258, 148, 248, 118)
+    tool = TOOL, "Month"
+
+    def __init__(self, found):
+        self.some = [(name, {y * 12 + m - 1: v for y, m, v in found[k]}) for k, name in PRICES if found.get(k)]
+        last = max(self.some[0][1])
+        self.first = max(min(min(rows) for _, rows in self.some), last - 24)
+        self.many = last - self.first + 1
+        values = [v for _, rows in self.some for month, v in rows.items() if month >= self.first]
+        self.most, self.least = max(values + [4]), min(values + [0])
+        self.windows = [(box, name) for box, (name, _) in zip(self.BOXES, self.some)]
+        self.truck = art.cairo("l", 2)
+        self.ready()
+
+    def auto(self, t):
+        return slide(t, self.many - 1, 5, .8)
+
+    def says(self, n):
+        return named((self.first + n) // 12, (self.first + n) % 12 + 1)
+
+    def draw(self, f, at, t, age):
+        high, long = self.truck[0].shape
+        moving, loads = at != round(at), []
+        with pen(f) as d:
+            for (x, y, w, _), (name, rows) in zip(self.BOXES, self.some):
+                x0, x1 = x + 152, x + w - 12
+                up = lambda v: y + 108 - (v - self.least) / (self.most - self.least) * 40
+                across = lambda month: x0 + (month - self.first) / max(self.many - 1, 1) * (x1 - x0)
+                known = [m for m in sorted(rows) if self.first <= m <= self.first + round(at)]              # they aren't all out at once, and some months nobody counted
+                words(d, x + 12, y + 21, name, font(24, "New York"), 0)
+                words(d, x + 12, y + 52, f"{rows[known[-1]]:.1f}%" if known else "\u2013", font(48, "New York", "bold"), 0)
+                for a in range(x0, x1, 8):
+                    d.line((a, up(2), a + 3, up(2)), 0)
+                months = sorted(m for m in rows if m >= self.first)
+                xs, ys = [across(m) for m in months], [up(rows[m]) for m in months]
+                here = min(across(self.first + at), xs[-1])
+                shown = [p for p in zip(xs, ys) if p[0] < here] + [(here, float(np.interp(here, xs, ys)))]
+                if len(shown) > 1:
+                    d.line(shown, 0, 3)
+                here = max(here, x0 + long - 14)                 # its front bumper
+                under = float(np.interp(np.linspace(here - long + 4, here - 3, 7), xs, ys).mean()) - 1
+                loads.append((round(here) - long, round(under) - high - int(t * (9 if moving else 5)) % 2))
+                for puff in range(2) if moving else ():
+                    q = here - long - 3 - puff * 6 - t * 20 % 6
+                    if q > x0 - 14:
+                        d.ellipse((q - 1 - puff, under - 7 - puff * 3, q + 1 + puff, under - 5 - puff), None, 0)
+        for x, y in loads:
+            art.stamp(f, self.truck, x, y)
 
 
 # -- what's next ----------------------------------------------------------------------
@@ -204,25 +239,62 @@ def _watch(t):
     return ink, mask
 
 
-def coming(found, t):
-    """When the next ones come out."""
-    f, now = black(), time.time()
-    today, seen, rows = dt.date.fromtimestamp(now), set(), []
-    for r in found["coming"]:
-        if r["at"] > now and r["what"] in COMING and not (r["what"] in seen and r["what"] == "claims"):
-            seen.add(r["what"])
-            rows.append(r)
-    with pen(f) as d:
-        title(d, "Coming Up", "at 8:30")
-        for k, r in enumerate(rows[:5]):
-            y, day = 56 + k * 56, dt.date.fromtimestamp(r["at"])
-            left = (day - today).days
-            ink = int(k > 0)
-            if not k:                                       # the next one, on a bar
-                d.rectangle((0, y - 4, W, y + 48), 1)
-            words(d, 12, y, f"{day:%a}", font(18, "New York"), ink); words(d, 12, y + 18, f"{day:%b %-d}", font(24, "New York", "bold"), ink)
-            words(d, 112, y + 6, COMING[r["what"]], font(24, "New York", "bold"), ink)
-            words(d, W - 12, y + 6, "today" if not left else "tomorrow" if left == 1 else f"{left} days", font(24, "New York"), ink, 1)
-    if rows:
-        art.stamp(f, _watch(t), 336, 55)
-    return f
+class Coming(App):
+    """When the next ones come out. The slider goes from one to the next, and there's a notch at the day of each."""
+    kind, menus, room = "coming", ("File", "Edit", "Wait", "Worry", "Revise"), 190
+    LIST, WAIT = (4, 24, 322, 242), (332, 24, 174, 242)
+    windows, tool = ((LIST, "Coming Up"), (WAIT, "The Wait")), (TOOL, "Date")
+
+    def __init__(self, found):
+        self.found = found["coming"]
+        self.look()
+        self.seconds = 2 * max(self.many, 3)
+        self.ready()
+
+    def look(self):
+        """The ones that aren't out yet."""
+        now, seen, self.rows = time.time(), set(), []
+        for r in self.found:
+            if r["at"] > now and r["what"] in COMING and r["what"] not in seen:
+                seen.add(r["what"])
+                self.rows.append(r)
+        self.rows.sort(key=lambda r: r["at"])
+        self.many, self.today = max(len(self.rows), 1), dt.date.fromtimestamp(now)
+
+    def auto(self, t):
+        self.look()
+        return steps(t, range(self.many), 2)
+
+    def _days(self, n):
+        return (dt.date.fromtimestamp(self.rows[min(n, len(self.rows) - 1)]["at"]) - self.today).days if self.rows else 0
+
+    def where(self, at):
+        a, b = self._days(int(at)), self._days(int(at) + 1)
+        return (a + (b - a) * (at - int(at))) / max(self._days(self.many - 1), 1)
+
+    def says(self, n):
+        return f"{self.today + dt.timedelta(self._days(n)):%a, %b %-d}"
+
+    def draw(self, f, at, t, age):
+        n = min(round(at), self.many - 1)
+        x, y, w, _ = self.LIST
+        with pen(f) as d:
+            for k, r in enumerate(self.rows[:5]):
+                top, picked = y + 21 + k * 44, k == n
+                if picked:
+                    d.rectangle((x + 1, top, x + w - 2, top + 42), 0)
+                words(d, x + 12, top + 7, f"{dt.date.fromtimestamp(r['at']):%b %-d}", font(24, "New York"), int(picked))
+                large(d, x + 104, top + 7, COMING[r["what"]][0], w - 110, (24, 18), int(picked), style="bold")
+            x, y, w, _ = self.WAIT
+            if self.rows:
+                days = self._days(n)
+                large(d, x + w // 2, y + 124, "Today" if not days else "Tomorrow" if days == 1 else f"{days} days", w - 12, (36, 24), 0, .5, style="bold")
+                lines(d, x + w // 2, y + 168, w - 16, COMING[self.rows[n]["what"]][1], font(24, "New York"), 0, 2, align=.5)
+            else:
+                lines(d, x + w // 2, y + 124, w - 16, "Nothing yet", font(24, "New York"), 0, 2, align=.5)
+        art.stamp(f, _watch(t), x + w // 2 - 24, y + 50)
+
+
+def apps(found):
+    """The ones there are numbers for."""
+    return [kind(found) for kind, has in ((Work, "unemployment"), (Prices, "cpi"), (Coming, "coming")) if found.get(has)]

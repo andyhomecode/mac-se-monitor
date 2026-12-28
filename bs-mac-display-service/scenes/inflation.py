@@ -1,4 +1,5 @@
-"""Pages of Macro Econ (macro.py) about what money's worth: a balloon for inflation now, a century of it, a dollar that shrinks, and things that have grown or shrunk since 1987, when this Mac came out.
+"""Applications in Macro Econ (macro.py) about what money's worth: a century of inflation and a balloon that it blows up, a dollar that shrinks, and things that have grown or shrunk since 1987, when this Mac came out.
+Each has a slider (tools.py): for the year, or for which thing.
 
 The pictures are as large as the price is next to everything else's: a hamburger that went up twice as much as the rest is twice the size."""
 import datetime as dt
@@ -8,14 +9,12 @@ from PIL import Image, ImageDraw
 
 import art
 import icons
-import macui
 from paint import fill, large, pen, shape, words
-from screen import W, font
+from screen import font
+from scenes.tools import DEEP, TOOL, App, slide, steps
 
-EACH = 6                                                    # seconds a page stays
-MAIN = 14, 28, 484, 288
-X, Y, WIDE = 14, 28 + macui.TITLE_H, 484
-GROUND = 236                                                # what the things stand on
+EACH = 6                                                    # seconds that one thing stays
+GROUND, HIGH, WIDE = 188, 140, 226                          # what the things stand on, and the most room there is for one
 WHAT = dict(beef="A pound of hamburger", eggs="A dozen eggs", bread="A pound of bread", coffee="A pound of coffee", bananas="A pound of bananas", gas="A gallon of gas",
             power="A kilowatt-hour", car="$100 of new car", tv="$100 of television", college="$100 of college", rent="$100 of rent", doctor="$100 of doctor", toys="$100 of toys",
             flight="$100 of flying", house="A new house", subway="A subway ride", macintosh="This Macintosh")
@@ -106,90 +105,143 @@ def verdict(against):
     return "Kept up with inflation" if more < 8 else f"{more}% dearer, after inflation" if against > 1 else f"{more}% cheaper, after inflation"
 
 
-class Inflation:
-    """draw(n, t): page n, t seconds after it came up. pages: the rate, the century, a dollar, and then all of the things."""
+class Century(App):
+    """Every year's inflation, and a balloon as big as it was. In the years when prices fell, it lies on the floor."""
+    kind, always, menus, room = "prices", False, ("File", "Edit", "Inflate", "Deflate", "Pop"), 116
+    CHART, BALLOON = (4, 24, 366, 242), (376, 24, 130, 242)
+    windows, tool = ((CHART, "A Century of Inflation"), (BALLOON, "Balloon")), (TOOL, "Year")
+    ZERO, TALL, DWELL = 212, 4.5, 1.25                      # where nothing is, dots to a percent, and seconds at each year worth a stop
 
-    def __init__(self, found):
-        d = self.d = found
-        self.desk = macui.desktop(("File", "Edit", "Prices", "Wages", "Complain"), open="macro")
-        macui.window(self.desk, *MAIN, "Inflation")
-        self.pics, self.bill = pictures(), bill()
-        self.things = [t for t in d["things"] if t["id"] in WHAT]
-        self.pages = [(self._now, None), (self._century, None), (self._dollar, None)] + [(self._thing, t) for t in self.things]
+    def __init__(self, d):
+        self.d, self.rates = d, d["rates"]
+        self.many = len(self.rates)
+        self.stops = sorted({k for k, (y, _) in enumerate(self.rates) if y in TIMES} | {self.many - 1})
+        self.seconds = self.DWELL * len(self.stops) + 1
+        self.ready()
 
-    def _now(self, f, _, t):
-        d = self.d
-        rate, before = d["rate_pct"], d.get("year_ago_pct")
-        month = dt.date(2000, d["month"], 1).strftime("%B")
-        push = t * 1.3 % 1                                  # the pump
-        r = 34 + min(max(rate, 0), 12) * 5 * min(t / 3.5, 1) + 3 * np.sin(t * 8) * (t < 3.5)
-        cx, cy = 372, 148
-        fill(f, shape((cx - r, cy - r * 1.08, cx + r, cy + r * 1.08), "ellipse"), .82, 0)
-        with pen(f) as p:
-            large(p, X + 16, Y + 6, "Prices are up", 240, (24,), 0, style="bold")
-            words(p, X + 14, Y + 34, f"{rate:g}%", font(72, "New York", "bold"), 0)
-            words(p, X + 16, Y + 124, "in a year", font(24, "New York"), 0)
-            words(p, X + 16, Y + 152, f"to {month}.", font(24, "New York"), 0)
-            if before is not None:
-                words(p, X + 16, Y + 196, f"A year ago: {before:g}%", font(24, "New York"), 0)
-            p.ellipse((cx - r * .5, cy - r * .7, cx - r * .2, cy - r * .35), 1)
-            p.polygon([(cx, cy + r * 1.08), (cx - 7, cy + r * 1.08 + 9), (cx + 7, cy + r * 1.08 + 9)], 0)
-            p.line([(cx, cy + r * 1.08 + 8), (cx + 6, 262), (cx + 40, 290), (440, 292)], 0, 3)
-            up = 18 * abs(push - .5) * 2 * (t < 3.5)
-            p.rectangle((440, 262, 456, 298), 1, 0, 2); p.line((448, 262 - up, 448, 262), 0, 3); p.line((436, 262 - up, 460, 262 - up), 0, 5); p.rectangle((430, 298, 466, 303), 0)
+    def auto(self, t):
+        return steps(t, self.stops, self.DWELL, False)
 
-    def _century(self, f, _, t):
-        rates = self.d["rates"]
-        x = lambda k: X + 20 + k * (WIDE - 40) / len(rates)
-        foot, tall = 246, 5.6                               # where zero is, and pixels to a percent
-        known = [k for k, (y, _) in enumerate(rates) if y in TIMES] + [len(rates) - 1]
-        at = known[min(int(t / EACH * 1.02 * len(known)), len(known) - 1)]
-        with pen(f) as p:
-            for k, (year, rate) in enumerate(rates):
-                p.rectangle((x(k), min(foot, foot - rate * tall), x(k) + 2, max(foot, foot - rate * tall)), 0)
-            p.line((X + 12, foot, X + WIDE - 14, foot), 0)
-            year, rate = rates[at]
-            cx = x(at) + 1
-            end = foot - rate * tall
-            p.rectangle((cx - 5, min(foot, end) - 3, cx + 5, max(foot, end) + 3), 1, 0, 2)
-            p.rectangle((cx - 1, min(foot, end), cx + 1, max(foot, end)), 0)
-            right = cx < X + WIDE / 2
-            tx, side = (X + WIDE - 16, 1) if right else (X + 16, 0)
-            words(p, tx, Y + 4, year, font(48, "New York", "bold"), 0, side)
-            words(p, tx, Y + 58, f"{rate:+g}%".replace("-", "\u2013"), font(36, "New York"), 0, side)
-            words(p, tx, Y + 98, TIMES.get(year, "Right now"), font(24, "New York"), 0, side)
+    def says(self, n):
+        return str(self.rates[n][0])
 
-    def _dollar(self, f, _, t):
-        d = self.d
-        worth = 1 / d["times"]
-        k = min(max((t - 1) / 2.5, 0), 1)
-        size = 1 + (worth - 1) * k * k * (3 - 2 * k)
-        pic = sized(self.bill, size)
+    def draw(self, f, at, t, age):
+        x, y, w, _ = self.CHART
+        n, step = round(at), (w - 24) / self.many
+        year, rate = self.rates[n]
+        end = lambda r: self.ZERO - min(r, 21) * self.TALL
+        with pen(f) as d:
+            for k, (_, r) in enumerate(self.rates):
+                d.rectangle((x + 12 + k * step, min(self.ZERO, end(r)), x + 13 + k * step, max(self.ZERO, end(r))), 0)
+            d.line((x + 8, self.ZERO, x + w - 10, self.ZERO), 0)
+            cx = x + 12 + at * step
+            d.rectangle((cx - 4, min(self.ZERO, end(rate)) - 3, cx + 5, max(self.ZERO, end(rate)) + 3), 1, 0, 2)
+            d.rectangle((cx, min(self.ZERO, end(rate)), cx + 1, max(self.ZERO, end(rate))), 0)
+            words(d, x + w - 14, y + 20, f"{rate:+.1f}%".replace("-", "\u2013"), font(48, "New York", "bold"), 0, 1)
+            note = f"The year to {dt.date(2000, self.d['month'], 1):%B}" if n == self.many - 1 else TIMES.get(year) or ("Prices rise" if rate > 0 else "Prices fall" if rate else "No change")
+            large(d, x + w - 14, y + 76, note, w - 50, (24, 18), 0, 1)
+        self._balloon(f, float(np.interp(at, range(self.many), [r for _, r in self.rates])), t)
+
+    def _balloon(self, f, rate, t):
+        x, y, w, h = self.BALLOON
+        cx, floor = x + w // 2, y + h - 6
+        r = min(13 + 10.5 * max(rate, 0) ** .5, 58)
+        full = min(max(rate + 1, 0), 1)                     # it needs some air to get off the floor
+        cy = floor - r - 6 - full * (floor - y - 34 - 2 * r) + 3 * np.sin(t * 2) * full
+        bx = cx + 3 * np.sin(t * 1.3) * full
+        fill(f, shape((bx - r, cy - r * 1.08, bx + r, cy + r * 1.08), "ellipse"), .82, 0)
+        with pen(f) as d:
+            d.ellipse((bx - r * .5, cy - r * .7, bx - r * .2, cy - r * .35), 1)
+            knot = cy + r * 1.08
+            d.polygon([(bx, knot - 1), (bx - 5, knot + 6), (bx + 5, knot + 6)], 0)
+            if floor - knot > 12:
+                d.line([(bx, knot + 6), (bx + 4 * np.sin(t * 2), (knot + floor) / 2), (cx, floor)], 0, 2)
+
+
+class Dollar(App):
+    """A dollar from 1987, and how much of it's left. Its size is what it buys."""
+    kind, always, menus, seconds, room = "things", False, ("File", "Edit", "Earn", "Spend", "Sigh"), 9, 116
+    BILL, COSTS = (4, 24, 326, 242), (336, 24, 170, 242)
+    windows, tool = ((BILL, "One Dollar"), (COSTS, "The Same Thing")), (TOOL, "Year")
+
+    def __init__(self, d):
+        self.d, self.bill = d, bill()
+        level, levels = 1., [1.]
+        for year, rate in d["rates"]:
+            if year > d["then"]:
+                level *= 1 + rate / 100
+                levels.append(level)
+        # Those go from one December to the next, and what it's all come to is since the middle of 1987. So the difference is what was left of that year
+        self.levels = [1., *(v * d["times"] / level for v in levels[1:])]
+        self.many = len(self.levels)
+        self.ready()
+
+    def auto(self, t):
+        return slide(t, self.many - 1, 4.5, 1.5)
+
+    def says(self, n):
+        return str(self.d["then"] + n)
+
+    def draw(self, f, at, t, age):
+        level = float(np.interp(at, range(self.many), self.levels))
+        pic = sized(self.bill, 1 / level)
         h, w = pic[0].shape
-        art.stamp(f, pic, W // 2 - w // 2, 156 - h // 2)
-        with pen(f) as p:
-            words(p, W // 2, Y + 8, f"A dollar from {d['then']}", font(24, "New York", "bold"), 0, .5)
-            words(p, W // 2, 232, f"buys {size * 100:.0f}\u00a2 worth now.", font(36, "New York", "bold"), 0, .5)
-            words(p, W // 2, 278, f"What cost $1 costs {money(d['times'])}.", font(24, "New York"), 0, .5)
+        x, y, wide, _ = self.BILL
+        art.stamp(f, pic, x + wide // 2 - w // 2, y + 118 - h // 2)
+        with pen(f) as d:
+            words(d, x + wide // 2, y + 22, f"A dollar from {self.d['then']}", font(24, "New York"), 0, .5)
+            words(d, x + wide // 2, y + 182, f"buys {money(1 / level) if level > 1.004 else '$1'}", font(48, "New York", "bold"), 0, .5)
+            x, y, wide, _ = self.COSTS
+            words(d, x + wide // 2, y + 50, "What cost $1", font(24, "New York"), 0, .5)
+            words(d, x + wide // 2, y + 80, "costs", font(24, "New York"), 0, .5)
+            large(d, x + wide // 2, y + 122, money(level), wide - 10, (48, 36), 0, .5, style="bold")
 
-    def _thing(self, f, thing, t):
-        k = min(max((t - .8) / 1.8, 0), 1)
+
+class Things(App):
+    """What things cost in 1987 and now, side by side, as large as their prices. The slider's for which thing."""
+    kind, menus, room = "things", ("File", "Edit", "Prices", "Wages", "Complain"), 296
+    THEN, NOW = (4, 24, 248, 208), (258, 24, 248, 208)
+    tool, sizes, big = (DEEP, "Shopping"), (24,), False
+
+    def __init__(self, d):
+        self.d, self.pics = d, pictures()
+        self.things = [t for t in d["things"] if t["id"] in WHAT]
+        self.many, self.first = len(self.things), 0
+        self.windows = (self.THEN, str(d["then"])), (self.NOW, "Now")
+        self.shows(2, 0)
+        self.ready()
+
+    def shows(self, many, first):
+        """How many of them are in the tour, and where that begins. If it's on for longer, it goes on to the others."""
+        self.seconds, self.first = EACH * min(many, self.many), first % max(self.many, 1)
+
+    def auto(self, t):
+        return steps(t, [(self.first + k) % self.many for k in range(self.many)], EACH)
+
+    def says(self, n):
+        return WHAT[self.things[n]["id"]]
+
+    def under(self, n):
+        thing = self.things[n]
+        return "In today\u2019s dollars" if thing["id"] == "macintosh" else verdict(thing["against"])
+
+    def draw(self, f, at, t, age):
+        thing = self.things[round(at)]
+        k = min(max((age - .8) / 1.8, 0), 1) if at == round(at) else 0
         k = k * k * (3 - 2 * k)
         pic = self.pics[thing["id"]]
-        most = min(158 / pic[0].shape[0], 230 / pic[0].shape[1])
+        most = min(HIGH / pic[0].shape[0], WIDE / pic[0].shape[1])
         now = min(1 + (thing["against"] - 1) * k, most)
-        for cx, p in ((X + 104, pic), (X + 348, sized(pic, now))):
-            art.stamp(f, p, cx - p[0].shape[1] // 2, GROUND - p[0].shape[0])
+        price = thing["was"] + (thing["now"] - thing["was"]) * k
+        says = f"{self.d['then']}: {money(thing['was'])}", f"{thing['year']}: {money(price)}"
+        size = next((s for s in (36, 24) if max(font(s, "New York").getlength(f"{y}: {money(v)}") for y, v in ((self.d["then"], thing["was"]), (thing["year"], thing["now"]))) <= WIDE + 10), 24)
         with pen(f) as d:
-            words(d, W // 2, Y + 4, WHAT[thing["id"]], font(24, "New York", "bold"), 0, .5)
-            d.line((X + 12, GROUND + 1, X + WIDE - 14, GROUND + 1), 0, 2)
-            price = thing["was"] + (thing["now"] - thing["was"]) * k
-            words(d, X + 104, GROUND + 2, f"{self.d['then']}: {money(thing['was'])}", font(24, "New York"), 0, .5)
-            words(d, X + 348, GROUND + 2, f"{thing['year']}: {money(price)}", font(24, "New York", "bold"), 0, .5)
-            words(d, W // 2, GROUND + 34, "In today\u2019s dollars" if thing["id"] == "macintosh" else verdict(thing["against"]), font(24, "New York"), 0, .5)
+            for (x, y, w, _), text in zip((self.THEN, self.NOW), says):
+                d.line((x + 10, GROUND, x + w - 12, GROUND), 0, 2)
+                words(d, x + w // 2, GROUND + (2 if size == 36 else 8), text, font(size, "New York"), 0, .5)
+        for (x, _, w, _), p in zip((self.THEN, self.NOW), (sized(pic, min(1, most)), sized(pic, now))):
+            art.stamp(f, p, x + w // 2 - p[0].shape[1] // 2, GROUND - 1 - p[0].shape[0])
 
-    def draw(self, n, t):
-        f = self.desk.copy()
-        draw, what = self.pages[n]
-        draw(f, what, t if draw != self._century else t % (EACH + 1))
-        return f
+
+def apps(d):
+    return [Century(d), Dollar(d), *([Things(d)] if any(t["id"] in WHAT for t in d["things"]) else [])]

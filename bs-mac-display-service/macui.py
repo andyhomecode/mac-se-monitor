@@ -261,22 +261,21 @@ def _nth(n):
     return f"{n}{'th' if n % 100 in (11, 12, 13) else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
+def slider(d, left, right, top, x, held=False):
+    """The Control Panel's own volume control, lying down, with its knob at x, from left to right. held: somebody has hold of it, so it's black."""
+    d.rounded_rectangle((left - 14, top, right + 14, top + 12), 6, 1, 0)
+    d.rounded_rectangle((left - 12, top + 2, right + 12, top + 10), 4, 1, 0)
+    d.point([(px, py) for px in range(left - 10, right + 11) for py in range(top + 3, top + 10) if (px + py) % 2], 0)
+    d.rounded_rectangle((x - 5, top - 5, x + 5, top + 17), 2, int(not held), 0)
+    d.line((x - 3, top - 4, x - 3, top + 16), int(held)); d.line((x + 3, top - 4, x + 3, top + 16), int(held))
+
+
 def _slider(d, ry, time, about):
     """The slider of an options box, at Short, Medium or Long, and what that means."""
     for k, (cx, words) in enumerate(zip(NOTCHES, ("Short", "Medium", "Long"))):
         d.text((cx - int(font(24).getlength(words)) // 2, ry + 2), words, 0, font(24))
         d.line((cx, ry + 34, cx, ry + 40), 0)               # a notch
-    left, right = NOTCHES[0], NOTCHES[2]
-    top = ry + 43                                           # the Control Panel's own volume control, lying down
-    d.rounded_rectangle((left - 14, top, right + 14, top + 12), 6, 1, 0)
-    d.rounded_rectangle((left - 12, top + 2, right + 12, top + 10), 4, 1, 0)
-    for px in range(left - 10, right + 11):
-        for py in range(top + 3, top + 10):
-            if (px + py) % 2:
-                d.point((px, py), 0)
-    kx = NOTCHES[time]
-    d.rounded_rectangle((kx - 5, top - 5, kx + 5, top + 17), 2, 1, 0)
-    d.line((kx - 3, top - 4, kx - 3, top + 16), 0); d.line((kx + 3, top - 4, kx + 3, top + 16), 0)
+    slider(d, NOTCHES[0], NOTCHES[2], ry + 43, NOTCHES[time])
     d.text((NOTCHES[1] - int(font(18, "New York").getlength(about)) // 2, ry + 72), about, 0, font(18, "New York"))
 
 

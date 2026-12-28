@@ -1,78 +1,89 @@
-"""A page of Macro Econ (macro.py): the national debt clock, on its wall near Times Square, where Seymour Durst put it up in 1989.
+"""An application in Macro Econ (macro.py): the national debt clock, on its wall near Times Square, where Seymour Durst put it up in 1989. It's in a window, and the sign turns over now and then.
 
-The Treasury counts once a day; in between, this counts along at the past year's average speed. Then the sign turns over, and says how fast that is."""
+The Treasury counts once a day; in between, this counts along at the past year's average speed. The slider (tools.py) is for how long somebody waits, and says what that adds."""
 import datetime as dt
 import time
 
 import numpy as np
 
-from paint import black, fill, large, pattern, pen, shape, words
+from paint import fill, large, pattern, pen, shape, words
 from screen import H, W, font
+from scenes.tools import DEEP, App, steps
 
-STREET, TURN = 276, .6
-EACH = 12, 9                                                # seconds for its front, and its back
+VIEW, STREET = (5, 43, 505, 230), 184                       # the inside of its window, and where the street begins
+SIGN = 32, 50, 478, 158
+TURN, FACE = .6, 4.4                                        # seconds that the sign takes to turn over, and that each side stays
 HOMES = 134e6                                               # American households, roughly
+DAY = 86400
+WAITS = (("A second", 1), ("A minute", 60), ("An hour", 3600), ("A day", DAY), ("A week", 7 * DAY), ("A month", 30.44 * DAY), ("A year", 365.25 * DAY))
 
 
-class Debt:
-    """draw(age, back): one side of it, that many seconds after it came up."""
+class Debt(App):
+    kind, menus, seconds, room, many = "debt", ("File", "Edit", "Borrow", "Owe", "Forget"), 3 * FACE, 160, len(WAITS)
+    windows, tool = (((4, 24, 502, 208), "National Debt"),), (DEEP, "While You Wait")
 
     def __init__(self, d, at):
-        self.now = d["dollars"] + d["dollars_a_second"] * (time.time() - at)
+        self.now, self.since = d["dollars"] + d["dollars_a_second"] * (time.time() - at), time.time()
         self.speed = d["dollars_a_second"]
-        f = black()
+        self.change, self.day = d["change"], dt.datetime.fromtimestamp(at)
+        self.ready()
+        f, (left, top, right, foot) = self.still, VIEW
+        f[top:foot + 1, left:right] = False
         rng = np.random.default_rng(1989)
-        for x, w, h in ((0, 30, 210), (482, 34, 240)):        # the buildings either side
-            f[STREET - h:STREET, x:x + w] = pattern(.12)[STREET - h:STREET, x:x + w]
+        for a, b, y in ((left, 22, 70), (488, right - 1, 56)):                       # the buildings either side
+            f[y:STREET, a:b] = pattern(.12)[y:STREET, a:b]
             with pen(f) as p:
-                p.rectangle((x, STREET - h, x + w, STREET), None, 1)
-                for y in range(STREET - h + 8, STREET - 10, 14):
-                    for wx in range(x + 6, x + w - 6, 10):
-                        p.rectangle((wx, y, wx + 4, y + 7), int(rng.random() < .45))
-        wall = shape([(18, 0), (494, 0), (494, STREET), (18, STREET)])
+                p.rectangle((a, y, b, STREET), None, 1)
+                for wy in range(y + 8, STREET - 10, 14):
+                    for wx in range(a + 4, b - 5, 8):
+                        p.rectangle((wx, wy, wx + 3, wy + 7), int(rng.random() < .45))
+        wall = shape([(22, top), (488, top), (488, STREET), (22, STREET)])
         fill(f, wall, "bricks", 1)
         f[wall] ^= True
+        x0, y0, x1, y1 = SIGN
         with pen(f) as p:
-            p.rectangle((30, 10, 482, 230), 0, 1); p.rectangle((33, 13, 479, 227), 1)
-            for x in (80, 190, 322, 432):                  # lamps along the bottom
-                p.line((x, 228, x, 238), 1, 2); p.polygon([(x - 8, 244), (x + 8, 244), (x + 3, 236), (x - 3, 236)], 1, 0)
-            p.rectangle((0, STREET, W, H), 0); p.line((0, STREET, W, STREET), 1); p.line((0, STREET + 6, W, STREET + 6), 1)
-            for x in range(0, W, 44):
-                p.line((x, 318, x + 22, 318), 1, 2)
-            p.rectangle((452, 236, 455, STREET), 1)         # a lamp post, and a fire hydrant
-            p.arc((432, 226, 456, 250), 180, 300, 1)
-            p.rectangle((40, STREET - 12, 47, STREET), 1); p.rectangle((38, STREET - 9, 49, STREET - 7), 1)
-        self.still = f
-        self.change, self.day = d["change"], dt.datetime.fromtimestamp(at)
+            p.rectangle((x0 - 3, y0 - 3, x1 + 3, y1 + 3), 0, 1); p.rectangle((x0, y0, x1, y1), 1)
+            for x in (80, 190, 322, 432):                   # lamps along the bottom
+                p.line((x, y1 + 3, x, y1 + 8), 1, 2); p.polygon([(x - 8, y1 + 13), (x + 8, y1 + 13), (x + 3, y1 + 7), (x - 3, y1 + 7)], 1, 0)
+            p.rectangle((left, STREET, right - 1, foot), 0); p.line((left, STREET, right - 1, STREET), 1); p.line((left, STREET + 4, right - 1, STREET + 4), 1)
+            for x in range(left, right - 24, 44):
+                p.line((x, 208, x + 22, 208), 1, 2)
+            p.rectangle((40, STREET - 12, 47, STREET), 1); p.rectangle((38, STREET - 9, 49, STREET - 7), 1)             # a fire hydrant
+
+    def auto(self, t):
+        return steps(t, range(self.many), self.seconds / self.many)
+
+    def says(self, n):
+        return WAITS[n][0]
+
+    def under(self, n):
+        return f"${abs(self.speed) * WAITS[n][1]:,.0f} {'more' if self.speed >= 0 else 'less'}"
 
     def _digits(self, d, y, text):
-        """Light bulbs again, in a black window."""
+        """Light bulbs, in a black window."""
         big, step = font(36, "Monaco"), 22
         w = step * len(text)
-        x = 256 - w // 2
+        x = (SIGN[0] + SIGN[2]) // 2 - w // 2
         d.rectangle((x - 8, y, x + w + 6, y + 46), 0)
         for n, c in enumerate(text):
             for thick in (0, 1):
                 words(d, x + n * step + thick, y + 3, c, big)
 
-    def _sign(self, back, owed):
-        """What's painted on the sign, front or back."""
-        f = self.still.copy()
-        heading = font(36, "New York", "bold")
+    def _sign(self, side):
+        """What's painted on the sign: all of it, a family's share, and what the last day did."""
+        x0, y0, x1, y1 = SIGN
+        f = np.ones((H, W), bool)
+        owed = self.now + self.speed * (time.time() - self.since)
+        said, number = (("Our National Debt", owed), ("Your family\u2019s share", owed / HOMES), (f"On {self.day:%B %-d}", None))[side]
         with pen(f) as d:
-            if back:
-                words(d, 256, 16, "Every second, add", heading, 0, .5)
-                self._digits(d, 62, f"${self.speed:,.0f}")
-                words(d, 256, 122, f"On {self.day:%B %-d}:", heading, 0, .5)
-                large(d, 256, 172, f"{'up' if self.change >= 0 else 'down'} ${abs(self.change) / 1e9:,.0f} billion", 430, (48, 36), 0, .5, style="bold")
+            words(d, (x0 + x1) // 2, y0 + 6, said, font(36, "New York", "bold"), 0, .5)
+            if number is None:
+                large(d, (x0 + x1) // 2, y0 + 50, f"{'up' if self.change >= 0 else 'down'} ${abs(self.change) / 1e9:,.0f} billion", x1 - x0 - 16, (48, 36), 0, .5, style="bold")
             else:
-                words(d, 256, 16, "Our National Debt", heading, 0, .5)
-                self._digits(d, 62, f"${owed:,.0f}")
-                words(d, 256, 122, "Your family\u2019s share", heading, 0, .5)
-                self._digits(d, 170, f"${owed / HOMES:,.0f}")
-        return f[10:231, 30:483]
+                self._digits(d, y0 + 53, f"${number:,.0f}")
+        return f[y0:y1 + 1, x0:x1 + 1]
 
-    def _taxi(self, d, x, y, t, way=1):
+    def _taxi(self, d, x, y, way=1):
         s = lambda pts: [(x + way * a, y + b) for a, b in pts]
         d.polygon(s([(-34, 0), (-34, -10), (-22, -12), (-14, -22), (10, -22), (19, -12), (33, -9), (34, 0)]), 1, 0)
         d.polygon(s([(-18, -12), (-12, -19), (-3, -19), (-3, -12)]), 0); d.polygon(s([(1, -12), (1, -19), (8, -19), (14, -12)]), 0)
@@ -83,24 +94,23 @@ class Debt:
             cx = x + way * a
             d.ellipse((cx - 7, y - 6, cx + 7, y + 8), 0, 1); d.ellipse((cx - 2, y - 1, cx + 2, y + 3), 1)
 
-    def draw(self, age, back):
-        t = age + EACH[0] * back
-        f = self.still.copy()
-        owed = self.now + self.speed * t
-        c = np.cos(np.pi * min(age / TURN, 1)) if back else -1
-        sign = self._sign(back == (c < 0), owed)            # turning over, top to bottom
+    def draw(self, f, at, t, age):
+        g, (x0, y0, x1, y1) = f.copy(), SIGN
+        side, since = int(t / FACE) % 3, t % FACE
+        c = np.cos(np.pi * min(since / TURN, 1)) if t >= FACE else -1
+        sign = self._sign(side if c < 0 else (side - 1) % 3)                            # turning over, top to bottom
         tall = max(round(abs(c) * len(sign)), 4)
         if tall < len(sign):
-            f[10:231, 30:483] = pattern(.1)[10:231, 30:483]
-        top = 10 + (len(sign) - tall) // 2
-        f[top:top + tall, 30:483] = sign[np.arange(tall) * len(sign) // tall]
-        with pen(f) as d:
-            x = (t * 92) % 760 - 120
-            self._taxi(d, x, 304, t)
-            self._taxi(d, W + 60 - (t * 70 + 210) % 700, 332, t, -1)
-            for n, (at, speed) in enumerate(((60, 13), (300, -17), (420, 9))):        # people walking by
-                px = (at + t * speed) % (W + 20) - 10
+            g[y0:y1 + 1, x0:x1 + 1] = pattern(.1)[y0:y1 + 1, x0:x1 + 1]
+        top = y0 + (len(sign) - tall) // 2
+        g[top:top + tall, x0:x1 + 1] = sign[np.arange(tall) * len(sign) // tall]
+        with pen(g) as d:
+            for n, (where, speed) in enumerate(((60, 13), (300, -17), (420, 9))):      # people walking by
+                px, foot = (where + t * speed) % (W + 20) - 10, STREET
                 step = 3 * np.sin(t * 8 + n)
-                d.ellipse((px - 3, 249, px + 3, 255), 1, 0); d.rectangle((px - 3, 256, px + 3, 267), 1, 0)
-                d.line((px, 267, px + step, 276), 1, 2); d.line((px, 267, px - step, 276), 1, 2)
-        return f
+                d.ellipse((px - 3, foot - 27, px + 3, foot - 21), 1, 0); d.rectangle((px - 3, foot - 20, px + 3, foot - 9), 1, 0)
+                d.line((px, foot - 9, px + step, foot), 1, 2); d.line((px, foot - 9, px - step, foot), 1, 2)
+            self._taxi(d, W + 60 - (t * 70 + 210) % 700, 202, -1)
+            self._taxi(d, (t * 92) % 760 - 120, 222)
+        left, top, right, foot = VIEW                       # only what's in the window
+        f[top:foot + 1, left:right] = g[top:foot + 1, left:right]
