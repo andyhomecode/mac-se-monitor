@@ -1113,7 +1113,7 @@ class Scenes(WithFolder):
                     self.assertTrue(app.says(n))
                     app.picture(1, n)
         self.assertTrue(money.Work(dict(d, unemployment=[[2020, 4, 14.8]], jobs=[])).picture(3).any())
-        for app, times in zip(money.apps(d), ((1.9, 3.2, 4), (1.5, 2.5, 4), (1, 2, 3))):    # the wave, the trucks and the watch
+        for app, times in zip(money.apps(d), ((1.9, 3.2, 4), (1.5, 2.5, 4), (1, 2, 3))):    # the wave, the charts and the watch
             self.assertEqual(len({app.picture(t).tobytes() for t in times}), 3, app.kind)
         late = [dict(what="jobs", at=int(time.time()) - 60, year=2026, month=12)]
         self.assertTrue((money.Coming(dict(d, coming=late)).picture(1) == money.Coming(dict(d, coming=[])).picture(1)).all())                 # it's out already

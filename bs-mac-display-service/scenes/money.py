@@ -8,7 +8,7 @@ import time
 import numpy as np
 
 import art
-from paint import large, lines, pen, words
+from paint import fill, large, lines, pen, shape, words
 from screen import font
 from scenes.tools import TOOL, App, slide, steps
 
@@ -173,10 +173,11 @@ class Work(App):
 # -- prices -------------------------------------------------------------------------
 
 class Prices(App):
-    """How much more things cost than a year before, four ways, each in its own window for the past two years. The slider drives four trucks (Kare's, from Cairo), and each brings its line along.
-    The dashes are the 2 percent that the Fed's after."""
-    kind, menus, seconds, room = "prices", ("File", "Edit", "Haul", "Unload", "Honk"), 10, 172
+    """How much more things cost than a year before, four ways, each a shaded chart in its own window for the past two years. It's shaded as far as the slider has got, and the rest is only a line.
+    The dashes are the 2 percent that the Fed's after. All four have the same scale, so they can be compared."""
+    kind, menus, seconds, room = "prices", ("File", "Edit", "Raise", "Lower", "Blame"), 10, 172
     BOXES = (4, 24, 248, 118), (258, 24, 248, 118), (4, 148, 248, 118), (258, 148, 248, 118)
+    TOP, FOOT = 54, 114                                     # how far down its window a chart begins and ends
     tool = TOOL, "Month"
 
     def __init__(self, found):
@@ -187,7 +188,6 @@ class Prices(App):
         values = [v for _, rows in self.some for month, v in rows.items() if month >= self.first]
         self.most, self.least = max(values + [4]), min(values + [0])
         self.windows = [(box, name) for box, (name, _) in zip(self.BOXES, self.some)]
-        self.truck = art.cairo("l", 2)
         self.ready()
 
     def auto(self, t):
@@ -197,33 +197,29 @@ class Prices(App):
         return named((self.first + n) // 12, (self.first + n) % 12 + 1)
 
     def draw(self, f, at, t, age):
-        high, long = self.truck[0].shape
-        moving, loads = at != round(at), []
-        with pen(f) as d:
-            for (x, y, w, _), (name, rows) in zip(self.BOXES, self.some):
-                x0, x1 = x + 152, x + w - 12
-                up = lambda v: y + 108 - (v - self.least) / (self.most - self.least) * 40
-                across = lambda month: x0 + (month - self.first) / max(self.many - 1, 1) * (x1 - x0)
-                known = [m for m in sorted(rows) if self.first <= m <= self.first + round(at)]              # they aren't all out at once, and some months nobody counted
-                words(d, x + 12, y + 21, name, font(24, "New York"), 0)
-                words(d, x + 12, y + 52, f"{rows[known[-1]]:.1f}%" if known else "\u2013", font(48, "New York", "bold"), 0)
-                for a in range(x0, x1, 8):
-                    d.line((a, up(2), a + 3, up(2)), 0)
-                months = sorted(m for m in rows if m >= self.first)
-                xs, ys = [across(m) for m in months], [up(rows[m]) for m in months]
-                here = min(across(self.first + at), xs[-1])
-                shown = [p for p in zip(xs, ys) if p[0] < here] + [(here, float(np.interp(here, xs, ys)))]
-                if len(shown) > 1:
-                    d.line(shown, 0, 3)
-                here = max(here, x0 + long - 14)                 # its front bumper
-                under = float(np.interp(np.linspace(here - long + 4, here - 3, 7), xs, ys).mean()) - 1
-                loads.append((round(here) - long, round(under) - high - int(t * (9 if moving else 5)) % 2))
-                for puff in range(2) if moving else ():
-                    q = here - long - 3 - puff * 6 - t * 20 % 6
-                    if q > x0 - 14:
-                        d.ellipse((q - 1 - puff, under - 7 - puff * 3, q + 1 + puff, under - 5 - puff), None, 0)
-        for x, y in loads:
-            art.stamp(f, self.truck, x, y)
+        for (x, y, w, _), (name, rows) in zip(self.BOXES, self.some):
+            x0, x1 = x + 1, x + w - 2                       # from edge to edge
+            up = lambda v: y + self.FOOT - (v - self.least) / (self.most - self.least) * (self.FOOT - self.TOP)
+            known = [m for m in sorted(rows) if self.first <= m <= self.first + round(at)]                  # they aren't all out at once, and some months nobody counted
+            months = sorted(m for m in rows if m >= self.first)
+            xs = [x0 + (m - self.first) / max(self.many - 1, 1) * (x1 - x0) for m in months]
+            ys = [up(rows[m]) for m in months]
+            here = min(x0 + at / max(self.many - 1, 1) * (x1 - x0), xs[-1]) if self.many > 1 else x1
+            tip = float(np.interp(here, xs, ys))
+            shown = [(xs[0], ys[0]), *(p for p in zip(xs, ys) if xs[0] < p[0] < here), (max(here, xs[0]), tip)]
+            hill = shape([(xs[0], up(0)), *shown, (shown[-1][0], up(0))])
+            fill(f, hill, .55)
+            with pen(f) as d:
+                if len(xs) > 1:
+                    d.line(list(zip(xs, ys)), 0, 1)
+                d.line(shown, 0, 4)
+                d.line((x0, up(0), x1, up(0)), 0, 1)
+                for a in range(x0 + 4, x1 - 4, 14):         # white around them, so they show on the gray
+                    d.rectangle((a - 1, up(2) - 1, a + 8, up(2) + 2), 1); d.rectangle((a, up(2), a + 7, up(2) + 1), 0)
+                if here < x1 - 6:                           # where the slider is
+                    d.line((here, tip, here, up(0)), 0, 2); d.ellipse((here - 5, tip - 5, here + 5, tip + 5), 1, 0, 2)
+                words(d, x + 10, y + 20, name, font(24, "New York"), 0)
+                words(d, x + w - 10, y + 20, f"{rows[known[-1]]:.1f}%" if known else "\u2013", font(24, "New York", "bold"), 0, 1)
 
 
 # -- what's next ----------------------------------------------------------------------

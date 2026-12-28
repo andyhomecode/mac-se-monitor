@@ -300,7 +300,7 @@ anything can change them, so don't keep count by yourself.
   **It's a set of Macintosh applications, each with a few windows and a slider under them that works them all** (`scenes/tools.py`, Andy, the same day). The slider is the Control Panel's volume control (`macui.slider`), at its own size, with what it's at in large type beside it. By itself, the arrow drags it. The right knob goes from one application to the next, a click takes hold of the slider, which turns black, and then the knob moves it until another click lets go. It never takes hold by itself.
   - *Yield Curve*, by week: a wooden roller coaster. The past year goes by, and then three cars ride it, slowly up and fast down, with last year's in dashes.
   - *One Hundred People*, by month: those without work are only outlines, and the others do the wave. Two small windows have the numbers.
-  - *Inflation*, by month: a window each for Headline CPI, Core CPI, PPI and PCE, its real names, and the slider drives four of Kare's trucks, from Cairo, that haul the lines along.
+  - *Inflation*, by month: a window each for Headline CPI, Core CPI, PPI and PCE, its real names, with one line of words and then a chart from edge to edge, shaded as far as the slider has got. The four have one scale, and dashes at the Fed's 2 percent. There were trucks (Andy took them out the same day: the charts are what matters).
   - *A Century of Inflation*, by year, and a balloon as big as it was. When prices fell it lies on the floor.
   - *One Dollar*, by year, as large as what it buys. *1987 and Now*, by thing.
   - *National Debt*: the sign near Times Square turns over in its window, and the slider says what it adds while you wait, from a second to a year.
