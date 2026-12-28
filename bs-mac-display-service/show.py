@@ -40,7 +40,6 @@ from scenes.citibike import CitiBike
 from scenes.complaints import Complaints
 from scenes.corner import Corner
 from scenes.countdown import Countdown
-from scenes.debt import Debt
 from scenes.departures import Departures
 from scenes.dsn import DSN
 from scenes.gas import Gas
@@ -52,7 +51,6 @@ from scenes.horoscope import Horoscope
 from scenes.harbor import Harbor
 from scenes.hurricanes import Hurricanes
 from scenes.iceberg import Iceberg
-from scenes.inflation import Inflation
 from scenes.inspections import Inspections
 from scenes.iss import ISS
 from scenes.japan import Japan
@@ -62,6 +60,7 @@ from scenes.catfacts import CatFacts
 from scenes.casino import Casino
 from scenes.lottery import Lottery
 from scenes.lookup import LookUp
+from scenes.macro import Macro
 from scenes.magic8 import Magic8
 from scenes.moon import Moon
 from scenes.museum import Museum
@@ -110,11 +109,11 @@ from scenes.word import Word
 # One that's `asked` never comes round: it's there to be picked.
 # The first few's lengths are here; the others say their own.
 SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": Comfort, "departures": Departures, "citibike": CitiBike,
-          "tower": Tower, "complaints": Complaints, "stocks": Stocks, "inflation": Inflation, "news": News, "oldpaper": OldPaper,
+          "tower": Tower, "complaints": Complaints, "stocks": Stocks, "macro": Macro, "news": News, "oldpaper": OldPaper,
           "moon": Moon, "planetarium": Planetarium, "quakes": Quakes, "geology": Geology, "volcanoes": Volcanoes, "warroom": WarRoom, "atc": ATC, "tracker": Tracker,
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
-          "debt": Debt, "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
+          "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "mario": MarioBros, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,

@@ -1,4 +1,4 @@
-"""What money's worth: a balloon for inflation now, a century of it, a dollar that shrinks, and things that have grown or shrunk since 1987, when this Mac came out.
+"""Pages of Macro Econ (macro.py) about what money's worth: a balloon for inflation now, a century of it, a dollar that shrinks, and things that have grown or shrunk since 1987, when this Mac came out.
 
 The pictures are as large as the price is next to everything else's: a hamburger that went up twice as much as the rest is twice the size."""
 import datetime as dt
@@ -7,13 +7,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import art
-import feeds
 import icons
 import macui
 from paint import fill, large, pen, shape, words
 from screen import W, font
 
-FPS, EACH, MOST = 15, 6, 6                                   # seconds a page stays, and how many things to show when nobody's choosing
+EACH = 6                                                    # seconds a page stays
 MAIN = 14, 28, 484, 288
 X, Y, WIDE = 14, 28 + macui.TITLE_H, 484
 GROUND = 236                                                # what the things stand on
@@ -108,24 +107,15 @@ def verdict(against):
 
 
 class Inflation:
-    name, fps = "inflation", FPS
-    short, turns = (0,), range(3, 9)                        # the rate, and some of the prices
-    uses = needs = "inflation",
-    nothing = "nobody knows what anything costs."
-    box, enter, title = MAIN, "wipe", "Inflation"
-    loading = "Counting the change\u2026", art.bigger(icons.BURGER)
+    """draw(n, t): page n, t seconds after it came up. pages: the rate, the century, a dollar, and then all of the things."""
 
-    def __init__(self, sample=False, when=None):
-        d = self.d = feeds.facts("inflation", sample)[0]
-        self.desk = macui.desktop(("File", "Edit", "Prices", "Wages", "Complain"), open="inflation")
+    def __init__(self, found):
+        d = self.d = found
+        self.desk = macui.desktop(("File", "Edit", "Prices", "Wages", "Complain"), open="macro")
         macui.window(self.desk, *MAIN, "Inflation")
         self.pics, self.bill = pictures(), bill()
         self.things = [t for t in d["things"] if t["id"] in WHAT]
         self.pages = [(self._now, None), (self._century, None), (self._dollar, None)] + [(self._thing, t) for t in self.things]
-        start = dt.date.today().toordinal() * MOST          # others every day
-        self.tour = [0, 1, 2] + sorted({3 + (start + k) % len(self.things) for k in range(MOST)}) if self.things else [0, 1, 2]
-        self.seconds = EACH * len(self.tour)
-        self.frames = FPS * self.seconds
 
     def _now(self, f, _, t):
         d = self.d
@@ -198,25 +188,8 @@ class Inflation:
             words(d, X + 348, GROUND + 2, f"{thing['year']}: {money(price)}", font(24, "New York", "bold"), 0, .5)
             words(d, W // 2, GROUND + 34, "In today\u2019s dollars" if thing["id"] == "macintosh" else verdict(thing["against"]), font(24, "New York"), 0, .5)
 
-    def _draw(self, n, t):
+    def draw(self, n, t):
         f = self.desk.copy()
         draw, what = self.pages[n]
-        draw(f, what, t)
+        draw(f, what, t if draw != self._century else t % (EACH + 1))
         return f
-
-    def frame(self, i):
-        k, i = divmod(i, FPS * EACH)
-        return self._draw(self.tour[k % len(self.tour)], i / FPS)
-
-    # -- by hand ----------------------------------------------------------------
-
-    paged = flat = True
-
-    def stops(self):
-        return len(self.pages)
-
-    def first_stop(self, i):
-        return self.tour[i // (FPS * EACH) % len(self.tour)]
-
-    def pick(self, n, opened, t, age):
-        return self._draw(n, age if self.pages[n][0] != self._century else age % (EACH + 1))

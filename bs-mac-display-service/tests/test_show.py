@@ -941,7 +941,7 @@ class Scenes(WithFolder):
     def test_four_markets(self):
         s = show.Show(["stocks"], sample=True)
         s.change = None
-        self.assertEqual((s.scene.stops(), s.scene.seconds), (25, 72 + sum(12 if s.scene.all[n][0] == "yields" else 8 for n in s.scene.tour[-2:])))
+        self.assertEqual((s.scene.stops(), s.scene.seconds), (21, 72))
         s.key("down")
         self.assertEqual(s.scene.all[s.wheel["n"]], (1, 0))
         s.key("right"); s.key("down")
@@ -950,37 +950,65 @@ class Scenes(WithFolder):
         self.assertEqual(s.scene.all[s.wheel["n"]], (3, 1))
         s.key("down")
         self.assertEqual(s.scene.all[s.wheel["n"]], (4, 1))      # Apple, that somebody added
-        for page in ("yields", "work", "prices", "coming"):
-            s.key("down")
-            self.assertEqual(s.scene.all[s.wheel["n"]][0], page)
         s.key("down")
         self.assertEqual((s.scene.all[s.wheel["n"]], s.wheel["open"]), ((0, 1), False))
         for _ in range(3):
             s.key("left"); s.key("down")
         self.assertEqual(s.scene.frame(s.scene.frames - 1).shape, (H, W))
 
-    def test_the_back_pages_take_turns(self):
-        with mock.patch.object(stocks.Market, "visit", 0):
-            s, seen = show.SCENES["stocks"](sample=True), []
-            for _ in range(3):
-                seen.append([s.all[n][0] for n in s.tour if s.all[n][1] == stocks.PAGE])
+    def test_the_whole_economy_in_one_app(self):
+        from scenes import macro
+        self.assertFalse({"inflation", "debt"} & set(show.SCENES))
+        with mock.patch.object(macro.Macro, "visit", 0), mock.patch.dict(prefs.KEPT, {}, clear=True):
+            s, seen = show.SCENES["macro"](sample=True), []
+            kinds = [key for key, _ in macro.KINDS]
+            self.assertEqual(list(dict.fromkeys(p[0] for p in s.pages)), kinds)
+            for _ in range(4):
+                self.assertEqual(list(dict.fromkeys(s.pages[n][0] for n in s.tour)), kinds)         # some of everything, each time
+                self.assertTrue(55 < s.seconds < 80)
                 self.assertEqual(s.first_stop(s.frames - 1), s.tour[-1])
+                seen.append(s.tour)
                 for i in range(0, s.frames, 97):
                     self.assertEqual(s.frame(i).shape, (H, W))
                 s.begin()
-        self.assertEqual(seen, [["yields", "work"], ["prices", "coming"], ["yields", "work"]])
+            self.assertEqual(len({tuple(tour_) for tour_ in seen}), 4)
+            at, went = 0, []
+            for _ in kinds:                                 # a click goes to the next kind
+                went.append(s.pages[at][0])
+                at = s.jump(at)
+            self.assertEqual((went, at), (kinds, 0))
+            long = tour.plan(s, tour.LONG, s.seconds)[0]
+            ever = {long.first_stop(i) for i in range(0, long.frames, 5)}
+            self.assertTrue({n for n, p in enumerate(s.pages) if p[0] != "things"} <= ever)
+            self.assertLessEqual(long.seconds, tour.MOST)
+            for key in kinds[1:]:
+                prefs.put("macro", key, False)
+            s.chosen()
+            self.assertEqual({p[0] for p in s.pages}, {"yields"})
+            prefs.KEPT.clear()
+
+    def test_the_economy_with_only_some_of_it(self):
+        with self.assertRaises(feeds.Nothing):
+            show.SCENES["macro"]()
+        self.put("yields", samples.yields())
+        s = show.SCENES["macro"]()
+        self.assertEqual((s.stops(), s.jump(0), s.frame(s.frames - 1).shape), (1, 0, (H, W)))
+        self.put("inflation", dict(rate_pct="?"))           # a strange one doesn't take the others with it
+        self.assertEqual(show.SCENES["macro"]().stops(), 1)
+        with mock.patch.dict(prefs.KEPT, macro=dict(yields=False)):
+            self.assertEqual(show.SCENES["macro"]().stops(), 1)                         # it's never empty
 
     def test_which_stocks_show(self):
         with mock.patch.dict(prefs.KEPT, {}, clear=True):
             s = show.SCENES["stocks"](sample=True)
             self.put("watched", samples.watched())
             rows = s.settings()
-            self.assertEqual([r.words for r in rows], ["S&P 500", "Nasdaq", "Gold", "VIX", "Apple", "Yield Curve", "Jobs & Prices", "Add More\u2026"])
-            self.assertEqual((len(rows[0].choices), rows[5].choices), (8, ["Off", "On"]))
-            for key in ("sp500", "gold", "vix", "economy"):
+            self.assertEqual([r.words for r in rows], ["S&P 500", "Nasdaq", "Gold", "VIX", "Apple", "Add More\u2026"])
+            self.assertEqual(len(rows[0].choices), 8)
+            for key in ("sp500", "gold", "vix"):
                 prefs.put("stocks", key, "Off")
             s.chosen()
-            self.assertEqual((s.names, list(s.pages), s.mood), (["nasdaq", "AAPL"], ["yields"], None))
+            self.assertEqual((s.names, s.mood), (["nasdaq", "AAPL"], None))
             self.assertEqual(s.frame(s.frames - 1).shape, (H, W))
             for r in rows[:-1]:
                 prefs.put("stocks", r.key, "Off")
@@ -992,7 +1020,7 @@ class Scenes(WithFolder):
             for at in range(len(rows) + 1):                 # more than fit in a box, so it scrolls
                 looks.add(macui.settings(f, "stocks", "Stocks", rows, at).tobytes())
             self.assertEqual(len(looks), len(rows) + 1)
-            self.assertEqual(macui.settings(f, "stocks", "Stocks", rows, 6, True, 1).shape, (H, W))
+            self.assertEqual(macui.settings(f, "stocks", "Stocks", rows, 4, True, 1).shape, (H, W))
 
     def test_a_stock_that_moves(self):
         now = int(time.time())
@@ -1026,7 +1054,8 @@ class Scenes(WithFolder):
         for days in (d["days"], d["days"][:1], [["2026-12-24", flat]]):
             for t in (0, 1.5, 3.3, 7, 60):
                 self.assertEqual(money.yields(dict(months=months, days=days), t).shape, (H, W))
-        self.assertTrue((money.yields(d, 4) == money.yields(d, 9)).all())               # once the year's gone by, it holds still
+        up, down = (money.ride(np.linspace(*ends, 460)) for ends in ((220, 90), (90, 220)))
+        self.assertGreater(len(up), 2 * len(down))          # slowly up, and fast down
 
     def test_the_governments_numbers(self):
         from scenes import money
@@ -1038,6 +1067,8 @@ class Scenes(WithFolder):
             for draw in (money.work, money.prices, money.coming):
                 self.assertTrue(draw(dict(d, **bare), 3).any())
         self.assertTrue(money.work(dict(d, unemployment=[[2020, 4, 14.8]]), 3).any())
+        for draw, times in ((money.work, (1.9, 3.2, 4)), (money.prices, (.5, 1.5, 3)), (money.coming, (1, 2, 3))):               # the wave, the trucks and the watch
+            self.assertEqual(len({draw(d, t).tobytes() for t in times}), 3, draw.__name__)
         late = [dict(what="jobs", at=int(time.time()) - 60, year=2026, month=12)]
         self.assertTrue((money.coming(dict(d, coming=late), 1) == money.coming(dict(d, coming=[]), 1)).all())            # it's out already
 
@@ -1924,21 +1955,21 @@ class Scenes(WithFolder):
 
     def test_things_grow_and_shrink(self):
         from scenes import inflation
-        s = show.SCENES["inflation"](sample=True)
-        self.assertEqual(s.stops(), 3 + len(s.things))
-        for n in range(s.stops()):
-            for age in (0, 1.5, 5, 6.9):
-                self.assertEqual(s.pick(n, False, age, age).shape, (H, W))
+        d = samples.ALL["inflation"]()
+        s = inflation.Inflation(d)
+        self.assertEqual(len(s.pages), 3 + len(s.things))
+        for n in range(len(s.pages)):
+            for age in (0, 1.5, 5, 6.9, 60):
+                self.assertEqual(s.draw(n, age).shape, (H, W))
         pic = s.pics["house"]
         big, small, speck = (inflation.sized(pic, k)[0].shape[0] for k in (1.5, .5, .001))
         self.assertTrue(big > pic[0].shape[0] > small > speck > 0)
         self.assertEqual([inflation.verdict(v)[:9] for v in (1.75, .6, 1.02, .004)], ["75% deare", "40% cheap", "Kept up w", "Practical"])
         self.assertEqual([inflation.money(v) for v in (.645, 6.761, 427400)], ["64\u00a2", "$6.76", "$427,400"])
-        d = samples.ALL["inflation"]()
-        self.put("inflation", dict(d, things=[], rate_pct=-1.2, year_ago_pct=None))
-        s = show.SCENES["inflation"]()
-        for i in range(0, s.frames, 9):
-            s.frame(i)
+        s = inflation.Inflation(dict(d, things=[], rate_pct=-1.2, year_ago_pct=None))
+        for n in range(3):
+            for age in (0, 3, 5.9):
+                s.draw(n, age)
 
     def test_lights_and_lifts_whatever_there_is(self):
         night = dict(date="2020-01-01", title="Signature White", why="", colors=["white"])
@@ -4588,13 +4619,13 @@ class Choices(WithFolder):
             self.assertTrue(wait(s, lambda: s.scene.name == "notice"))
 
     def test_keys(self):
-        s = show.Show(["notice", "numbers", "power", "debt"], sample=True)
+        s = show.Show(["notice", "numbers", "power", "macro"], sample=True)
         s.go(1); s.go(1)
         self.assertTrue(wait(s, lambda: s.scene.name == "power"))
         s.go(-1)
         self.assertTrue(wait(s, lambda: s.scene.name == "numbers"))
-        s.go_to("debt")
-        self.assertTrue(wait(s, lambda: s.scene.name == "debt"))
+        s.go_to("macro")
+        self.assertTrue(wait(s, lambda: s.scene.name == "macro"))
         s.paused = True
         self.assertTrue(wait(s, lambda: not s.change))
         i = s.i

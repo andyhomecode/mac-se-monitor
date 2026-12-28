@@ -1,4 +1,4 @@
-"""The national debt clock, on its wall near Times Square, where Seymour Durst put it up in 1989.
+"""A page of Macro Econ (macro.py): the national debt clock, on its wall near Times Square, where Seymour Durst put it up in 1989.
 
 The Treasury counts once a day; in between, this counts along at the past year's average speed. Then the sign turns over, and says how fast that is."""
 import datetime as dt
@@ -6,25 +6,18 @@ import time
 
 import numpy as np
 
-import art
-import feeds
-import icons
 from paint import black, fill, large, pattern, pen, shape, words
-from scenes.slides import Slides
 from screen import H, W, font
 
-FPS, STREET, TURN = 15, 276, .6
+STREET, TURN = 276, .6
+EACH = 12, 9                                                # seconds for its front, and its back
 HOMES = 134e6                                               # American households, roughly
 
 
-class Debt(Slides):
-    name, fps = "debt", FPS
-    uses = needs = "debt",
-    box, enter, title = None, "wipe", "National Debt"
-    loading = "Printing money\u2026", art.bigger(icons.DOLLAR)
+class Debt:
+    """draw(age, back): one side of it, that many seconds after it came up."""
 
-    def __init__(self, sample=False, when=None):
-        d, at, _ = feeds.facts("debt", sample)
+    def __init__(self, d, at):
         self.now = d["dollars"] + d["dollars_a_second"] * (time.time() - at)
         self.speed = d["dollars_a_second"]
         f = black()
@@ -51,7 +44,6 @@ class Debt(Slides):
             p.rectangle((40, STREET - 12, 47, STREET), 1); p.rectangle((38, STREET - 9, 49, STREET - 7), 1)
         self.still = f
         self.change, self.day = d["change"], dt.datetime.fromtimestamp(at)
-        self.lay_out([(lambda age: self._draw(age, False), 12), (lambda age: self._draw(age, True), 9)])
 
     def _digits(self, d, y, text):
         """Light bulbs again, in a black window."""
@@ -91,8 +83,8 @@ class Debt(Slides):
             cx = x + way * a
             d.ellipse((cx - 7, y - 6, cx + 7, y + 8), 0, 1); d.ellipse((cx - 2, y - 1, cx + 2, y + 3), 1)
 
-    def _draw(self, age, back):
-        t = age + 12 * back
+    def draw(self, age, back):
+        t = age + EACH[0] * back
         f = self.still.copy()
         owed = self.now + self.speed * t
         c = np.cos(np.pi * min(age / TURN, 1)) if back else -1

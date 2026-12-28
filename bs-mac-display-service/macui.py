@@ -19,7 +19,7 @@ FOLDERS = {
                  ("oem", icons.SIREN, "OEM"), ("corner", icons.NO_TURN, "Clinton & Grand"), ("around", icons.POSTER, "Events"), ("trailways", icons.COACH, "Trailways")],
     "Only in NY": [("tower", icons.TOWER, "Empire"), ("complaints", icons.PHONE, "311"), ("inspections", icons.DETECTIVE, "Inspector"), ("lifts", icons.LIFT, "Elevators"),
                          ("rats", icons.RAT, "Rat Patrol"), ("harbor", icons.PERISCOPE, "Harbor"), ("power", icons.BULB, "Power")],
-    "Data": [("stocks", art.CHART, "Stocks"), ("inflation", icons.BURGER, "Inflation"), ("debt", icons.DOLLAR, "Debt"), ("yen", icons.YEN, "Yen"),
+    "Data": [("stocks", art.CHART, "Stocks"), ("macro", icons.DOLLAR, "Macro Econ"), ("yen", icons.YEN, "Yen"),
              ("gas", icons.PUMP, "Gas"), ("bitcoin", icons.COIN, "Bitcoin"), ("sports", icons.BALL, "Sports")],
     "Reading": [("gazette", art.NEWS, "News"), ("news", art.as_icon(art.kermit()), "Modem"), ("oldpaper", icons.PRESS, "Old News"), ("oddnews", icons.TABLOID, "Odd News"), ("wikipedia", icons.CARDS, "Wikipedia"),
                 ("word", icons.BOOK, "Word"), ("museum", icons.FRAME, "Museum"), ("calendar", icons.CALENDAR, "Calendar"), ("philosophy", icons.TEMPLE, "Philosophy"), ("scotus", icons.GAVEL, "Supreme Court"), ("codes", icons.HARDHAT, "Codes")],
