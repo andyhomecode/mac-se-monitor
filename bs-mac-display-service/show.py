@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+import alarms
 from alarms import EMERGENCY, popping
 import art
 import cryptids
@@ -183,6 +184,7 @@ class Show:
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
         self.popped = {}                                    # {alert: (when it first popped up, when it last did)}
+        self.hushed, self.up = {}, None                     # what somebody doesn't want to see again (alarms.hush). up: (an alert that's popped up, its box, its pictures)
         self.lookout, self.looking, self.looked = ThreadPoolExecutor(1), None, 0
         self.peek = None                                    # somebody who may lean in (cryptids.py)
         self.back = None                                    # (when a box went up, when the scene under it started)
@@ -237,6 +239,7 @@ class Show:
                 prefs.load({n: some for n, some in (kept.get("prefs") or {}).items() if n in SCENES})
                 self.times = {n: t for n, t in (kept.get("times") or {}).items() if n in SCENES and t in (tour.SHORT, tour.LONG)}
                 self.popped = {str(n): (float(a), float(b)) for n, (a, b) in (kept.get("popped") or {}).items()}
+                self.hushed = {str(n): (float(until), int(rank)) for n, (until, rank) in (kept.get("hushed") or {}).items()}
                 self.told |= set(self.popped)
             except FileNotFoundError:
                 pass
@@ -248,7 +251,7 @@ class Show:
             try:
                 with open(KEEP + ".new", "w") as f:
                     json.dump(dict(muted=self.muted, quiet=self.quiet, silent=self.silent, recent=self.recent, came=self.came, picks=self.mix.picks,
-                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT, popped=self.popped), f)
+                                   pins=self.pins, hidden=sorted(self.hidden), times=self.times, prefs=prefs.KEPT, popped=self.popped, hushed=self.hushed), f)
                 os.replace(KEEP + ".new", KEEP)
             except OSError as e:
                 print(f"settings: {e}", flush=True)
@@ -393,7 +396,9 @@ class Show:
                 traceback.print_exc()
                 found = []
             self.looking = None
-            found = [b for b in found if self._due(b[0], b[5]["rank"]) and (b[5]["rank"] >= EMERGENCY or not self.quiet)]
+            hushed = {b[0] for b in found if alarms.is_hushed(b, self.hushed, time.time())}
+            self.told |= hushed                             # nor does the Alarm Center hurry for it
+            found = [b for b in found if b[0] not in hushed and self._due(b[0], b[5]["rank"]) and (b[5]["rank"] >= EMERGENCY or not self.quiet)]
             if found and not self.steps:
                 name, now = found[0][0], time.time()        # one at a time. The next look finds the next one
                 self.told.add(name)
@@ -403,6 +408,7 @@ class Show:
                 self.back = now, self.start
                 up = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0])
                 self.change = up.over(self.shown)
+                self.up = found[0], up, self.change
                 self.sound("emergency" if found[0][5]["rank"] >= EMERGENCY else "alert")    # once, however many times the screen blinks
                 for after, name in found[0][5].get("kind") == "win" and sounds.inside() and up.noises or ():
                     self.play(name, after)
@@ -656,6 +662,8 @@ class Show:
         if self.change and self.back:                       # a box is up
             if not way:
                 self._click()
+            elif what in ("left", "right") and self.up and self.up[2] is self.change and hasattr(self.up[1], "turned"):
+                self.up[1].turned(way)                      # to its other button
             return
         if self.asking and what in ("left", "right", "down"):
             return self._choose(way)
@@ -978,6 +986,9 @@ class Show:
     def _click(self):
         """The button of the box that's up: it goes black for a moment, as a Mac's do, and then the box is gone."""
         self.cues = [c for c in self.cues if c[0] <= time.time()]                           # no more beeps: they've seen it
+        if self.up and self.up[2] is self.change and getattr(self.up[1], "never", False):
+            self.hushed = alarms.hush(self.up[0], self.hushed, time.time())
+            self._keep()
         try:
             self.change.send(True)
         except TypeError:                                   # it hasn't begun

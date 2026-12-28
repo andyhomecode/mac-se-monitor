@@ -3705,6 +3705,42 @@ class Choices(WithFolder):
         s.tick(); s.press("down"); s.press("down"); s.tick()  # two clicks: it's gone at once
         self.assertIsNone(s.change)
 
+    def test_dont_show_this_again(self):
+        from scenes import alert
+        self.put("moon")
+        now, was = time.time(), np.zeros((H, W), bool)
+        flood = lambda name, rank=alarms.NOTICE: (name, "Flood Watch", "Water.", "NWS", True, dict(rank=rank, level=3, about="Flood Watch"))
+        s = show.Show(["moon"], skip=True)
+        s.names = ["moon", "alert"]
+
+        def pops(b):
+            s.change = s.back = None
+            s.popped = {}
+            s.looking = mock.Mock(done=lambda: True, result=lambda: [b])
+            s._interrupt()
+            return bool(s.change)
+        self.assertTrue(pops(flood("a")))
+        s.tick(); s.press("left"); s.press("right"); s.press("down")
+        self.assertFalse(s.hushed)                          # back on OK
+        self.assertTrue(pops(flood("a")))
+        s.tick(); s.press("left"); f = s.tick()[0]
+        x, y = s.up[1].box[0] + 24, s.up[1].ok_at[1]
+        self.assertFalse(f[y - 3, x + 20:x + 100].any())    # the ring's round that one
+        s.press("down")
+        self.assertEqual([pops(flood("a")), pops(flood("b")), pops(flood("b", alarms.EMERGENCY)), pops(("c", "Heat", "Hot.", "NWS", True, dict(rank=alarms.INFO, level=3)))], [False, False, True, True])
+        self.assertIn("b", s.told)
+        later = lambda b, days: alarms.is_hushed(b, s.hushed, now + days * 86400)
+        self.assertEqual([later(flood("a", alarms.EMERGENCY), 2), later(flood("b"), 2)], [True, False])                 # that one for good, the next one a day later
+        for kind, link in (("message", None), ("message", "https://example.com/"), ("wind", None)):
+            box = alert.Popup(("id", "Fire", "Get out", "ntfy", True, dict(rank=alarms.EMERGENCY, kind=kind, click=link)))
+            g, frames = box.over(was), []
+            for k in range(24 + 19 * transitions.FPS):
+                next(g)
+            box.turned(-1)                                  # late, so it stays for longer. Then the arrow clicks OK, whatever was picked
+            frames = list(g)
+            self.assertEqual((len(frames), box.never), (alert.THINK * transitions.FPS, False))
+            self.assertTrue((frames[0] != frames[-20]).any())
+
     def test_each_step_of_quiet_has_its_face(self):
         s, faces = show.Show(["moon"], sample=True), set()
         s.change = None

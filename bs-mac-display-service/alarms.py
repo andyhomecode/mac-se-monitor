@@ -102,7 +102,7 @@ def flyovers(places, now):
     long = max(round((best["ends"] - best["starts"]) / 60), 1)
     words = (f"Look {WAYS[round(best['from_deg'] / 45) % 8]} at {at:%-I:%M %p}{' tomorrow' if when == 'Tomorrow' else ''}, from {' or '.join(dict.fromkeys(p['place'] for p in same))}. "
              f"It\u2019s the brightest thing up there, and it doesn\u2019t blink. It gets {high}, and it\u2019s gone in the {WAYS[round(best['to_deg'] / 45) % 8]} after {long} minute{'s' * (long != 1)}.")
-    return [(f"station{round(first['starts'] / 1800)}{'soon' * soon}", f"Space Station, {when}", words, "wheretheiss.at", soon, dict(level=1, rank=INFO, kind="station", until=best["ends"]))]
+    return [(f"station{round(first['starts'] / 1800)}{'soon' * soon}", f"Space Station, {when}", words, "wheretheiss.at", soon, dict(level=1, rank=INFO, kind="station", about=f"station{round(first['starts'] / 1800)}", until=best["ends"]))]
 
 
 def flights(some, now, late=()):
@@ -120,7 +120,7 @@ def flights(some, now, late=()):
         def say(stage, head, words, until=None, rank=NOTICE, level=2):
             at = whereabouts(f, now)
             way = (a["code"] if a else "", b["code"] if b else "", 1. if f["state"] == "landed" else at[2] if at else 0., f["state"])
-            out.append((f"flight{f['id']}{stage}", head, words, "Flight Tracker", rank == EMERGENCY, dict(level=level, rank=rank, kind="flight", at=way, until=until)))
+            out.append((f"flight{f['id']}{stage}", head, words, "Flight Tracker", rank == EMERGENCY, dict(level=level, rank=rank, kind="flight", about=f"flight{f['id']}", at=way, until=until)))
         if f["trouble"] and f["state"] != "landed":
             squawk = f", and it\u2019s squawking {p['squawk']}" if p and p["squawk"] in SQUAWK else ""
             say(f["trouble"], f"{whose}: {SQUAWKS.get(f['trouble'], 'Trouble')}", f"{number}{there} says that something\u2019s wrong{squawk}." + (f" It\u2019s at {p['altitude_ft']:,} feet." if p and p["altitude_ft"] else ""), rank=EMERGENCY, level=5)
@@ -172,7 +172,7 @@ def moves(now):
             continue
         way, today = "up" if change > 0 else "down", dt.date.fromtimestamp(now)
         out.append((f"move{key}{today}{way}{times}", f"{plain(name)} is {way} {abs(change):.1f}%", f"It\u2019s at {stocks.priced(money, d['price'])}. It was {stocks.priced(money, d['previous_close'])} when the last day closed.",
-                    "Yahoo Finance", False, dict(level=2, rank=NOTICE, kind="money", at=change, until=int(now) + 3600)))
+                    "Yahoo Finance", False, dict(level=2, rank=NOTICE, kind="money", about=f"move{key}", at=change, until=int(now) + 3600)))
     return out
 
 
@@ -184,7 +184,7 @@ def standing(sample=False):
 def bulletins(sample=False, fits=lambda b: True):
     """[(id, headline, words, from whom, is it serious?, more)], the worst first.
 
-    more: rank; level, how bad it is, 1 to 5; and perhaps sent, until, link, and kind, which picks the picture."""
+    more: rank; level, how bad it is, 1 to 5; and perhaps sent, until, link, kind, which picks the picture, and about: what the next one about the same thing has too, though its id is another."""
     out, now = [], time.time()
     m = (feeds.maybe("message", sample) or {}).get("urgent")
     if m and now < m["until"]:
@@ -224,10 +224,10 @@ def bulletins(sample=False, fits=lambda b: True):
                     + (f", at {p['altitude_ft']:,} feet." if p.get("altitude_ft") else "."), "Air Traffic", True, *{"7500": (dict(level=5, rank=EMERGENCY),), "7600": (dict(level=2, rank=INFO),)}.get(p["squawk"], (dict(level=4, rank=NOTICE),))))
     for a in (feeds.maybe("weather_alerts", sample) or {}).get("alerts", ()):
         out.append((f"{a['event']}{a['until']}", a["event"], tidy(a["words"]), "National Weather Service", serious(a),
-                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), link=address(a["words"]), rank=official(a))))
+                    dict(level=LEVELS.get(a.get("severity"), 3), sent=a.get("sent"), until=a.get("until"), whole=whole(a["words"]), link=address(a["words"]), rank=official(a), about=a["event"])))
     for a in (feeds.maybe("city_alerts", sample) or {}).get("alerts", ()):
         if serious(a) and a.get("category") != "Health" and not NOT_NEWS.search(a["headline"]):
-            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), sent=a["sent"], whole=whole(a["words"]), link=address(a["words"]),
+            out.append((f"{a['headline']}{a['sent']}", a["headline"], tidy(a["words"]), "Notify NYC", True, dict(level=LEVELS.get(a.get("severity"), 4), about=a["headline"], sent=a["sent"], whole=whole(a["words"]), link=address(a["words"]),
                                                                                                 rank=min(official(a), NOTICE if a.get("category") == "Transport" else EMERGENCY))))
     out += wins((feeds.maybe("tickets") or {}).get("tickets", ()) if not sample else (), now)
     ours = (feeds.maybe("tracker", sample) or {}).get("flights", ()) if not sample else ()                      # nobody's waiting for a made-up one
@@ -240,7 +240,7 @@ def bulletins(sample=False, fits=lambda b: True):
     for s in (feeds.maybe("flashpoints", sample) or {}).get("spots", ()):
         if s.get("worth", 0) >= NERVOUS and s.get("papers", 0) >= AGREE and now - s["time"] < 86400:
             out.append((f"trouble{s['place']}{dt.date.fromtimestamp(s['time'])}", f"Trouble: {s['place']}", f"{s['title']}. {s['papers']} papers have it.", s["paper"], False,
-                        dict(level=min(round(s["worth"] / 2.5), 5), rank=NOTICE, kind="trouble", sent=s["time"], at=(s["lat"], s["lon"]))))
+                        dict(level=min(round(s["worth"] / 2.5), 5), rank=NOTICE, kind="trouble", about=f"trouble{s['place']}", sent=s["time"], at=(s["lat"], s["lon"]))))
     out += moves(now) if not sample else ()
     out += flyovers((feeds.maybe("iss_passes", sample) or {}).get("places", ()), now)
     return sorted(filter(fits, out), key=lambda b: (-b[5]["rank"], not b[4]))[:MOST]
@@ -263,6 +263,17 @@ def popping():
     """The ones that are to pop up, the worst first."""
     least = next(r for r in RANKS if EVERY[r] == settings()[0].now("alert"))
     return sorted((b for b in bulletins() + posted() if b[5]["rank"] >= least), key=lambda b: -b[5]["rank"])
+
+
+def hush(bulletin, hushed, now):
+    """Somebody clicked Don't Show This Again. That one never pops up again, and for a day nothing else about the same thing does, unless it's worse. hushed: {id or subject: (until when, up to which rank)}"""
+    more = bulletin[-1]
+    return {k: v for k, v in hushed.items() if v[0] > now} | {bulletin[0]: (now + 30 * 86400, EMERGENCY)} | ({more["about"]: (now + 86400, more["rank"])} if more.get("about") else {})
+
+
+def is_hushed(bulletin, hushed, now):
+    more = bulletin[-1]
+    return any(now < until and more["rank"] <= rank for until, rank in (hushed.get(k, (0, 0)) for k in (bulletin[0], more.get("about"))))
 
 
 def stays(rank=INFO):
