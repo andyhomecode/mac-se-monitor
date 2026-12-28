@@ -2265,7 +2265,9 @@ class Scenes(WithFolder):
                 t = tour.plan(s, time_, s.seconds)[0]
                 t and [t.frame(k) for k in range(0, t.frames, 97)]
         with mock.patch("feeds.notices", return_value=[]):
-            moon = show.SCENES["notice"](sample=True)
+            with self.assertRaises(feeds.Nothing):
+                notice.Notice(sample=True)
+            moon = notice.Notice(sample=True, always=True)  # as on its own web page
             self.assertEqual((len(moon.notices), moon.question(0), moon.more(0, 3)), (2, None, None))
         self.assertGreater(len(notice.engravings()), 150)
 
@@ -2349,16 +2351,40 @@ class Scenes(WithFolder):
             s.key("down")
             self.assertIsNone(s.asking)
             gone.assert_not_called()
-            for works, left in ((False, 2), (True, 1), (True, 2)):                    # after the last one, the moon's two cards
+            for works, left in ((False, 2), (True, 1)):
                 gone.return_value = works
                 s.press("down-hold"); s.key("right"); s.tick(); s.key("down")
                 s.tuning.join(5)
                 s.tick()
                 self.assertEqual((s.note[0], len(s.scene.notices)), ("Done" if works else "That didn\u2019t work", left))
-            self.assertEqual([c[0][0] for c in gone.call_args_list], ["n1", "n1", "n0"])
-            s.press("down-hold")
-            self.assertIsNone(s.asking)                     # the moon stays
-            s.tick()
+            board = s.scene
+            s.press("down-hold"); s.key("right"); s.tick(); s.key("down")
+            s.tuning.join(5)
+            self.assertTrue(wait(s, lambda: s.scene.name == "numbers"))               # that was the last one, so on to the next app
+            self.assertEqual((board.spent, len(board.notices), [c[0][0] for c in gone.call_args_list]), (True, 1, ["n1", "n1", "n0"]))
+
+    def test_an_empty_app_stays_away_and_says_so(self):
+        from scenes import notice
+        self.assertLessEqual(set(notice.BARE), set(notice.engravings()))
+        self.put("message", dict(urgent=None, latest=None, notices=[]), empty=True)
+        self.put("tracker", dict(flights=[]), empty=True)
+        s = show.Show(["numbers", "notice", "tracker"], skip=True)
+        self.assertEqual((s.available(), s._next(0)[1].name), (["numbers"], "numbers"))
+        self.assertEqual((s._excuse("notice")[0], s._excuse("tracker")[0]), ("Nothing here", "No flights tracked"))
+        for name in ("notice", "tracker"):
+            self.assertTrue(wait(s, lambda: not s.change))
+            s._open(name)
+            self.assertTrue(wait(s, lambda: s.change))
+            self.assertEqual((s.change.__name__, s.scene.name), ("nothing", "numbers"))
+            self.assertTrue(wait(s, lambda: not s.change))  # and it goes away by itself
+            self.assertEqual(s.scene.name, "numbers")
+        for n in notice.BARE:                               # they all fit
+            notice.Notice.shrugs = [n]
+            words, pic = notice.Notice.bare()
+            f = next(transitions.nothing(np.zeros((H, W), bool), words, pic))
+            self.assertFalse(f[:, 0].any() or f[:, -1].any() or f[0].any() or f[-1].any(), n)
+        self.put("message")
+        self.assertEqual(s._next(0)[1].name, "notice")
 
     def test_pictures_and_fonts_by_name(self):
         import clip
@@ -3178,8 +3204,8 @@ class Choices(WithFolder):
 
     def test_an_emergency_comes_first_but_only_once(self):
         self.put("moon")
-        s = show.Show(["moon", "notice", "numbers", "alert"], skip=True)
-        self.assertEqual(s.names[s._next(0)[0]], "notice")
+        s = show.Show(["moon", "hiragana", "numbers", "alert"], skip=True)
+        self.assertEqual(s.names[s._next(0)[0]], "hiragana")
         self.put("aurora", dict(samples.ALL["aurora"](), kp=5))
         self.assertNotIn("alert", [s.names[s._next(k)[0]] for k in range(3)])       # it's up, but nothing to interrupt for
         self.assertIn("alert", s.available())               # but somebody can open it
@@ -3188,8 +3214,8 @@ class Choices(WithFolder):
         at, scene = s._next(0)
         self.assertEqual(scene.name, "alert")
         s._switch(at, scene)
-        self.assertEqual(s.names[s._next(s.k)[0]], "notice")                          # picks up where it was
-        s._switch(1, s._ready("notice"))
+        self.assertEqual(s.names[s._next(s.k)[0]], "hiragana")                          # picks up where it was
+        s._switch(1, s._ready("hiragana"))
         self.assertEqual(s.names[s._next(1)[0]], "numbers")
 
     def test_what_is_an_emergency(self):
@@ -3285,7 +3311,7 @@ class Choices(WithFolder):
 
     def test_the_buttons(self):
         self.put("moon")
-        s = show.Show(["moon", "notice"], skip=True)
+        s = show.Show(["moon", "hiragana"], skip=True)
         self.assertTrue(wait(s, lambda: not s.change))
         s.press("power")
         self.assertFalse(s.tick()[0].any())
@@ -3663,7 +3689,7 @@ class Choices(WithFolder):
             self.assertEqual([[b[0] for b in some()] for some in (alarms.bulletins, alarms.standing)], [["Is Today", "Is Late"], ["Is Late"]])
 
     def test_a_bell_in_the_menu_bar_when_there_are_no_alerts(self):
-        self.put("moon")
+        self.put("message")
         s = show.Show(["notice"], skip=True)
         self.assertTrue(wait(s, lambda: not s.change))
         for others in ((), ("lock",), ("lock", "mute"), ("mute",)):
@@ -3727,8 +3753,8 @@ class Choices(WithFolder):
         self.put("moon")
         d = samples.ALL["weather_alerts"]()
         self.put("weather_alerts", dict(alerts=[dict(e, severity="Minor") for e in d["alerts"]]))
-        s = show.Show(["moon", "notice", "numbers", "alert"], skip=True)
-        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["notice", "numbers", "alert"])
+        s = show.Show(["moon", "hiragana", "numbers", "alert"], skip=True)
+        self.assertEqual([s.names[s._next(k)[0]] for k in range(3)], ["hiragana", "numbers", "alert"])
 
     def test_moves_on_by_itself(self):
         with mock.patch.object(show, "usually", return_value=.05):
@@ -3752,13 +3778,13 @@ class Choices(WithFolder):
 
     def test_picking_a_scene_with_nothing_to_say_stays_put(self):
         self.put("moon")
-        s = show.Show(["notice", "atc", "moon"], skip=True)
-        self.assertEqual(s.available(), ["notice", "moon"])
+        s = show.Show(["hiragana", "atc", "moon"], skip=True)
+        self.assertEqual(s.available(), ["hiragana", "moon"])
         s.go_to("atc")
         self.assertTrue(wait(s, lambda: not s.job))
         self.assertIsNotNone(s.change)                      # the box that says why
         self.assertTrue(wait(s, lambda: not s.change))
-        self.assertEqual(s.scene.name, "notice")
+        self.assertEqual(s.scene.name, "hiragana")
         s.go_to("moon")
         self.assertTrue(wait(s, lambda: s.scene.name == "moon"))
 

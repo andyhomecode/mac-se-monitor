@@ -94,7 +94,7 @@ def fallen(old, new, k):
 class Tracker(Slides):
     name, fps, EACH = "tracker", FPS, EACH
     uses = needs = "tracker",
-    nothing = "there are no flights to wait for. Post one first."
+    bare = staticmethod(lambda: ("No flights tracked", art.bigger(art.original("note"))))
     box, enter, title = None, "wipe", "Flight Tracker"
     loading = "Fasten your seat belt\u2026", art.bigger(icons.GLOBETROT)
 

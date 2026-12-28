@@ -137,9 +137,31 @@ def sorry(was, words, seconds=4):
         f = np.array(im)
         art.stamp(f, art.bomb(), x + 22, y + 20)
         return f
-    ok = x + w - 57, y + h - 28
-    still = look(False)
-    for f in itertools.chain([still] * round((seconds - 1) * FPS), _move(still, (box[0] + w // 2, y + h + 40), ok)):
+    yield from _until_pressed(look, box, seconds)
+
+
+def nothing(was, words, pic, seconds=4):
+    """A box over whatever's there, for an app that's empty: a picture, a few large words and OK, which gets clicked. Send it True when somebody does that."""
+    (ph, pw), f = pic[0].shape, font(36, "New York")
+    long = int(f.getlength(words))
+    x, y, w, h = box = _middle(pw + long + 72, max(ph + 40, 140))
+
+    def look(pressed):
+        im, d = _paint(was)
+        macui.alert(d, w, h, x, y)
+        d.text((x + pw + 46, y + (h - 38 - f.line) // 2), words, 0, f)
+        macui.button(d, x + w - 92, y + h - 38, 70, "OK", pressed=pressed)
+        g = np.array(im)
+        art.stamp(g, pic, x + 24, y + (h - ph) // 2)
+        return g
+    yield from _until_pressed(look, box, seconds)
+
+
+def _until_pressed(look, box, seconds):
+    """A box with a button at the lower right, until somebody clicks, or else the arrow does. look(pressed) draws it."""
+    x, y, w, h = box
+    ok, still = (x + w - 57, y + h - 28), look(False)
+    for f in itertools.chain([still] * round((seconds - 1) * FPS), _move(still, (x + w // 2, y + h + 40), ok)):
         if (yield f):
             yield from [look(True)] * FLASH
             return

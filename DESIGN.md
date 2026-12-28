@@ -327,6 +327,9 @@ Long, unshielded wires ruined the HDMI signals, so:
 - **311's phone is the Calculator** desk accessory with a receiver. It dials next to the city's seal.
 - Seals and the USGS badge hold still. Only NASA's worm draws in.
 - **The bomb says why** when someone asks for a scene that has nothing to show. The scene that's on carries on after it.
+- **An empty app stays out of the rotation and says so in a few large words** (`transitions.nothing`, Andy, December 28, 2026): the Flight Tracker has the talking face and "No flights tracked", the Notice Board an engraving and "Nothing here",
+  dealt from a deck of empty chairs, an open trunk and people who shrug. The scene that's on carries on. An app does this with a `bare()`. When the last notice is thrown away, the next app comes on. The bomb is still there for trouble, such as no word from ntfy.
+  The board's own web page is always up, so with no notices it has its two cards about the moon.
 - The way in plays once and the scene loops, so they're separate clips.
 - No clock in the menu bar: clips are drawn ahead of time, so it would be wrong.
 - **Icons are Susan Kare's originals whenever there is one** (`art.original()`, from the 1984 system disk). Our own are the moon,

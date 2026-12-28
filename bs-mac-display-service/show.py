@@ -327,9 +327,9 @@ class Show:
         return (k, scene) if scene else (None, self._excuse(self.names[k]))
 
     def _excuse(self, name):
-        """Why a scene can't be shown, from the data service's status."""
+        """Why a scene can't be shown, from the data service's status. If it's only empty, and it has a bare(), that: a few words, and a picture to go with them."""
         state, kind = feeds.status(), SCENES[name]
-        nothing = "Sorry, " + getattr(kind, "nothing", "there is nothing to show right now.")
+        nothing = kind.bare() if hasattr(kind, "bare") else "Sorry, " + getattr(kind, "nothing", "there is nothing to show right now.")
         for n in getattr(kind, "needs", ()):
             s = state.get(n)
             if feeds.worth_showing(s):
@@ -1005,7 +1005,11 @@ class Show:
         if self.after:                                      # what was asked for is done, so now it shows
             done, self.after = self.after, None
             done()
-            self._plan(self.scene, self.by_hand, True)
+            if getattr(self.scene, "spent", False):         # that was the last of it
+                self.made.pop(self.scene.name, None)
+                self.go(1)
+            else:
+                self._plan(self.scene, self.by_hand, True)
             self.wheel, self.i, self.start = None, 0, time.time()
         hands = self._hands()
         if self.locked and not (self.change or hands or self.paused or self.steps) and time.time() - self.stirred >= getattr(self.scene, "stirs", float("inf")):
@@ -1019,7 +1023,7 @@ class Show:
             if found and found[0] is None:
                 self.job, self.steps = None, 0
                 self.back = None if self.change else (time.time(), self.start)
-                self.change = transitions.sorry(self.shown, found[1])
+                self.change = transitions.sorry(self.shown, found[1]) if isinstance(found[1], str) else transitions.nothing(self.shown, *found[1])
             elif found:
                 self.back = None
                 self._switch(*found)

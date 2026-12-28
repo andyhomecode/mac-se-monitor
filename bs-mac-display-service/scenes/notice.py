@@ -5,7 +5,8 @@ The picture beside it arrives by any of a dozen odd ways, or it's stamped there,
 knows which it'll be: it's dealt anew each time (engraved.py has the hands and the ways).
 
 The ones with priority come first and blink. Beside the card is what came with it: a picture, a QR code for its link, or its icon. Otherwise it's one of the
-foundry's engravings, the kind of thing everybody pasted into MacPaint around 1990. With no notices, the cards are about the moon.
+foundry's engravings, the kind of thing everybody pasted into MacPaint around 1990. With no notices it stays away, and a box says so to somebody who opens it.
+Only its own web page is always there: then the cards are about the moon.
 
 The right knob goes from one to the next. A click brings the picture, the code or all of the words closer. Holding it asks whether to throw the notice away.
 docs/noticeboard.md is about sending them."""
@@ -44,6 +45,8 @@ GROWN = 22, 94, 464, 324                                    # and where it is th
 SCROLL, PATIENCE = 17, 26                                   # dots a second that long words go by in it, and the most seconds it's there if nobody's at the knob
 FIRST = 6                                                   # how many come round by themselves
 PRIORITY = 4                                                # ntfy's: 4 is high and 5 is urgent
+BARE = ("armchair", "barrel", "big_head", "eye", "fireplace", "frog_in_reeds", "grand_bed", "hat_stand", "little_man", "old_gent", "open_trunk", "owl", "safe", "sofa", "spectacles", "stout_man",
+        "tortoise", "two_books", "wooden_chair")            # for when there's nothing: empty things, and people who shrug or are still looking
 
 
 def _cut(name):
@@ -111,26 +114,30 @@ def sent(t):
 
 class Notice(Slides):
     name, title, fps = "notice", "Notice Board", 20
-    uses, needs = ("message", "moon"), ("moon",)
+    uses = needs = "message",
+    spent = False                                           # was the last one thrown away?
     box = 8, 28, W - 17, H - 36
     extra_for, too_for, open_for = 12, 9, 60
     short_for = property(lambda self: max(18, self.lasts[0] / self.fps))        # the glass has to have time to go away again
 
-    def __init__(self, sample=False, when=None):
+    def __init__(self, sample=False, when=None, always=False):
+        """always: with no notices, make some about the moon."""
         found = feeds.notices(sample)
+        if not found and not always:
+            raise feeds.Nothing
         self.notices = [n for n in found if n["priority"] >= PRIORITY] + [n for n in found if n["priority"] < PRIORITY]
         self.page = macui.desktop(("File", "Edit", "Goodies", "Font", "Style"), open="notice")
         self.inside = macui.window(self.page, *self.box, "Notice Board")
         self.page[self.inside] = in_hand(SCALE, CORNER)[self.inside]
-        m = feeds.moon(when, sample)
-        self.spare = [dict(id=None, priority=3, sent=None, click=None, picture=None, icon="moon", font=None, title=a, text=b) for a, b in
-                        (("To-Night!", f"The Moon, {m['lit'] * 100:.0f}% lit."), ("Take Notice", f"Full moon {m['next_full'].astimezone():%A, %B %-d.}"))]
+        if not found:
+            m = feeds.moon(when, sample)
+            self.notices = [dict(id=None, priority=3, sent=None, click=None, picture=None, icon="moon", font=None, title=a, text=b) for a, b in
+                            (("To-Night!", f"The Moon, {m['lit'] * 100:.0f}% lit."), ("Take Notice", f"Full moon {m['next_full'].astimezone():%A, %B %-d.}"))]
         for thing, sway in [("pen", 0), ("stamp", 0), ("lens", 0)] + [("cloth", 3 * k) for k in range(-3, 4)]:
             engraved.held(thing, sway)                      # these take a moment, the first time
         self._arrange()
 
     def _arrange(self):
-        self.notices = self.notices or self.spare
         self.cards, self.fresh = {}, False
         self.begin()
         for n in range(min(len(self.notices), FIRST)):      # now, and not when it's on its way
@@ -142,6 +149,15 @@ class Notice(Slides):
         self.__dict__.pop("_extras", None)
 
     deck = []                                               # engravings that haven't been seen lately, for all the boards to come
+    shrugs = []                                             # and those for an empty one
+
+    @staticmethod
+    def bare():
+        """What to say when there's nothing, and an engraving to say it with."""
+        if not Notice.shrugs:
+            Notice.shrugs = random.sample(BARE, len(BARE))
+        ink = engraving(Notice.shrugs.pop(), 170, 170)
+        return "Nothing here", (ink, np.ones_like(ink))
 
     def _deal(self):
         if not Notice.deck:
@@ -533,6 +549,9 @@ class Notice(Slides):
         return "Throw this notice away?", lambda: feeds.throw_away(m["id"]), lambda: self._gone(m)
 
     def _gone(self, m):
-        """It's been thrown away."""
-        self.notices = [o for o in self.notices if o is not m]
-        self._arrange()
+        """It's been thrown away. The last one stays on the card until the next app comes."""
+        left = [o for o in self.notices if o is not m]
+        self.spent = not left
+        if left:
+            self.notices = left
+            self._arrange()

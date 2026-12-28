@@ -239,7 +239,7 @@ class Board:
         with self.lock:
             key = json.dumps([{k: v for k, v in n.items() if k not in ("sent", "until")} for n in feeds.notices(self.sample)]), int(time.time() // 600)
             if key != self.key:
-                self.scene, self.key = Notice(self.sample), key
+                self.scene, self.key = Notice(self.sample, always=True), key
             return self.scene.frame(int(time.time() * self.scene.fps) % self.scene.frames)
 
 
