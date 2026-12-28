@@ -1,6 +1,7 @@
 # What every ESP32 screen shares
 
 The code that the Mac SE's ESP32 and the console's have in common: it holds the display service's stream open, keeps the picture up to date, and gets and mixes the sounds.
+It also starts up like a Mac, sets up the Wi-Fi from a telephone, and shows what's wrong when there's no picture.
 It works as the web page's JavaScript does, and has the same rules. How to talk to the server is in [DESIGN.md](../DESIGN.md#talking-to-the-server).
 
 It's a PlatformIO library in plain C++17, with ordinary sockets and threads, so the very same code runs on a PC, where it's tested. The Mac's program uses it from `mac-se-analog/esp32`, with
