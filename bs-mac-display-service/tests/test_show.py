@@ -4401,7 +4401,7 @@ class Choices(WithFolder):
 
     def test_old_games_beep(self):
         from oldgames.missiles import CITIES
-        for name in ("tetris", "missiles", "oregon", "mario"):
+        for name in ("tetris", "missiles", "oregon"):
             g = show.SCENES[name]()
             self.assertIsNone(g.din)                        # by itself it's quiet
             g.pressed()
@@ -5404,8 +5404,8 @@ class Choices(WithFolder):
         return g
 
     def test_old_games_by_anybody(self):
-        from oldgames import missiles, plumbers, tetris, trail
-        for kind in (tetris.Tetris, missiles.Missiles, plumbers.Plumbers, trail.Trail):
+        from oldgames import missiles, tetris, trail
+        for kind in (tetris.Tetris, missiles.Missiles, trail.Trail):
             for live in (False, True):
                 for seed in range(2):
                     with self.subTest(kind=kind.title, live=live, seed=seed):
@@ -5457,38 +5457,6 @@ class Choices(WithFolder):
             g.tick(1 / 30)
             self.assertLess(g.t, 400)
         self.assertEqual((any(g.cities), g.phase), (False, "end"))
-
-    def test_mario_bros(self):
-        from oldgames import plumbers
-        def turtle(**more):
-            return dict(dict(kind="turtle", hits=1, fast=1., x=100., y=244., vy=0., way=1, on=1, back=0., hop=0.), **more)
-        g = plumbers.Plumbers(random.Random(1), True)
-        me, luigi = g.bros
-        luigi.x, luigi.safe, g.waiting = 480., 99., []
-        me.x, g.pests = 104., [turtle(way=0)]
-        g.press()
-        for _ in range(12):
-            g.tick(1 / 30)
-        self.assertGreater(g.pests[0]["back"], 0)           # hit from below, it's on its back
-        me.x, me.y, me.on, me.vy = 60., 244., 1, 0.
-        g.turn("R", 1)
-        for _ in range(20):
-            g.tick(1 / 30)
-        self.assertEqual((g.pests, g.score, me.dead), ([], 800, None))
-        g.turn("L", -1)                                     # either knob, and the first click stops
-        self.assertEqual(me.go, 0)
-        g.coins, g.won, g.pests = [], None, [turtle(x=400., y=170., on=2), turtle(x=40., y=96., on=3)]
-        me.x, me.y, me.on, me.vx = 256., 318., 0, 0.
-        g.press()
-        for _ in range(8):
-            g.tick(1 / 30)
-        self.assertEqual((g.pow, all(e["back"] for e in g.pests)), (2, True))
-        me.x, me.y, me.on, me.safe, g.pests = 250., 318., 0, 0., [turtle(x=255., y=318., on=0)]
-        g.tick(1 / 30)
-        self.assertIsNotNone(me.dead)
-        for _ in range(120):
-            g.tick(1 / 30)
-        self.assertEqual((me.lives, me.dead), (2, None))
 
     def test_oregon_trail(self):
         from oldgames import trail
@@ -5542,7 +5510,7 @@ class Choices(WithFolder):
             self.assertLessEqual(len(wrapped(words, trail.font(24, "Geneva", "bold"), 344)), 4, words)
 
     def test_old_games_change_hands(self):
-        for name in ("tetris", "missiles", "mario", "oregon"):
+        for name in ("tetris", "missiles", "oregon"):
             with self.subTest(name=name):
                 s = show.Show([name, "numbers"], sample=True)
                 s.change = None

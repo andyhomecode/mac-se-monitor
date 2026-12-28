@@ -140,7 +140,7 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 - Space View: [NOAA STAR](https://www.star.nesdis.noaa.gov/GOES/)'s GOES pictures, Himawari's from [NICT](https://himawari8.nict.go.jp/), [NASA EPIC](https://epic.gsfc.nasa.gov/) and the
   [NASA Image and Video Library](https://images.nasa.gov/). The comet is by ESA/Rosetta/MPS for the OSIRIS team. A few are in `bs-mac-display-service/data/sample/`
 - NYC Party is drawn and written here, except for some pictures from Susan Kare's Cairo. The stores, clubs and brunch in it are made up, and it has nothing to do with the MTA, Citi Bike or anyone else that it makes fun of
-- Tetris, Missile Command, Mario Bros. and Oregon Trail were written and drawn again here, after the ones from the 1980s, for one screen at home. Nothing in them was copied from the games, and they have nothing to do with The Tetris Company, Atari, Nintendo or MECC
+- Tetris, Missile Command and Oregon Trail were written and drawn again here, after the ones from the 1980s, for one screen at home. Nothing in them was copied from the games, and they have nothing to do with The Tetris Company, Atari or MECC
 - GTA VI is a parody, drawn and written here. It has nothing to do with Rockstar Games or Sierra
 - Museum: [The Met's Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) pictures, CC0. Two are in `bs-mac-display-service/data/sample/`
 - The museum's rooms, `bs-mac-display-service/data/rooms/`, are made by `getrooms.py` from photographs on Wikimedia Commons. Whose photograph each statue is,

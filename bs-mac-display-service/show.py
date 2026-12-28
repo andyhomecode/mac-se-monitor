@@ -72,7 +72,7 @@ from scenes.codes import Codes
 from scenes.oddnews import OddNews
 from scenes.oem import OEM
 from scenes.oldpaper import OldPaper
-from scenes.oldgames import MarioBros, MissileCommand, OregonTrail, TetrisApp
+from scenes.oldgames import MissileCommand, OregonTrail, TetrisApp
 from scenes.planetarium import Planetarium
 from scenes.philosophy import Philosophy
 from scenes.plane import Plane
@@ -115,13 +115,13 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
-          "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "mario": MarioBros, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
+          "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
           "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
 PEEKS = 70                                                  # one scene in so many, somebody who's never been caught leans in (cryptids.py)
-ALONE = {"alert", "notice", "gta", "nycparty", "tetris", "missiles", "mario", "oregon", "catfacts", "etch", "moon", "well", "wiremaze", "countdown", "quakes", "oem"}              # but not in these: they matter, or have their own
+ALONE = {"alert", "notice", "gta", "nycparty", "tetris", "missiles", "oregon", "catfacts", "etch", "moon", "well", "wiremaze", "countdown", "quakes", "oem"}              # but not in these: they matter, or have their own
 SECONDS = {"radar": 29, "plane": 11,
            "notice": 10, "toasters": 21, "stocks": 18}
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})

@@ -1,7 +1,7 @@
-"""Four old games, each an app of its own in the Games folder: Tetris, Missile Command, Mario Bros. and Oregon Trail (Andy, December 27, 2026). They're in oldgames/, and this is the cabinet.
+"""Three old games, each an app of its own in the Games folder: Tetris, Missile Command and Oregon Trail (Andy, December 27, 2026). They're in oldgames/, and this is the cabinet.
 
 By itself each one plays, as they did in the arcade when nobody had a quarter. Opened by hand, or at a touch of the right knob, it's somebody's: first how to play, then a new game.
-Tetris and Missile Command take both knobs, as Andy asked, and in Mario Bros. either one runs. There a press of the left one goes on to the next app. Oregon Trail is all on the right one."""
+Tetris and Missile Command take both knobs, as Andy asked. There a press of the left one goes on to the next app. Oregon Trail is all on the right one."""
 import random
 import time
 
@@ -9,7 +9,6 @@ import art
 import icons
 from minigames.kit import Pen, hand, knob
 from oldgames.missiles import Missiles
-from oldgames.plumbers import Plumbers
 from oldgames.tetris import Tetris
 from oldgames.trail import Trail
 from paint import wrapped
@@ -142,11 +141,6 @@ class TetrisApp(OldGame):
 class MissileCommand(OldGame):
     name, title, kind = "missiles", "Missile Command", Missiles
     loading = "Counting the cities\u2026", art.bigger(icons.MISSILE)
-
-
-class MarioBros(OldGame):
-    name, title, kind = "mario", "Mario Bros.", Plumbers
-    loading = "Going down the drain\u2026", art.bigger(icons.PLUMBER)
 
 
 class OregonTrail(OldGame):

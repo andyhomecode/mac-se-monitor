@@ -29,7 +29,7 @@ FOLDERS = {
     "Control Room": [("warroom", icons.EAGLE, "War Room"), ("atc", icons.ANTENNA, "ATC"), ("tracker", icons.GLOBETROT, "Flight Tracker"), ("plane", art.JET, "Airport"), ("apocalypse", art.bomb(), "Early Warning"), ("sounds", art.loudspeaker(), "Sounds")],
     "Woo Woo": [("horoscope", icons.STARS, "Horoscope"), ("chart", icons.WHEEL, "Star Chart"), ("magic8", icons.EIGHT, "Magic 8"), ("lookup", icons.BINOCULARS, "Look Up"), ("thoughts", icons.THOUGHT, "Deep Thoughts"), ("quest", icons.RING, "Middle-earth"), ("lottery", icons.BALLS, "Lottery"), ("catfacts", icons.CAT, "Cat Facts"),
                 ("casino", icons.DICE, "Casino")],
-    "Games": [("nycparty", icons.TOKEN, "NYC Party"), ("gta", art.as_icon(art.cairo("1")), "GTA VI"), ("tetris", icons.TETROMINO, "Tetris"), ("missiles", icons.MISSILE, "Missiles"), ("mario", icons.PLUMBER, "Mario Bros."), ("oregon", icons.WAGON, "Oregon Trail"), ("etch", icons.ETCH, "Etch A Mac"), ("arithmetic", icons.OWL, "Arithmetic")],
+    "Games": [("nycparty", icons.TOKEN, "NYC Party"), ("gta", art.as_icon(art.cairo("1")), "GTA VI"), ("tetris", icons.TETROMINO, "Tetris"), ("missiles", icons.MISSILE, "Missiles"), ("oregon", icons.WAGON, "Oregon Trail"), ("etch", icons.ETCH, "Etch A Mac"), ("arithmetic", icons.OWL, "Arithmetic")],
     "Japan": [("japan", icons.FUJI, "Tokyo"), ("numbers", icons.NUMBERS, "Numbers"), ("hiragana", icons.HIRAGANA, "Hiragana"), ("vocabulary", icons.VOCABULARY, "Vocabulary"),
               ("sayit", icons.SAY_IT, "Say It"), ("phrases", icons.PHRASES, "Phrases")],
     "Screen Savers": [("toasters", icons.TOASTER, "Flying Toasters"), ("nightlights", icons.CITY, "Night Lights"), ("mirrorlines", icons.MIRROR, "Mirror Lines"),
