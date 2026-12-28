@@ -1031,6 +1031,9 @@ class Scenes(WithFolder):
 
     def test_the_governments_numbers(self):
         from scenes import money
+        from screen import font
+        self.assertEqual([name for _, name in money.PRICES], ["Headline CPI", "Core CPI", "PPI", "PCE"])                   # what they're really called
+        self.assertLess(max(font(24, "New York").getlength(name) for _, name in money.PRICES), 190)                        # clear of the charts
         d = samples.economy()
         for bare in ({}, dict(jobs=[], claims=[], pce=[], core=[]), dict(unemployment=d["unemployment"][-1:], cpi=d["cpi"][-1:])):
             for draw in (money.work, money.prices, money.coming):

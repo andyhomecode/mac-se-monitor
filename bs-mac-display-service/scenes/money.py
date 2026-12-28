@@ -15,8 +15,8 @@ FILM, GROUND = 3.2, 244                                     # seconds for the ye
 ENDS = 26, 486
 MARKS = ((1, "1 month", 0), (24, "2 years", .5), (120, "10 yr", .5), (360, "30 yr", 1))
 MONTHS = "January February March April May June July August September October November December".split()
-PRICES = (("cpi", "All of it"), ("core", "No food or gas"), ("ppi", "Wholesale"), ("pce", "The Fed\u2019s way"))
-COMING = dict(jobs="Jobs Report", cpi="Consumer Prices", ppi="Wholesale Prices", pce="Prices, Fed\u2019s Way", claims="Jobless Claims")
+PRICES = (("cpi", "Headline CPI"), ("core", "Core CPI"), ("ppi", "PPI"), ("pce", "PCE"))
+COMING = dict(jobs="Jobs Report", cpi="CPI", ppi="PPI", pce="PCE", claims="Jobless Claims")
 
 
 def title(d, left, right):
