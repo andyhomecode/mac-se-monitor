@@ -183,7 +183,7 @@ function paint(bits) {
 // Sounds. The show says when, and this page plays them. A browser won't let it until somebody has touched the page once
 const tapes = {}, speaker = window.AudioContext && new AudioContext(), volume = speaker && speaker.createGain()
 if (speaker) { volume.gain.value = .35; volume.connect(speaker.destination) }
-const tape = async url => speaker.decodeAudioData(await (await fetch(url)).arrayBuffer())
+const tape = async url => speaker.decodeAudioData(await (await fetch(url, {cache: "no-cache"})).arrayBuffer())
 async function load() {                                     // the ones it uses, so they're here in time. Any other comes when it's needed
   if (!speaker || Object.keys(tapes).length) return
   try {

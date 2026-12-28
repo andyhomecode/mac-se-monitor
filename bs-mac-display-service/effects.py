@@ -1,15 +1,19 @@
 """The sounds inside the apps: the modem, the flaps, the sirens. They're all made here, out of numbers, at the 22 kHz and 8 bits of a Macintosh, so they're ours and they're in git.
-The Macintosh's own are recordings, and in sounds.py.
+The Macintosh's own are recordings, and in sounds.py. A WAV in data/recordings with the name of one of these takes its place: the War Room's Chatter is one. That isn't in git, and without it there's still ours.
 
 An app that makes any has a Din. While it draws or plays, it tells that what has just happened, and the show (Show._listen) decides if anybody hears it: only when somebody has opened the
 app, or has a hand on its knob. An app that comes round by itself doesn't say a word. To hear them all, look at /sounds."""
 import functools
 import io
+import os
 import wave
 
 import numpy as np
 
+from screen import DATA
+
 RATE = 22254                                                # the SE's own: one for each line the tube draws
+RECORDINGS = os.path.join(DATA, "recordings")               # one channel, and one for a loop has to go round without a tick
 ALL, LOOPS = {}, set()                                      # {name: (what makes it, how loud)}, and those that go round and round
 
 
@@ -51,6 +55,11 @@ class Din:
 def data(name):
     """One of them, as a WAV."""
     make, loud = ALL[name]
+    try:
+        with open(os.path.join(RECORDINGS, name + ".wav"), "rb") as f:
+            return f.read()
+    except FileNotFoundError:
+        pass
     x = make()
     x = x / max(np.abs(x).max(), 1e-9) * loud
     if name not in LOOPS:                                   # it ends in silence, not with a tick

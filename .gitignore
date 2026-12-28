@@ -9,6 +9,7 @@ bs-mac-display-service/out/
 bs-mac-display-service/data/fonts.npz
 bs-mac-display-service/data/icons.npz
 bs-mac-display-service/data/sounds/
+bs-mac-display-service/data/recordings/
 bs-mac-display-service/data/loudspeaker.npz
 __pycache__/
 

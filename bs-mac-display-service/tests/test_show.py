@@ -4000,6 +4000,7 @@ class Choices(WithFolder):
     def test_sounds_we_made(self):
         import io, re, sounds, wave
         self._tapes("Click")
+        self._recordings()
         self.assertEqual((sounds.names(), effects.LOOPS - set(effects.ALL)), (["Click"], set()))                        # they aren't in the menus
         size = 0
         for name in effects.ALL:
@@ -4022,6 +4023,28 @@ class Choices(WithFolder):
                     for n in re.findall(r'din\.(?:play|step)\([^\n]*?"([A-Z][A-Za-z ,]+)"\)', code):
                         self.assertIn(n, effects.ALL, file)
         self.assertEqual(set(effects.ALL) - asked, set())  # none that nobody plays
+
+    def _recordings(self):
+        """An empty folder, for recordings that take the place of ours."""
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        patch = mock.patch.object(effects, "RECORDINGS", folder.name)
+        patch.start()
+        self.addCleanup(patch.stop)
+        effects.data.cache_clear()
+        self.addCleanup(effects.data.cache_clear)
+        return folder.name
+
+    def test_a_recording_takes_the_place_of_ours(self):
+        import sounds
+        self._tapes("Click")
+        folder, ours = self._recordings(), effects.data("Chatter")
+        with open(os.path.join(folder, "Chatter.wav"), "wb") as f:
+            f.write(b"a recording")
+        effects.data.cache_clear(); sounds.data.cache_clear()
+        self.assertEqual(sounds.data("Chatter"), b"a recording")
+        self.assertNotEqual(ours, b"a recording")
+        self.assertEqual(sounds.data("Klaxon")[:4], b"RIFF")                            # the others are still ours
 
     def test_a_din(self):
         d = effects.Din()
