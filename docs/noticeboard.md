@@ -13,7 +13,8 @@ everything if you don't say (`./ntfybs --help`). `$TOPIC` is `NTFY_TOPIC` in `se
     curl -H "Attach: https://example.com/cat.jpg" -d "Look at this" ntfy.sh/$TOPIC           # a picture from the web
     curl -T cat.jpg -H "Filename: cat.jpg" -H "Message: Look at this" ntfy.sh/$TOPIC        # or a file from here
 
-It's on the board within half a minute. The same page, http://thinkcentre.local:8342/post, shows what's up, keeps itself up to date, and takes down one or all of them.
+It's on the board within half a minute. The same page, http://thinkcentre.local:8342/post, has the board first, then flights, lottery tickets and stocks. With `?notices`, `?flights`,
+`?lotto` or `?stocks` at the end it has only that, and a link to the rest. It shows what's up, keeps itself up to date, and takes down one or all of them.
 So does `./ntfybs --delete`, which shows each one and asks, or `./ntfybs --delete all`, which doesn't ask.
 Its Picture box takes a name from the lists below, or the web address of a photo.
 
@@ -75,7 +76,7 @@ Flights go to a topic of their own, `NTFY_FLIGHTS` in `settings.env`, and show i
     ./ntfybs flight 2027/02/06 18:45 UA131 Bee Return
 
 The day and time are the ones where it leaves, as on the ticket. Without a time, it watches the same flight number on the days before, and goes by those. Post it again to change it, and drop it
-at http://thinkcentre.local:8342/post. It pops up the day before, three hours before, when it's up, 45 minutes before it lands and when it's down, as a Notice. If the plane says something's wrong,
+at http://thinkcentre.local:8342/post?flights. It pops up the day before, three hours before, when it's up, 45 minutes before it lands and when it's down, as a Notice. If the plane says something's wrong,
 that's an Emergency.
 
 An airline's small planes often belong to somebody else and call themselves something else. If it can't find one, post it by the name it flies under, such as `RPA4412`.

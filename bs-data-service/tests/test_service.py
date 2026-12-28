@@ -5,6 +5,7 @@ import http.server
 import io
 import json
 import os
+import re
 import socket
 import sys
 import tempfile
@@ -141,6 +142,27 @@ class Service(unittest.TestCase):
             self.assertEqual(follow.call_count, 1)
         self.store.write("feeds/message.json", dict(data=dict(notices=[dict(id=n, title=n, text="", priority=3, sent=1, until=time.time() + 99) for n in ("one", "two")])))
         self.assertIn(b"two", ask("/post")[1])
+        whole = ask("/post")[1].decode()
+        parts = re.findall(r'<section data-part="(\w+)"', whole)
+        self.assertEqual((parts, "See everything" in whole), (["notices", "flights", "lotto", "stocks"], False))
+        for query, part in (("flights", "flights"), ("lotto", "lotto"), ("lottery", "lotto"), ("Flights&did=flight", "flights"), ("stocks=1", "stocks")):
+            only = ask(f"/post?{query}")[1].decode()
+            self.assertIn(f'not([data-part="{part}"])', only)
+            self.assertIn('<a href="/post">See everything</a>', only)
+        self.assertEqual(ask("/post?nonsense")[1].decode(), whole)
+
+        def goes(form, came):                               # where a browser ends up
+            asked = urllib.request.Request(f"http://127.0.0.1:{server.server_port}/v1/stocks", form, {"Accept": "text/html", "Referer": f"http://127.0.0.1:{server.server_port}{came}"})
+            try:
+                with urllib.request.urlopen(asked, timeout=5) as r:
+                    return r.url.split("/post")[-1], r.read().decode()
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, e.read().decode()
+        with mock.patch("web.post.stock", return_value={}):
+            self.assertEqual([goes(b"stock=x", came)[0] for came in ("/post", "/post?stocks", "/post?stocks&did=stock")], ["?did=stock", "?stocks&did=stock", "?stocks&did=stock"])
+        code, wrong = goes(b"stock=", "/post?stocks")
+        self.assertEqual((code, 'not([data-part="stocks"])' in wrong, '"/post?stocks")' in wrong), (400, True, True))
         self.assertEqual(ask("/post?look=notices")[0], 200)     # there's no such feed here, and that's all right
         from feeds import watched
         with mock.patch.object(watched, "find", return_value=dict(id="^DJI", name="Dow & Co")):

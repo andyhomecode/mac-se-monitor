@@ -506,6 +506,7 @@ def add_more(f, url):
     import qr
     code = qr.picture(url, 262)
     (high, wide), big = code.shape, font(24)
+    url = url.removeprefix("http://")                       # nobody types that, and without it the rest can be large
     w, h = 484, high + 62
     x, y = (W - w) // 2, (H - h) // 2
     im = Image.fromarray(f)

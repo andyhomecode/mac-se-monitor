@@ -114,7 +114,7 @@ def sent(t):
 
 
 class Notice(Slides):
-    name, title, fps = "notice", "Notice Board", 20
+    name, title, fps, adds = "notice", "Notice Board", 20, "notices"
     uses = needs = "message",
     spent = False                                           # was the last one thrown away?
     box = 8, 28, W - 17, H - 36

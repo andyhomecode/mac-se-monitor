@@ -8,7 +8,7 @@ They're the same names and the same bytes, so a display can use either.
     /v1/pictures/...             pictures a feed's answer points to
     /v1/messages/<plane>.json    what one plane has been saying. Only over HTTP, see below
 
-There's a page for people at `/`, and one at `/post` for posting notices, flights and lottery tickets, seeing what's up and taking it down. The pictures it offers come from the
+There's a page for people at `/`, and one at `/post` for posting notices, flights and lottery tickets, seeing what's up and taking it down. `/post?notices`, `?flights`, `?lotto` and `?stocks` have only that part. The pictures it offers come from the
 display service, on port 8343. Everything is plain HTTP with no password, so keep it on the home network: anyone there can read, post and delete
 notices, flights and lottery tickets, and use the music's buttons.
 

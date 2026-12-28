@@ -2640,7 +2640,9 @@ class Scenes(WithFolder):
 
     def test_where_to_add_more(self):
         import qr
-        self.assertIsNotNone(qr.picture(show.ADD, 262))
+        for name, part in (("notice", "notices"), ("tracker", "flights"), ("lottery", "lotto"), ("stocks", "stocks"), ("moon", "")):          # each has its own part of the page
+            self.assertEqual(show.where_to_add(name), show.ADD + f"?{part}" * bool(part))
+            self.assertIsNotNone(qr.picture(show.where_to_add(name), 262))
         for name in ("notice", "tracker", "lottery"):
             s = show.Show([name], sample=True)
             s.change = None

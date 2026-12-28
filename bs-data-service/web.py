@@ -15,6 +15,7 @@
   POST /v1/sonos/volume/1         that much louder, or softer: -1. The rooms keep their balance. Up to 20 at once
   POST /v1/message/delete/<id>    throw away a message, here and at ntfy
   GET  /post                      a page to post a notice, a flight, a lottery ticket or a stock from, and to see what's up and take it down
+       /post?notices              only that part of it, or ?flights, ?lotto or ?stocks, with a link to the rest
   POST /v1/notices                put a notice on the board: title, text, priority, icon, font, click, as a form or as JSON
   POST /v1/flights                follow a flight: date, time, flight, note
   POST /v1/flights/delete/<id>    stop following one
@@ -113,11 +114,11 @@ def handler(runner):
             if url.path == "/":
                 return self.reply(200, page(runner.status()), "html")
             if url.path == "/post":
-                asked = {k: v[0] for k, v in parse_qs(url.query).items()}
+                asked = {k: v[0] for k, v in parse_qs(url.query, keep_blank_values=True).items()}
                 feed = dict(notices="message", flights="tracker", tickets="tickets", stocks="watched").get(asked.get("look"))
                 if feed in runner.jobs:
                     runner.refresh(feed)
-                return self.reply(200, self.form(TOLD.get(asked.get("did"), "")), "html")
+                return self.reply(200, self.form(TOLD.get(asked.get("did"), ""), post.part(asked)), "html")
             if url.path == "/healthz":
                 ok = runner.healthy()
                 return self.reply(200 if ok else 503, dict(ok=ok))
@@ -190,9 +191,13 @@ def handler(runner):
             self.reply(200, done)
 
         @staticmethod
-        def form(told=""):
+        def form(told="", only=""):
             return post.page(have("tracker", "flights"), told, [n for n in have("message", "notices") if time.time() < n["until"]], have("tickets", "tickets"),
-                             watched.ours(runner.store))
+                             watched.ours(runner.store), only)
+
+        def part(self):
+            """Which part of the page somebody posted from, if it was only showing one."""
+            return post.part(parse_qs(urlsplit(self.headers.get("Referer") or "").query, keep_blank_values=True))
 
         def body(self):
             long = int(self.headers.get("Content-Length") or 0)
@@ -224,9 +229,10 @@ def handler(runner):
             if not person:
                 return self.reply(code, done)
             if code != 200:
-                return self.reply(code, self.form(done["error"]), "html")
+                return self.reply(code, self.form(done["error"], self.part()), "html")
             self.send_response(303)                         # so that reloading the page doesn't post it twice
-            self.send_header("Location", f"/post?did={did}")
+            only = self.part()
+            self.send_header("Location", f"/post?{only}&did={did}" if only else f"/post?did={did}")
             self.send_header("Content-Length", "0")
             self.end_headers()
 

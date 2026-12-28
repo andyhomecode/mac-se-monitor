@@ -147,7 +147,7 @@ SPIN, WHIRL, AROUND = .3, .8, 26                            # seconds a wheel in
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
 BARE, SCAN = 6, 120                                         # seconds that a box says an app is empty, if nobody touches it, and that the card for adding more is up
-ADD = "http://thinkcentre.local:8342/post"                  # where that is: the data service's page
+ADD = "http://thinkcentre.local:8342/post"                  # where that is: the data service's page. An app's own part of it is its `adds`
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
@@ -155,6 +155,12 @@ def morning(now):
     """The next time it's MORNING, after now."""
     at = dt.datetime.fromtimestamp(now).replace(hour=MORNING, minute=0, second=0, microsecond=0)
     return (at if at.timestamp() > now else at + dt.timedelta(days=1)).timestamp()
+
+
+def where_to_add(name):
+    """The address of the page for putting more into that app, with only its part of it."""
+    part = getattr(SCENES[name], "adds", "")
+    return ADD + (f"?{part}" if part else "")
 
 
 def called(name):
@@ -1249,7 +1255,7 @@ class Show:
         if self.asking:
             a = self.asking
             name = a.get("name", self.scene.name)
-            f = (macui.question(f, a["ask"][0], a["at"]) if "ask" in a else macui.empty(f, *a["bare"], a["at"]) if "bare" in a else macui.add_more(f, ADD) if "card" in a else
+            f = (macui.question(f, a["ask"][0], a["at"]) if "ask" in a else macui.empty(f, *a["bare"], a["at"]) if "bare" in a else macui.add_more(f, where_to_add(name)) if "card" in a else
                  macui.settings(f, name, called(name), a["rows"], a["at"], a["held"], a["to"]))
         if self.list:
             can = self.list["can"]

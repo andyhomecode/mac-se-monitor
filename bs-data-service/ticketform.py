@@ -22,7 +22,7 @@ Use this shape:
 - If you can't read something for sure, put null. Don't guess. After the code block, say what you couldn't read.
 - Leave out serial numbers, bar codes, and where it was bought."""
 
-SECTION = """<section><h1><span>Lottery Tickets</span></h1><form method="post" action="/v1/tickets" id="picks">
+SECTION = """<section data-part="lotto"><h1><span>Lottery Tickets</span></h1><form method="post" action="/v1/tickets" id="picks">
 <label>Game<select id="game"></select></label>
 <div class="two"><label>First drawing<select id="first"></select></label><label>Good for<select id="draws"></select></label></div>
 <div class="two" id="also"></div><div id="plays"></div>

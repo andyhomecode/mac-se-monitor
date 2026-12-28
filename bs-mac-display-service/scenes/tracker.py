@@ -94,7 +94,7 @@ def fallen(old, new, k):
 
 
 class Tracker(Slides):
-    name, fps, EACH = "tracker", FPS, EACH
+    name, fps, EACH, adds = "tracker", FPS, EACH, "flights"
     uses = needs = "tracker",
     bare = staticmethod(lambda: ("No flights tracked", art.bigger(art.original("note")), "Add More"))
     settings = staticmethod(lambda: [prefs.Button("Add More\u2026")])

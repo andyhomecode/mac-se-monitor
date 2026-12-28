@@ -26,7 +26,7 @@ TRAY = 274                                                  # the middle of the 
 
 
 class Lottery(Slides):
-    name, fps = "lottery", FPS
+    name, fps, adds = "lottery", FPS, "lotto"
     extra_for = 8
     uses, needs = ("lottery", "tickets"), ("lottery",)
     box, enter, title = None, "venetian blinds", "Lottery"

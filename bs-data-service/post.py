@@ -25,22 +25,24 @@ button:active{background:#000;color:#fff}small{display:block}.row{display:flex;j
 .row img{display:block;max-width:100%%;max-height:7em;margin:.3em 0;border:1px solid #000}.row+.all{padding:1em 0 0}form p{margin:0 0 1em}a{color:#000}dialog{padding:0;border:1px solid #000;box-shadow:2px 2px 0 #000;width:min(94vw,50em);height:86vh}dialog[open]{display:flex;flex-direction:column}dialog::backdrop{background:#0006}
 iframe{border:0;flex:1;min-height:0}dialog form{padding:.7em 1em;border-top:1px solid #000;text-align:right}.up{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #000;padding-bottom:.5em}.up form{padding:0}button:disabled{color:#fff;-webkit-text-stroke:.5px #000}
 </style>%s</html>"""
-FORMS = """%s<section><h1><span>Follow a Flight</span></h1><form method="post" action="/v1/flights">
-<div class="two"><label>Day it leaves<input type="date" name="date" required min="%s"></label><label>Time, if you know it<input type="time" name="time"></label></div>
-<div class="two"><label>Flight<input name="flight" required maxlength="8" placeholder="UA131" autocapitalize="characters" autocomplete="off"></label><label>Note<input name="note" maxlength="60" placeholder="Bee Return"></label></div>
-<button>Follow</button><small><br>The day and time where it leaves, as on the ticket.</small></form><div class="in" id="flights">%s</div></section>
-<section><h1><span>Notice Board</span></h1><form method="post" action="/v1/notices">
+FORMS = """%s<section data-part="notices"><h1><span>Notice Board</span></h1><form method="post" action="/v1/notices">
 <label>Title<input name="title" maxlength="100"></label><label>Message<textarea name="text" rows="4" required maxlength="4000"></textarea></label>
 <div class="two"><label>How loud<select name="priority"><option value="3">Usual<option value="4">Pops up<option value="5">Emergency</select></label><label>Typeface<select name="font"><option value="">New York%s</select></label></div>
 <div class="two"><div><label>Picture<input name="icon" maxlength="500" placeholder="moof" autocapitalize="none" autocomplete="off"></label></div><label>Link<input type="url" name="click" maxlength="270"></label></div>
 <p><a id="see" target="_blank" hidden>See all the pictures</a><small>Or the web address of a photo. A link gets a QR code, and there\u2019s room for a picture with it.</small></p>
 <button>Post</button></form><div class="in" id="notices">%s</div></section>
+<section data-part="flights"><h1><span>Follow a Flight</span></h1><form method="post" action="/v1/flights">
+<div class="two"><label>Day it leaves<input type="date" name="date" required min="%s"></label><label>Time, if you know it<input type="time" name="time"></label></div>
+<div class="two"><label>Flight<input name="flight" required maxlength="8" placeholder="UA131" autocapitalize="characters" autocomplete="off"></label><label>Note<input name="note" maxlength="60" placeholder="Bee Return"></label></div>
+<button>Follow</button><small><br>The day and time where it leaves, as on the ticket.</small></form><div class="in" id="flights">%s</div></section>
 %s
-<section><h1><span>Stocks</span></h1><form method="post" action="/v1/stocks">
+<section data-part="stocks"><h1><span>Stocks</span></h1><form method="post" action="/v1/stocks">
 <label>Name or ticker<input name="stock" required maxlength="60" placeholder="AAPL" autocomplete="off"></label>
 <button>Add</button><small><br>A company, a fund or an index. Hold the right knob in Stocks to say which ones show, and when to be told about them.</small></form><div class="in" id="stocks">%s</div></section>
 <dialog><h1><span>Pictures</span></h1><iframe title="Pictures to pick from"></iframe><form method="dialog"><button>Cancel</button></form></dialog>
 <script>
+// After a mistake we're at the address that it was sent to. This is the page's own, with only the part that was showing
+if (location.pathname !== "/post") history.replaceState(null, "", "%s")
 // The display has the pictures, and a page of them. It says which one was picked
 const box = document.querySelector("dialog"), frame = box.querySelector("iframe"), see = document.getElementById("see")
 see.href = "http://" + location.hostname + ":8343/pictures"
@@ -77,6 +79,8 @@ document.addEventListener("submit", async e => {
   button.disabled = false
 })
 </script>%s"""
+PARTS = dict(notices=("notice", "board"), flights=("flight",), lotto=("lottery", "tickets", "ticket"), stocks=("stock",))        # /post?flights has only that one. The others are names that do as well
+ALONE = """<style>section[data-part]:not([data-part="%s"]){display:none}</style><section><div class="in"><a href="/post">See everything</a></div></section>"""
 LOUD = {4: "pops up", 5: "emergency"}
 
 
@@ -201,12 +205,18 @@ def _stock(s):
     return f'<b>{html.escape(s["name"])}</b><br>{html.escape(s["id"])}'
 
 
-def page(following, told="", posted=(), held=(), stocks=()):
-    """following: the flights we have. told: what to say about what was just sent. posted: what's on the Notice Board. held: lottery tickets. stocks: the ones somebody added."""
+def part(query):
+    """Which of the PARTS an address asks for, from {name: words}, or "" for all of them."""
+    return next((name for name, others in PARTS.items() if any(k.lower() in (name, *others) for k in query)), "")
+
+
+def page(following, told="", posted=(), held=(), stocks=(), only=""):
+    """following: the flights we have. told: what to say about what was just sent. posted: what's on the Notice Board. held: lottery tickets. stocks: the ones somebody added.
+    only: just that one of the PARTS shows, with a way to the rest."""
     told = told and f'<section><div class="in" role="status">{html.escape(told)}</div></section>'
     flights = _list(following, "Following", "No flights yet.", "flights", "/v1/flights/delete/", "/v1/flights/clear", "Drop", _flight)
     notices = _list(posted, "On the board", "There\u2019s nothing on the board.", "notices", "/v1/message/delete/", "/v1/notices/clear", "Delete", _notice)
     lottery = _list(held, "Your tickets", "No tickets yet.", "tickets", "/v1/tickets/delete/", "/v1/tickets/clear", "Delete", ticketform.line)
     added = _list(stocks, "Watching", "Only the usual ones.", "stocks", "/v1/stocks/delete/", "/v1/stocks/clear", "Delete", _stock)
-    return (LOOK % ("Post to the Macintosh", FORMS % (told, today().isoformat(), flights, "".join(f"<option>{f}" for f in FONTS[1:]), notices,
-                                                           ticketform.section(today(), lottery), added, ticketform.script(today())))).encode()
+    return (LOOK % ("Post to the Macintosh", FORMS % (told + (ALONE % only if only else ""), "".join(f"<option>{f}" for f in FONTS[1:]), notices, today().isoformat(), flights,
+                                                           ticketform.section(today(), lottery), added, "/post" + (f"?{only}" if only else ""), ticketform.script(today())))).encode()

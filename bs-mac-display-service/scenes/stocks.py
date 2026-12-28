@@ -250,7 +250,7 @@ class Market:
 
 
 class Stocks(Market):
-    name = "stocks"
+    name, adds = "stocks", "stocks"
     uses, needs = ("sp500", "nasdaq", "gold", "vix", "watched"), ("sp500",)
     title, splash = "Stocks", staticmethod(art.stocks_logo)
     markets_, more = MARKETS, True
