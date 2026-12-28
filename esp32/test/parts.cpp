@@ -8,6 +8,9 @@
 
 #include "../src/http.h"
 #include "../src/jukebox.h"
+#include "../src/portal.h"
+#include "../src/qr.h"
+#include "../src/screen.h"
 #include "../src/sounds.h"
 #include "../src/stream.h"
 using namespace macse;
@@ -120,8 +123,104 @@ static void words() {
     CHECK(encode("Click - Quiet (1)/é") == "Click%20-%20Quiet%20(1)%2F%C3%A9");
 }
 
-int main() {
-    stream(); sounds(); words();
+// A radio with a script: which password's right, who's there, and what it was told
+struct Script : Radio {
+    std::string right = "secret12", log, name; bool on = false, ap = false, up = true; int people = 0; Saved kept;
+    void join(const std::string& n, const std::string& p) override { log += "join " + n + "; "; on = up && p == right; }
+    bool joined() override { return on; }
+    void leave() override { on = false; }
+    void hotspot(const std::string&, const std::string&) override { if (!ap) log += "hotspot; "; ap = true; }
+    void no_hotspot() override { if (ap) log += "closed; "; ap = false; }
+    int guests() override { return people; }
+    void save(const Saved& s) override { kept = s; log += "save; "; }
+    void restart() override { log += "restart; "; }
+};
+static Saved with(const char* wifi, const char* password, const char* host = "a.local") { Saved s; s.wifi = wifi; s.password = password; s.host = host; return s; }
+
+static void setting_up() {
+    long t = 0;
+    auto run = [&](Setup& s, long ms) { for (const long end = t + ms; t < end; t += 100) s.tick(t); };
+    {   // Nothing saved: the hotspot at once. A wrong password, then a right one
+        Script r; Setup s(r, with("", ""), "Mac SE", "x"); t = 0;
+        run(s, 200); CHECK(s.state() == Setup::HOTSPOT && r.log == "hotspot; ");
+        s.submit(with("Home", "wrong123")); run(s, 1000); CHECK(s.state() == Setup::TRYING && s.why().find("Trying") == 0 && r.ap);
+        run(s, 20000); CHECK(s.state() == Setup::HOTSPOT && s.why().find("Couldn't join \"Home\"") == 0 && r.kept.wifi.empty());
+        run(s, 200000); CHECK(r.log == "hotspot; join Home; ");      // and it doesn't go on trying that one
+        s.submit(with("Home", "secret12")); run(s, 300);
+        CHECK(r.log == "hotspot; join Home; join Home; save; restart; " || r.log.find("save; restart; ") != std::string::npos);
+        CHECK(r.kept.wifi == "Home" && r.kept.password == "secret12" && r.kept.host == "a.local");
+    }
+    {   // One we know, and the router's slow. Then it's gone for a while, and comes back
+        Script r; Setup s(r, with("Home", "secret12"), "Mac SE", "x"); t = 0; r.up = false;
+        run(s, 40000); CHECK(s.state() == Setup::JOINING && !r.ap);
+        r.on = true; run(s, 200); CHECK(s.state() == Setup::ONLINE && r.log == "join Home; ");
+        r.on = false; run(s, 40000); CHECK(s.state() == Setup::JOINING && !r.ap);
+        run(s, 6000); CHECK(s.state() == Setup::HOTSPOT && r.ap && s.why().find("Can't join") == 0);
+        r.log.clear(); r.people = 1; run(s, 200000); CHECK(r.log.empty());       // somebody's on it, so leave the radio alone
+        r.people = 0; r.up = true; run(s, 300);
+        CHECK(s.state() == Setup::ONLINE && !r.ap && r.log == "join Home; closed; " && s.why().empty());
+    }
+    {   // It keeps trying the one it knows by itself, but not all the time
+        Script r; r.up = false; Setup s(r, with("Home", "secret12"), "Mac SE", "x"); t = 0;
+        run(s, 45000 + 600000); int tries = 0; for (size_t i = 0; (i = r.log.find("join", i)) != std::string::npos; i++) tries++;
+        CHECK(tries >= 7 && tries <= 11);
+    }
+    {   // Online, and only the server's changed: the Wi-Fi and its password are kept
+        Script r; Setup s(r, with("Home", "secret12"), "Mac SE", "x"); t = 0; run(s, 300);
+        s.submit(with("", "", "b.local")); run(s, 200);
+        CHECK(r.log == "join Home; save; restart; " && r.kept.wifi == "Home" && r.kept.password == "secret12" && r.kept.host == "b.local");
+    }
+    const std::string p = make_password([]() -> uint32_t { return dice(); }), p2 = make_password([]() -> uint32_t { return dice(); });
+    CHECK(p.size() == 10 && p != p2 && (p + p2).find_first_of("ilo01") == std::string::npos);
+}
+
+static void what_to_show() {
+    Patience p; using S = Setup; using L = Look;
+    CHECK(decide(S::JOINING, false, false, 0, false, p) == L::HAPPY);
+    CHECK(decide(S::JOINING, false, false, 44000, false, p) == L::HAPPY);
+    CHECK(decide(S::HOTSPOT, false, false, 0, false, p) == L::HOTSPOT);
+    CHECK(decide(S::TRYING, false, true, 0, false, p) == L::HOTSPOT);
+    CHECK(decide(S::ONLINE, false, false, 1000, false, p) == L::HAPPY);
+    CHECK(decide(S::ONLINE, true, true, 0, false, p) == L::SERVER);
+    CHECK(decide(S::ONLINE, false, true, 3000, false, p) == L::KEEP);
+    CHECK(decide(S::ONLINE, false, true, 3000, true, p) == L::KEEP);
+    CHECK(decide(S::ONLINE, false, true, 8000, true, p) == L::TROUBLE);
+    CHECK(decide(S::ONLINE, false, true, 8000, false, p) == L::HAPPY);
+    CHECK(decide(S::ONLINE, false, true, 31000, false, p) == L::TROUBLE);
+    CHECK(decide(S::JOINING, false, true, 31000, false, p) == L::HAPPY);
+}
+
+static void the_page() {
+    Saved now = with("Home", "secret12"), s; std::string wrong;
+    CHECK(read_form("wifi=Caf%C3%A9+%26+Co&other=&password=a%2Bb%25c%26d%3D1&server=192.168.1.27", true, now, &s, &wrong));
+    CHECK(s.wifi == "Caf\u00e9 & Co" && s.password == "a+b%c&d=1" && s.host == "192.168.1.27" && s.port == 8343);
+    CHECK(read_form("wifi=A&other=B&password=&server=+http://x.local:99/ ", true, now, &s, &wrong) && s.wifi == "B" && s.password.empty() && s.host == "x.local" && s.port == 99);
+    CHECK(read_form("wifi=Evil&password=whatever1&server=c.local", false, now, &s, &wrong) && s.wifi == "Home" && s.password.empty() && s.host == "c.local");
+    for (const char* bad : {"", "wifi=&server=a", "wifi=A&password=short&server=a", "wifi=A", "wifi=A&server=a:0", "wifi=A&server=a:99999", "wifi=A&server=a:x", "wifi=A&server=a%20b",
+                            "wifi=A&server=a%0d%0aX:1", "wifi=123456789012345678901234567890123&server=a", "wifi=A%00B&server=a", "wifi=A&server=%3Cb%3E"})
+        { wrong.clear(); CHECK(!read_form(bad, true, now, &s, &wrong) && !wrong.empty()); }
+    const uint8_t ip[4] = {192, 168, 4, 1};
+    std::string ask("\x12\x34\1\0\0\1\0\0\0\0\0\0\7captive\5apple\3com\0\0\1\0\1", 35);
+    std::string got = dns_answer(reinterpret_cast<const uint8_t*>(ask.data()), ask.size(), ip);
+    CHECK(got.size() == ask.size() + 16 && got.substr(0, 2) == "\x12\x34" && got[7] == 1 && got.substr(got.size() - 4) == std::string("\xC0\xA8\4\1", 4));
+    ask[32] = 28; got = dns_answer(reinterpret_cast<const uint8_t*>(ask.data()), ask.size(), ip);
+    CHECK(got.size() == ask.size() && got[7] == 0);             // IPv6: no such thing
+    for (int i = 0; i < 200000; i++) {                          // anything at all, and asan is watching
+        std::vector<uint8_t> junk(dice() % 80); for (auto& b : junk) b = dice() % 3 ? dice() % 8 : dice();
+        if (junk.size() > 6 && dice() % 2) { junk[2] = 1; junk[4] = 0; junk[5] = 1; }
+        dns_answer(junk.data(), junk.size(), ip);
+        std::string form; for (int k = dice() % 40; k > 0; k--) form += "wifi=&server%0aA+:/"[dice() % 19];
+        read_form(form, true, now, &s, &wrong);
+    }
+}
+
+int main(int n, char** a) {
+    if (n > 1) {                                                // for test_drawings.py: the squares of a QR code
+        const Qr q = qr(a[1]);
+        for (int y = 0; y < q.n; y++) { for (int x = 0; x < q.n; x++) putchar('0' + q.at(y, x)); putchar('\n'); }
+        return 0;
+    }
+    stream(); sounds(); words(); setting_up(); what_to_show(); the_page();
     printf("parts: %d checks, %d failed\n%s\n", checks, failed, failed ? "FAIL" : "PASS");
     return failed != 0;
 }

@@ -34,6 +34,7 @@ public:
     ~Viewer();
     // Waits for a picture that's newer than the last one this gave. False if there was none in time, and `to` is as it was
     bool next(uint8_t* to, int wait_ms);
+    void wait(int ms);                                  // until there's a new picture, or so long
     bool live() const { return live_; }                 // connected, and there's been a picture
     std::string trouble();                              // if not, why. For a person to read
     Jukebox* jukebox() { return jukebox_.get(); }

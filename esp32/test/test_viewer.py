@@ -265,6 +265,87 @@ def test_room_for_sounds():
     p.end()
 
 
+def free_port(kind=socket.SOCK_STREAM):
+    with socket.socket(socket.AF_INET, kind) as s:
+        s.bind(("127.0.0.1", 0)); return s.getsockname()[1]
+
+
+def ask(port, what, body=None, host="127.0.0.1", **headers):
+    """(code, headers and all, the page)"""
+    with socket.create_connection(("127.0.0.1", port), 5) as s:
+        head = "".join(f"{k}: {v}\r\n" for k, v in headers.items()) + (f"Content-Length: {len(body)}\r\n" if body is not None else "")
+        s.sendall(f"{'GET' if body is None else 'POST'} {what} HTTP/1.1\r\nHost: {host}\r\n{head}\r\n{body or ''}".encode())
+        got = b""
+        try:
+            while some := s.recv(4096):
+                got += some
+        except ConnectionResetError:                        # hung up on
+            pass
+    head, _, page = got.decode().partition("\r\n\r\n")
+    return int(head.split()[1]) if head else 0, head, page
+
+
+def lookup(port, name, kind=1):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(2)
+        s.sendto(b"\x12\x34\1\0\0\1\0\0\0\0\0\0" + b"".join(bytes([len(w)]) + w.encode() for w in name.split(".")) + b"\0" + struct.pack(">HH", kind, 1), ("127.0.0.1", port))
+        return s.recv(512)
+
+
+def test_setting_up_from_nothing():
+    web, dns = free_port(), free_port(socket.SOCK_DGRAM)
+    pics = Pictures(9)
+    server = Server([lambda l: (l.sendall(pics.whole()), time.sleep(30))])
+    dead = free_port()
+    p = Pretend(dead, "screens", "retry=100", f"http={web}", f"dns={dns}", "patience=1000,700,1000,300,1000")
+    p.wait(lambda: p.all("look") == ["HOTSPOT"])
+    assert p.all("radio") == ["hotspot Mac SE abcd2345ef"] and len(p.all("shown")) == 1
+    # A telephone comes, and looks whether there's an internet
+    assert lookup(dns, "captive.apple.com")[-4:] == bytes([127, 0, 0, 1])
+    code, head, _ = ask(web, "/hotspot-detect.html", host="captive.apple.com")
+    assert code == 302 and "Location: http://127.0.0.1/\r\n" in head
+    code, _, page = ask(web, "/")
+    assert code == 200 and "Home é" in page and "<script>" not in page and "&#60;script&#62;" in page and 'It&#39;s &#34;me&#34;' in page
+    assert "opensesame" not in page, "it gives the password away"
+    # Other people's pages can't, and nonsense doesn't
+    assert ask(web, "/save", "wifi=X&server=a", Origin="http://evil.example")[0] == 403
+    assert ask(web, "/save", "wifi=X&password=short&server=a")[0] == 400
+    assert ask(web, "/save", "wifi=X&server=a", host="evil.example")[0] == 403
+    assert ask(web, "/x" * 5000)[0] == 0
+    with socket.create_connection(("127.0.0.1", web)) as idle:             # says nothing at all, and doesn't hold it up for long
+        idle.sendall(b"GET"); t = time.monotonic(); assert ask(web, "/")[0] == 200 and time.monotonic() - t < 4
+    assert len(p.all("radio")) == 1
+    form = lambda password: urllib.parse.urlencode(dict(wifi="Home é", other="", password=password, server=f"127.0.0.1:{server.port}"))
+    shown = len(p.all("shown"))
+    assert ask(web, "/save", form("wrongwrong"), Origin="http://127.0.0.1")[0] == 200
+    p.wait(lambda: len(p.all("shown")) == shown + 2, why="'Trying', then 'Couldn't join'")
+    assert "save" not in " ".join(p.all("radio"))
+    code, _, page = ask(web, "/save", form("opensesame"))
+    assert code == 200 and "Now look at the Mac" in page
+    end = time.monotonic() + 5
+    while p.p.poll() is None and time.monotonic() < end: time.sleep(.01)
+    assert p.all("radio")[-2:] == [f"save Home é/opensesame/127.0.0.1/{server.port}", "restart"], p.all("radio")
+    p.end()
+
+
+def test_happy_mac_then_the_trouble_then_the_picture():
+    web, port = free_port(), free_port()
+    p = Pretend(port, "screens", "wifi=Home é", "retry=100", f"http={web}", "patience=1000,700,1000,300,1200")
+    p.wait(lambda: p.all("look") == ["HAPPY"])
+    assert ask(web, "/")[0] == 0, "nobody should see the page while all's well"
+    p.wait(lambda: p.all("look") == ["HAPPY", "TROUBLE"])
+    code, _, page = ask(web, "/")
+    assert code == 200 and "Wi-Fi" not in page and f"127.0.0.1:{port}" in page
+    assert ask(web, "/", host="something.else")[0] == 403
+    pics = Pictures(10)
+    s = Server([lambda l: (l.sendall(pics.whole()), time.sleep(.5)), b"HTTP/1.0 500 no\r\n\r\n", b"HTTP/1.0 500 no\r\n\r\n", b"HTTP/1.0 500 no\r\n\r\n", b"HTTP/1.0 500 no\r\n\r\n",
+                b"HTTP/1.0 500 no\r\n\r\n", b"HTTP/1.0 500 no\r\n\r\n", lambda l: (l.sendall(pics.whole() + pics.change()), time.sleep(30))], port=port)
+    p.wait(lambda: p.all("look")[2:] == ["SERVER", "KEEP", "TROUBLE", "SERVER"], 5, "KEEP, then TROUBLE at once for a 500, then SERVER")
+    p.wait(lambda: p.all("shown")[-1] == pics.sums[-1], 2)
+    assert ask(web, "/")[0] == 0
+    p.end()
+
+
 tests = [(n, f) for n, f in globals().items() if n.startswith("test_") and (len(sys.argv) < 3 or sys.argv[2] in n)]
 def run(t):
     try:

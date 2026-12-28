@@ -32,6 +32,11 @@ bool Viewer::next(uint8_t* to, int wait_ms) {
     return true;
 }
 
+void Viewer::wait(int ms) {
+    std::unique_lock<std::mutex> l(lock_);
+    news_.wait_for(l, std::chrono::milliseconds(ms), [this] { return stop_ || (live_ && made_ != given_); });
+}
+
 void Viewer::watch() {
     bool news = false;
     stream_.on_picture = [&](const uint8_t* p) { news = true; if (settings_.on_every) settings_.on_every(p); };

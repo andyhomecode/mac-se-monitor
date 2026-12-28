@@ -7,18 +7,23 @@ It's a PlatformIO library in plain C++17, with ordinary sockets and threads, so 
 
     lib_deps = symlink://../../mac-se-monitor/esp32
 
+**First, once:** `make art`. The error screens use the first Mac's font and icons, which are Apple's, so they stay out of git. It takes them from the display service's `data/`.
+
 ## Using it
 
 ```cpp
 macse::Mixer mixer(44100);
-macse::Settings s;  s.server = {"192.168.1.2", 8343};
+macse::Wifi wifi;
+macse::Saved saved = macse::Wifi::load({});             // the Wi-Fi and the server, if they've been set up
+macse::Setup setup(wifi, saved, "Mac SE", macse::make_password(esp_random));
+macse::Settings s;  s.server = {saved.host, saved.port};
 macse::Viewer viewer(s, &mixer);                        // or no mixer, for no sounds
+macse::Screen screen(viewer, setup, [&] { return wifi.address(); });
+macse::Portal portal({...});                            // the page to set it up. See mac-se-analog/esp32/src/main.cpp
 
-while (true) if (viewer.next(picture, 1000)) show(picture);     // 21,888 bytes, as in /screen.bin
+while (true) if (screen.next(picture, 1000)) show(picture);     // 21,888 bytes, as in /screen.bin
 // and in another task, forever:  mixer.render(samples, n);     then send them to the speaker
 ```
-
-`viewer.live()` says whether there's a server, and `viewer.trouble()` what's wrong if there isn't. It never gives up. Start Wi-Fi first.
 
 | File | |
 |---|---|
@@ -26,17 +31,37 @@ while (true) if (viewer.next(picture, 1000)) show(picture);     // 21,888 bytes,
 | `http` | Asks for something, and reads what comes |
 | `sounds` | Reads a WAV, of 8 or 16 bits and any rate, and mixes: one voice, three effects, and one going round and round under them |
 | `jukebox` | Which sound to play when. Fetches them ahead of time, and keeps up to 5 MB |
-| `viewer` | All of that together, on threads of its own |
+| `viewer` | The connection to the server: all of those together, on threads of its own |
+| `setup` | Getting on the Wi-Fi, and when to ask for help. Only the decisions |
+| `wifi` | The real radio, and what's saved. The only file that needs an ESP32 |
+| `portal` | The page to set it up with, and the little name server that makes a telephone open it |
+| `drawings`, `qr` | The Happy Mac, how to set it up, and what's wrong |
+| `screen` | Which of those to show, or the server's picture |
+
+## What it shows when there's no picture
+
+| | |
+|---|---|
+| The server's just gone | The last picture, for 5 seconds. It's often back by then |
+| Joining the Wi-Fi, or waiting for the server | The Happy Mac, as if it's starting. For the server, until it's been 30 seconds |
+| No Wi-Fi set up, or it can't be joined in 45 seconds | How to set it up, with a QR code for joining its own network |
+| Anything else, or an error such as a 500 | The bomb, what's wrong, and where the page is |
+
+The boxes move a little every minute, so they don't burn in.
+
+**Setting it up:** its own network is called Mac SE, with a new password every time it starts, which only the screen shows. The page there asks for the Wi-Fi and the server. They're saved only once the Wi-Fi has been joined, so a wrong password does no harm.
+While nobody's on its network it also tries the Wi-Fi it knows, once a minute, so it gets over a power cut by itself.
+On the home network the page can only change the server, and it's only there while the bomb is up. Neither page ever shows the Wi-Fi's password.
 
 ## Testing
 
-- `make -j4 test`: the parts, then a pretend ESP32 against a pretend server that cuts messages up, sends nonsense, goes quiet and hangs up. It all runs with checks for misused memory, and the pretend ESP32 with one for threads in each other's way, too.
-- `make real`: a minute of the real display service. Every picture is compared, dot for dot, with one worked out separately.
+- `make -j4 test`: the parts, the drawings, then a pretend ESP32 against a pretend server that cuts messages up, sends nonsense, goes quiet and hangs up. The setup is played through as well, with a pretend radio, from the hotspot to a restart.
+  It all runs with checks for misused memory, and the pretend ESP32 with one for threads in each other's way, too. The drawings are left in `build/screens.png`, to look at.
+- `make real`: a minute of the real display service. Every picture is compared, dot for dot, with one worked out separately. On December 28, 2026 it ran for an hour (`FOR=3600`): 35,516 pictures, all of them right, on one connection.
 
 ## Not done yet
 
-- **What to show when something's wrong:** the Happy Mac while the server's coming up, how to set up the Wi-Fi, and errors. For now the last picture stays, and `trouble()` has the words.
-- **Setting up Wi-Fi** from a hotspot. The Mac's program has the name and password built in.
 - **Sending what's pressed,** which only the console needs.
+- **The real radio.** `wifi.cpp` builds, and that's all that can be said until there's a board to try it on.
 - **The console's chip.** It has been built for the ESP32-S3 but not the ESP32-P4, and hasn't run on either.
-- **An hour** against the real server, which is E3 in [PLAN.md](../PLAN.md#the-esp32s-code). A minute is the most so far.
+- **A restart of the real server.** It gets over a pretend one's.
