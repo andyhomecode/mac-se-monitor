@@ -1,0 +1,6 @@
+{
+  "name": "macse-viewer",
+  "version": "0.1.0",
+  "description": "What every ESP32 screen shares: the stream from the display service, and its sounds",
+  "build": {"flags": "-std=gnu++17", "srcDir": "src"}
+}

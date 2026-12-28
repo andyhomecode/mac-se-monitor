@@ -54,7 +54,7 @@ The web page, the console and the Mac work the same way (Andy, December 28, 2026
   the first thing to try is a short delay there. We'll change the design only if we need to.
 - **Nothing's special to one screen on the server.** It doesn't know who's asking. What a screen needs, all of them can have.
 - **The code for both ESP32s is written once** and kept here, next to the server it talks to: Wi-Fi, the stream, the sounds, sending what's pressed, and the error screens. Each device adds how to show a picture, how to make a sound, and which pins its controls are on.
-  Not started. It should build on a PC as well, so it can be tested against the real server without any hardware.
+  It's in [`esp32/`](esp32/README.md), which says what's done. It builds on a PC as well, so it's tested against the real server without any hardware.
 - **What it says when something's wrong** (Andy, December 26, 2026): the Happy Mac while the server's coming up, as if it's booting. With no Wi-Fi, how to join its hotspot to set it up, with a QR code if there's room. For anything else, such as a TCP error or a 500, that error.
   If the server can still send a picture, it draws the error itself.
 
@@ -96,7 +96,7 @@ An ESP32 connects the same way: it holds one stream open while its screen is on.
 - **With `/stream.bin?sounds=all` come the ones from inside the apps, too,** as two more letters, made up like `S`:
   - **`E` is an effect:** a flap, a honk. Up to three play at once, along with an `S`, and a fourth cuts off the first. With no name, all of them stop: whoever was listening has gone on.
   - **`M` goes round and round under the rest,** such as a siren or the dance music, until the next `M`. With no name, it's quiet. Somebody who connects in the middle is told, too. If the connection's lost, stop it.
-  - `/sounds.json` lists them as well, unless they're turned off. All 57 come to 1.9 MB, at 22 kHz and 8 bits, so they fit in the ESP32's 8 MB.
+  - `/sounds.json` lists them as well, unless they're turned off. All 61 come to 1.9 MB, so they fit in the ESP32's 8 MB. Most are 22,254 a second and 8 bits, but not all: some are 11,127 a second, and some 16 bits, even at 44,100. So read what each WAV says (December 28, 2026).
 
 `GET /screen.bin` is one whole picture, 21,888 bytes and not packed. It's the easiest to begin with.
 `GET /stream` is the same show as PNGs, for anything else. A picture that stays up comes once more after a tenth of a second, because Chrome only shows one when the next begins,

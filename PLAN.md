@@ -26,6 +26,7 @@ What the Mac's ESP32 and the console's share, so it's kept here. None of it need
 
 - [x] **E1. The stream** (2026-12-26). One for every screen, of only what's changed. It's in DESIGN.md, under [Talking to the server](DESIGN.md#talking-to-the-server). The web page uses it. It took the place of clips.
 - [ ] **E2. The shared ESP32 code.** Wi-Fi, the stream, the sounds, sending what's pressed, and what to show when something's wrong. For the Mac's ESP32 and the console's alike.
+      It's in [`esp32/`](esp32/README.md). The stream and the sounds are done, and tested on a PC (2026-12-28). It builds for the Mac's chip, and hasn't been tried for the console's.
       *Done when:* it builds for both chips and on a PC.
 - [ ] **E3. A pretend ESP32 on the PC,** which is that code with a window in place of the screen.
       *Done when:* for an hour its picture is the same as the server's, dot for dot, and it comes back by itself after the server restarts.
