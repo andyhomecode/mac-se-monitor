@@ -1696,6 +1696,21 @@ class Tickets(unittest.TestCase):
         self.assertEqual(self.look(), [])
         self.assertEqual(self.store.cache("tickets")["results"], {})
 
+    def test_waiting_for_a_game_drawn_twice_a_day(self):
+        for game, table, column, numbers in (("take 5", "dg63", "midday_winning_numbers", "3 13 20 22 27"), ("numbers", "hsys", "midday_daily", "1 2 3"), ("win 4", "hsys", "midday_win_4", "1 2 3 4")):
+            with self.subTest(game):
+                self.now, self.said, self.asked[:] = dt.datetime(2026, 12, 27, 12, tzinfo=ZONE).timestamp(), [], []
+                self.store.cache("tickets", {})
+                self.said = [dict(event="message", id="a", time=int(self.now), message=f"{game} 12/27 midday {numbers}")]
+                self.assertEqual((self.look()[0]["left"], self.asked), (1, []))
+                self.now += 3 * 3600                         # drawn, but not published
+                self.look(), self.look()
+                self.assertEqual((self.look()[0]["left"], len(self.asked)), (1, 1))
+                self.rows[table] = [{"draw_date": "2026-12-27T00:00:00.000", column: numbers if game == "take 5" else numbers.replace(" ", "")}]
+                self.now += 1000
+                t, = self.look()
+                self.assertEqual((t["won"], t["left"]), (True, 0))
+
     def test_winning_twice_a_day(self):
         self.rows["hsys"] = [dict(draw_date="2026-12-27T00:00:00.000", evening_daily="7", midday_daily="123", evening_win_4="42")]
         self.said = [dict(event="message", id="a", time=int(self.now), message="numbers today both 007")]

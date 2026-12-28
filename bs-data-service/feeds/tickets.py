@@ -428,11 +428,12 @@ class Tickets(Feed):
     def look(g, some, results, looked, now):
         """Get the drawings we haven't got, if they've been."""
         got = results.get(g, {})
-        due = [d for t in some for d, w in slots(t) if at(g, d, w) < now and w not in got.get(d.isoformat(), {})]
-        if not due or now - looked.get(g, 0) < AGAIN and all(at(g, d, "") < now - DAY or d.isoformat() in looked.get(g + " days", ()) for d in due):
+        due = [(d, w) for t in some for d, w in slots(t) if at(g, d, w) < now and w not in got.get(d.isoformat(), {})]
+        if not due or now - looked.get(g, 0) < AGAIN and all(at(g, d, w) < now - DAY or d.isoformat() in looked.get(g + " days", ()) for d, w in due):
             return
-        looked[g], looked[g + " days"] = now, sorted({d.isoformat() for d in due})
-        ask = urllib.parse.urlencode({"$where": f"draw_date between '{min(due)}' and '{max(due)}'", "$order": "draw_date DESC", "$limit": 250})
+        days = sorted({d.isoformat() for d, _ in due})
+        looked[g], looked[g + " days"] = now, days
+        ask = urllib.parse.urlencode({"$where": f"draw_date between '{days[0]}' and '{days[-1]}'", "$order": "draw_date DESC", "$limit": 250})
         try:
             rows = net.get_json(URL.format(GAMES[g].table) + ask)
         except (OSError, ValueError) as e:
