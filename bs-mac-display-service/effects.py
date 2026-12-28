@@ -218,20 +218,6 @@ def _gavel():
     return mix(.4, (0, dying(hiss(.03, 600, 5000), .003, .0005), .7), (0, ring((335, 790, 1310), .4, .035)), (.012, dying(wavy([190, 120], .3, "round"), .05), .8))
 
 
-# -- the radio -------------------------------------------------------------------
-
-@sound("Mike", .45)
-def _mike():
-    """Somebody lets go of the button."""
-    return mix(.09, (0, dying(hiss(.02, 400, 3500), .003), 1), (.012, hiss(.05, 700, 3200, 6), .5), (.066, dying(hiss(.02, 400, 3500, 3), .004), .9))
-
-
-@sound("Radio", .55)
-def _radio():
-    """And presses it."""
-    return mix(.42, (0, dying(hiss(.02, 400, 3500), .004)), (.02, hiss(.3, 700, 3200, 9), .55), (.05, wavy(1010, .07, "round"), .3), (.32, dying(hiss(.05, 300, 3300, 4), .008)))
-
-
 # -- the casino and the lottery ----------------------------------------------------
 
 @sound("Peg", .5)

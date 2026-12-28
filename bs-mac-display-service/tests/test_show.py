@@ -4183,12 +4183,7 @@ class Choices(WithFolder):
         many = len(balls.games[0]["numbers"]) + (balls.games[0]["bonus"] is not None)
         heard = [k for _, k in self._listen(balls, 8, lambda t: balls.pick(n, False, t, t))]
         self.assertEqual((heard.count("Pop"), heard.count("Ball")), (many, many))
-        planes = make("atc")
-        planes.din.on, heard = bool(planes.stops()), []
-        for n, opened in ((0, False), (0, False), (1, False), (1, True), (1, True), (1, False)):
-            planes.pick(n, opened, .1, .1)
-            heard.append(planes.din.take())
-        self.assertEqual(heard, [["Mike"], [], ["Mike"], ["Radio"], [], ["Mike"]])
+        self.assertFalse(hasattr(make("atc"), "din"))       # Andy had its sounds taken out
         flight = make("tracker")
         soon = dict(flight.some[0], state="ground", departs=int(flight.now) + 65, trouble=None)
         heard = self._listen(flight, 9, lambda t: flight._clock(soon, t))

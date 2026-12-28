@@ -23,7 +23,6 @@ from PIL import Image, ImageDraw
 import antenna
 import art
 import cockpit
-import effects
 import feeds
 import macui
 import transitions
@@ -89,7 +88,7 @@ class ATC:
     intro = antenna.ping, antenna.LONG
 
     def __init__(self, sample=False, when=None):
-        self.sample, sky, self.din = sample, feeds.traffic(sample), effects.Din()
+        self.sample, sky = sample, feeds.traffic(sample)
         self.sky, self.now = sky["planes"], sky["time"].timestamp()
         with open(os.path.join(DATA, "newyork.json")) as f:
             self.data = json.load(f)
@@ -385,8 +384,6 @@ class ATC:
         """The scope with a box around one plane, and who it is. Open: its details."""
         v = self.hand
         p, t = v.planes[n], self.since + t
-        self.din.steps.setdefault("plane", None)            # the first one, too
-        self.din.step("plane", (p["id"], bool(opened)), "Radio" if opened else "Mike")
         f = self._scope(v, round(t * self.fps), p, age)
         beam_at = min(self._last(p, t), v.end)
         x, y = round(p["x"] + p["dx"] * beam_at), round(p["y"] + p["dy"] * beam_at)
@@ -479,7 +476,6 @@ class ATC:
         f[m.inside] = np.asarray(im)[m.inside]
 
     def frame(self, i):
-        self.din.steps.pop("plane", None)
         t = i / FPS
         leg = next((n for n, (at, look, stay) in enumerate(self.legs) if i < at + look + 2 * ZOOM + stay), None)
         if leg is None:

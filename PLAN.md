@@ -266,7 +266,7 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. The web 
 - **The amplifier and the wiring** are in `mac-se-analog`. The ESP32 plays the sounds, so its share of that is in E2.
 - **How it would work:** a scene names a sound along with its picture, and the server sends it before it's needed, so it plays at once.
   Volume is still to do. Mute and quiet at night are done. Critical alerts beep first, since the menu bar only blinks because there's no sound.
-- **The server's part is done** (2026-12-28): it says what to play and when, in `/stream.bin?sounds` (DESIGN.md), and the web page plays it. We have an SE's own four sounds and 18 later ones, and 57 of ours for inside the apps, all at `/sounds`. For those the ESP32 has to mix up to five at once. The ESP32 only has to fetch the WAVs in `/sounds.json` and play them. They're 8 or 16 bits, one channel, at 11 to 44 kHz. Which is for what, and the quiet hours, are picked in the Sounds app.
+- **The server's part is done** (2026-12-28): it says what to play and when, in `/stream.bin?sounds` (DESIGN.md), and the web page plays it. We have an SE's own four sounds and 18 later ones, and 55 of ours for inside the apps, all at `/sounds`. For those the ESP32 has to mix up to five at once. The ESP32 only has to fetch the WAVs in `/sounds.json` and play them. They're 8 or 16 bits, one channel, at 11 to 44 kHz. Which is for what, and the quiet hours, are picked in the Sounds app.
 - *Done when:* an urgent message beeps on the real speaker as its box opens.
 
 ### Asked for on December 25, 2026
