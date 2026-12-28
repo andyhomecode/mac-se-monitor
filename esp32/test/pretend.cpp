@@ -1,6 +1,6 @@
 // An ESP32 with no ESP32: the same code, on a PC. Says what it would show and play, a line at a time, for the tests.
 //   pretend HOST PORT [silence=ms] [retry=ms] [slow=ms] [room=bytes] [frames=FILE] [quiet]
-//           [screens] [wifi=NAME] [http=PORT] [dns=PORT] [patience=join,tryout,again,keep,happy]
+//           [screens] [wifi=NAME] [http=PORT] [dns=PORT] [patience=join,tryout,again,keep,happy] [boot=alone,icon,last]
 // screens: with the error screens and the Wi-Fi set-up, and a pretend radio, which knows one network: "Home é", and its password "opensesame".
 // slow: how long its screen takes to show a picture. frames: every picture it shows, one after another.
 #include <signal.h>
@@ -66,6 +66,7 @@ int main(int n, char** a) {
     const bool screens = o.count("screens");
     Patience patience;
     if (o.count("patience")) sscanf(o["patience"].c_str(), "%ld,%ld,%ld,%ld,%ld", &patience.join, &patience.tryout, &patience.again, &patience.keep, &patience.happy);
+    if (o.count("boot")) sscanf(o["boot"].c_str(), "%ld,%ld,%ld", &patience.alone, &patience.icon, &patience.last);
     Saved saved; saved.wifi = o["wifi"]; saved.password = "opensesame"; saved.host = a[1]; saved.port = atoi(a[2]);
     PretendRadio radio;
     Setup setup(radio, saved, "Mac SE", "abcd2345ef", patience);

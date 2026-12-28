@@ -20,6 +20,7 @@ data = subprocess.run([draw], capture_output=True, check=True).stdout
 shots = np.unpackbits(np.frombuffer(data, np.uint8)).reshape(-1, 342, 512).astype(bool)
 desk = np.indices((342, 512)).sum(0) % 2 == 0
 spilled = 0
+happy, shots = shots[:3], shots[2:]                           # the rest are boxes
 for k, s in enumerate(shots[1:], 1):
     ys, xs = np.nonzero(s != desk)
     y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
@@ -30,5 +31,8 @@ for k, s in enumerate(shots[1:], 1):
     if k < len(shots) - 1 and not (clean and y0 >= 3 and x0 >= 3 and y1 <= 338 and x1 <= 508):
         spilled += 1; print(f"  WRONG  screen {k} runs out of its box")
 Image.fromarray(np.vstack([np.hstack([np.pad(shots[i], 4) for i in row]) for row in ((0, 1), (2, 3), (4, 13))])).save(HERE + "/build/screens.png")
-print(f"  {len(shots)} screens, {spilled} spilled")
+Image.fromarray(np.hstack([np.pad(s, 4) for s in happy])).save(HERE + "/build/startup.png")
+same = (happy[0] == happy[1])[:280].all() and (happy[1] == happy[2])[:280].all() and (happy[0] != happy[1]).any() and (happy[1] != happy[2]).any()
+wrong += not same                                           # the icons are at the bottom, and touch nothing else
+print(f"  {len(shots) + 2} screens, {spilled} spilled")
 print("FAIL" if wrong or spilled else "PASS"); sys.exit(bool(wrong or spilled))

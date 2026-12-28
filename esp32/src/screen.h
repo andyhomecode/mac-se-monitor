@@ -11,6 +11,21 @@ enum class Look { KEEP, SERVER, HAPPY, HOTSPOT, TROUBLE };
 // The rule. gone: milliseconds since there was last a picture from the server, or since power-on
 Look decide(Setup::State wifi, bool live, bool ever, long gone, bool broken, const Patience& p);
 
+// Starting up. The extensions come one at a time, as they load, and never so fast that nobody sees them:
+// the server's first picture is often there within a second, and waits.
+class Boot {
+public:
+    explicit Boot(const Patience& p) : p_(p) {}
+    void step(long since_on, bool online, bool live, Look look);
+    int loaded() const { return loaded_; }              // 0, 1 with the Wi-Fi, 2 with the server
+    bool done() const { return done_; }
+private:
+    Patience p_;
+    int loaded_ = 0;
+    long next_ = -1;
+    bool done_ = false;
+};
+
 class Screen {
 public:
     // address: where the page is, on whichever network we're on now
@@ -26,7 +41,8 @@ private:
     Patience patience_;
     std::atomic<Look> look_{Look::KEEP};
     bool ever_ = false;
-    long last_live_;
+    long on_, last_live_;
+    Boot boot_;
     std::string drawn_;                                 // what's on it now, in words
 };
 

@@ -328,6 +328,20 @@ def test_setting_up_from_nothing():
     p.end()
 
 
+def test_starting_up():
+    pics = Pictures(11)
+    def show(line):
+        line.sendall(pics.whole()); time.sleep(.5); line.sendall(pics.change() + pics.change()); time.sleep(30)
+    p = Pretend(Server([show]).port, "screens", "wifi=Home é", "boot=500,400,600")
+    p.wait(lambda: "SERVER" in p.all("look"))
+    p.wait(lambda: p.all("shown")[-1] == pics.sums[-1], 2)
+    # The Happy Mac, then with one icon, then with two, and only then the server's, and the newest one at that
+    assert p.all("look") == ["HAPPY", "SERVER"] and len(p.all("shown")) == 4 and pics.sums[0] not in p.all("shown"), p.all("shown")
+    at = [l[0] for l in p.lines if l[1] == "shown"]
+    assert .4 < at[1] - at[0] < .9 and .35 < at[2] - at[1] < .8 and .55 < at[3] - at[2] < 1, at
+    p.end()
+
+
 def test_happy_mac_then_the_trouble_then_the_picture():
     web, port = free_port(), free_port()
     p = Pretend(port, "screens", "wifi=Home é", "retry=100", f"http={web}", "patience=1000,700,1000,300,1200")

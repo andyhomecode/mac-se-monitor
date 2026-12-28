@@ -27,6 +27,7 @@ src/art_data.h: art.py
 	python3 art.py
 drawings: build/parts-asan build/draw-asan
 	python3 test/test_drawings.py build/parts-asan build/draw-asan
+	build/draw-asan build/startup-beep.wav
 parts-asan: build/parts-asan
 	build/parts-asan
 viewer-asan viewer-tsan: viewer-%: build/pretend-%

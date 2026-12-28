@@ -36,6 +36,34 @@ TapeRef Tape::from_wav(const uint8_t* wav, size_t n) {
     return nullptr;
 }
 
+// Made the way the Mac made it, from 1984 until the Mac II. Charlie Kellner's idea: fill the buffer with a square wave, then keep
+// averaging each sample with the next one until it's flat. The corners go first, so it starts as a buzz and ends as a bell.
+//     https://www.folklore.org/Boot_Beep.html
+// 37 samples at 22,254 a second is 601 Hz, and it's said to be 600. How fast it dies away is by ear: that's PASSES.
+// It's cut off after half a second, while it still rings, because that sounded best (Andy, December 28, 2026). That's FRAMES.
+TapeRef startup_beep() {
+    constexpr int RATE = 22254, WAVE = 37, FRAMES = 30, PASSES = 14;       // a frame is a 60th of a second: ten waves, as in the Mac's own buffer
+    float wave[WAVE];
+    for (int i = 0; i < WAVE; i++) wave[i] = i < WAVE / 2 ? 127 * WAVE / float(2 * (WAVE / 2)) * .97f : -127 * WAVE / float(2 * (WAVE - WAVE / 2)) * .97f;    // the middle's at 0
+    std::vector<uint8_t> wav(44 + FRAMES * 10 * WAVE);
+    uint8_t* p = wav.data();
+    auto put = [&](uint32_t v, int n) { while (n--) { *p++ = v; v >>= 8; } };
+    auto word = [&](const char* s) { memcpy(p, s, 4); p += 4; };
+    word("RIFF"); put(wav.size() - 8, 4); word("WAVE"); word("fmt "); put(16, 4); put(1, 2); put(1, 2); put(RATE, 4); put(RATE, 4); put(1, 2); put(8, 2);
+    word("data"); put(wav.size() - 44, 4);
+    for (int f = 0; f < FRAMES; f++) {
+        for (int i = 0; i < 10 * WAVE; i++) *p++ = uint8_t(std::clamp(int(wave[i % WAVE] + 128.5f), 0, 255));
+        for (int k = 0; k < PASSES; k++) {
+            // One pass with the next sample, one with the last, so it doesn't creep along and click between frames
+            const float first = wave[0], last = wave[WAVE - 1];
+            if (k % 2) for (int i = 0; i < WAVE; i++) wave[i] = (wave[i] + (i + 1 < WAVE ? wave[i + 1] : first)) / 2;
+            else for (int i = WAVE - 1; i >= 0; i--) wave[i] = (wave[i] + (i ? wave[i - 1] : last)) / 2;
+        }
+    }
+    for (int i = 0; i < 220; i++) { uint8_t& s = wav[wav.size() - 1 - i]; s = uint8_t(128 + (s - 128) * i / 220); }     // in the last hundredth, or it'd click
+    return Tape::from_wav(wav.data(), wav.size());
+}
+
 Tape::~Tape() { big_free(data_); }
 
 void Mixer::voice(TapeRef t) { std::lock_guard<std::mutex> l(lock_); voice_ = {std::move(t), 0}; }

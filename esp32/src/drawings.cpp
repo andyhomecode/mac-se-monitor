@@ -78,13 +78,19 @@ static Corner alert(uint8_t* p, int w, int h, int moment) {
     return {x, y};
 }
 
-void draw_happy_mac(uint8_t* p) {                       // as it looks while a Mac starts
-    desktop(p);
-    const int x = (WIDTH - art::HAPPY_W) / 2, y = (HEIGHT - art::HAPPY_H) / 2, row = (art::HAPPY_W + 7) / 8;
-    for (int j = 0; j < art::HAPPY_H; j++) for (int i = 0; i < art::HAPPY_W; i++) {
-        const int at = j * row + i / 8, bit = 7 - i % 8;
-        if (art::SHAPE[at] >> bit & 1) dot(p, x + i, y + j, art::HAPPY[at] >> bit & 1);
+static void icon(uint8_t* p, int x, int y, int w, int h, const uint8_t* white, const uint8_t* shape) {
+    for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) {
+        const int at = j * ((w + 7) / 8) + i / 8, bit = 7 - i % 8;
+        if (shape[at] >> bit & 1) dot(p, x + i, y + j, white[at] >> bit & 1);
     }
+}
+
+void draw_happy_mac(uint8_t* p, int loaded) {
+    desktop(p);
+    icon(p, (WIDTH - art::HAPPY_W) / 2, (HEIGHT - art::HAPPY_H) / 2, art::HAPPY_W, art::HAPPY_H, art::HAPPY, art::SHAPE);
+    // From the left, next to each other but not joined up, as they always were
+    if (loaded > 0) icon(p, 12, HEIGHT - 44, 32, 32, art::WIFI, art::WIFI_SHAPE);
+    if (loaded > 1) icon(p, 50, HEIGHT - 44, 32, 32, art::JOINED, art::JOINED_SHAPE);
 }
 
 void draw_hotspot(uint8_t* p, const std::string& name, const std::string& password, const std::string& address, const std::string& why, int moment) {

@@ -22,7 +22,17 @@ Look decide(Setup::State wifi, bool live, bool ever, long gone, bool broken, con
 }
 
 Screen::Screen(Viewer& viewer, Setup& setup, std::function<std::string()> address, Patience patience)
-    : viewer_(viewer), setup_(setup), address_(std::move(address)), patience_(patience), last_live_(now_ms()) {}
+    : viewer_(viewer), setup_(setup), address_(std::move(address)), patience_(patience), on_(now_ms()), last_live_(on_), boot_(patience) {}
+
+void Boot::step(long now, bool online, bool live, Look look) {
+    if (done_) return;
+    if (look == Look::HOTSPOT || look == Look::TROUBLE) { done_ = true; return; }      // it isn't going to be a normal start
+    if (next_ < 0) next_ = p_.alone;
+    if (now < next_) return;
+    if (loaded_ == 0 && online) { loaded_ = 1; next_ = now + p_.icon; }
+    else if (loaded_ == 1 && live) { loaded_ = 2; next_ = now + p_.last; }
+    else if (loaded_ == 2) done_ = true;
+}
 
 bool Screen::next(uint8_t* to, int wait_ms) {
     for (const long until = now_ms() + wait_ms;;) {
@@ -31,7 +41,12 @@ bool Screen::next(uint8_t* to, int wait_ms) {
         const bool live = viewer_.live();
         if (live) { last_live_ = now; ever_ = true; }
         const std::string trouble = viewer_.trouble();
-        const Look look = decide(setup_.state(), live, ever_, now - last_live_, trouble.compare(0, 4, "HTTP") == 0, patience_);
+        const Setup::State wifi = setup_.state();
+        Look look = decide(wifi, live, ever_, now - last_live_, trouble.compare(0, 4, "HTTP") == 0, patience_);
+        boot_.step(now - on_, wifi == Setup::ONLINE, live, look);
+        const bool starting = !boot_.done();
+        if (starting && look != Look::HOTSPOT && look != Look::TROUBLE) look = Look::HAPPY;
+        const int loaded = starting ? boot_.loaded() : wifi == Setup::ONLINE;
         look_ = look;
         const int slice = std::clamp(until - now, 0L, 100L);
         if (look == Look::SERVER) {
@@ -41,11 +56,12 @@ bool Screen::next(uint8_t* to, int wait_ms) {
             const int moment = now / patience_.moment;
             const std::string address = address_(), why = setup_.why();
             std::string words = std::to_string(int(look));
+            if (look == Look::HAPPY) words += " " + std::to_string(loaded);
             if (look == Look::HOTSPOT) words += why + address + std::to_string(moment);
             if (look == Look::TROUBLE) words += trouble + address + std::to_string(moment);
             if (look != Look::KEEP && words != drawn_) {
                 drawn_ = words;
-                if (look == Look::HAPPY) draw_happy_mac(to);
+                if (look == Look::HAPPY) draw_happy_mac(to, loaded);
                 if (look == Look::HOTSPOT) draw_hotspot(to, setup_.hotspot_name, setup_.hotspot_password, address, why, moment);
                 if (look == Look::TROUBLE) {
                     std::string what = trouble.empty() ? "The server's gone" : trouble;
@@ -54,7 +70,8 @@ bool Screen::next(uint8_t* to, int wait_ms) {
                 }
                 return true;
             }
-            viewer_.wait(slice);
+            if (live) std::this_thread::sleep_for(std::chrono::milliseconds(std::min(slice, 50)));      // there's a picture, and it can wait
+            else viewer_.wait(slice);
         }
         if (now_ms() >= until) return false;
     }

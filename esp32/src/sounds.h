@@ -27,6 +27,7 @@ private:
     int bytes_ = 1;
 };
 using TapeRef = std::shared_ptr<Tape>;
+TapeRef startup_beep();                                 // the one a Mac SE makes when it's switched on
 
 class Mixer {
 public:

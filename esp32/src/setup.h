@@ -27,6 +27,9 @@ struct Patience {                                       // all in milliseconds
     long again = 60000;                                 // from one try to the next while the hotspot's open
     long keep = 5000;                                   // the last picture stays this long after the server's gone
     long happy = 30000;                                 // and then a Happy Mac, until it's this long
+    long alone = 1500;                                  // at power-on: the Happy Mac by itself, at least this long
+    long icon = 800;                                    // from one extension to the next, at least
+    long last = 1200;                                   // and a look at the last one, before the first picture
     long moment = 60000;                                // until a box moves over, against burn-in
 };
 

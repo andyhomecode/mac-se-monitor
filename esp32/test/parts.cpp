@@ -190,6 +190,32 @@ static void what_to_show() {
     CHECK(decide(S::JOINING, false, true, 31000, false, p) == L::HAPPY);
 }
 
+static void starting() {
+    Patience p; using L = Look;
+    auto when = [&](long online, long live) {              // {when each icon came, and when it was over}
+        Boot b(p); std::vector<long> at; int was = 0;
+        for (long t = 0; t < 60000 && !b.done(); t += 10) { b.step(t, t >= online, t >= live, L::HAPPY); if (b.loaded() != was) { was = b.loaded(); at.push_back(t); } if (b.done()) at.push_back(t); }
+        return at;
+    };
+    CHECK((when(0, 0) == std::vector<long>{1500, 2300, 3500}));             // all at once: they still come one by one
+    CHECK((when(4000, 9000) == std::vector<long>{4000, 9000, 10200}));      // slowly: as they load
+    CHECK((when(4000, 4100) == std::vector<long>{4000, 4800, 6000}));
+    CHECK((when(4000, 99999) == std::vector<long>{4000}));
+    for (L l : {L::HOTSPOT, L::TROUBLE}) { Boot b(p); b.step(100, false, false, l); CHECK(b.done()); }
+}
+
+static void beep() {
+    TapeRef t = startup_beep();
+    CHECK(t && t->rate() == 22254 && t->length() == 11100);
+    auto loud = [&](size_t from) { int most = 0; for (size_t i = from; i < from + 370; i++) most = std::max(most, abs(t->at(i)) >> 8); return most; };
+    CHECK(loud(0) > 110 && loud(5550) < loud(0) * .7 && loud(10300) < loud(5550) * .8 && loud(10300) > 20);        // it dies away, and is still ringing
+    CHECK(abs(t->at(11099)) >> 8 <= 1 && abs(t->at(11080)) >> 8 <= 6);                                             // when it's cut off, but not with a click
+    int ups = 0; for (size_t i = 1; i < 7400; i++) ups += t->at(i - 1) < 0 && t->at(i) >= 0;
+    CHECK(abs(ups - 200) <= 1);                                             // 601 Hz
+    int jump = 0; for (size_t i = 3700; i < t->length(); i++) jump = std::max(jump, abs(t->at(i) - t->at(i - 1)) >> 8);
+    CHECK(jump < 25);                                                       // no clicks once the corners are gone
+}
+
 static void the_page() {
     Saved now = with("Home", "secret12"), s; std::string wrong;
     CHECK(read_form("wifi=Caf%C3%A9+%26+Co&other=&password=a%2Bb%25c%26d%3D1&server=192.168.1.27", true, now, &s, &wrong));
@@ -220,7 +246,7 @@ int main(int n, char** a) {
         for (int y = 0; y < q.n; y++) { for (int x = 0; x < q.n; x++) putchar('0' + q.at(y, x)); putchar('\n'); }
         return 0;
     }
-    stream(); sounds(); words(); setting_up(); what_to_show(); the_page();
+    stream(); sounds(); words(); setting_up(); what_to_show(); starting(); beep(); the_page();
     printf("parts: %d checks, %d failed\n%s\n", checks, failed, failed ? "FAIL" : "PASS");
     return failed != 0;
 }

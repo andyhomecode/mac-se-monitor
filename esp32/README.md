@@ -38,12 +38,20 @@ while (true) if (screen.next(picture, 1000)) show(picture);     // 21,888 bytes,
 | `drawings`, `qr` | The Happy Mac, how to set it up, and what's wrong |
 | `screen` | Which of those to show, or the server's picture |
 
+## Starting up
+
+Like a Mac: `startup_beep()`, then the Happy Mac on gray, then its extensions along the bottom left, one at a time as they load: pieces of a jigsaw, next to each other but not joined, and with no names, as they were. **Wi-Fi** comes when it's on the network, and **Connected** when there's a picture from the server.
+That's often too quick to see, so each stays up for about a second at least, and a normal start takes 3.5 seconds or more.
+
+The beep is made the way the Mac made it: [a square wave, averaged with itself until it's flat](https://www.folklore.org/Boot_Beep.html). The pitch is right, about 600 Hz. How fast it dies away, and that it's cut off after half a second, are by ear.
+`make drawings` leaves it in `build/startup-beep.wav`, and the screens in `build/startup.png`. The two icons are ours, since Susan Kare never had to draw a Wi-Fi.
+
 ## What it shows when there's no picture
 
 | | |
 |---|---|
 | The server's just gone | The last picture, for 5 seconds. It's often back by then |
-| Joining the Wi-Fi, or waiting for the server | The Happy Mac, as if it's starting. For the server, until it's been 30 seconds |
+| Joining the Wi-Fi, or waiting for the server | The Happy Mac, with the extensions that have loaded. For the server, until it's been 30 seconds |
 | No Wi-Fi set up, or it can't be joined in 45 seconds | How to set it up, with a QR code for joining its own network |
 | Anything else, or an error such as a 500 | The bomb, what's wrong, and where the page is |
 
@@ -62,6 +70,7 @@ On the home network the page can only change the server, and it's only there whi
 ## Not done yet
 
 - **Sending what's pressed,** which only the console needs.
+- **The unpacking on an ESP32,** which is done by the chip's ROM there, and by zlib on a PC.
 - **The real radio.** `wifi.cpp` builds, and that's all that can be said until there's a board to try it on.
 - **The console's chip.** It has been built for the ESP32-S3 but not the ESP32-P4, and hasn't run on either.
 - **A restart of the real server.** It gets over a pretend one's.
