@@ -68,14 +68,15 @@ eleven folders on the desktop, and a few are loose on it: alerts, the Notice Boa
 | Folder | Scenes |
 |---|---|
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, hurricanes, aurora, air quality |
-| New York | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, the city's Emergency Management, events around town, the bus to New Paltz |
+| NYC | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, the city's Emergency Management, events around town, the bus to New Paltz, and what's going to be in the sky (Look Up) |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
 | Data | Stocks, Macro Econ (the yield curve, jobs, inflation and the debt clock), the yen, gasoline, bitcoin, sports |
 | Reading | The newspaper, news by modem, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |
 | Space | The moon, the Planetarium, the ISS, astronauts, launches, Deep Space Network with the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the sea, the iceberg, wildfires, the New Paltz well |
 | Control Room | The War Room, air traffic control, the Flight Tracker, the airport, the Apocalypse Early Warning System |
-| Woo Woo | Horoscope, star charts, Magic 8 Ball, Look Up, Deep Thoughts, Middle-earth, the lottery, the casino, Etch A Mac, arithmetic |
+| Woo Woo | Horoscope, star charts, Magic 8 Ball, Deep Thoughts, Middle-earth, cat facts, the casino |
+| Games | NYC Party, GTA VI, Tetris, Missile Command, Oregon Trail, Etch A Mac, arithmetic, the lottery |
 | Japan | Tokyo, and beginner's Japanese: numbers, hiragana, vocabulary and phrases |
 | Screen Savers | Those |
 
