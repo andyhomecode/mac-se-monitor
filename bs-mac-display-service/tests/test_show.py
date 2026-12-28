@@ -1026,8 +1026,7 @@ class Scenes(WithFolder):
         for days in (d["days"], d["days"][:1], [["2026-12-24", flat]]):
             for t in (0, 1.5, 3.3, 7, 60):
                 self.assertEqual(money.yields(dict(months=months, days=days), t).shape, (H, W))
-        up, down = (money.ride(np.linspace(*ends, 460)) for ends in ((220, 90), (90, 220)))
-        self.assertGreater(len(up), 2 * len(down))          # slowly up, and fast down
+        self.assertTrue((money.yields(d, 4) == money.yields(d, 9)).all())               # once the year's gone by, it holds still
 
     def test_the_governments_numbers(self):
         from scenes import money
