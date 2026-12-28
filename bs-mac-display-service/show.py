@@ -143,6 +143,8 @@ HANDS, LIST = 30, 10                                        # seconds after the 
 SPIN, WHIRL, AROUND = .3, .8, 26                            # seconds a wheel in the list of apps takes to turn, and the one with the apps for another folder's, and how many apps go by then
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
+BARE, SCAN = 6, 120                                         # seconds that a box says an app is empty, if nobody touches it, and that the card for adding more is up
+ADD = "http://thinkcentre.local:8342/post"                  # where that is: the data service's page
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
 
 
@@ -184,8 +186,9 @@ class Show:
         self.back = None                                    # (when a box went up, when the scene under it started)
         self.came = None                                    # (the folder the last app was opened from in the list of apps, that app)
         self.list, self.wheel = None, None                  # the list of apps, and what's picked inside this one, when someone's using the keys
-        self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when)
+        self.asking = None                                  # the box for what can be chosen inside this app: dict(rows, at, held, to, new, when). Or with ask, a question; with bare, that an app is empty; with card, where to add more. name: which app it's about, if that isn't on
         self.reading = None                                 # the long text that somebody's looking at, if any (scenes/reader.py)
+        self.wanted = None                                  # the last app that was asked for
         self.job, self.steps = None, 0                      # finding the next scene. steps: how far a key press wants to go
         self.off, self.quiet, self.silent, self.muted = False, None, False, False                   # quiet: only emergencies, until then. silent: and not even those. muted: no sound, once there is any
         self.recent = []                                    # what was opened by hand, latest first
@@ -254,7 +257,7 @@ class Show:
         """The scenes that could be shown right now."""
         state = feeds.status()
         return [name for name in self.names
-                if hasattr(SCENES[name], "calm") or self._has_something(name, state, True) and self.made.get(name, (True,))[0] is not None]
+                if self._has_something(name, state, True) and self.made.get(name, (True,))[0] is not None]
 
     def _make(self, name):
         try:
@@ -323,12 +326,10 @@ class Show:
     def _only(self, k):
         """Like _find(), but this scene, or else (None, why not)."""
         scene = self._ready(self.names[k], True)
-        if not scene and hasattr(SCENES[self.names[k]], "calm"):                # it has something to show even so, for somebody who asks
-            scene = SCENES[self.names[k]].calm()
         return (k, scene) if scene else (None, self._excuse(self.names[k]))
 
     def _excuse(self, name):
-        """Why a scene can't be shown, from the data service's status. If it's only empty, and it has a bare(), that: a few words, and a picture to go with them."""
+        """Why a scene can't be shown, from the data service's status. If it's only empty, and it has a bare(), that: a few words, a picture to go with them, and a button beside OK."""
         state, kind = feeds.status(), SCENES[name]
         nothing = kind.bare() if hasattr(kind, "bare") else "Sorry, " + getattr(kind, "nothing", "there is nothing to show right now.")
         for n in getattr(kind, "needs", ()):
@@ -523,7 +524,7 @@ class Show:
     def go_to(self, name):
         """Straight to one scene. If it has nothing to show, a box says why, and we stay here."""
         self.wake()
-        self.steps, self.opened = 1, True
+        self.steps, self.opened, self.wanted = 1, True, name
         self._ask(self._only, self.names.index(name))
 
     def lock(self):
@@ -647,7 +648,16 @@ class Show:
 
     def ask(self):
         """Bring up the box. The knob goes from one row to the next, and a press changes it, or opens its menu. Done, or holding the knob, puts it away."""
-        self.asking = dict(rows=self.scene.settings(), at=0, held=False, to=0, new=False, when=time.time())
+        rows = self.scene.settings()
+        if hasattr(self.scene, "question"):                 # there's something to do about the one that's up, too
+            ask = self.scene.question(self.wheel["n"] if self.wheel else self._first_stop())
+            rows += [prefs.Button(self.scene.asks, ask)] if ask else []
+        self._box_up(rows=rows, held=False, to=0, new=False)
+
+    def _box_up(self, at=0, **what):
+        """A box of ours. It may take the place of another one, and then the show goes on from where that one stopped it."""
+        was = {k: v for k, v in (self.asking or {}).items() if k in ("name", "since", "start")}
+        self.asking = dict(was, **what, at=at, when=time.time())
 
     def _answer(self, way):
         """A question's up: the knob goes between Cancel and OK."""
@@ -673,7 +683,21 @@ class Show:
     def _choose(self, way):
         if "ask" in self.asking:
             return self._answer(way)
-        a, name = self.asking, self.scene.name
+        if "card" in self.asking:
+            return None if way else self._chosen()
+        if "bare" in self.asking:
+            a = self.asking
+            a.update(when=time.time(), touched=True)
+            if way:
+                a["at"] = min(max(a["at"] + way, 0), 1)
+            elif a["at"]:
+                self._chosen()
+            elif any(not isinstance(r, prefs.Button) for r in SCENES[a["name"]].settings()):
+                self._box_up(rows=SCENES[a["name"]].settings(), held=False, to=0, new=False)
+            else:                                           # that's all it has
+                self._box_up(card=True)
+            return
+        a, name = self.asking, self.asking.get("name", self.scene.name)
         rows, a["when"] = a["rows"], time.time()
         row = rows[a["at"]] if a["at"] < len(rows) else None
         if way and a["held"] and isinstance(row, prefs.Slide):
@@ -687,6 +711,8 @@ class Show:
             a["at"] = (a["at"] + way) % (len(rows) + 1)
         elif row is None:
             self._chosen()
+        elif isinstance(row, prefs.Button):
+            self._box_up(**dict(ask=row.ask) if row.ask else dict(card=True))
         elif isinstance(row, prefs.Slide):
             a["held"] = not a["held"]
         elif isinstance(row, prefs.Menu):
@@ -705,8 +731,11 @@ class Show:
     def _chosen(self):
         """The box goes away. If something's changed, it's kept, and the app starts over with it."""
         a, self.asking = self.asking, None
+        if a and "start" in a:                              # it was about another app, so this one still gets its full time
+            self.start = a["start"] + time.time() - a["since"]
         if a and a.get("new"):
             self._keep()
+        if a and a.get("new") and a.get("name", self.scene.name) == self.scene.name:
             self.scene.chosen()
             self._plan(self.scene, self.by_hand, True)
             self.wheel, self.i, self.start = None, 0, time.time()
@@ -862,7 +891,7 @@ class Show:
     def back_out(self, what):
         """A knob held down. The one for apps brings up what's pinned, or puts it away; in the list of apps, options for the picked one. The inside one goes back a level: from what's
         open to picking, and from that to the app running itself, from its beginning. It never opens or starts anything, but a scene
-        with settings() brings those up instead (prefs.py), one with a question(which) asks that, and one with a held() has its own idea."""
+        with settings() brings those up instead (prefs.py), and one with a held() has its own idea."""
         now = time.time()
         if self.change:
             if self.back:                                   # a box is up
@@ -881,9 +910,6 @@ class Show:
             self._chosen()
         elif what == "down-hold" and hasattr(self.scene, "settings"):
             self.ask()
-        elif what == "down-hold" and hasattr(self.scene, "question") and self.scene.question(self.wheel["n"] if self.wheel else self._first_stop()):
-            n = self.wheel["n"] if self.wheel else self._first_stop()
-            self.asking = dict(ask=self.scene.question(n), at=0, when=now)
         elif what == "down-hold" and hasattr(self.scene, "held"):
             self.scene.held()
             self._linger(now)
@@ -927,7 +953,7 @@ class Show:
         now = time.time()
         if self.list and now - self.list["when"] > (HANDS if self.list["options"] else LIST):
             self.list = None
-        if self.asking and now - self.asking["when"] > HANDS:
+        if self.asking and now - self.asking["when"] > (SCAN if "card" in self.asking else BARE if "bare" in self.asking and not self.asking.get("touched") else HANDS):
             self._chosen()
         read = self.reading.long if self.reading else 0     # something long is left there until it's been read
         w, long = self.wheel, max(getattr(self.scene, "open_for", HANDS), read)
@@ -1045,7 +1071,12 @@ class Show:
             if found and found[0] is None:
                 self.job, self.steps = None, 0
                 self.back = None if self.change else (time.time(), self.start)
-                self.change = transitions.sorry(self.shown, found[1]) if isinstance(found[1], str) else transitions.nothing(self.shown, *found[1])
+                if isinstance(found[1], str):
+                    self.change = transitions.sorry(self.shown, found[1])
+                else:                                       # it isn't broken, only empty
+                    now = time.time()
+                    self.change, self.back, self.list = None, None, None
+                    self.asking = dict(bare=found[1], name=self.wanted, at=1, when=now, since=now, start=self.start)
             elif found:
                 self.back = None
                 self._switch(*found)
@@ -1082,7 +1113,9 @@ class Show:
             f = macui.menu_quiet(f, self.locked, self.muted)
         if self.asking:
             a = self.asking
-            f = macui.question(f, a["ask"][0], a["at"]) if "ask" in a else macui.settings(f, self.scene.name, called(self.scene.name), a["rows"], a["at"], a["held"], a["to"])
+            name = a.get("name", self.scene.name)
+            f = (macui.question(f, a["ask"][0], a["at"]) if "ask" in a else macui.empty(f, *a["bare"], a["at"]) if "bare" in a else macui.add_more(f, ADD) if "card" in a else
+                 macui.settings(f, name, called(name), a["rows"], a["at"], a["held"], a["to"]))
         if self.list:
             can = self.list["can"]
             can = can.result() if can.done() and not can.exception() else self.names

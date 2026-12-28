@@ -1,6 +1,6 @@
 """What somebody chose inside an app: a voice for the Magic 8 Ball, which signs to show. Holding the right knob brings up a box with it.
 
-An app that has some says so with settings(), a list of Menu, Slide and Check, in that order. The show draws the box (macui.settings), turns the knob in it, keeps
+An app that has some says so with settings(), a list of Menu, Slide, Check and Button, in that order. The show draws the box (macui.settings), turns the knob in it, keeps
 the answers with its own (show.py), and tells the app with chosen() when the box goes away. The app asks with get()."""
 KEPT = {}                                                   # {app: {what: the choice}}
 
@@ -31,6 +31,13 @@ class Check:
 
     def now(self, app):
         return get(app, self.key, self.usual) is True
+
+
+class Button:
+    """Something to do, in place of something to choose. It comes after the rest. ask: a question to put first (Show.ask). Without one, it's the card that says where to add more."""
+
+    def __init__(self, words, ask=None):
+        self.words, self.ask = words, ask
 
 
 def get(app, key, usual=None):

@@ -8,7 +8,7 @@ The ones with priority come first and blink. Beside the card is what came with i
 foundry's engravings, the kind of thing everybody pasted into MacPaint around 1990. With no notices it stays away, and a box says so to somebody who opens it.
 Only its own web page is always there: then the cards are about the moon.
 
-The right knob goes from one to the next. A click brings the picture, the code or all of the words closer. Holding it asks whether to throw the notice away.
+The right knob goes from one to the next. A click brings the picture, the code or all of the words closer. Holding it brings up two buttons: where to add more, and one to throw the notice away.
 docs/noticeboard.md is about sending them."""
 import datetime as dt
 import functools
@@ -24,6 +24,7 @@ import emoji
 import engraved
 import feeds
 import macui
+import prefs
 import qr
 from paint import black, large, pen, shape, wrapped
 from scenes import reader
@@ -157,7 +158,7 @@ class Notice(Slides):
         if not Notice.shrugs:
             Notice.shrugs = random.sample(BARE, len(BARE))
         ink = engraving(Notice.shrugs.pop(), 170, 170)
-        return "Nothing here", (ink, np.ones_like(ink))
+        return "Nothing here", (ink, np.ones_like(ink)), "Add More"
 
     def _deal(self):
         if not Notice.deck:
@@ -539,10 +540,13 @@ class Notice(Slides):
             return f
         return None if whole else reader.Page("Notice Board", m["title"] or "Notice", sent(m["sent"]) if m["sent"] else "", [m["text"]])
 
-    # -- throwing one away ------------------------------------------------------
+    # -- what holding the knob brings up -----------------------------------------
+
+    settings = staticmethod(lambda: [prefs.Button("Add More\u2026")])
+    asks = "Throw This Away\u2026"
 
     def question(self, n):
-        """(what to ask, how to do it, and what to do here if that worked), when the knob's held."""
+        """(what to ask, how to do it, and what to do here if that worked), for that second button."""
         m = self.notices[min(n, len(self.notices) - 1)]
         if not m["id"]:
             return None

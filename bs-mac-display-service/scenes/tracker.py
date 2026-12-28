@@ -12,6 +12,7 @@ import numpy as np
 import art
 import feeds
 import icons
+import prefs
 from paint import ago, black, halo, large, pattern, pen, shape, words
 from places import miles
 from scenes import reader
@@ -94,7 +95,8 @@ def fallen(old, new, k):
 class Tracker(Slides):
     name, fps, EACH = "tracker", FPS, EACH
     uses = needs = "tracker",
-    bare = staticmethod(lambda: ("No flights tracked", art.bigger(art.original("note"))))
+    bare = staticmethod(lambda: ("No flights tracked", art.bigger(art.original("note")), "Add More"))
+    settings = staticmethod(lambda: [prefs.Button("Add More\u2026")])
     box, enter, title = None, "wipe", "Flight Tracker"
     loading = "Fasten your seat belt\u2026", art.bigger(icons.GLOBETROT)
 

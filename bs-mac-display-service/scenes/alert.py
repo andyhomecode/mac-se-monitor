@@ -6,7 +6,7 @@ An alert is Info, Notice or Emergency. Those that somebody wants to hear about p
 and show.py. Holding the right knob here is how to say which, and for how long. A serious one also makes this scene the next one, and the rest wait
 for its turn. Which is which, and what counts at all, is in alarms.py.
 
-It's there with no alerts, too, for somebody who opens it: see Calm."""
+With no alerts it isn't there. Somebody who opens it anyway gets a box that says so, with a button for those settings."""
 import functools
 import re
 import time
@@ -231,7 +231,7 @@ class Alert:
     short_for = 30
     uses = "squawks", "weather_alerts", "city_alerts", "aurora", "message", "tokyo_quakes", "quakes", "early_warning", "iss_passes", "flying", "flashpoints", "tracker"
     any_of = uses[:-1]                                          # it can do with just one of them
-    nothing = "there is no emergency. Everything is fine."
+    bare = staticmethod(lambda: ("Nothing here", art.bigger(art.original("note")), "Settings"))
     each, ok, wide_ok = EACH, "OK", 62                      # each: seconds a box is up. What its button says, and how wide that is
     box, title = (20, macui.MENU_H + 3, BOX_W, BOX_H), "Alarm Center"
 
@@ -256,10 +256,6 @@ class Alert:
 
     def chosen(self):
         """It's about what pops up from now on, so nothing here is any different."""
-
-    @staticmethod
-    def calm():
-        return Calm()
 
     # -- the still parts --------------------------------------------------------
 
@@ -414,36 +410,6 @@ class Alert:
         under = f"From {who}" + (f", {ago(more['sent'], self.now)}" if more.get("sent") else "")
         said = [p.strip() for p in (more.get("whole") or text).split("\n")]
         return reader.Page("Alarm Center", head, under, [*facts, *[""] * bool(facts), *said])
-
-
-class Calm:
-    """The Alarm Center on a good day, for somebody who's come to look: a happy Mac, and what it would speak up for."""
-    name, fps, seconds, frames, stays, urgent = "alert", FPS, 30, FPS * 30, True, frozenset()
-    box, title = (28, 44, 456, 262), "Alarm Center"
-    settings = staticmethod(alarms.settings)
-
-    def __init__(self):
-        self.desk = macui.desktop(("File", "Edit", "Alarm", "Panic"), open="alert", folder=None)
-        self.chosen()
-
-    def chosen(self):
-        self.page = f = self.desk.copy()
-        x, y, w, h = self.box
-        rank, _ = alarms.settings()
-        with pen(f) as d:
-            macui.alert(d, w, h, x, y)
-            words(d, x + 112, y + 22, "No emergencies", font(36, "New York"), 0); words(d, x + 112, y + 66, "Everything is fine.", font(24, "New York"), 0)
-            d.line((x + 14, y + 112, x + w - 15, y + 112), 0)
-            words(d, x + 24, y + 124, f"Pops up: {rank.now(self.name)}", font(24), 0); words(d, x + 24, y + 158, f"For {alarms.stays()} seconds", font(24), 0)
-            words(d, x + 24, y + 204, "Hold the right knob to change that", font(18, "New York"), 0)
-
-    def frame(self, i):
-        f, (x, y, w, h) = self.page.copy(), self.box
-        art.stamp(f, art.bigger(art.happy_mac(), 2), x + 26, y + 20 + round(2 * np.sin(i / 9)))
-        return f
-
-    def stops(self):
-        return 0
 
 
 class Popup(Alert):

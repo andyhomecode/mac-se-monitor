@@ -2440,21 +2440,38 @@ class Scenes(WithFolder):
             s.change = None
             s.key("right")
             s.press("down-hold"); s.tick()
-            self.assertEqual(s.asking["at"], 0)             # on Cancel
+            self.assertEqual([r.words for r in s.asking["rows"]], ["Add More\u2026", "Throw This Away\u2026"])
+            s.key("right"); s.key("down"); s.tick()
+            self.assertEqual((s.asking["ask"][0], s.asking["at"]), ("Throw this notice away?", 0))         # on Cancel
             s.key("down")
             self.assertIsNone(s.asking)
             gone.assert_not_called()
             for works, left in ((False, 2), (True, 1)):
                 gone.return_value = works
-                s.press("down-hold"); s.key("right"); s.tick(); s.key("down")
+                s.press("down-hold"); s.key("right"); s.key("down"); s.key("right"); s.tick(); s.key("down")
                 s.tuning.join(5)
                 s.tick()
                 self.assertEqual((s.note[0], len(s.scene.notices)), ("Done" if works else "That didn\u2019t work", left))
             board = s.scene
-            s.press("down-hold"); s.key("right"); s.tick(); s.key("down")
+            s.press("down-hold"); s.key("right"); s.key("down"); s.key("right"); s.tick(); s.key("down")
             s.tuning.join(5)
             self.assertTrue(wait(s, lambda: s.scene.name == "numbers"))               # that was the last one, so on to the next app
             self.assertEqual((board.spent, len(board.notices), [c[0][0] for c in gone.call_args_list]), (True, 1, ["n1", "n1", "n0"]))
+
+    def test_where_to_add_more(self):
+        import qr
+        self.assertIsNotNone(qr.picture(show.ADD, 262))
+        for name in ("notice", "tracker", "lottery"):
+            s = show.Show([name], sample=True)
+            s.change = None
+            s.press("down-hold")
+            self.assertEqual(s.asking["rows"][0].words, "Add More\u2026")
+            before = s.tick()[0]
+            s.key("down")
+            self.assertTrue(s.asking["card"])
+            self.assertGreater((s.tick()[0] ^ before).sum(), 9000)
+            s.press("down-hold")
+            self.assertIsNone(s.asking)
 
     def test_an_empty_app_stays_away_and_says_so(self):
         from scenes import notice
@@ -2467,14 +2484,30 @@ class Scenes(WithFolder):
         for name in ("notice", "tracker"):
             self.assertTrue(wait(s, lambda: not s.change))
             s._open(name)
-            self.assertTrue(wait(s, lambda: s.change))
-            self.assertEqual((s.change.__name__, s.scene.name), ("nothing", "numbers"))
-            self.assertTrue(wait(s, lambda: not s.change))  # and it goes away by itself
-            self.assertEqual(s.scene.name, "numbers")
+            self.assertTrue(wait(s, lambda: s.asking))
+            self.assertEqual((s.asking["bare"][2], s.asking["at"], s.scene.name), ("Add More", 1, "numbers"))
+            s.start = s.asking["start"]
+            s.asking["when"] -= show.BARE + 1               # nobody touches it, so it goes away by itself
+            s.tick()
+            self.assertEqual((s.asking, s.scene.name), (None, "numbers"))
+            s._open(name)
+            self.assertTrue(wait(s, lambda: s.asking))
+            s.key("left"); s.asking["when"] -= show.BARE + 1; s.tick()
+            self.assertEqual(s.asking["at"], 0)             # somebody's there
+            s.key("down"); s.asking["when"] -= show.HANDS + 1
+            self.assertGreater(s.tick()[0].sum(), 9000)     # the card stays long enough to get a telephone out
+            self.assertTrue(s.asking["card"])
+            s.key("right")
+            self.assertTrue(s.asking)
+            s.key("down")
+            self.assertIsNone(s.asking)
+            s._open(name)
+            self.assertTrue(wait(s, lambda: s.asking))
+            s.key("down")                                   # OK
+            self.assertIsNone(s.asking)
         for n in notice.BARE:                               # they all fit
             notice.Notice.shrugs = [n]
-            words, pic = notice.Notice.bare()
-            f = next(transitions.nothing(np.zeros((H, W), bool), words, pic))
+            f = macui.empty(np.zeros((H, W), bool), *notice.Notice.bare(), 1)
             self.assertFalse(f[:, 0].any() or f[:, -1].any() or f[0].any() or f[-1].any(), n)
         self.put("message")
         self.assertEqual(s._next(0)[1].name, "notice")
@@ -3301,8 +3334,8 @@ class Choices(WithFolder):
         self.assertEqual(s.names[s._next(0)[0]], "hiragana")
         self.put("aurora", dict(samples.ALL["aurora"](), kp=5))
         self.assertNotIn("alert", [s.names[s._next(k)[0]] for k in range(3)])       # it's up, but nothing to interrupt for
-        self.assertIn("alert", s.available())               # but somebody can open it
-        self.assertIn("no emergency", s._excuse("alert"))
+        self.assertNotIn("alert", s.available())
+        self.assertEqual(s._excuse("alert")[0], "Nothing here")
         self.put("squawks")
         at, scene = s._next(0)
         self.assertEqual(scene.name, "alert")
@@ -3359,12 +3392,16 @@ class Choices(WithFolder):
         now = int(time.time())
         s = show.Show(["numbers", "alert"], skip=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        self.assertIn("alert", s.available())
+        self.put("message", dict(urgent=None, latest=None, notices=[]), empty=True)
+        self.assertNotIn("alert", s.available())
         s._open("alert")
-        self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change))
-        self.assertEqual([r.now("alert") for r in s.scene.settings()], ["Notice and up", "Medium"])
+        self.assertTrue(wait(s, lambda: s.asking))
+        self.assertEqual((s.asking["bare"][0], s.asking["bare"][2]), ("Nothing here", "Settings"))
+        self.assertEqual([r.now("alert") for r in show.SCENES["alert"].settings()], ["Notice and up", "Medium"])
         self.assertEqual(s.names[s._next(0)[0]], "numbers")                             # it doesn't come round by itself
-        s.press("down-hold")
+        s.key("left"); s.key("down")                        # Settings, over the app that was on
+        self.assertEqual((s.scene.name, s.asking["name"], len(s.asking["rows"])), ("numbers", "alert", 2))
+        s.tick()
         s.press("right"); s.press("down"); s.press("right"); s.press("right"); s.tick()         # the slider, as far as it goes
         self.assertEqual((alarms.stays(), s.asking["held"]), (20, True))
         s.press("down"); s.press("left"); s.press("down"); s.press("left"); s.tick(); s.press("down")
@@ -3527,8 +3564,10 @@ class Choices(WithFolder):
                 self.assertTrue(wait(s, lambda: not s.change))
                 if opens == "down-hold":                    # what pops up, and for how long
                     s._open("alert")
-                    self.assertTrue(wait(s, lambda: s.scene.name == "alert" and not s.change))
-                s.press(opens)
+                    self.assertTrue(wait(s, lambda: s.asking))
+                    s.press("left"); s.press("down")
+                else:
+                    s.press(opens)
                 self.assertTrue(s.list or s.asking, opens)
                 now = int(time.time())
                 self.put("message", dict(latest=None, notices=[], urgent=dict(title="Fire", text="Get out", sent=now, until=now + 600)))

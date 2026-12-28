@@ -308,6 +308,8 @@ Asked for on 2026-12-24: the Mac's own speaker, starting with the Beep. Not star
 - **Never drive the speaker straight from a pin** of either one.
 - **How it would work:** a scene names a sound along with its picture, and the server sends it before it's needed, so it plays at once.
   Volume, a mute key, and quiet at night. Critical alerts beep first, since the menu bar only blinks because there's no sound.
+- **What we have** (decoded 2026-12-28, in `reference-docs/macicons/`, which stays out of git since they're Apple's): Sosumi, Quack, Droplet, Wild Eep, Indigo, ChuToy, Glass, Laugh, Logjam, Pong2003, Purr, Submarine, Temple, Uh oh, Voltage, Single Click and Whit, and one that's
+  only called -16504. All are under a second, and 900 KB together. The unnamed one is two clacks, perhaps the camera shutter of a screenshot. Still missing are the ones an SE had: Simple Beep, Boing, Clink-Klank and Monkey.
 - *Done when:* an urgent message beeps on the real speaker as its box opens.
 
 ### Asked for on December 25, 2026

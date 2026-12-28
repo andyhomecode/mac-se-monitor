@@ -379,13 +379,14 @@ def settings(f, name, title, rows, at, held=False, to=0):
     at: which row the knob is on; the last is Done. held: that one's menu is open, with the knob at `to`."""
     f, big = f.copy(), font(24)
     checks, slides = [r for r in rows if hasattr(r, "group")], [r for r in rows if hasattr(r, "about")]
-    menus = [r for r in rows if r not in checks and r not in slides]
+    buttons = [r for r in rows if hasattr(r, "ask")]
+    menus = [r for r in rows if r not in checks and r not in slides and r not in buttons]
     across = _checks(rows)
     down, deep = -(-len(checks) // across), 38 if len(checks) < 5 else 33
     from paint import wrapped                               # paint.py needs this file first
     small = font(18, "New York")
     notes = [line for r in checks if r.note for line in wrapped(r.note, small, 410)]
-    w, h = 500 if across > 2 else 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + len(notes) * small.line + 48
+    w, h = 500 if across > 2 else 456, 60 + len(menus) * 46 + len(slides) * 110 + down * deep + len(notes) * small.line + len(buttons) * 46 + 48
     x, y = (W - w) // 2, (H - h) // 2
     im = Image.fromarray(f)
     d = ImageDraw.Draw(im)
@@ -426,6 +427,13 @@ def settings(f, name, title, rows, at, held=False, to=0):
         d.text((rx + 32, ry + deep // 2 - 15), r.words, 0, big)
     for k, line in enumerate(notes):
         d.text((x + 42, top + down * deep + k * small.line - 2), line, 0, small)
+    top += down * deep + len(notes) * small.line
+    for r in buttons:                                       # as large as the menus
+        long = int(big.getlength(r.words))
+        places.append(((x + (w - long) // 2 - 20), top + 3, long + 40, 36))
+        d.rounded_rectangle((places[-1][0], top + 3, places[-1][0] + long + 39, top + 38), 9, 1, 0, 2)
+        d.text((x + (w - long) // 2, top + 5), r.words, 0, big)
+        top += 46
     f[:] = np.asarray(im)
     art.stamp(f, _icons().get(name, art.original("floppy")), x + 18, y + 13)
     for r, (_, ry, _, _) in zip(rows, places):
@@ -437,6 +445,8 @@ def settings(f, name, title, rows, at, held=False, to=0):
         part = f[ry:ry + rh, rx:rx + rw]
         if moving:                                          # the knob's moving it: a frame round it
             part[:2] = part[-2:] = part[:, :2] = part[:, -2:] = False
+        elif rows[at] in buttons:                           # black, with its corners still round
+            part[2:-2, 2:-2] ^= shape_of(rw - 4, rh - 4, 7)
         else:
             part ^= True
     im = Image.fromarray(f)
@@ -464,6 +474,51 @@ def question(f, words, ok):
     button(d, x + w - 100, y + h - 38, 82, "OK", ok, ok)
     f = np.array(im)
     art.stamp(f, art.original("question"), x + 24, y + 22)
+    return f
+
+
+def shape_of(w, h, r):
+    """A rounded rectangle, True inside."""
+    im = Image.new("1", (w, h))
+    ImageDraw.Draw(im).rounded_rectangle((0, 0, w - 1, h - 1), r, 1)
+    return np.asarray(im)
+
+
+def empty(f, words, pic, other, at):
+    """A copy of a frame with a box over it, for an app with nothing in it: a picture, a few large words and two buttons. other: the first one's. at: is the knob on that (0), or on OK (1)?"""
+    (ph, pw), big = pic[0].shape, font(36, "New York")
+    w, h = pw + int(big.getlength(words)) + 72, max(ph + 40, 140)
+    x, y = (W - w) // 2, (H - h) // 2 - 10
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    alert(d, w, h, x, y)
+    d.text((x + pw + 46, y + (h - 38 - big.line) // 2), words, 0, big)
+    button(d, x + w - 196, y + h - 38, 82, other, not at, not at)
+    button(d, x + w - 100, y + h - 38, 82, "OK", bool(at), bool(at))
+    f = np.array(im)
+    art.stamp(f, pic, x + 24, y + (h - ph) // 2)
+    return f
+
+
+def add_more(f, url):
+    """A copy of a frame with a card over it: where to put more into an app, for a telephone and for people."""
+    import qr
+    code = qr.picture(url, 262)
+    (high, wide), big = code.shape, font(24)
+    w, h = 484, high + 62
+    x, y = (W - w) // 2, (H - h) // 2
+    im = Image.fromarray(f)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    alert(d, w, h, x, y)
+    for k, row in enumerate(("Point a", "telephone", "at this, or", "go to:")):
+        d.text((x + wide + 32, y + 40 + 34 * k), row, 0, big)
+    face = next((t for t in (big, font(24, "New York", "bold"), font(24, "New York"), font(18, "New York", "bold")) if t.getlength(url) <= w - 32), font(12))
+    d.text((x + (w - int(face.getlength(url))) // 2, y + high + 14 + (34 - face.line) // 2), url, 0, face)
+    button(d, x + w - 100, y + high - 24, 82, "OK", True, True)
+    f = np.array(im)
+    f[y + 10:y + 10 + high, x + 12:x + 12 + wide] = code
     return f
 
 

@@ -10,6 +10,7 @@ import numpy as np
 import art
 import feeds
 import icons
+import prefs
 import slip
 from paint import black, large, pattern, pen, shape, words
 from scenes.slides import Slides
@@ -30,6 +31,7 @@ class Lottery(Slides):
     box, enter, title = None, "venetian blinds", "Lottery"
     loading = "Buying one, just in case\u2026", art.bigger(icons.BALLS)
     holds = True
+    settings = staticmethod(lambda: [prefs.Button("Add More\u2026")])
 
     def __init__(self, sample=False, when=None):
         d, _, _ = feeds.facts("lottery", sample, when)
