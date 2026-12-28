@@ -3,18 +3,20 @@
 Everything here is real. The knob skips songs, a press pauses the music or lets it go on, and holding it opens the catalog:
 the household's playlists, as tapes, and its favorite albums, with a record on them. It looks for new ones each time. There the knob goes through them, a press puts one on, and holding it goes back to the deck.
 The other knob, which goes through the apps everywhere else, is the volume here. Pressed or held, it's the same as ever."""
+import functools
 import threading
 import time
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageOps
 
 import art
+import dymo
 import feeds
 import kanji
 import osd
 from paint import black, large, pen, plain, words
-from screen import atkinson, font
+from screen import atkinson, bayer, font
 
 FPS, SECONDS = 15, 24
 COVER, SIDE = (16, 32), 178                                 # its corner, and how big it is
@@ -22,6 +24,47 @@ LEFT, RIGHT, REEL_Y = 284, 416, 148
 LOOK, REST, IDLE = 3, .45, 30                              # seconds between looks at the feed; until a skip is sent, for more clicks; and until the catalog closes
 DIALED, LOUDEST = 2.5, 60                                  # seconds the volume stays up, and how far it goes
 ROWS, ROW = 6, 49                                           # tapes on the screen at once, and how far apart
+LABELS = ("VOLUME", 86, 288, 20, 2.2), ("PRESS: PLAY/PAUSE", 396, 268, 15, -1.2), ("HOLD: CATALOG", 402, 307, 15, 1.4)               # what they say, where, how tall and how crooked
+COUNTER, WHEEL, TALL = (234, 288), 25, 58                   # the middle of the tape counter, and how wide and tall each of its wheels is
+WHEELS = (10, 1), (6, 10), (10, 60), (10, 600)              # from the right: how many numbers are on it, and the seconds from one to the next
+
+
+def _numbers(many):
+    """What's painted on a wheel, unrolled: black on white, 0 at the top and again at the bottom."""
+    big, step = 4, 46
+    im = Image.new("L", (WHEEL * big, step * (many + 1) * big), 255)
+    d = ImageDraw.Draw(im)
+    for n in range(many + 1):
+        for run in dymo.DIGITS[str(n % many)]:
+            pts = [((5.5 + x * 3.5) * big, (n * step + 7.5 + y * 5.2) * big) for x, y in dymo.rounded(run)]
+            d.line(pts, 0, 5 * big)
+            for x, y in pts:
+                d.ellipse((x - 2.5 * big, y - 2.5 * big, x + 2.5 * big, y + 2.5 * big), 0)
+    return np.asarray(im.resize((WHEEL, step * (many + 1)), Image.BOX), float) / 255, step
+
+
+@functools.lru_cache(None)
+def _wheel(many):
+    """That, and how the light falls on it: for each row of the window, how far round the wheel it is, and how bright."""
+    paint, step = _numbers(many)
+    round_ = np.arcsin((np.arange(TALL) - TALL / 2 + .5) / (TALL * .55))
+    return paint, step, round_ * TALL * .55, np.clip(np.cos(round_) / .85, 0, 1) ** 1.8
+
+
+def odometer(f, seconds, many):
+    """A tape counter's wheels, minutes and seconds. The last one rolls over late in each second, and takes the next one along when it's been all the way round."""
+    x0, y0 = COUNTER[0] - many * WHEEL // 2, COUNTER[1] - TALL // 2
+    whole = int(seconds)
+    roll = min(max((seconds - whole - .55) / .45, 0), 1)
+    roll = roll * roll * (3 - 2 * roll)
+    with pen(f) as d:
+        d.rounded_rectangle((x0 - 8, y0 - 8, x0 + many * WHEEL + 6, y0 + TALL + 7), 7, 0, 1, 2)
+    for k, (numbers, each) in enumerate(WHEELS[:many]):
+        paint, step, arc, light = _wheel(numbers)
+        at = whole // each % numbers + (roll if (whole + 1) % each == 0 else 0)
+        rows = np.round(at * step + step / 2 + arc).astype(int) % (numbers * step)
+        x = x0 + (many - 1 - k) * WHEEL
+        f[y0:y0 + TALL, x:x + WHEEL - 2] = (bayer(np.repeat(light[:, None], WHEEL, 1)) & (paint[rows] > .5))[:, :WHEEL - 2]
 
 
 class Stereo:
@@ -49,6 +92,7 @@ class Stereo:
         self.looked = time.time()
         self.dialed = self.clicks = self.sent = 0           # when the volume was last touched, clicks of it that aren't sent yet, and those that are on their way
         self.dial = None                                    # the thread that sends them
+        self.count = None                                   # what the tape counter says
         self.tape = self._read(d, at)
 
     def _shelf(self):
@@ -95,20 +139,13 @@ class Stereo:
                 d.ellipse((x - 5, 206, x + 5, 216), 0)
             d.rectangle((232, 54, 248, 71), 0); words(d, 241, 57, "A", font(12), 1, .5)
             large(d, 16, 220, p["room"], 184, (24, 18))
-            words(d, 16, 263, "LONG PRESS FOR CATALOG", font(12))
-            x = words(d, 16, 287, "SHORT PRESS", font(12)) + 12
-            d.polygon([(x, 287), (x + 11, 293), (x, 299)], 1)
-            d.rectangle((x + 16, 287, x + 19, 299), 1); d.rectangle((x + 24, 287, x + 27, 299), 1)
-            words(d, 236, 263, "COUNTER", small, 1, .5)
-            for side, y in ((0, 276), (1, 292)):
-                words(d, 288, y, "LR"[side], small)
-            for x, db in ((300, "-20"), (366, "-10"), (414, "-3"), (446, "0"), (486, "+3")):
-                words(d, x, 263, db, small)
             x, y = COVER
             d.rectangle((x - 1, y - 1, x + SIDE, y + SIDE), 0, 1)
         self._label(f, 256, 48, p["title"] or p["room"], 214)
         self._label(f, 234, 77, p["artist"] or p["album"] or "", 236)
         f[y:y + SIDE, x:x + SIDE] = self._cover(p.get("cover"))
+        for text, x, y, tall, tilt in LABELS:
+            dymo.stick(f, x, y, text, tall, tilt)
         return f
 
     @staticmethod
@@ -206,16 +243,9 @@ class Stereo:
                     d.line((x + 6 * np.cos(a), REEL_Y + 6 * np.sin(a), x + 10 * np.cos(a), REEL_Y + 10 * np.sin(a)), 0, 3)
                 d.ellipse((x - 5, REEL_Y - 5, x + 5, REEL_Y + 5), 0)
             d.line((328, REEL_Y, 362, REEL_Y), 1, 5); d.polygon([(358, REEL_Y - 12), (374, REEL_Y), (358, REEL_Y + 12)], 1)      # which way the tape goes, for anyone who never had one
-            d.rectangle((208, 276, 264, 296), 1); words(d, 236, 279, f"{int(at) // 60:02d}:{int(at) % 60:02d}", font(12, "Monaco", "bold"), 0, .5)
-            t = time.time() % 1000
-            for side, y in ((0, 278), (1, 293)):             # level meters, dancing if there's music
-                loud = abs(np.sin(t * 5.3 + side)) * .5 + abs(np.sin(t * 8.1 + side * 2)) * .3 + abs(np.sin(t * 2.2)) * .25
-                for k in range(28):
-                    x = 300 + k * 7
-                    if tape["on"] and k < loud * 28:
-                        d.rectangle((x, y, x + 4, y + 9), 1)
-                    else:
-                        d.point((x + 2, y + 5), 1)
+        away = at - self.count if self.count is not None else 0
+        self.count = self.count + away * .2 if abs(away) > .4 else at      # another song, and the wheels spin back
+        odometer(f, max(self.count, 0), 4 if max(at, of) >= 600 else 3)
         return f
 
     # -- by hand ----------------------------------------------------------------

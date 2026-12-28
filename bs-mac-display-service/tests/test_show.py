@@ -2725,7 +2725,7 @@ class Scenes(WithFolder):
         for _ in range(4):                                   # the needle can be back where it was, but not every time
             time.sleep(.13)
             moved |= a ^ s.frame(4)
-        self.assertTrue(moved[110:186].any() and moved[262:290, 298:].any())
+        self.assertTrue(moved[110:186].any())
         s, settle = self.deck(dict(playing=self.SONG, paused=None))
         with mock.patch("feeds.toggle", side_effect=lambda: self.put("sonos", dict(playing=None, paused=self.SONG)) or False) as toggle:
             s.pressed()
@@ -2736,6 +2736,44 @@ class Scenes(WithFolder):
         self.put("sonos", dict(playing=self.SONG, paused=None))
         settle()
         self.assertTrue(s.tape["on"])
+
+    def test_the_tape_counter_rolls_like_an_odometer(self):
+        from scenes import stereo
+        x, y = stereo.COUNTER
+
+        def counter(at, many=3):
+            f = np.zeros((H, W), bool)
+            stereo.odometer(f, at, many)
+            return [f[y - 29:y + 29, x - 37 + k * 25:x - 37 + k * 25 + 23] for k in range(3)] if many == 3 else f
+        same = lambda a, b: [bool((p == q).all()) for p, q in zip(counter(a), counter(b))]
+        self.assertEqual(same(227, 227.5), [True] * 3)       # 3:47, and long enough to read it
+        self.assertEqual(same(227, 227.8), [True, True, False])
+        self.assertEqual(same(229, 229.8), [True, False, False])                         # 3:49 takes the tens along
+        self.assertEqual(same(239, 239.8), [False] * 3)      # and 3:59 all of them
+        self.assertEqual(same(227, 287), [False, True, True])
+        self.assertTrue((counter(599.8, 4) != counter(599, 4)).any())
+        s, _ = self.deck(dict(playing=None, paused=self.SONG))
+        s.frame(0)
+        self.assertEqual(s.count, 10)
+        s.tape["at"] = 90                                   # another place: it spins there, and doesn't jump
+        seen = [s.frame(0) is not None and s.count for _ in range(40)]
+        self.assertTrue(10 < seen[0] < seen[3] < 90)
+        self.assertEqual(seen[-1], 90)
+
+    def test_the_labels_are_on_crooked_and_inside_the_deck(self):
+        import dymo
+        from scenes import stereo
+        self.assertEqual([t[0] for t in stereo.LABELS], ["VOLUME", "PRESS: PLAY/PAUSE", "HOLD: CATALOG"])
+        x, y = stereo.COUNTER
+        taken = np.zeros((H, W), int)
+        taken[y - 37:y + 37, x - 58:x + 57] = 1             # as wide as it gets, for ten minutes and more
+        for text, x, y, tall, tilt in stereo.LABELS:
+            self.assertTrue(.5 < abs(tilt) < 3)
+            on = dymo.label(text, tall, tilt)[1]
+            top, left = round(y - len(on) / 2), round(x - on.shape[1] / 2)
+            self.assertTrue(top > 236 and top + len(on) < 333 and left > 8 and left + on.shape[1] < 503)
+            taken[top:top + len(on), left:left + on.shape[1]] += on
+        self.assertEqual(taken.max(), 1)
 
     def test_the_catalog_gets_new_ones_when_its_opened(self):
         s, _ = self.deck(dict(playing=self.SONG, paused=None))
