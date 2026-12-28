@@ -3847,7 +3847,7 @@ class Choices(WithFolder):
         self.assertEqual(s.cues, [])
         prefs.put("sounds", "emergency", "Quack")
         note = lambda rank: ("x", "Hello", "You", "ntfy", False, dict(rank=rank))
-        for rank, noises in ((alarms.NOTICE, ["Simple Beep"]), (alarms.EMERGENCY, ["Quack"] * 3)):
+        for rank, noises in ((alarms.NOTICE, ["Simple Beep"]), (alarms.EMERGENCY, ["Quack"])):
             s.list = s.asking = s.change = s.back = None
             s.popped = {}
             s.looking = mock.Mock(done=lambda: True, result=lambda: [note(rank)])

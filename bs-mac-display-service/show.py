@@ -145,7 +145,6 @@ HANDS, LIST = 30, 10                                        # seconds after the 
 SPIN, WHIRL, AROUND = .3, .8, 26                            # seconds a wheel in the list of apps takes to turn, and the one with the apps for another folder's, and how many apps go by then
 FAVORITES = 7                                               # how many of the last ones opened are kept
 PINS = 12                                                   # how many can be pinned: as many as fit in a folder
-BLINK = 12 / transitions.FPS                                # seconds that the screen takes to blink once for an emergency (Popup.over)
 BARE, SCAN = 6, 120                                         # seconds that a box says an app is empty, if nobody touches it, and that the card for adding more is up
 ADD = "http://thinkcentre.local:8342/post"                  # where that is: the data service's page
 SETTLE = 2.5                                                # seconds the wheel rests on something before it opens by itself
@@ -404,8 +403,7 @@ class Show:
                 self.back = now, self.start
                 up = (Winner if found[0][5].get("kind") == "win" else Popup)(found[0])
                 self.change = up.over(self.shown)
-                for k in range(3 if found[0][5]["rank"] >= EMERGENCY else 1):               # an emergency's come with the two blinks, and the box
-                    self.sound("emergency" if found[0][5]["rank"] >= EMERGENCY else "alert", k * BLINK)
+                self.sound("emergency" if found[0][5]["rank"] >= EMERGENCY else "alert")    # once, however many times the screen blinks
                 for after, name in found[0][5].get("kind") == "win" and sounds.inside() and up.noises or ():
                     self.play(name, after)
         elif not self.looking and time.time() - self.looked > LOOK:
