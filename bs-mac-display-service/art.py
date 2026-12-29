@@ -298,6 +298,18 @@ def as_icon(pic):
     return ink | (fat & ~mask), fat
 
 
+def on_the_road(char):
+    """A Cairo picture as an icon, its lines in white on a black road: for one that's too slight to see on gray by itself."""
+    light, mask = np.zeros((32, 32), bool), np.zeros((32, 32), bool)
+    mask[3:29] = True
+    mask[[3, 3, 28, 28], [0, 31, 0, 31]] = False            # round corners
+    light[[23, 24]] = np.arange(32) % 11 > 6                # the line down the middle
+    lines, _ = cairo(char, night=True)
+    h, w = lines.shape
+    light[19 - h:19, (32 - w) // 2:(32 - w) // 2 + w] = lines
+    return light, mask
+
+
 def umbrella(w, h, panels=5):
     """An umbrella's top, seen from the side, every other panel black. Ours: there's none in Cairo."""
     y, x = np.mgrid[:h, :w]
