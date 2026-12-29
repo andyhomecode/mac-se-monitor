@@ -239,17 +239,17 @@ class Brunch(Mini):
         self.pct = r.randrange(25, 86, 5)
         self.right_ = self.sum * (1 + self.pct / 100)       # everything
         self.step_ = 20 if self.sum > 330 else 10
-        self.left = self.sum // self.step_ * self.step_     # what's on the table: about the bill, to begin with
+        self.tip = self.sum // self.step_ * self.step_      # what's on the table: about the bill, to begin with
         self.aim = self.sum + (self.right_ - self.sum) * max(r.gauss(1, .11), .1)
         self.rate = r.uniform(.06, .1)
 
     def turn(self, which, way):
-        self.left = max(self.left + way * self.step_, 0)
+        self.tip = max(self.tip + way * self.step_, 0)
 
     def press(self, which):
-        off = abs(self.left - self.right_)
+        off = abs(self.tip - self.right_)
         close = off <= self.step_ / 2 + .01
-        self.finish(10 if close else max(9.4 - off / (self.right_ - self.sum) * 14, 0), "Exactly right!" if close else "That isn\u2019t even the bill!" if self.left < self.sum - self.step_ else f"${round(off)} too {'much' if self.left > self.right_ else 'little'}")
+        self.finish(10 if close else max(9.4 - off / (self.right_ - self.sum) * 14, 0), "Exactly right!" if close else "That isn\u2019t even the bill!" if self.tip < self.sum - self.step_ else f"${round(off)} too {'much' if self.tip > self.right_ else 'little'}")
 
     def time_up(self):
         self.press("R")
@@ -257,7 +257,7 @@ class Brunch(Mini):
     def bot(self):
         if self.t < 1. or not self.every(self.rate):
             return []
-        return [("turn", "R", 1)] if self.aim - self.left > self.step_ / 2 else [("press", "R")] if self.t > 1.6 else []
+        return [("turn", "R", 1)] if self.aim - self.tip > self.step_ / 2 else [("press", "R")] if self.t > 1.6 else []
 
     def draw(self, p):
         p.box(0, 0, W, H, .8, None)
@@ -277,10 +277,10 @@ class Brunch(Mini):
         p.line([(x0 + 12, y), (x0 + 268, y)], 0., 2); p.say("SUBTOTAL", x0 + 12, y + 4, 24, 0., 0); p.say(f"${self.sum}", x0 + 268, y + 4, 24, 0., 1)
         p.box(x0 + 8, y + 40, x0 + 272, y + 108, 0., 0., 2, r=6); p.say("SUGGESTED TIP", x0 + 140, y + 42, 18, 1.); p.say(f"{self.pct}%", x0 + 140, y + 63, 36, 1.)
         p.oval(330, 20, 480, 128, 1., 0., 3); p.oval(350, 34, 460, 114, 1., 0., 1); p.cairo("`", 392, 74, 2); p.cairo("(", 436, 88, 2)
-        p.box(318, 146, 498, 250, 1., 0., 4, r=8); p.say("YOU LEAVE", 408, 152, 18, 0.); p.say(f"${self.left}", 408, 170, 48, 0.)
+        p.box(318, 146, 498, 250, 1., 0., 4, r=8); p.say("YOU LEAVE", 408, 152, 18, 0.); p.say(f"${self.tip}", 408, 170, 48, 0.)
         if self.over is not None:
             p.say(f"It was ${round(self.right_)}", 408, 224, 18, 0.) if self.t % .5 < .4 or self.t - self.over > .8 else None
-        n = min(self.left // 80, 9)
+        n = min(self.tip // 80, 9)
         for q in range(int(n)):                             # the money
             y = 322 - q * 7
             p.poly([(334 + q % 2 * 5, y), (346 + q % 2 * 5, y - 20), (478 + q % 2 * 5, y - 20), (466 + q % 2 * 5, y)], .85, 0., 2)

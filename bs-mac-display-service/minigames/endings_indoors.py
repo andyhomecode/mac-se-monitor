@@ -100,7 +100,7 @@ def office(p, g, t, s):
 
 
 def bill(p, g, t, s):
-    if g.left > g.right_ + g.step_:                         # to the big spender
+    if g.tip > g.right_ + g.step_:                          # to the big spender
         p.box(0, 0, W, 170, .95, None); p.cairo("@", 60, 56, 3); p.box(0, 176, W, H, .55, 0., 2)
         for k in range(16):
             p.arc((k * 61 + t * 30) % (W + 40) - 20, 196 + k % 4 * 17, 10, 200, 340, 1., 3)
@@ -111,7 +111,7 @@ def bill(p, g, t, s):
         p.poly([(110, 176 + b), (440, 168 + b), (400, 226 + b), (156, 226 + b)], 1., 0., 4); p.say("S.S. TIP", 270, 184 + b, 24)
         p.poly([(396, 168 + b), (420, 116 + b), (424, 168 + b)], .3, 0., 2)
         return p.bubble("Table nine! We love you!", 256, 14, (278, 66), 24, 400)
-    if g.left < g.sum - g.step_ or g.tokens < 5:            # he's working it off
+    if g.tip < g.sum - g.step_ or g.tokens < 5:             # he's working it off
         room(p, .9); p.box(0, 176, W, 262, .7, 0., 4); p.box(150, 168, 362, 188, .95, 0., 3)
         front(p, 256, 250, 190, s.me, None, None, "wow" if t % 2 > 1.5 else "mad", .6 * math.sin(t * 2))
         a = 9 * math.sin(t * 9)
