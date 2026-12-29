@@ -211,6 +211,22 @@ def cameras():
     return dict(cameras=[dict(id=f"{n:08x}-0000-4000-8000-000000000000", name=f"{avenues[n % 7]} @ {streets[n * 5 % 8]}", lat=round(float(lat[k]), 6), lon=round(float(lon[k]), 6), borough="") for n, k in enumerate(some)])
 
 
+def surplus():
+    """What the government might be selling this week."""
+    today = dt.date.today()
+    day = lambda n: (today + dt.timedelta(n)).isoformat()
+    rows = [("C-146A (Dornier 328-100) Aircraft, Serial number: 3104", 500100, 2, "Crestview", "FL", "Department of Defense", 1, ("Twin engine turboprop, white with blue stripes.", "The engines run.")),
+            ("(5) IBM Wheelwriter 6 Series II typewriters", 0, 0, "San Francisco", "CA", "District Courts of the United States", 3, ("Five typewriters, used. Ribbons are not included.",)),
+            ("SUZUKI DIGITAL PIANO", 25, 1, "WILMINGTON", "DE", "Department of Medicine and Surgery", 0, ("One digital piano with its bench. Two of the keys stick.",)),
+            ("Lot of multiple religious Items", 0, 0, "Brooklyn", "NY", "Bureau of Prisons", 5, ("Four boxes.",)), ("1984 GMC Semi Truck", 0, 0, "Tulelake", "CA", "Fish and Wildlife Service", 20, ("Working condition unknown. The driver seat is missing. Rodent infestation is present.", *["It sat for twenty years."] * 12)),
+            ("Old Town Discovery 158 canoe", 110, 4, "Newark", "NJ", "National Park Service", 6, ("Green. It floats.",)), ("URINE ANALYSER UNITS", 0, 0, "Dallas", "TX", "Department of Medicine and Surgery", 2, ()),
+            ("24 Foot Rigid Inflatable boat, Hull no: 24RX9629", 13100, 7, "San Diego", "CA", "Department of the Navy", 1, ("Gray.",)), ("2016 DODGE CHARGER - HAIL DAMAGE", 900, 3, "ROCKMART", "GA", "Drug Enforcement Administration", 4, ("Hail damage on hood, roof and trunk.",)),
+            ("53 HP ProDesk 600 Mini Computers", 7503, 9, "Sioux Falls", "SD", "Social Security Administration", 1, ("They were working when removed.",)), ("Office Hutch", 5, 1, "VANCOUVER", "WA", "Western Area Power Administration", 2, ("Oak.",)),
+            ("DENTAL CHAIR", 56005, 12, "Albany", "NY", "Department of Medicine and Surgery", 0, ("Reclines.",))]
+    return dict(lots=[dict(id=f"99QSCI270{n:02d}001", name=name, bid=float(bid), bidders=many, open=n % 5 != 3, starts=day(-7 if n % 5 != 3 else 2), ends=day(ends + 7 * (n % 5 == 3)), city=city, state=state, agency=agency, about=list(about), picture=n != 6)
+                      for n, (name, bid, many, city, state, agency, ends, about) in enumerate(rows)])
+
+
 def street_closures():
     """A week of them, with dates that keep up."""
     say = lambda n: f"{dt.date.today() + dt.timedelta(n):%A %B %-d, %Y}"
@@ -305,5 +321,5 @@ def economy():
                 coming=[dict(what=what, at=at(days), year=months[-1][0], month=months[-1][1]) for what, days in (("claims", 1), ("jobs", 6), ("cpi", 11), ("ppi", 12), ("claims", 8), ("pce", 30))])
 
 
-ALL = {f.__name__: f for f in (cat_facts, cameras, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, watched, yields, economy, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
+ALL = {f.__name__: f for f in (cat_facts, cameras, surplus, corner, countdowns, moon, plane, message, iss_passes, history, traffic, tracker, tickets, flying, early_warning, carriers, defcon, flashpoints, service, airport_delays, city_day, street_closures, sp500, watched, yields, economy, _money("nasdaq", 25187.15, .006), _money("gold", 3646.7, -.008), _money("yen", 161.9, .001), _money("vix", 14.82, -.055), _money("bitcoin", 49534., .05),
                                *(_again(name) for name in _captured()["feeds"] if name != "countdowns"))}

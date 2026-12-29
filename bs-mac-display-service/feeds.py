@@ -14,7 +14,7 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 import samples
 from screen import DATA
@@ -136,19 +136,29 @@ def corner_piece(name):
     return np.asarray(im.convert("RGB")).reshape(-1, 240, 432, 3)
 
 
-def traffic_camera(name):
-    """What one of the city's traffic cameras sees now, in color: rows x dots x 3. None if it's being repaired."""
+def _photo(path, timeout, least=1):
+    """A picture the data service gets when it's asked, in color: rows x dots x 3. None if there isn't one."""
     base = WHERE if on_the_web() else ASK
     try:
-        with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/cameras/{urllib.parse.quote(name, safe='')}.jpg", timeout=12) as r:
-            im = Image.open(io.BytesIO(r.read()), formats=("JPEG",))
+        with urllib.request.urlopen(f"{base.rstrip('/')}/{VERSION}/{path}.jpg", timeout=timeout) as r:
+            im = Image.open(io.BytesIO(r.read()), formats=("JPEG", "PNG"))
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
         raise
-    if im.width * im.height > PIXELS or min(im.size) < 60:
+    if im.width * im.height > PIXELS or min(im.size) < least:
         raise ValueError(f"a picture of {im.width} x {im.height}")
-    return np.asarray(im.convert("RGB"))
+    return np.asarray(ImageOps.exif_transpose(im).convert("RGB"))
+
+
+def traffic_camera(name):
+    """What one of the city's traffic cameras sees now. None if it's being repaired."""
+    return _photo(f"cameras/{urllib.parse.quote(name, safe='')}", 12, 60)
+
+
+def surplus(name):
+    """Something the government's selling. None if nobody took a picture."""
+    return _photo(f"surplus/{urllib.parse.quote(name, safe='')}", 30)
 
 
 def _ask(name, timeout, otherwise, **options):

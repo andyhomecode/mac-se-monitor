@@ -89,6 +89,7 @@ from scenes.spaceview import SpaceView
 from scenes.sports import Sports
 from scenes.sound import Sounds
 from scenes.stereo import Stereo
+from scenes.surplus import Surplus
 from scenes.stocks import Bitcoin, Stocks, Yen
 from scenes.streets import Streets
 from scenes.thoughts import Thoughts
@@ -118,7 +119,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
           "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
-          "gas": Gas, "bitcoin": Bitcoin, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
+          "gas": Gas, "bitcoin": Bitcoin, "surplus": Surplus, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
           "toasters": Toasters, "nightlights": NightLights, "mirrorlines": MirrorLines, "happymac": HappyMac, "wiremaze": WireMaze, "life": Life, "fractals": Fractals, "lightspeed": LightSpeed, "grandfinale": GrandFinale}
 PEEKS = 70                                                  # one scene in so many, somebody who's never been caught leans in (cryptids.py)

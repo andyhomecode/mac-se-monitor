@@ -84,6 +84,8 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
 - Stars: [Yale Bright Star Catalog](http://tdc-www.harvard.edu/catalogs/bsc5.html), down to magnitude 5.5
 - The map in Traffic Cams: streets, boroughs and neighborhoods from [NYC Open Data](https://opendata.cityofnewyork.us), and the counties around them from the US Census Bureau. `bs-mac-display-service/getcity.py` packs them into `data/city.npz`.
   The cameras are the [NYC Department of Transportation's](https://webcams.nyctmc.org)
+- Government surplus: what's for sale, the bids and the pictures are from [GSA Auctions](https://gsaauctions.gov), of the US General Services Administration, which has nothing to do with this. The past ones in `bs-mac-display-service/data/surplus.json` were picked by hand from its site.
+  How weird each is was our own idea
 - Planets, and the sun up close: photographs by NASA and its missions, in the public domain, through Wikimedia Commons. `bs-mac-display-service/getplanets.py` lists them.
   This isn't a NASA project, and NASA doesn't endorse it
 - The constellations' figures: [d3-celestial](https://github.com/ofrohn/d3-celestial), © 2015 Olaf Frohn, BSD 3-Clause, in `bs-mac-display-service/data/constellations-LICENSE.txt`

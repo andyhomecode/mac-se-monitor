@@ -1455,6 +1455,123 @@ class Scenes(WithFolder):
             s.press("left"); s.tick()                       # and with none, there's no button
             self.assertLess(c.trail[-1].at, len(c.trail[-1].stops))
 
+    def test_how_weird_it_is(self):
+        import weird
+        order = ["Beechcraft Baron Aircraft", "IBM Typewriter", "Forklift", "Office Desk"]
+        much = [weird.weirdness(n, 0) for n in order]
+        self.assertEqual(much, sorted(much, reverse=True))
+        self.assertEqual(len(set(much)), len(much))
+        self.assertGreater(weird.weirdness("Office Desk", 500000), weird.weirdness("Office Desk", 0) + 2)                   # it must be some desk
+        self.assertLess(weird.weirdness("HP Laser Printer", 0), weird.weirdness("Laser", 0))
+        self.assertEqual(weird.weirdness("2 TYPEWRITERS", 0), weird.weirdness("typewriter", 0))
+        self.assertEqual(weird.weirdness("Barnes", 0), weird.weirdness("qwxyz", 0))             # not a barn
+        self.assertGreater(len(weird.ratings()), 1500)
+        self.assertEqual({r for r in weird.ratings().values() if not 0 <= r <= 10}, set())
+
+    def test_what_the_government_calls_things(self):
+        from lotnames import called
+        for theirs, ours in (("(5) IBM Wheelwriter 6 Series II typewriters", "5 IBM Wheelwriter 6 Series II Typewriters"), ("PHLEBOTOMY CHAIR", "Phlebotomy Chair"), ("24 Foot Rigid Inflatable boat, Hull no: 24RX9629", "24 Foot Rigid Inflatable Boat"),
+                             ("Est 17ea BK Digital handheld radios", "About 17 BK Digital Handheld Radios"), ("2010 CHEVROLET CAMARO - TRANSMISSION LINE LEAKING", "2010 Chevrolet Camaro: Transmission Line Leaking"),
+                             ("Acrylic Shower Base W/Center Drain", "Acrylic Shower Base with Center Drain"), ("Misc. Medical Supplies", "Miscellaneous Medical Supplies"), ("5 Trimble GSP/GNSS Equipment", "5 Trimble GSP/GNSS Equipment"), (" - ", "Something")):
+            self.assertEqual(called(theirs), ours)
+
+    def test_past_auctions(self):
+        from scenes import surplus
+        self.assertGreater(len(surplus.past()), 80)
+        self.assertEqual(len({l["name"] for l in surplus.past()}), len(surplus.past()))
+        s = show.SCENES["surplus"](sample=True)
+        for l in surplus.past():
+            self.assertEqual((bool(l["bid"]), len(l["state"])), (bool(l["bidders"]), 2), l)
+            self.assertLess(l["ends"], "2027")
+            self.assertEqual(s._past(l, 5).shape, (H, W))
+            _, rows = s._fitted(l["name"], 424, 92, (36, 24))
+            self.assertFalse(rows[-1].endswith("\u2026"), l)
+
+    def test_the_knob_goes_through_the_surplus(self):
+        with mock.patch.dict(prefs.KEPT, clear=True):
+            s = show.Show(["surplus", "numbers"], sample=True)
+            s.change = None
+            c = s.scene
+            c.hands_on(True)
+            self.assertEqual([n for n, _ in c.catalog()], ["The Weirdest", "Highest Bids", "Ending Soon", "Nobody\u2019s Bid", "Around New York", "Past Auctions"])
+            for _, some in c.catalog():
+                self.assertTrue(some)
+            s.tick(); s.press("down"); s.tick()
+            some, k = c.up
+            self.assertEqual((some[0]["name"], k), ("C-146A (Dornier 328-100) Aircraft", 0))                                    # the weirdest of all
+            s.press("left"); s.tick()
+            self.assertEqual(c.up[1], len(some) - 1)
+            s.press("right"); s.press("right"); s.tick()
+            one = some[1]["id"]
+            s.press("down-hold")
+            self.assertEqual(prefs.get("surplus", "watching"), [one])
+            with mock.patch.object(s, "_keep") as keep:
+                s.tick()
+                keep.assert_called_once()
+            self.assertIsNone(s.asking)
+            s.press("down"); s.tick()
+            self.assertEqual(c.more[0], 0)
+            s.press("right"); s.press("right"); s.press("down"); s.tick()                       # Catalog
+            self.assertEqual((c.up, c.more), (None, None))
+            self.assertEqual(c.catalog()[0], ("Watching", [some[1]]))
+            c.at = 0
+            s.press("down"); s.press("down"); s.press("right"); s.press("down"); s.tick()       # Let It Go
+            self.assertEqual(prefs.get("surplus", "watching"), [])
+            self.assertIsNotNone(c.more)
+            s.press("left"); s.press("down"); s.tick()                                          # Back
+            self.assertEqual((c.up[0], c.more), ([some[1]], None))
+            s.press("down"); s.press("left"); s.press("down"); s.tick()
+            c.at = len(c.catalog()) - 1
+            s.press("down"); s.tick()
+            gone = c.up[0]
+            self.assertTrue(gone[0]["gone"])
+            s.press("down-hold"); s.tick()                  # it's over: there's nothing to watch
+            self.assertEqual(prefs.get("surplus", "watching"), [])
+            s.press("down"); s.tick()
+            self.assertIsNone(c.up)
+
+    def test_the_surplus_by_itself(self):
+        from scenes import surplus
+        with mock.patch.dict(prefs.KEPT, clear=True):
+            c = show.SCENES["surplus"](sample=True)
+            for i in range(0, c.frames, 30):
+                self.assertEqual(c.frame(i).shape, (H, W))
+            self.assertEqual([l["gone"] for l in c.round], [k % surplus.PAST == surplus.PAST - 1 for k in range(surplus.ROUND)])
+            self.assertEqual([l["name"] for l in c.round if not l["gone"] and (not l["picture"] or l["weird"] < 4.5)], [])       # nothing dull, and nothing without a picture
+            before = c.round
+            c.frame(0)
+            self.assertIsNot(c.round, before)               # the next time around it's others
+            c.frame(surplus.EACH * surplus.FPS)
+            c.turned(1)                                     # somebody takes over at what's up
+            self.assertEqual((c.up[0][:2], c.up[1]), (c.round[:2], 2))
+            d = samples.ALL["surplus"]()["lots"]
+            for some in d[:1], d[6:7], [dict(l, about=["word " * 3000]) for l in d[:3]], [dict(d[0], name="Extraordinarily " * 12, city="", state="", agency="")]:
+                self.put("surplus", dict(lots=some))
+                c = show.SCENES["surplus"]()
+                for i in range(0, c.frames, 60):
+                    self.assertEqual(c.frame(i).shape, (H, W))
+                c.hands_on(True)
+                for way in c.pressed, c.pressed, lambda: c.turned(1), c.pressed, c.held, lambda: None:
+                    way()
+                    self.assertEqual(c.frame(0).shape, (H, W))
+            for none in [], [dict(d[0], ends="2020-01-01")]:                                    # it's over
+                self.put("surplus", dict(lots=none))
+                self.assertRaises(feeds.Nothing, show.SCENES["surplus"])
+
+    def test_a_picture_of_the_surplus_in_its_window(self):
+        from scenes import surplus
+        w, h = surplus.PICTURE
+        for tall, wide in (600, 800), (800, 600), (300, 1200), (1200, 200), (h, w), (70, 70):
+            shot = np.random.default_rng(1).integers(0, 255, (tall, wide), np.uint8)
+            self.assertEqual(surplus.fitted(shot).shape, (h, w))
+        p = surplus.Prints()
+        p.keep("blank", np.full((600, 800), 128, np.uint8))
+        self.assertEqual(p.look("blank"), (None, True))
+        self.assertEqual(p.look("other"), (None, False))
+        for n in range(surplus.KEEP + 5):
+            p.keep(str(n), shot)
+        self.assertEqual(len(p.kept), surplus.KEEP)
+
     def test_taking_over_from_a_traffic_camera(self):
         with mock.patch.dict(prefs.KEPT, clear=True):
             c = show.SCENES["cams"](sample=True)

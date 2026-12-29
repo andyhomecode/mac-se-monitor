@@ -70,7 +70,7 @@ eleven folders on the desktop, and a few are loose on it: alerts, the Notice Boa
 | Weather | Local on the 8s (with air, tides, sun, the South Pole and the river), comfort, the radar, hurricanes, aurora, air quality |
 | NYC | What's useful: the MTA (F trains, buses, and what's wrong with them), Citi Bike docks, closed streets, the camera at Clinton & Grand, all the city's traffic cameras (Traffic Cams), the city's Emergency Management, events around town, the bus to New Paltz, and what's going to be in the sky (Look Up) |
 | Only in NY | What's fun: the Empire State Building's lights, 311 complaints, restaurant inspections, elevators out of order, rats, the harbor, what's keeping the lights on |
-| Data | Stocks, Macro Econ (the yield curve, jobs, inflation and the debt clock), the yen, gasoline, bitcoin, sports |
+| Data | Stocks, Macro Econ (the yield curve, jobs, inflation and the debt clock), the yen, gasoline, bitcoin, government surplus for sale, sports |
 | Reading | The newspaper, news by modem, the paper of 100 years ago, odd news, Wikipedia's top ten, word of the day, the Supreme Court, philosophy, the museum, calendar |
 | Space | The moon, the Planetarium, the ISS, astronauts, launches, Deep Space Network with the Voyagers, asteroids and fireballs |
 | Earth | Earthquakes, volcanoes, the sea, the iceberg, wildfires, the New Paltz well |
@@ -255,6 +255,20 @@ The harbor only has ferries. Cargo ships, tugs and liners say where they are by 
 aisstream.io, stopped giving out keys and closes on December 31, 2026. We could listen ourselves: a USB radio stick (RTL-SDR, about $30), a small
 VHF antenna at a window, and the AIS-catcher program on the thinkcentre. The East River is close enough. The `harbor` feed would get
 `kind: "ship"` with a name, what it is, and where it's bound. AISHub gives access to everyone else's in return for sharing.
+
+**If Andy gets the radio stick** (December 28, 2026), it should be an app of its own, in NYC: the cargo ships, barges and cruise ships in the harbor now, and for each its name, flag, size, and a world map
+of the voyage that brought it here. The same ships go in the harbor's periscope. What we know from trying it:
+
+- **Voyages work.** [Open Waters](https://ais.openwaters.io) has no key and hands out a ship's track for up to a year (`/v1/vessels/{mmsi}/track`), and what's in a box now (`/v1/vessels?bbox=`). It showed 372 vessels in the harbor on December 28,
+  and one container ship's track led back to western India, another's to southern Vietnam, with gaps of a week or more at sea, too far for anyone's antenna. Some ships also send their last port, as in `ITSAL>USNYC`.
+- **But most of it came through AISHub** (256 of the 372), and Open Waters says that ends on January 1, 2027. Volunteers' receivers stay, one of which hears the Upper Bay and Port Newark. With the stick, sharing what we hear gets us AISHub ourselves. Both want credit on the screen.
+- **Barges** mostly have no transmitter, so what we'd see is the tug. No cruise ship was in port that day.
+- **data.gov has nothing live:** the government's AIS files are about two months behind. [Global Fishing Watch](https://globalfishingwatch.org/our-apis/) has port visits, with a free token, if it isn't for business.
+
+### The Smithsonian, maybe
+
+Millions of pictures of what's in its museums, with the key we already have (`DATA_GOV_KEY`): `https://api.si.edu/openaccess/api/v1.0/search`. Not started. Most of it's dull or won't look like anything in black and white, so somebody has to pick by hand,
+as for the vacation slides. The same key also opens 286 webcams in the national parks (`https://developer.nps.gov/api/v1/webcams`).
 
 ### Make every scene readable from the couch
 

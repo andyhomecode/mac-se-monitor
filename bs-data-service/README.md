@@ -45,6 +45,11 @@ It's Traffi's, by SKC Future Industries: https://traffi.skcfi.dev. The camera se
 Where they are is in the `cameras` feed. `/v1/cameras/<id>.jpg` is what one of them sees now, 352 x 240 in color. It's only looked at when somebody asks, and it changes every 2 to 7 seconds, so there's no use asking
 more than every 2. A 404 means it's being repaired. They're the Department of Transportation's: https://webcams.nyctmc.org. Say so wherever one's shown.
 
+## Pictures of government surplus
+
+What's for sale is in the `surplus` feed. `/v1/surplus/<id>.jpg` is a lot's first picture, usually 800 x 600, in color. Now and then it's a PNG, whatever the address says, and it's sent as one. It's fetched the first time that somebody asks,
+and the last 40 are kept. A 404 means there isn't one.
+
 ## Status: what's worth showing?
 
 `/v1/status.json` has one entry per feed. **A display only needs two of these: show it if `usable` and not `empty`.**
@@ -143,6 +148,7 @@ The city, reading, and the rest:
 | `citibike` | 5 min | `bikes`, `electric` (how many of them), `docks`, `name` (or null), `nearby`: the same for the nearest five others, and `miles` |
 | `corner` | 5 min | Clinton & Grand, from Traffi, which wants credit wherever it's shown: `vehicles` and `illegal` (turns) in the last 24 hours, `hours`: the same for each, with `time`; `month`: the last 30 days, and `turns` that were illegal: `right`, `left` and `u`; `week`: illegal turns by day, Monday first, and hour, over `week_days`. The video isn't in it, see below |
 | `cameras` | 12 h | The city's traffic cameras that are working, about 970. `cameras`: `id`, `name` (the city's), `lat`, `lon`, `borough`. The pictures aren't in it, see above |
+| `surplus` | 1 h | What the government's selling, by GSA Auctions. `lots`, about 300: `id`, `name` (theirs, often in capitals), `bid` (the highest, 0 without one), `bidders`, `open` (or it only starts later), `starts`, `ends`, `city`, `state`, `agency` (whose it was), `about` (what they say about it, in paragraphs, without the people to call), `picture` (is there one?). The pictures aren't in it, see above. Needs `DATA_GOV_KEY` |
 | `service` | 3 min | What's wrong with the F, M14A and M9. `alerts`, on now first, then planned within a week: `lines`, `kind`, `planned`, `now`, `title`, `words`, `begins`, `ends`, `when` (their words for it), `here` (it's at our stop). Lines are in brackets, as [F]. `others`: the other subway lines in trouble right now |
 | `city_day` | 3 h | `days`, today and the next six: `date`, and for `parking` (alternate side), `trash` and `schools`: `status` (in the city's words, such as SUSPENDED), `words` (a sentence), `why` (the holiday, or empty) |
 | `street_closures` | 6 h | The city's weekly list of closings. `closures`: `area`, `place`, `words` (all of it, on its own lines), `event`, `starts`, `ends` (the first and last dates it names) |

@@ -1164,6 +1164,68 @@ class Cameras(unittest.TestCase):
             self.assertEqual(len(c.kept), cameras.KEPT)
 
 
+class Surplus(unittest.TestCase):
+    ROW = dict(saleNo="41-QSC-I-27-123", lotNo="001", itemName="LASER  ENERGY SENSOR", highBidAmount=25, biddersCount=2, auctionStatus="Active", aucStartDt="2026-12-20T00:00:00", aucEndDt="2027-01-04T00:00:00",
+               propertyCity="Danville", propertyState="IL", bureauName="Bureau of Prisons", imageURL="https://elsewhere.example/a.jpg",
+               lotInfo="<p>Overview</p><p>One sensor &amp; its case.</p><ul><li>It hums.</li></ul><p>Contact Pat Doe at 555-555-0100.</p><p>Write to pat@prison.example</p><p>Removal: bring a truck.</p><p>Terms</p>")
+
+    def test_the_list(self):
+        from feeds import surplus
+        with mock.patch("builtins.print"):
+            got = surplus.listed([self.ROW, dict(self.ROW, lotNo="002", aucEndDt=None), dict(self.ROW, lotNo="\u00e9"), dict(self.ROW, lotNo="004", itemName=" "), {}, dict(self.ROW, lotNo="005", auctionStatus="Preview", highBidAmount=None, biddersCount=None, lotInfo=None, imageURL="")])
+        self.assertEqual(got[0], dict(id="41QSCI27123001", name="LASER ENERGY SENSOR", bid=25.0, bidders=2, open=True, starts="2026-12-20", ends="2027-01-04", city="Danville", state="IL", agency="Bureau of Prisons",
+                                      about=["One sensor & its case.", "It hums."], picture=True))
+        self.assertEqual([(l["id"], l["bid"], l["open"], l["about"], l["picture"]) for l in got[1:]], [("41QSCI27123005", 0, False, [], False)])
+
+    def test_the_key_stays_ours(self):
+        from feeds import surplus
+        asked = []
+
+        def get(url, *a, headers=None):
+            asked.append((url, headers))
+            return dict(Results=[dict(self.ROW, lotNo=f"{n:03d}") for n in range(self.many)])
+        with mock.patch.dict(os.environ, DATA_GOV_KEY="sesame"), mock.patch.object(net, "get_json", get):
+            self.many = 30
+            self.assertEqual(surplus.Surplus().off(), "")
+            self.assertEqual(len(surplus.Surplus().fetch(None)["lots"]), 30)
+            self.assertNotIn("sesame", asked[0][0])
+            self.assertEqual(asked[0][1], {"X-Api-Key": "sesame"})
+            self.assertNotIn("sesame", net.clean(ValueError("sesame")))
+            self.many = 3
+            self.assertRaises(ValueError, surplus.Surplus().fetch, None)                        # the last list is better
+        with mock.patch.dict(os.environ, DATA_GOV_KEY=""):
+            self.assertIn("DATA_GOV_KEY", surplus.Surplus().off())
+
+    def test_a_picture_only_of_a_lot(self):
+        from feeds import surplus
+        asked, body, c = [], [b"\xff\xd8\xff..."], surplus.Catalog()
+
+        def get(url, *a):
+            asked.append(url)
+            if isinstance(body[0], Exception):
+                raise body[0]
+            return body[0]
+        with mock.patch.object(net, "get", get):
+            for bad in "", "x", "../../etc/passwd", "41QSCI27123001/..", "41qsci27123001":
+                self.assertIsNone(c.picture(bad))
+            self.assertEqual(asked, [])
+            self.assertEqual((c.picture("41QSCI27123001"), c.picture("41QSCI27123001")), (body[0],) * 2)
+            self.assertEqual(asked, [surplus.PICTURES + "41QSCI27123001.jpg"])
+            body[0] = b"\x89PNG..."
+            self.assertEqual(c.picture("41QSCI27123002"), body[0])
+            for n, no in enumerate((net.Refused(404, {}), net.Refused(403, {}), b"<html>")):
+                body[0] = no
+                self.assertIsNone(c.picture(f"41QSCI2712301{n}"))
+            body[0] = net.Refused(500, {})
+            self.assertRaises(ValueError, c.picture, "41QSCI27123020")
+            body[0] = b"\xff\xd8\xff" + bytes(surplus.HEAVY)
+            self.assertRaises(ValueError, c.picture, "41QSCI27123020")
+            body[0] = b"\xff\xd8\xff"
+            for n in range(60):
+                c.picture(f"41QSCI27200{n:03d}")
+            self.assertEqual(len(c.kept), surplus.KEPT)
+
+
 class Corner(unittest.TestCase):
     def test_the_counts(self):
         from feeds import corner
