@@ -1503,16 +1503,19 @@ class Scenes(WithFolder):
             self.assertEqual(c.up[1], len(some) - 1)
             s.press("right"); s.press("right"); s.tick()
             one = some[1]["id"]
-            s.press("down-hold")
-            self.assertEqual(prefs.get("surplus", "watching"), [one])
+            s.press("down"); s.press("right")
             with mock.patch.object(s, "_keep") as keep:
-                s.tick()
+                s.press("down"); s.tick()                   # Watch It
                 keep.assert_called_once()
-            self.assertIsNone(s.asking)
+            self.assertEqual(prefs.get("surplus", "watching"), [one])
+            s.press("down-hold"); s.tick()                  # back to the lot, and then to the catalog
+            self.assertEqual((c.up, c.more), ((some, 1), None))
             s.press("down"); s.tick()
             self.assertEqual(c.more[0], 0)
-            s.press("right"); s.press("right"); s.press("down"); s.tick()                       # Catalog
+            s.press("right"); s.press("right"); s.press("down"); s.tick()                       # or there right away, with the button
             self.assertEqual((c.up, c.more), (None, None))
+            s.press("down"); s.press("down-hold"); s.tick()
+            self.assertEqual((c.hand, c.up, s.asking), (True, None, None))
             self.assertEqual(c.catalog()[0], ("Watching", [some[1]]))
             c.at = 0
             s.press("down"); s.press("down"); s.press("right"); s.press("down"); s.tick()       # Let It Go
@@ -1525,10 +1528,40 @@ class Scenes(WithFolder):
             s.press("down"); s.tick()
             gone = c.up[0]
             self.assertTrue(gone[0]["gone"])
-            s.press("down-hold"); s.tick()                  # it's over: there's nothing to watch
-            self.assertEqual(prefs.get("surplus", "watching"), [])
             s.press("down"); s.tick()
             self.assertIsNone(c.up)
+            s.press("down"); s.press("down-hold"); s.tick()
+            self.assertEqual((c.hand, c.up), (True, None))
+            s.press("down-hold"); s.tick()                  # and out of the catalog, too
+            self.assertFalse(c.hand)
+
+    def test_the_surplus_goes_by_itself_if_nobody_touches_it(self):
+        from scenes import surplus
+        self.now = time.time()
+        with mock.patch.dict(prefs.KEPT, clear=True), mock.patch.object(surplus.time, "time", lambda: self.now):
+            c = show.SCENES["surplus"](sample=True)
+            c.begin(); c.hands_on(True)
+            c.frame(0)
+            self.assertTrue(c.hand)
+            self.now += surplus.READY + 1
+            c.frame(130)
+            self.assertEqual((c.hand, len(c.round), c.round[0]["picture"]), (False, 1, True))
+            self.now += surplus.EACH
+            c.frame(5)                                      # by the clock, whatever the show's count
+            self.assertEqual(c.playing, 1)
+            again = show.SCENES["surplus"](sample=True)     # locked: the same app with new data
+            again.hands_on(True)
+            self.assertFalse(again.hand)
+            c.pressed(); c.frame(6)
+            self.assertEqual((c.hand, c.up[1], c.more[0]), (True, 1, 0))
+            self.now += surplus.READY + 1                   # somebody's reading
+            c.frame(7)
+            self.assertTrue(c.hand)
+            self.now += surplus.WATCH
+            c.frame(8)
+            self.assertFalse(c.hand)
+            again.begin(); again.hands_on(True)             # opened again: the catalog
+            self.assertTrue(again.hand)
 
     def test_the_surplus_by_itself(self):
         from scenes import surplus

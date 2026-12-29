@@ -2,8 +2,8 @@
 
 It opens on the catalog, a list of ways to go through it: The Weirdest, Highest Bids, Ending Soon, Nobody's Bid, Around New York, the ones somebody's watching, and Past Auctions. The knob picks one and a click opens it.
 Then the knob goes from lot to lot, each with its picture, what's bid, how long there is, where it is, and how weird it is (weird.py). A click brings up what the government says about it, with buttons,
-and holding the knob watches it, or stops.
-By itself, it deals out lots, more of the weird ones, and now and then a past auction.
+one of which watches it. Holding the knob always goes back out: to the lot, to the catalog, and from there to how it goes by itself.
+By itself, and when somebody's opened it and does nothing, it deals out lots, more of the weird ones, and now and then a past auction.
 
 What's for sale, the bids and the words are the government's, from the General Services Administration's auctions. The names are tidied (lotnames.py). The past ones were picked by hand from the 378,000 on its site
 (data/surplus.json): name, highest bid, how many bid, the day it closed, and where. The highest bid isn't always a sale, since some have a price they won't go under, so it's never called one."""
@@ -43,7 +43,7 @@ DRAW = .7                                                   # seconds that a pic
 TOLD = 1.6                                                  # seconds that "Watching" stays up
 MOST = 30                                                   # lots in one way of going through them
 READ, SPEED = 3, 14                                         # what they say: seconds before it moves, and dots a second
-WATCH, PICK = 300, 60                                       # seconds after the last touch that we stay with a lot, or with the catalog
+WATCH, PICK, READY = 180, 60, 10                            # seconds after the last touch that we stay with a lot, or with the catalog, and how long the catalog waits for the first one. Then it goes by itself
 QUIET, KEEP, AHEAD = 5, 40, 6                               # seconds after nobody's asked that we stop getting pictures, how many we keep, and how many we get ahead of the knob
 AGAIN = 60                                                  # seconds until we ask again for one that didn't come
 NEAR = "NY", "NJ", "CT", "PA"
@@ -176,7 +176,8 @@ class Surplus:
     enter, title = "iris", "Surplus"
     loading = "Going once\u2026", art.bigger(icons.TAG)
     seconds, frames = 3 * EACH, EACH * ROUND * FPS
-    long_for, short_for = 6 * EACH, 2 * EACH
+    long_for, short_for = ROUND * EACH, 2 * EACH
+    adrift = 0                                              # when one that somebody opened was last going by itself. Every copy knows
     MENUS = "File", "Edit", "Catalog", "Bid"
     box = SHOT
 
@@ -200,12 +201,18 @@ class Surplus:
             for k, l in enumerate(self.lots):
                 self.own.keep(l["id"], made_up(k * 3) if l["picture"] else None)
         self.kept = None, None                              # a page that's been drawn: (which, the picture)
-        self.begin()
+        self._start()
         self._ahead()                                       # so there's something to show when we come on
 
     def begin(self):
+        """It's coming on."""
+        Surplus.adrift = 0
+        self._start()
+
+    def _start(self):
         """By itself, with some lots to go through."""
         self.hand, self.at, self.up, self.more = False, 0, None, None                         # at: the row of the catalog. up: (the lots that the knob goes through, which one's up). more: (the button the knob's at, since when), if what they say is up
+        self.since, self.touched, self.used = None, time.time(), False                        # since: when it began to go by itself, if somebody opened it. used: has anybody touched it?
         self.moved, self.told = time.time(), None                                             # told: (what we say, since when)
         self.round, self.deck, self.playing, self.came = [], self._dealt(), 0, (None, None)                      # round: what's come up. came: (the lot whose picture's up, how long it had been up when that came)
 
@@ -215,10 +222,17 @@ class Surplus:
         return sorted(some, key=lambda l: random.random() ** (1 / 1.6 ** min(l["weird"], 11)), reverse=True)
 
     def hands_on(self, by_hand):
-        """Somebody who opened it gets the catalog."""
+        """Somebody who opened it gets the catalog. If it's been going by itself since, and only has new data, it goes on."""
         if by_hand:
-            self.begin()
+            self._start()
             self.hand = True
+            if time.time() - Surplus.adrift < 5:
+                self._drift()
+
+    def _drift(self):
+        """Nobody's using it: the same as when it comes on by itself."""
+        self.hand, self.up, self.more, self.told = False, None, None, None
+        self.round, self.playing, self.came, self.since = [], 0, (None, None), time.time()
 
     # -- the catalog ----------------------------------------------------------------
 
@@ -244,7 +258,7 @@ class Surplus:
         macui.window(f, *LIST, "Government Surplus")
         big, small = font(24), font(18, "New York")
         with pen(f) as d:
-            words(d, x + w // 2, y + 24, "Hold the knob on a lot to watch it" if time.time() % 10 > 6 else f"{len(self.lots)} things for sale", small, 0, .5)
+            words(d, x + w // 2, y + 24, f"{len(self.lots)} things for sale", small, 0, .5)
             top = y + 50
             d.line((x, top - 3, x + w - 1, top - 3), 0)
             step = min(ROW, (h - 54) // len(rows))
@@ -283,6 +297,8 @@ class Surplus:
             large(d, middle, top + 30, place(lot["city"], lot["state"]), w - 10, (24, 18, 14), 0, .5)
             d.line((x + 10, top + 63, x + w - 11, top + 63), 0)
             self._meter(d, x + 8, top + 66, w - 16, lot["weird"])
+            if self.hand:
+                words(d, middle, y + h - 26, "Hold to go back", font(18, "New York"), 0, .5)
             x, y, w, h = NAME
             d.line((x + 2, y + h, x + w, y + h, x + w, y + 2), 0)
             d.rectangle((x, y, x + w - 1, y + h - 1), 1, 0)
@@ -312,7 +328,7 @@ class Surplus:
         if lot["gone"]:
             return self._past(lot, age)
         where = "Watching" if lot["id"] in prefs.get(self.name, "watching", []) else f"{self.up[1] + 1} of {len(self.up[0])}" if self.up else "Lot"
-        f, (x, y, w, h) = self._page((lot["id"], where), lambda: self._facts(lot, where)), SHOT
+        f, (x, y, w, h) = self._page((lot["id"], where, self.hand), lambda: self._facts(lot, where)), SHOT
         inside = f[y + macui.TITLE_H:y + macui.TITLE_H + PICTURE[1], x + 1:x + 1 + PICTURE[0]]
         dots, none = self.own.look(lot["id"]) if lot["picture"] else (None, True)
         if dots is None:
@@ -339,7 +355,7 @@ class Surplus:
     def _past(self, lot, age):
         """One that's over: only words, and a stamp."""
         def draw():
-            f, (x, y, w, h) = self.desk.copy(), (24, 34, 464, 286)
+            f, (x, y, w, h) = self.desk.copy(), (24, 25, 464, 286)
             macui.window(f, x, y, w, h, "Past Auctions")
             day = dt.date.fromisoformat(lot["ends"])
             with pen(f) as d:
@@ -353,12 +369,15 @@ class Surplus:
                 else:
                     words(d, x + 24, y + 148, "No takers", font(24, "New York", "bold"), 0)
                 words(d, x + 24, y + h - 62, place(lot["city"], lot["state"]), font(18, "New York"), 0); words(d, x + 24, y + h - 36, f"{day:%B %Y}", font(18, "New York"), 0)
+                if self.hand:
+                    d.rounded_rectangle((W // 2 - 86, H - 27, W // 2 + 86, H - 4), 8, 1, 0)
+                    words(d, W // 2, H - 27, "Hold to go back", font(18, "New York"), 0, .5)
             return f
-        f = self._page((lot["id"],), draw)
+        f = self._page((lot["id"], self.hand), draw)
         if age > .9 or self.hand:                           # down it comes
             ink = stamp("GONE") if lot["bid"] else stamp("NO", "BIDS")
             hh, ww = ink.shape
-            y, x = 34 + 286 - hh - 8, 24 + 464 - ww - 2
+            y, x = 25 + 286 - hh - 8, 24 + 464 - ww - 2
             f[y:y + hh, x:x + ww][ink] = False
         return f
 
@@ -425,9 +444,13 @@ class Surplus:
 
     def frame(self, i):
         now = time.time()
+        if self.hand and now - self.touched > (self.hands if self.used else READY):
+            self._drift()
         if self.hand:
             return self._by_hand(now)
-        k, age = divmod((i % self.frames) / FPS, EACH)
+        if self.since:
+            Surplus.adrift = now
+        k, age = divmod((now - self.since) % (EACH * ROUND) if self.since else (i % self.frames) / FPS, EACH)
         if k < self.playing:                                # that's all of them: here are some others
             self.round = []
         while len(self.round) <= k:
@@ -446,8 +469,8 @@ class Surplus:
     def _by_hand(self, now):
         if not self.up:
             rows = self.catalog()
-            if not self.sample:
-                self.own.ask([l["id"] for l in rows[min(self.at, len(rows) - 1)][1][:AHEAD] if not l["gone"] and l["picture"]])
+            if not self.sample:                             # and the first ones for when it goes by itself
+                self.own.ask([l["id"] for l in self.deck[:0 if self.used else 3] + rows[min(self.at, len(rows) - 1)][1][:AHEAD] if not l["gone"] and l["picture"]])
             return self._catalog()
         some, k = self.up
         if not self.sample:
@@ -459,7 +482,8 @@ class Surplus:
         return f
 
     def _take(self):
-        """The first touch, while it's going by itself: from here on it's theirs, at whatever's up."""
+        """A touch. The first one, while it's going by itself, makes it theirs, at whatever's up."""
+        self.touched, self.used = time.time(), True
         if self.hand:
             return
         while len(self.round) <= self.playing:
@@ -504,7 +528,13 @@ class Surplus:
                 self.up = None
 
     def held(self):
-        """Watch what's up. In the catalog there's nothing to hold on to."""
+        """Back out, one step at a time."""
+        there = self.hand and not self.up
         self._take()
-        if self.up and not self.up[0][self.up[1]]["gone"]:
-            self._watch(self.up[0][self.up[1]])
+        self.told = None
+        if there:
+            self._drift()
+        elif self.more:
+            self.more, self.moved = None, time.time() - EACH
+        else:
+            self.up = None
