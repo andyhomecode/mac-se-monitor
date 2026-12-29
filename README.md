@@ -109,6 +109,7 @@ in parallel, in two or three minutes. `couch.py NAME` in there shows a scene at 
   [NASA's worm](https://commons.wikimedia.org/wiki/File:NASA_Worm_logo_(black).svg), from Wikimedia Commons. This isn't a NASA or USGS
   project, and neither endorses it
 - The MTA's M of the 1980s, on its splash screen, is redrawn from a picture of it. The MTA has nothing to do with this
+- The New York City DOT's sign, on the splash screen of Traffic Cams, is from a picture of it, and the city has nothing to do with this. The men at work on either side are GIFs that went around home pages in the 1990s; we don't know whose
 - The [seal of New York City](https://commons.wikimedia.org/wiki/File:Seal_of_New_York_City_BW.svg), on 311's splash screen: public domain,
   from Wikimedia Commons. The city has nothing to do with this either
 - The Notice Board: the last day's messages on the same [ntfy.sh](https://ntfy.sh) topic as

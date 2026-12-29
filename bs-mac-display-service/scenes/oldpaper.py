@@ -27,7 +27,7 @@ class OldPaper:
     name, fps = "oldpaper", FPS
     uses = needs = "old_paper",
     box, enter, title = None, "iris", "100 Years Ago"
-    loading = "Going down to the archive\u2026", art.bigger(art.NEWS)
+    loading = "Going down to the archive\u2026", art.bigger(icons.PRESS)
     paged = flat = True
 
     def __init__(self, sample=False, when=None):

@@ -2302,6 +2302,26 @@ class Scenes(WithFolder):
         after = logos.weather(logos.CLEARS + .8)[0]         # dry, and the clouds are gone
         self.assertTrue(after[:180, 330:].all())
 
+    def test_traffic_cams_is_under_construction(self):
+        scene = show.SCENES["cams"]
+        shots = [scene.splash(k / 30) for k in range(scene.splash_for * 30)]
+        (h, w), = {ink.shape for ink, _ in shots}
+        self.assertTrue(w + 12 <= W and h + 40 <= H)
+        for part, n in ((slice(0, 88), 4), (slice(w - 88, w), 3)):                             # both men are at it
+            self.assertGreaterEqual(len({ink[:, part].tobytes() for ink, _ in shots}), n - 1)
+        self.assertEqual(len({ink[:, 92:w - 92].tobytes() for ink, _ in shots}), 1)            # and the sign isn't
+
+    def test_an_app_loads_with_its_own_icon(self):
+        import art
+        import macui
+        ours = {"trailways", "gta", "toasters", "happymac"}      # the driver, a larger palm tree, a toaster in the air, and a happier Mac
+        for name, icon, _ in macui.ICONS:
+            scene = show.SCENES.get(name)
+            if scene is None or name in ours or getattr(scene, "splash", None) or not getattr(scene, "loading", None):
+                continue
+            for a, b in zip(art.bigger(icon), scene.loading[1]):
+                self.assertTrue(np.array_equal(a, b), name)
+
     def test_the_knob_in_comfort(self):
         s = show.Show(["comfort"], sample=True)
         s.change = None

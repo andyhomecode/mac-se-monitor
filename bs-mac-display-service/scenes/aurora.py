@@ -7,6 +7,7 @@ import numpy as np
 import art
 import cryptids
 import feeds
+import icons
 import sky
 from paint import black, large, pen, shape, words
 from scenes.slides import Slides
@@ -21,7 +22,7 @@ class Aurora(Slides):
     name, fps = "aurora", FPS
     uses = needs = "aurora",
     box, enter, title = None, "venetian blinds", "Aurora"
-    loading = "Waiting for it to get dark\u2026", art.bigger(art.cairo("8"))
+    loading = "Waiting for it to get dark\u2026", art.bigger(icons.AURORA)
 
     def __init__(self, sample=False, when=None):
         self.found, self.time, _ = feeds.facts("aurora", sample)

@@ -20,6 +20,7 @@ import art
 import camnames
 import citymap
 import feeds
+import logos
 import macui
 import prefs
 from paint import large, pen, words, wrapped
@@ -182,7 +183,7 @@ class Cams:
     name, fps = "cams", FPS
     uses = needs = "cameras",
     enter, title = "iris", "Traffic Cams"
-    loading = "Wiping the lenses\u2026", art.bigger(art.as_icon(art.cairo("2")))
+    splash, splash_for = staticmethod(logos.nyc_dot), 3
     seconds, frames = 2 * EACH, EACH * MANY * FPS
     long_for, short_for = 5 * EACH, EACH
     MENUS = "File", "Edit", "View", "Favorites"

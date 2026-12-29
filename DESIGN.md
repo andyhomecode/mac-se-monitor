@@ -186,7 +186,7 @@ anything can change them, so don't keep count by yourself.
   - *Short film:* a second or two, all over the screen. The War Room has a tank battle in wire (`tank.py`), and ATC its antenna (`antenna.py`).
 - **The desktop has twelve folders** (`macui.FOLDERS`, Andy's sorting of December 26, 2026, and Games since): what's useful in New York apart from what's only fun, and numbers, horoscopes and big boards in ones of their own. Only News (the paper, `gazette`), the Notice Board, the Stereo and the Countdown are loose. One opens on the way to a scene and closes after, and stays open
   between two scenes in the same folder.
-- **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space.
+- **Splash screens can be the real thing:** the 1980s USGS logo for the well and the quakes, NASA's worm for space. The city's DOT for Traffic Cams is under construction, with two men at work off home pages of the 1990s.
 - **It's 1987:** no words of ours mention AI, or sound like it: no "Thinking…", and no "Reticulating splines…" either. A loading message says what somebody with that job would be
   doing then, such as "Reading the meter…".
 - **Each source looks like the 1988 thing that would have shown it:** The Weather Channel's Local on the 8s, Mission Control's map,

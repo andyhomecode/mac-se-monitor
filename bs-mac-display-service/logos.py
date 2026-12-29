@@ -55,6 +55,24 @@ def big_apple(t):
     return lit, np.ones_like(lit)
 
 
+@functools.lru_cache(None)
+def _workers():
+    """The two men at work, off some home pages of the 1990s: each one's pictures, twice as large. In the files they're side by side."""
+    return [[np.kron(ink, np.ones((2, 2), bool)) for ink in np.split(_ink(name), n, 1)] for name, n in (("digging", 4), ("jackhammer", 3))]
+
+
+def nyc_dot(t):
+    """The city's Department of Transportation, under construction: a man digs on one side of its sign, and another has a jackhammer on the other."""
+    (dig, drill), sign = _workers(), _ink("nycdot")
+    h, w = sign.shape
+    ink = np.zeros((h, w + 184), bool)
+    ink[:, 92:92 + w] = sign
+    for man, x in ((dig[int(t * 10 + .001) % len(dig)], 4), (drill[int(t * 20 + .001) % len(drill)], w + 102)):        # as quick as they were there
+        y = (h - man.shape[0]) // 2
+        ink[y:y + man.shape[0], x:x + man.shape[1]] = man
+    return ~ink, np.ones_like(ink)
+
+
 CLEARS = 1.1                                                # seconds until the sun comes out
 
 
