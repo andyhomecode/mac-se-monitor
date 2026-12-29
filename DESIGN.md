@@ -204,7 +204,7 @@ anything can change them, so don't keep count by yourself.
 - **So is Citi Bike** (`scenes/citibike.py`): the station's window, a pair of eyes, and a window that turns through the stations nearby. The rider and the
   dogcow belong to the desktop, not to a window: out along the bottom, home along the top of a window and over whatever's there, in black with a white edge. The
   eyes follow them. Kare's dogcow looks to the left, so he's turned round to go right: **whoever moves faces the way they're going**.
-- **Weather** (`scenes/weather.py`, "Local 8s" on the desktop) is the whole forecast in one app, with Comfort and the radar in it. It opens with a Happy Mac under an umbrella (`logos.weather`) until the sun comes out, and
+- **Weather** (`scenes/weather.py`, "Local 8s" on the desktop) is the whole forecast in one app, with Comfort and the radar in it. The channel's logo, in the corner of each page, is a Mac out in the weather we're having (`logos.sky`): under an umbrella, in the sun, under the Moon, in the snow. White by day, black at night. It opens with a Happy Mac under an umbrella (`logos.weather`) until the sun comes out, and
   the same umbrella is its icon: ours, in Kare's manner, as she never drew one. Its map (`scenes/fronts.py`) is the National Forecast Chart for the
   Northeast. Everything on it is one of four textures that fall, and a click says which is which. In the chart's data, a front's teeth are on the left of the way it's drawn.
 - **Comfort** (`scenes/comfort.py`) is a graph with words for areas: temperature across, dew point up, and the part we're in is white. The dew point can't be above the

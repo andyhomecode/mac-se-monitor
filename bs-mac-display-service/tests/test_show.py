@@ -2290,7 +2290,26 @@ class Scenes(WithFolder):
     def test_comfort_is_a_page_of_the_weather(self):
         whole, page = show.SCENES["weather"](sample=True), show.SCENES["comfort"](sample=True)
         for t in (.2, 1., 5.):                              # the same, but for how far the crawl has got
-            self.assertTrue((whole.slides[1](t)[:300] == page.slides[0](t)[:300]).all())
+            self.assertTrue((whole.slides[1](t)[60:300] == page.slides[0](t)[60:300]).all())
+
+    def test_the_face_in_an_alert_holds_still(self):
+        s = show.SCENES["alert"](sample=True)
+        shots = set()
+        for k in range(30):
+            f = np.zeros((H, W), bool)
+            s._draw(f, 0, k / 10)
+            x, y, _, _ = s._place(0)
+            shots.add(f[y + 4:y + 78, x + 14:x + 78].tobytes())
+        self.assertEqual(len(shots), 1)
+
+    def test_the_weathers_logo(self):
+        import logos
+        for what in ("clear", "partly", "cloudy", "windy", "fog", "rain", "storm", "snow", "ice"):
+            for day in (True, False):
+                shots = [logos.sky(what, day, k / 5) for k in range(40)]
+                self.assertEqual({s.shape for s in shots}, {logos.BADGE})
+                self.assertGreater(len({s.tobytes() for s in shots}), 1, (what, day))          # it moves
+        self.assertFalse((logos.sky("rain") == logos.sky("clear")).all())
 
     def test_the_weathers_opening(self):
         import logos
@@ -5498,12 +5517,12 @@ class Choices(WithFolder):
             g.does("press", "R")                            # no tip at all
             self.assertLessEqual(g.tokens, 0)
             g = Brunch(random.Random(seed))
-            while g.left < g.right_ - g.step_ / 2:
+            while g.tip < g.right_ - g.step_ / 2:
                 g.does("turn", "R", 1)
             g.does("press", "R")
             self.assertEqual((g.tokens, g.says), (10, "Exactly right!"))
             g = Brunch(random.Random(seed))
-            g.left = 0
+            g.tip = 0
             g.does("press", "R")
             self.assertEqual((g.tokens, g.says), (0, "That isn\u2019t even the bill!"))
 
@@ -5716,6 +5735,11 @@ class Choices(WithFolder):
                     self.assertIsNot(*games)
                     if many == 1:
                         self.assertLess(r.seconds, 50)
+        for game in n.Party(True, s._deal).games:            # each one's sign, with what its knobs do
+            p = n.Party(True, s._deal)
+            p.mode, p.game = "splash", game()
+            self.assertTrue(isinstance(p.game.left, str) and isinstance(p.game.right, str) and isinstance(p.game.push, str), game)
+            p.draw()
         p = n.Party(True, s._deal)
         p.turn("R", 1)
         p.press("R")                                        # only the first one
@@ -6196,8 +6220,25 @@ class Choices(WithFolder):
     def test_a_broken_scene_doesnt_stop_the_show(self):
         s = show.Show(["notice", "numbers"], sample=True)
         self.assertTrue(wait(s, lambda: not s.change))
-        with mock.patch.object(s.scene, "frame", side_effect=ZeroDivisionError), mock.patch("traceback.print_exc"):
+        with mock.patch.object(s.scene, "frame", side_effect=ZeroDivisionError), mock.patch("traceback.print_exception"), mock.patch("feeds.tell") as tell:
             self.assertTrue(wait(s, lambda: s.scene.name == "numbers"))
+        tell.assert_not_called()                            # with made-up data, somebody's only trying things out
+
+    def test_a_crash_goes_in_the_log(self):
+        s = show.Show(["numbers"], sample=True)
+        s.sample, s.skip = False, True                      # as on the real display
+        with mock.patch("traceback.print_exception"), mock.patch("feeds.tell") as tell:
+            s.made.clear()
+            with mock.patch.object(show.Show, "_make", side_effect=ValueError("y1 is too small")):
+                self.assertIsNone(s._ready("numbers"))
+            said = tell.call_args[1]
+            self.assertEqual((said["app"], said["name"], said["words"]), ("numbers", "Numbers", "ValueError: y1 is too small"))
+            self.assertRegex(said["where"], r"^\w+\.py:\d+$")
+            self.assertTrue(s._ready("numbers"))
+            self.assertEqual(tell.call_args[1], dict(app="numbers", works="yes"))
+            s.made.clear()
+            s._ready("numbers")
+            self.assertEqual(tell.call_count, 2)            # it's only news once
 
 
 if __name__ == "__main__":

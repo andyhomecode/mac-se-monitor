@@ -132,3 +132,81 @@ def weather(t, name="Weather"):
         words(d, wide // 2, ground + 7, name, big, 1, .5)
     pic = f[:tall, :wide]
     return pic, np.ones_like(pic)
+
+
+BADGE = 54, 82                                              # how tall and wide the one below is
+_FALLS = [(3, .0), (9, .55), (15, .2), (21, .8), (58, .35), (64, .9), (70, .1), (76, .65), (34, .45), (47, .7), (28, .95), (52, .15)]      # where what falls is, and when
+
+
+
+def sky(what, day=True, t=0.):
+    """A little Mac out in that weather, for the corner of a page. what: one of wx.kind()'s. It's white by day and black at night, and moves."""
+    tall, wide = BADGE
+    f = np.full(BADGE, bool(day))
+    ink, floor = int(not day), tall - 5                     # ink: what shows on that sky
+    wet, white = what in ("rain", "storm", "ice"), what in ("snow", "ice")
+    under = wet                                             # it has its umbrella up
+    mac = art.happy_mac("surprised" if what == "storm" else "delighted" if what in ("clear", "partly", "snow") else "happy")
+    mh, mw = mac[0].shape
+    x0 = (wide - mw) // 2 if what not in ("clear", "partly") else 8
+    top = floor - mh + 1
+    with pen(f) as d:
+        if what in ("clear", "partly"):
+            x, y, r = 57, 21, 10
+            if day:
+                for a in np.arange(12) * np.pi / 6 + t * .35:
+                    d.line([(x + q * np.cos(a), y + q * np.sin(a)) for q in (r + 4, r + 9)], 0, 2)
+                d.ellipse((x - r, y - r, x + r, y + r), 1, 0, 2)
+            else:
+                d.ellipse((x - r - 2, y - r - 2, x + r + 2, y + r + 2), 1)
+                d.ellipse((x - r + 5, y - r - 5, x + r + 7, y + r + 1), 0)
+                for n, (a, b) in enumerate(((42, 8), (75, 12), (46, 33), (74, 36), (5, 6), (28, 5))):
+                    if (t * .7 + n * .37) % 2 > .3:         # they twinkle
+                        d.line((a - 1, b, a + 1, b), 1); d.line((a, b - 1, a, b + 1), 1)
+        if wet or white:
+            for n, (x, late) in enumerate(_FALLS):
+                k = (late + t * (.3 if white else 1.6)) % 1
+                y = k * (floor + 6) - 6
+                if under and abs(x - wide // 2) < 27 and y > 4:                              # it's dry under there
+                    continue
+                if white:
+                    x += 2 * np.sin(t * 2 + n)
+                    d.line((x - 1, y, x + 1, y), ink); d.line((x, y - 1, x, y + 1), ink)
+                else:
+                    d.line((x + 1 - k * 4, y, x - 1 - k * 4, y + 6), ink)
+        if what == "windy":                                 # it goes by behind the Mac, with a curl at the end
+            for n, (y, long) in enumerate(((9, 36), (19, 24), (30, 32), (40, 20))):
+                x = (t * 40 + n * 37) % (wide + long + 8) - long - 8
+                d.line((x, y, x + long, y), ink, 2)
+                d.arc((x + long - 4, y - 7, x + long + 4, y + 1), -150, 90, ink, 2)
+        d.rectangle((0, floor, wide, tall), int(bool(day)))
+        d.line((0, floor, wide, floor), ink, 2)
+    if what in ("cloudy", "fog", "partly"):
+        for x, y, size in {"cloudy": ((-9, 1, .8), (38, -4, .85)), "fog": (), "partly": ((44, 15, .55),)}[what]:
+            art.stamp(f, _cloud(size), round(x + 2.5 * np.sin(t * .5 + x)), y)
+    art.stamp(f, mac, x0, top)
+    with pen(f) as d:
+        if white:                                           # it's on the Mac, and on the ground
+            d.rectangle((x0 + 1, top - 2, x0 + mw - 3, top + 1), 1, 0 if day else 1)
+            d.line((x0 + 2, top + 1, x0 + mw - 4, top + 1), 1)
+            d.ellipse((x0 - 15, floor - 4, x0 + 5, floor + 8), 1, 0); d.ellipse((x0 + mw - 6, floor - 3, x0 + mw + 16, floor + 8), 1, 0)
+        if under:
+            pole = x0 + mw + 1
+            d.line((pole, 12, pole, floor - 8), ink, 2)
+            d.arc((pole - 6, floor - 13, pole + 1, floor - 5), 0, 180, ink, 2)
+        if what == "fog":                                   # up to its chin
+            for n, (y, long) in enumerate(((8, 50), (34, 62), (39, 44), (44, 66))):
+                x = (wide - long) / 2 + 7 * np.sin(t + n * 1.7)
+                d.line((x, y, x + long, y), int(bool(day)), 5); d.line((x, y, x + long, y), ink, 2)
+        if what == "storm" and t % 2.6 < .6 and t % .2 < .14:
+            d.polygon([(11 + a, 16 + b) for a, b in ((4, 0), (-3, 14), (2, 14), (-2, 28), (9, 10), (4, 10), (9, 0))], 1, 0)
+    if under:
+        light, mask = art.umbrella(52, 17)
+        if not day:                                         # a white edge, so it shows
+            p = np.pad(mask, 1)
+            around = np.zeros_like(p)
+            for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                around |= np.roll(p, (a, b), (0, 1))
+            art.stamp(f, (np.ones_like(around), around), wide // 2 - 27, 1)
+        art.stamp(f, (light, mask), wide // 2 - 26, 2)
+    return f

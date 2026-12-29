@@ -358,8 +358,7 @@ class Alert:
         f[y:y + h, x:x + w] = looks[n][y:y + h, x:x + w]
         if not top or n and self.kinds[k] == "message":     # a code has its face already
             return
-        jump = -3 if t < 2.2 and int(t * 10) % 3 == 0 and self.kinds[k] != "message" else 0                  # it really wants to tell you
-        art.stamp(f, face(self.found[k][5]), x + 14, y + 10 + jump)
+        art.stamp(f, face(self.found[k][5]), x + 14, y + 10)
         if self.kinds[k] != "message":
             f[y + 79:y + 79 + SHOW_H, x + 12:x + w - 12] = show_trouble(self.kinds[k], w - 24, SHOW_H, t, self.found[k][5].get("at") or self.flying)
 

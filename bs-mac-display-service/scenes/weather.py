@@ -23,6 +23,7 @@ from screen import H, W, font
 FPS, EACH = 15, 8                                           # EACH: seconds a page stays
 CRAWL_Y = 306
 BOLD = "bold"
+LOGO = 12, 3                                                # where its corner is
 
 
 def clock(t, zone=None):
@@ -42,6 +43,7 @@ class Weather(Slides):
         self.sun, self.air, self.tide = get("sun"), get("air"), get("tides")
         self.now, self.periods, self.recent = w["now"], w["forecast"], w.get("recent") or []
         self.day = not self.sun or self.sun["rises"] < self.time < self.sun["sets"]
+        self.kind = wx.kind(self.now["sky"] or "")
         pages = self._pages(get)
         if not pages:
             raise feeds.Nothing
@@ -80,13 +82,12 @@ class Weather(Slides):
 
     @staticmethod
     def _page(title):
-        """What every page has: the channel's box, and a title over the evening sky."""
+        """What every page has: a box for the channel's logo (_logo), and a title over the evening sky."""
         f = black()
         gy = np.mgrid[0:H, 0:W][0]
         f[:58] = bayer(np.clip(.3 - gy / 190, 0, 1))[:58]
         with pen(f) as d:
-            d.rectangle((14, 6, 88, 54), 0); d.rectangle((17, 9, 85, 51), 1)
-            words(d, 51, 23, "Weather", font(12, "Geneva", BOLD), 0, .5)
+            d.rectangle((LOGO[0] - 1, LOGO[1] - 1, LOGO[0] + logos.BADGE[1], LOGO[1] + logos.BADGE[0]), 0, 1)
             big = font(36, "New York", BOLD)
             for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2), (3, 3)):       # a black shadow, off the dots
                 words(d, 104 + dx, 6 + dy, title, big, 0)
@@ -313,7 +314,14 @@ class Weather(Slides):
             f[0 if whole else 63:H if whole else CRAWL_Y, int(W * t / .4):] = False
         return f if whole else self._crawl(f, t + self.from_top[n])
 
+    def _logo(self, f, t):
+        """The channel's: a Mac, out in the weather that we're having."""
+        (x, y), (h, w) = LOGO, logos.BADGE
+        f[y:y + h, x:x + w] = logos.sky(self.kind, self.day, t)
+
     def _crawl(self, f, t):
+        """What goes on through every page: the logo, and the words along the bottom."""
+        self._logo(f, t)
         f[CRAWL_Y - 2:] = False
         f[CRAWL_Y - 2:CRAWL_Y] = True
         wide, tall = self.crawl.shape[1], min(self.crawl.shape[0], H - CRAWL_Y - 3)
