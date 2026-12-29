@@ -3,7 +3,7 @@
 The mouse picks today, then three months, a year and ten years, and the wheel does the same, through all of them. Its click goes to
 the next market, over the same stretch. The fill runs between the line and
 where that stretch began: diagonal stripes above it, dots below. Drawn in black on white, then
-swapped, because a white full screen would wear the tube.
+swapped, because a white full screen would wear the tube. Three months and ten years also say what that comes to in a year.
 
 The VIX is how much Wall Street's paying for insurance against itself, so it has a page of its own first: a meter, and how everybody seems, in two words
 that nobody uses (moods.py).
@@ -34,6 +34,15 @@ MOOD = -1                                                   # instead of a stret
 
 def priced(money, price):
     return (money if price < 1000 else money.replace(".2f", ".0f")).format(price)
+
+
+def percents(p):
+    return f"{abs(p):.1f}%" if abs(p) < 100 else f"{abs(p):,.0f}%"
+
+
+def yearly(start, end, days):
+    """What that comes to in a year, in percent, compounded: 21% in two years is 10% a year."""
+    return ((end / start) ** (365.25 / days) - 1) * 100
 
 
 def added(sample=False):
@@ -147,11 +156,14 @@ class Market:
             words(d, W - 12, 0, ("today" if today else f"{s['time']:%A}", "in 3 months", "in a year", "in 10 years")[k] if s["live"] else "made up", font(36, "New York"), 0, 1)
             price = priced(self.money, s["price"])
             large(d, 12, 42, price, 270, (72, 60, 48), 0)
-            how = f"{abs(percent):.1f}%" if abs(percent) < 100 else f"{abs(percent):,.0f}%"
-            large(d, W - 12, 54, how, 170, (48, 36), 0, 1, "Chicago")
+            how, up = percents(percent), 16 if k in (1, 3) else 0                             # up: room for a line under it
+            large(d, W - 12, 54 - up, how, 170, (48, 36), 0, 1, "Chicago")
+            if up:                                          # a year already is one, and a day of it wouldn't mean anything
+                rate = yearly(start, s["price"], max((points[-1][0] - points[0][0]).total_seconds() / 86400, 1))
+                words(d, W - 12, 101, f"{percents(rate)} a year", font(24, "New York", "bold"), 0, 1)
             wide = min(font(48).getlength(how), 170)
         if round(percent, 1):
-            art.stamp(blank, art.cairo("+" if change > 0 else "[", 4), round(W - 12 - wide - 60), 60)
+            art.stamp(blank, art.cairo("+" if change > 0 else "[", 4), round(W - 12 - wide - 60), 60 - up)
         values = [p[1] for p in points]
         lo, hi = min(values + [start]), max(values + [start])
         pad = max((hi - lo) * .06, .01)

@@ -1042,6 +1042,16 @@ class Scenes(WithFolder):
         with mock.patch.dict(prefs.KEPT, macro=dict(yields=False)):
             self.assertEqual(show.SCENES["macro"]().stops(), 1)                         # it's never empty
 
+    def test_what_a_stock_makes_in_a_year(self):
+        from scenes import stocks
+        for start, end, days, rate in ((100, 121, 730.5, 10), (100, 90, 365.25, -10), (100, 110, 91.3125, 46.41), (50, 50, 90, 0)):
+            self.assertAlmostEqual(stocks.yearly(start, end, days), rate, places=6)
+        self.assertEqual([stocks.percents(p) for p in (-3.44, 99.94, 4730.2)], ["3.4%", "99.9%", "4,730%"])
+        said = []
+        with mock.patch.object(stocks, "words", side_effect=lambda d, x, y, text, *a: said.append(text)):
+            show.SCENES["bitcoin"](sample=True)
+        self.assertEqual([k for k, some in enumerate(" ".join(said).split("Bitcoin")[1:]) if "% a year" in some], [1, 3])       # not today, or the year
+
     def test_which_stocks_show(self):
         with mock.patch.dict(prefs.KEPT, {}, clear=True):
             s = show.SCENES["stocks"](sample=True)
