@@ -2322,6 +2322,13 @@ class Scenes(WithFolder):
             for a, b in zip(art.bigger(icon), scene.loading[1]):
                 self.assertTrue(np.array_equal(a, b), name)
 
+    def test_any_chance_of_rain(self):
+        scene = show.SCENES["weather"](sample=True)
+        some = [p for p in scene.periods if p.get("rain_pct") is not None][:6]
+        for pct in range(101):                              # 3% was once too little to draw
+            scene.periods = [dict(p, rain_pct=pct) for p in some]
+            self.assertEqual(scene._rain()[0].shape, (H, W))
+
     def test_the_knob_in_comfort(self):
         s = show.Show(["comfort"], sample=True)
         s.change = None

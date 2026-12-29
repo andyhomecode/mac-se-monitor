@@ -192,7 +192,8 @@ class Weather(Slides):
                 x0, x1, top, low = 14 + k * wide + 10, 14 + (k + 1) * wide - 10, 168, 262
                 y = low - (low - top) * p["rain_pct"] / 100
                 if low - y >= 2:
-                    wet_parts.append(shape((x0 + 2, int(y) + 2, x1 - 2, low - 2), "rectangle"))
+                    if int(y) + 2 <= low - 2:               # at 3% there's only the line, and no room for water under it
+                        wet_parts.append(shape((x0 + 2, int(y) + 2, x1 - 2, low - 2), "rectangle"))
                     d.line((x0, y, x1, y), 1, 4)
                 d.line((x0, top, x0, low, x1, low, x1, top), 1, 3)
                 at = dt.datetime.fromtimestamp(p["starts"])
