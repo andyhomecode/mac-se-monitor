@@ -1481,6 +1481,20 @@ class Scenes(WithFolder):
             c.frame(c.frames - 1)
             self.assertEqual(c.round[0], 5); self.assertEqual(len(set(c.round)), 12)
 
+    def test_the_picked_square_blinks(self):
+        from scenes import cams
+        c = show.SCENES["cams"](sample=True)
+        v = c._top()
+        (row, col), wide = v.stops[v.at], cams.DOTS // 3
+        on, off, again = (c._still(v, 1, age, 0, False) for age in (0, cams.BLACK + .1, cams.BLINK))
+        self.assertTrue((on == again).all())
+        inside = np.s_[row * wide + 8:(row + 1) * wide - 8, col * wide + 8:(col + 1) * wide - 8]
+        self.assertTrue((on[inside] != off[inside]).all())
+        self.assertFalse(off[row * wide + 2:row * wide + 5, col * wide + 4:(col + 1) * wide - 4].any())                      # an edge round it, meanwhile
+        other = np.ones_like(on)
+        other[row * wide:(row + 1) * wide + 1, col * wide:(col + 1) * wide + 1] = False
+        self.assertTrue((on == off)[other].all())
+
     def test_the_only_traffic_camera_in_its_square(self):
         c = show.SCENES["cams"](sample=True)
         c.hands_on(True)

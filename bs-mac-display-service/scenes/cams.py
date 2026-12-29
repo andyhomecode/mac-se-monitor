@@ -36,6 +36,7 @@ FEW, NEAR = 12, 400                                         # with this many cam
 AIR = .12                                                   # how much more than its square the last map shows, so no camera's at the edge
 ZOOM, REST = .6, 1.1                                        # seconds to zoom in, and how long it stays on a square by itself
 EACH, MANY = 18, 12                                         # seconds for each camera by itself, and how many are in a round
+BLACK, BLINK = .6, 1.                                       # the picked square blinks: seconds that it's black, and from one time to the next
 SIGN = 6                                                    # seconds that a camera's name stays up, over its picture
 WATCH, PICK = 600, 60                                       # seconds after the last touch that we stay with a camera, or with the map
 EVERY, QUIET = 2, 5                                         # seconds between looks through a camera, and after nobody's asked for it that we stop
@@ -269,8 +270,8 @@ class Cams:
         many = collections.Counter(self.hoods[n][spread > 6500] for n in some).most_common()
         return [name for k, (name, much) in enumerate(many) if not k or much >= len(some) * .2][:1 if spread <= 6500 and many[0][1] > len(some) * .6 else 2]
 
-    def _map(self, trail, t, zoom=None):
-        """Both windows. zoom: (the view it's coming from, how much of the way it's gone)."""
+    def _map(self, trail, age, t, zoom=None):
+        """Both windows. age: seconds since the knob got to where it is. zoom: (the view it's coming from, how much of the way it's gone)."""
         view, deep = trail[-1], len(trail) - 1
         f, (x, y, w, h) = self.desk.copy(), MAP
         macui.window(f, *MAP, self._names(view.some)[0] if deep else "New York City")
@@ -279,7 +280,7 @@ class Cams:
         favorites = button == "Favorites" and not chosen
         some = view.inside[view.stops[view.at]] if chosen else self.favorites() if not deep else trail[-2].some
         self._beside(f, some, view.alone() is not None, button, not chosen, t, (view.at + 1, len(view.stops)) if view.few and len(view.stops) > 1 else None)
-        f[y + macui.TITLE_H:y + macui.TITLE_H + DOTS, x + 1:x + 1 + DOTS] = self._between(zoom[0], view, zoom[1]) if zoom else self._still(view, 5 if view.few else 3 if deep > 1 else 1 + deep, t, favorites)
+        f[y + macui.TITLE_H:y + macui.TITLE_H + DOTS, x + 1:x + 1 + DOTS] = self._between(zoom[0], view, zoom[1]) if zoom else self._still(view, 5 if view.few else 3 if deep > 1 else 1 + deep, age, t, favorites)
         return f
 
     def _dots(self, m, spots, r):
@@ -289,7 +290,7 @@ class Cams:
                 for px, py in spots.tolist():
                     d.rectangle((px - grow, py - grow, px + grow, py + grow), ink)
 
-    def _still(self, view, r, t, favorites):
+    def _still(self, view, r, age, t, favorites):
         """The map, when it isn't zooming. r: how large the cameras are. favorites: only those."""
         m, chosen = citymap.draw(view.box, DOTS).copy(), view.at < len(view.stops)
         if not favorites:
@@ -314,7 +315,12 @@ class Cams:
                         d.line((k, 0, k, DOTS), ink, wide); d.line((0, k, DOTS, k), ink, wide)
             if chosen:
                 (row, col), wide = view.stops[view.at], DOTS // 3
-                m[row * wide + 2:(row + 1) * wide - 1, col * wide + 2:(col + 1) * wide - 1] ^= True
+                cell = m[row * wide + 2:(row + 1) * wide - 1, col * wide + 2:(col + 1) * wide - 1]
+                if age % BLINK < BLACK:
+                    cell ^= True
+                else:                                       # its edge stays, so it's still the one
+                    for edge, ink in ((5, True), (3, False)):
+                        cell[:edge] = cell[-edge:] = cell[:, :edge] = cell[:, -edge:] = ink
         return m
 
     def _between(self, old, new, k):
@@ -357,8 +363,11 @@ class Cams:
             for r in rows:
                 words(d, middle, top, r, big, 0, .5)
                 top += big.line
+            hint = self.hand and button == "Zoom Out" and not on and len(rows) < (3 if one else 5)
             if which and one:
-                words(d, middle, y + h - 70, f"{which[0]} of {which[1]}", font(18, "New York"), 0, .5)
+                words(d, middle, y + h - (94 if hint else 70), f"{which[0]} of {which[1]}", font(18, "New York"), 0, .5)
+            if hint:                                        # it reads on into the button
+                words(d, middle, y + h - 70, "Hold the knob to", font(18, "New York"), 0, .5)
             if button:
                 bx, by, bw, bh = x + 14, y + h - 44, w - 28, 34
                 d.rounded_rectangle((bx, by, bx + bw, by + bh), 9, int(not on), 0, 2)
@@ -467,7 +476,7 @@ class Cams:
         if deep is None:
             return self._seen(n, age, t)
         trail = self._way(n)[:deep + 1]
-        return self._map(trail, t, (trail[-2], age / ZOOM) if deep and age < ZOOM else None)
+        return self._map(trail, max(age - ZOOM * bool(deep), 0), t, (trail[-2], age / ZOOM) if deep and age < ZOOM else None)
 
     box = MAP
 
@@ -493,7 +502,7 @@ class Cams:
         zoom = self.zoom and (now - self.zoom[1]) / ZOOM
         if self.zoom and zoom >= 1:
             self.zoom = None
-        return self._map(self.trail, t, (self.zoom[0], max(zoom, 0)) if self.zoom else None)
+        return self._map(self.trail, max(now - self.moved, 0), t, (self.zoom[0], max(zoom, 0)) if self.zoom else None)
 
     def _take(self):
         """The first touch, while it's going by itself: from here on it's theirs, at whatever's up."""
@@ -514,7 +523,7 @@ class Cams:
 
     def _go(self, trail):
         """To another view, with the map growing or shrinking on the way."""
-        self.zoom, self.trail, self.moved = (self.trail[-1], time.time()), trail, time.time()
+        self.zoom, self.trail, self.moved = (self.trail[-1], time.time()), trail, time.time() + ZOOM
 
     def turned(self, way):
         self._take()
