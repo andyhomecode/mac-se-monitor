@@ -38,6 +38,7 @@ FOLDERS = {
                       ("lightspeed", icons.WARP, "Light Speed"), ("grandfinale", art.as_icon(art.cairo("u")), "Grand Finale")]}
 _on_desktop = [(name, art.original("folder"), name) for name in FOLDERS]
 COLUMNS += [_on_desktop[k:k + 6] for k in range(0, len(_on_desktop), 6)]
+COLUMNS += [[("search", icons.TABS, "App Search")]]         # the first column's full, so this has one to itself
 ICONS = [i for column in [*COLUMNS, *FOLDERS.values()] for i in column]
 ICON_X, COLUMN_W = 456, 88                                   # the first column's centre line, and the step left
 FOLDER_BOX = 5, 44, 240, 156                               # a folder's window, with two rows in it

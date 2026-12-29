@@ -17,7 +17,7 @@ running on the thinkcentre.
 |---|---|
 | Code for both ESP32s, the Mac's and the console's | Not started. Its half of the job already works on the web page |
 | Data service | `bs-data-service/` runs in Docker on the thinkcentre: 95 feeds, as files and over HTTP, with a status page |
-| Display service | `bs-mac-display-service/` runs there too: picks and draws 94 scenes, and sends them live, with sounds, to whatever's watching. That's the web page so far |
+| Display service | `bs-mac-display-service/` runs there too: picks and draws 95 scenes, and sends them live, with sounds, to whatever's watching. That's the web page so far |
 | Inside the Mac | Its own project, `mac-se-analog`. The FPGA has driven the CRT, but nothing's connected to the server yet |
 
 ## The ESP32's code
@@ -63,7 +63,7 @@ instead of fetching for itself: [how that would work](bs-data-service/README.md#
 (MTA buses need one) go in `settings.env`, ignored by git.
 
 The first idea was about 10 new scenes that shared layouts. Instead nearly every source got its own (2026-12-24). Since December 26 they're in
-eleven folders on the desktop, and a few are loose on it: alerts, the Notice Board, the stereo and the countdowns.
+eleven folders on the desktop, and a few are loose on it: alerts, the Notice Board, the stereo, the countdowns and App Search.
 
 | Folder | Scenes |
 |---|---|
@@ -134,6 +134,7 @@ them aren't chosen yet, so copy its table here when they are. The web page has t
 | Inside knob, in the Stereo | the same | Turned: the next song, or the one before. Pressed: pauses the music, or lets it go on. Held: the catalog of playlists and favorite albums, and out of it again. In the catalog, turning goes through them and a press plays one: in the living room, the dining room and at the desk together, at their usual volumes |
 | Apps knob, in the Stereo | the same | Turned: the volume, in all the rooms that play together, with the balance between them as it is. Pressed or held, it's the same as everywhere: the list of apps, and what's pinned. With the list up, it goes through the folders as usual |
 | Both knobs, in Etch A Mac | the same | Once somebody has opened it, or touched the Inside knob in it: the Apps knob draws left and right, and the Inside knob down and up. The Apps knob pressed quits, which brings up the list of apps where it was, and held still brings up what's pinned. The Inside knob pressed shakes it clean, and held brings up its box |
+| Both knobs, in App Search | the same | The Apps knob goes through the letters, round and round. The Inside knob goes down that letter's page, and a press opens the app. The Apps knob pressed brings up the list of apps, as everywhere |
 | Both knobs, in NYC Party, Tetris and Missile Command | the same | While somebody's playing, both are for the game, and the screen says first what each does. The Apps knob pressed leaves, except in NYC Party's Eat a Slice, where it bites. When they play by themselves, the Apps knob still picks apps |
 | Power | `power` | Blanks the screen, and puts it back. The smart outlet, once there is one |
 | Lock | `lock` | Stays on this app for an hour |

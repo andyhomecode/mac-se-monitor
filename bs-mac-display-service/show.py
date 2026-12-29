@@ -87,6 +87,7 @@ from scenes.scotus import Scotus
 from scenes.sea import Sea
 from scenes.spaceview import SpaceView
 from scenes.sports import Sports
+from scenes.search import Search
 from scenes.sound import Sounds
 from scenes.stereo import Stereo
 from scenes.surplus import Surplus
@@ -117,7 +118,7 @@ SCENES = {"gazette": Gazette, "notice": Notice, "weather": Weather, "comfort": C
           "horoscope": Horoscope, "chart": Chart, "casino": Casino, "etch": Etch, "arithmetic": Arithmetic, "japan": Japan, "numbers": Numbers,
           "stereo": Stereo, "countdown": Countdown, "radar": Radar, "alert": Alert, "streets": Streets, "corner": Corner, "cams": Cams, "oem": OEM, "inspections": Inspections, "lifts": Lifts,
           "yen": Yen, "oddnews": OddNews, "wikipedia": Wikipedia, "iss": ISS, "astronauts": Astronauts, "air": Air, "wildfires": Wildfires, "sea": Sea, "iceberg": Iceberg, "well": Well,
-          "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
+          "plane": Plane, "apocalypse": Apocalypse, "sounds": Sounds, "search": Search, "magic8": Magic8, "lookup": LookUp, "thoughts": Thoughts, "catfacts": CatFacts, "codes": Codes, "quest": Quest, "gta": Gta, "nycparty": NYCParty, "tetris": TetrisApp, "missiles": MissileCommand, "oregon": OregonTrail, "lottery": Lottery, "hiragana": Hiragana, "vocabulary": Vocabulary,
           "hurricanes": Hurricanes, "aurora": Aurora, "around": Around, "trailways": Trailways, "rats": Rats, "harbor": Harbor, "power": Power,
           "gas": Gas, "bitcoin": Bitcoin, "surplus": Surplus, "word": Word, "scotus": Scotus, "philosophy": Philosophy, "launch": Launch, "dsn": DSN, "spaceview": SpaceView, "sayit": SayIt, "phrases": Phrases,
           "sports": Sports, "museum": Museum, "calendar": Calendar, "asteroids": Asteroids,
@@ -683,7 +684,7 @@ class Show:
         reading: a reader.Scroll, set by pick() if something long is in sight. Then the knob scrolls that, and it stays for as long as it takes. opens_alone: with just one thing, a turn opens it.
         din: an effects.Din, for the sounds that are its own. It says what's happening, and the show decides if that's heard. noises: {which of its frames: what for (sounds.EVENTS)}, the sounds that go with its pictures. cue: a sound to play now, in place of the knob's. fresh: it's put something in prefs, to be kept.
         turn(which, way): the next one that way, if it isn't just the next. held(): what holding the knob does,
-        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up, and if it says "close", what was on before it does.
+        instead of going back. A scene with turned(way) and pressed() does all of it itself, and frame() shows how that went. If pressed() says "options", its settings come up, and if it says "close", what was on before it does. "open": the app that's its picked, as from the list.
         While it says that both knobs are its own (both), it has turned_left(way) too, and the button of the one for apps is its quit(), if it has one: the next app comes on. Without one it brings up the list of apps, as ever. If it has pressed_left(), that comes first: True, and the press was the scene's. Held, that knob still brings up what's pinned.
         It hears who brought it on, with hands_on(did somebody open it?)."""
         now, way = time.time(), dict(pageup=-1, left=-1, pagedown=1, right=1).get(what)
@@ -734,6 +735,10 @@ class Show:
                 self.ask()
             elif said == "close":
                 self._close()
+            elif said == "open" and self.scene.picked in self.names:
+                name = self.scene.picked
+                self.came = macui.folder_of(name) if name in SAVERS else "Recents", name
+                self._open(name)
         elif not self.change:
             first = self._first_stop()
             if not self.wheel and hasattr(self.scene, "looking_at"):
@@ -876,8 +881,9 @@ class Show:
         if name in SAVERS:                                  # those aren't apps, so they're not recent ones either
             return self._save(name)
         self.touched = time.time()
-        self.mix.picked(name, time.time())
-        self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
+        if name != Search.name:                             # it's only on the way to another one
+            self.mix.picked(name, time.time())
+            self.recent = [name, *(n for n in self.recent if n != name)][:FAVORITES]
         self._keep()
         if name != self.scene.name:
             self.go_to(name)
@@ -1123,6 +1129,8 @@ class Show:
         if not again and not turn:                          # a short one that goes on from the last begins when that one's done
             getattr(scene, "begin", bool)()                 # for a scene that goes on from where it was last time
         getattr(scene, "hands_on", bool)(by_hand)
+        if hasattr(scene, "can"):
+            scene.can = self.lookout.submit(self.available)  # it has a list of apps of its own
         try:
             self.tour, turn = tour.plan(scene, time_, usually(scene), turn)
         except Exception as e:                              # then it's as it always is

@@ -14,6 +14,7 @@ SHAPES = {"I": (4, ((0, 1), (1, 1), (2, 1), (3, 1))), "O": (2, ((0, 0), (1, 0), 
           "Z": (3, ((0, 0), (1, 0), (1, 1), (2, 1))), "J": (3, ((0, 0), (0, 1), (1, 1), (2, 1))), "L": (3, ((2, 0), (0, 1), (1, 1), (2, 1)))}
 POINTS = 0, 40, 100, 300, 1200                              # for so many lines at once, times the level
 FLASH, SETTLE = .36, .4                                     # seconds that full rows blink, and that a piece can still slide
+CALM, THINKS = .3, .35                                      # by itself: seconds to fall a row, whatever the level says, and between one move and the next. It's to be watched from a couch, so nobody's in a hurry
 
 
 @functools.lru_cache(None)
@@ -194,7 +195,7 @@ class Tetris(Game):
             return
         if self._fits(self.x, self.y + 1, self.turns):
             self.fell += dt
-            if self.fell > max(.8 * .84 ** (self.level - 1), .06):
+            if self.fell > (max(.8 * .84 ** (self.level - 1), .06) if self.live else CALM):
                 self.fell, self.y = 0., self.y + 1
         else:
             self.rest += dt
@@ -231,24 +232,19 @@ class Tetris(Game):
         return best[1:] if best else (self.turns, self.x)
 
     def bot(self, dt):
+        """It turns the piece, moves it over, and lets it float down. It never drops one."""
         if self.busy:
             return
         self.plan = self.plan or self._best()
         self.waited += dt
-        if self.waited < .1:
+        if self.waited < THINKS:
             return
         self.waited = 0.
         turns, x = self.plan
         if self.turns != turns:
             self.turn("R", 1)
         elif self.x != x:
-            was = self.x
             self.turn("L", 1 if x > self.x else -1)
-            if self.x == was:
-                self.press()
-        else:
-            self.waited = -.12
-            self.press()
 
     # -- the picture
 

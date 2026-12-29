@@ -3739,6 +3739,81 @@ class Scenes(WithFolder):
             s.press("up"); s.press("down-hold")              # with the list of apps up, it's Back
             self.assertEqual((s.list, did["held"].call_count), (None, 1))
 
+    def test_app_search_has_everything(self):
+        from scenes import search
+        pages, big = search.look_up(), search.font(24)
+        self.assertEqual(set(search.TOPICS), set(show.SCENES) - {"search"})
+        self.assertEqual({n for page in pages.values() for n, _, _ in page}, set(search.TOPICS))
+        self.assertEqual("".join(pages), search.LETTERS)
+        for c, page in pages.items():
+            self.assertTrue(0 < len(page) < 30, c)
+            self.assertEqual(len({n for n, _, _ in page}), len(page))                          # once each
+            for name, called, topic in page:
+                self.assertEqual(called, macui.label(name))
+                self.assertIn(c, {w[0].upper() for w in (topic or called.replace("-", " ")).split()}, called)
+                self.assertLess(search.FIRST + 44 + big.getlength(called) + (big.getlength(topic) + 12 if topic else 0), search.RIGHT - 26, (called, topic))
+        a = {n: topic for n, _, topic in pages["A"]}
+        self.assertEqual((a["aurora"], a["surplus"]), ("", "Auctions"))                       # Andy's own two
+
+    def test_app_search_by_hand(self):
+        from scenes import search
+        with mock.patch.object(show.Show, "_keep"):
+            s = show.Show(["stereo", "moon", "surplus", "aurora", "toasters", "search"], sample=True)
+            self.assertTrue(s._skips("search"))              # it never comes round by itself
+            s._open("search")
+            self.assertTrue(wait(s, lambda: s.scene.name == "search" and not s.change))
+            self.assertEqual((s.recent, s.mix.picks), ([], []))                               # it's only on the way to something
+            page = lambda: search.LETTERS[s.scene.at[0]]
+            self.assertEqual(page(), "A")
+            s.key("pageup"); self.assertEqual(page(), "Z")   # the left knob has the letters, round and round
+            s.key("pagedown"); s.key("pagedown"); self.assertEqual((page(), s.list), ("B", None))
+            s.key("pageup")
+            s.key("left"); s.key("right")                    # the right one has the apps
+            self.assertEqual(s.scene.at, [0, 0])
+            while s.scene.picked != "surplus":
+                s.key("right")
+            self.assertGreater(s._seconds() - time.time() + s.start, 55)
+            s.key("down")                                   # and opens one, as the list would
+            self.assertTrue(wait(s, lambda: s.scene.name == "surplus" and not s.change))
+            self.assertTrue(s.by_hand)
+            self.assertEqual((s.recent, [n for n, _ in s.mix.picks], s.came), (["surplus"], ["surplus"], ("Recents", "surplus")))
+            s.key("up")                                     # the list opens there too
+            self.assertEqual((s.list["groups"][s.list["folder"]][0], s._picked()), ("Recents", "surplus"))
+            s.list = None
+            s._open("search")                               # and next time it's where it was
+            self.assertTrue(wait(s, lambda: s.scene.name == "search" and not s.change))
+            self.assertEqual(s.scene.picked, "surplus")
+            s.key("up")
+            self.assertIsNotNone(s.list)                    # its button is the list of apps, as ever
+            s.list = None
+            s.scene.at = [search.LETTERS.index("F"), 0]
+            while s.scene.picked != "toasters":
+                s.key("right")
+            s.key("down")
+            self.assertEqual((s.saver["scene"].name, s.recent, s.came), ("toasters", ["surplus"], ("Screen Savers", "toasters")))
+
+    def test_app_search_pictures(self):
+        from concurrent.futures import Future
+        from scenes import search
+        s = search.Search()
+        for k in range(len(search.LETTERS)):
+            for at in (0, len(search.look_up()[search.LETTERS[k]]) - 1):
+                s.at = [k, at]
+                f = s.frame(0)
+                self.assertEqual((f.shape, f.dtype), ((H, W), bool))
+                self.assertEqual((f[search.TOP + 5:, search.RIGHT - 6] == False).sum() > 40, True)                   # the bar's in sight
+        s.at = [25, 0]
+        still = s.frame(0)
+        s.turned_left(1)
+        turning = [s.frame(0) for _ in range(search.FLIP + 2)]
+        self.assertFalse((turning[0] == turning[-1]).all())
+        self.assertTrue((turning[-1] == turning[-2]).all())
+        self.assertFalse((still == turning[-1]).all())
+        s.can = Future(); s.can.set_result([s.page[1][0]])  # the rest have nothing to show
+        gray = s.frame(0) != turning[-1]
+        row = lambda k: gray[search.TOP + 7 + k * search.ROW:search.TOP + 6 + (k + 1) * search.ROW, search.FIRST:search.RIGHT - 1].any()
+        self.assertEqual([row(k) for k in range(3)], [True, False, True])
+
     def _etch(self):
         for key, value in dict(sheet=None, touched=0, theirs=False, deck=[]).items():
             patch = mock.patch.object(etch.Etch, key, value)
@@ -5843,6 +5918,23 @@ class Choices(WithFolder):
         while g.over is None:                               # straight up
             g.press(); g.tick(1 / 30)
         self.assertLessEqual(g.score, tetris.Tetris.best)
+
+    def test_tetris_takes_its_time(self):
+        """By itself. Andy found it stressful."""
+        from oldgames import tetris
+        for seed in range(6):
+            with mock.patch.object(tetris.Tetris, "press", side_effect=AssertionError("it dropped one")):
+                g, news = tetris.Tetris(random.Random(seed), False), []
+                new, lines = g._new, g.lines
+                g._new = lambda: (news.append(g.t), new())
+                for _ in range(30 * 62):
+                    at = g.y
+                    g.tick(1 / 30)
+                    self.assertLessEqual(g.y - at if not news or news[-1] != g.t else 0, 1)                            # a row at a time
+            self.assertIsNone(g.over, seed)
+            self.assertGreater(g.lines, lines)
+            self.assertGreater(min(b - a for a, b in zip(news, news[1:])), 2.5)
+            self.assertLess(len(news), 20)
 
     def test_missile_command(self):
         from oldgames import missiles
