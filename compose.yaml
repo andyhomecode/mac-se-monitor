@@ -30,6 +30,7 @@ services:
         required: false
     environment:
       CONFIG_FOLDER: /config
+      MAC_DISPLAY: http://bs-mac-display-service:8343       # to notice when it stops answering
       TZ: America/New_York                                  # when "today in history" changes
     volumes: ["shared:/data", "./config:/config:ro"]          # config: whose birthdays there are
 

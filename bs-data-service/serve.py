@@ -15,6 +15,7 @@ import threading
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from feeds import all_feeds
+from report import Reporter
 from runner import Runner
 from store import Store
 import web
@@ -57,7 +58,10 @@ def main():
     print(f"{len(runner.jobs)} feeds, on http://{a.host}:{a.port}", flush=True)
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, runner.stop)
+    runner.report = Reporter(runner, os.environ.get("MAC_DISPLAY", ""))
+    runner.report.start()
     runner.start()                                          # until stopped
+    runner.report.stop()
     server.server_close()
 
 

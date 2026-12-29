@@ -30,6 +30,7 @@ class Job:
         self.feed, self.last = feed, last                   # last: the envelope of its latest good answer
         self.tried = self.took = self.error = self.error_time = None
         self.failures, self.busy = 0, False
+        self.since = None                                   # when it began to fail, if it does
         self.code = code(feed)
         same = last and last.get("code") == self.code       # so a restart doesn't ask everyone again, but an update does
         self.due = feed.next(last["fetched"]) if same else 0
@@ -57,6 +58,7 @@ class Runner:
         self.store, self.started, self.stopping = store, time.time(), threading.Event()
         self.jobs = {name: Job(f, self._saved(name)) for name, f in feeds.items()}
         self.writing = threading.Lock()
+        self.report = None                                  # who tells us about trouble (report.py), if anyone does
 
     def _saved(self, name):
         last = self.store.read(f"feeds/{name}.json")
@@ -81,11 +83,12 @@ class Runner:
                 self.store.write(f"feeds/{name}.json", answer)
                 if job.failures:
                     print(f"{name}: working again", flush=True)
-                job.last, job.failures, job.error = answer, 0, None
+                job.last, job.failures, job.error, job.since = answer, 0, None, None
                 job.due = feed.next(job.tried)
                 self.store.tidy(name, answer)
             except Exception as e:                          # whatever it is, the other feeds carry on
                 job.failures += 1
+                job.since = job.since or job.tried
                 job.error, job.error_time = net.clean(f"{type(e).__name__}: {e}"), time.time()
                 wait = max(job.again(), getattr(e, "wait", 0))
                 job.due = time.time() + wait

@@ -21,6 +21,7 @@ from PIL import Image
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import net
 import pictures
+import report
 import runner
 import web
 from feeds import Feed
@@ -46,6 +47,15 @@ class Service(unittest.TestCase):
         self.store, self.feed = Store(folder.name), Pretend()
         self.runner = Runner({"pretend": self.feed}, self.store)
         self.state = lambda: self.runner.status()["feeds"]["pretend"]
+
+    @staticmethod
+    def post_json(server, path, body):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{server.server_port}{path}", data=body, headers={"Content-Type": "application/json"}), timeout=5) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            with e:
+                return e.code
 
     def test_good_then_bad_keeps_the_last_good_answer(self):
         self.assertEqual((self.state()["state"], self.state()["usable"]), ("waiting", False))
@@ -113,6 +123,79 @@ class Service(unittest.TestCase):
         self.assertFalse(t.is_alive())
         self.assertGreater(self.feed.looks, 3)
 
+    def test_the_log(self):
+        now, sent, up = [1_800_000_000.], [], [True]
+
+        def get(url, *a, body=None, **k):
+            if url.endswith("/healthz"):
+                if not up[0]:
+                    raise OSError("refused")
+                return b"{}"
+            sent.append(json.loads(body))
+        for p in (mock.patch.dict(os.environ, NTFY_LOG="hush-log"), mock.patch("time.time", lambda: now[0]), mock.patch("report.net.get", get), mock.patch("builtins.print")):
+            p.start()
+            self.addCleanup(p.stop)
+
+        def later(s, r):
+            now[0] += s
+            sent.clear()
+            r.look()
+            return [m["title"] for m in sent]
+        self.runner.run("pretend")
+        r = report.Reporter(self.runner, "http://display:8343/")
+        self.assertEqual(later(1, r), ["The log starts here"])
+        self.assertEqual((sent[0]["topic"], later(700, r)), ("hush-log", []))
+        # A feed: a minute's trouble is nothing, and a long one is told once, and when it's over
+        self.feed.trouble = OSError("no route to hush-log")
+        self.runner.run("pretend")
+        self.assertEqual(later(3000, r), [])
+        self.assertRegex(later(1000, r)[0], r"^Pretend <b>: nothing since \w+ \d+:\d\d [AP]M$")
+        self.assertIn("nothing to show", sent[0]["message"])
+        self.assertNotIn("hush-log", sent[0]["message"])
+        self.runner.run("pretend")
+        self.assertEqual(later(7200, r), [])
+        r = report.Reporter(self.runner, "http://display:8343")                                # after a restart it still knows
+        r.news.clear()
+        self.assertEqual(later(700, r), [])
+        self.feed.trouble = None
+        self.runner.run("pretend")
+        self.assertEqual(later(700, r), ["Pretend <b>: working again"])
+        self.assertEqual(sent[0]["priority"], 2)
+        # An app: the same crash is one message, and two at once are, too
+        r.crashed("weather", "Local 8s", "weather.py:195", "ValueError: y1")
+        self.assertEqual(later(60, r), [])                  # there was a message only just now
+        r.crashed("weather", "Local 8s", "weather.py:195", "ValueError: y1")
+        r.crashed("gta", "GTA VI", "gta.py:7", "KeyError: 1")
+        self.assertEqual(later(700, r), ["2 things on the Macintosh"])
+        self.assertIn("Local 8s: crashed. ValueError: y1 (weather.py:195)", sent[0]["message"])
+        r.works("weather")
+        self.assertEqual(later(700, r), ["Local 8s: working again"])
+        r.crashed("weather", "Local 8s", "weather.py:195", "ValueError: y1")
+        self.assertEqual(later(700, r), [])                 # we know about that one, today
+        r.works("weather")
+        self.assertEqual(later(700, r), [])
+        r.crashed("weather", "Local 8s", "weather.py:201", "ValueError: y1")
+        self.assertEqual(later(700, r), ["Local 8s: crashed"])                                 # another one
+        self.assertEqual((later(2 * 86400, r), r.open), ([], {}))
+        with self.assertRaises(ValueError):
+            r.crashed("../x", "", "", "")
+        # The display
+        up[0] = False
+        self.assertEqual((later(60, r), later(300, r), later(400, r)), ([], [], ["The display service: not answering"]))
+        up[0] = True
+        self.assertEqual(later(700, r), ["The display service: working again"])
+        # What can't be sent waits
+        r.crashed("gta", "GTA VI", "gta.py:7", "KeyError: 1")
+        with mock.patch.object(r, "send", side_effect=OSError("down")):
+            later(700, r)
+        self.assertEqual(later(700, r), ["GTA VI: crashed"])
+        # Ourselves
+        r.stop()
+        again = report.Reporter(self.runner)
+        self.assertEqual(later(700, again), [])
+        self.assertEqual(later(700, report.Reporter(self.runner)), ["The data service stopped by itself"])
+        self.assertEqual(later(700, report.Reporter(self.runner)), [])                         # over and over isn't news
+
     def test_web(self):
         server = web.serve(self.runner, "127.0.0.1", 0)
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -136,6 +219,10 @@ class Service(unittest.TestCase):
         self.assertTrue(json.loads(ask("/v1/status.json")[1])["ok"])
         self.assertIn(b"Pretend &lt;b&gt;", ask("/")[1])
         self.assertIn(b"Follow a Flight", ask("/post")[1])
+        self.assertEqual(ask("/v1/trouble", data=b"{}")[0], 404)                               # nobody's keeping a log
+        self.runner.report = report.Reporter(self.runner)
+        for said, answer in ((b'{"app": "gta", "name": "GTA VI", "where": "gta.py:7", "words": "KeyError: 1"}', 200), (b'{"app": "gta", "works": "yes"}', 200), (b'{"app": "../"}', 400), (b"[]", 400), (b"{", 400)):
+            self.assertEqual(self.post_json(server, "/v1/trouble", said), answer, said)
         with mock.patch("web.post.flight", side_effect=lambda form, store: form) as follow:
             code, body = ask("/v1/flights", data=b"date=2027-02-06&flight=UA131&note=Bee+Return")
             self.assertEqual((code, json.loads(body)), (200, dict(date="2027-02-06", flight="UA131", note="Bee Return")))

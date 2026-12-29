@@ -26,6 +26,7 @@
   POST /v1/stocks                 watch a stock, a fund or an index: stock, its name or ticker
   POST /v1/stocks/delete/<id>     stop watching one
   POST /v1/notices/clear          throw away every notice, or with ids, those. /v1/flights/clear, /v1/tickets/clear and /v1/stocks/clear do the same for those
+  POST /v1/trouble                an app on the display crashed: app, name, where, words. Or it works again: app, and works. It goes to the log: see report.py
   GET  /healthz                   for Docker"""
 import datetime as dt
 import html
@@ -291,11 +292,24 @@ def handler(runner):
             stock = re.fullmatch(rf"/{VERSION}/stocks/delete/([A-Za-z0-9.^=%-]{{1,45}})", self.path)
             if stock:
                 return self.send("watched", "deleted", lambda: watched.drop(runner.store, unquote(stock[1])))
+            if self.path == f"/{VERSION}/trouble" and runner.report:
+                return self.trouble()
             m = re.fullmatch(rf"/{VERSION}/feeds/(\w+)/refresh", self.path)
             if not m or m[1] not in runner.jobs:
                 return self.reply(404, dict(error="nothing here"))
             runner.refresh(m[1])
             self.reply(200, runner.status()["feeds"][m[1]])
+
+        def trouble(self):
+            try:
+                said = self.said()
+                if said.get("works"):
+                    runner.report.works(said.get("app", ""))
+                else:
+                    runner.report.crashed(*(said.get(k, "") for k in ("app", "name", "where", "words")))
+            except (ValueError, AttributeError) as e:
+                return self.reply(400, dict(error=net.clean(e)))
+            self.reply(200, dict(ok=True))
 
         def log_message(self, *args):                       # the feeds' own messages are what matters
             pass

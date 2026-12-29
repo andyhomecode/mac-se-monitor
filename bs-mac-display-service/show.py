@@ -129,6 +129,7 @@ SECONDS = {"radar": 29, "plane": 11,
 SECONDS.update({name: getattr(kind, "seconds", 30) for name, kind in SCENES.items() if name not in SECONDS})
 NOTE = 1.5                                                  # seconds a note, such as "Locked", stays up
 MORNING = 4                                                 # the hour that alerts come back on, if they were off
+HERE = os.path.dirname(os.path.abspath(__file__))
 KEEP = os.environ.get("MAC_KEEP", "")                       # a file for what must outlive a restart. Empty: nothing does
 LOCK = 3600                                                 # seconds a lock lasts
 LOOK = 4                                                    # seconds between looks for something to pop up
@@ -190,6 +191,7 @@ class Show:
         skip: leave out scenes with nothing real and recent to show. Otherwise they make something up."""
         self.names, self.sample, self.when, self.skip = names, sample, when, skip
         self.pool, self.made = ThreadPoolExecutor(1), {}    # made: {name: (scene, when each of its feeds was fetched)}
+        self.broken = set()                                 # the ones that crashed when we last tried to make them
         self.told, self.resume = set(), None                # emergencies shown already, and which scene one interrupted
         self.popped = {}                                    # {alert: (when it first popped up, when it last did)}
         self.hushed, self.up = {}, None                     # what somebody doesn't want to see again (alarms.hush). up: (an alert that's popped up, its box, its pictures)
@@ -298,13 +300,30 @@ class Show:
         if name not in self.made or self.made[name][1] != stamps:
             try:
                 self.made[name] = self._make(name), stamps
+                self._mended(name)
             except feeds.Nothing:
                 self.made[name] = None, stamps
-            except Exception:                               # one bad scene mustn't stop the show
-                print(f"{name}: can't make this scene", flush=True)
-                traceback.print_exc()
+                self._mended(name)
+            except Exception as e:                          # one bad scene mustn't stop the show
+                self._broke(name, "can't make this scene", e)
+                self.broken.add(name)
                 return None
         return self.made[name][0]
+
+    def _broke(self, name, what, e):
+        """An app crashed. The show goes on, but it's in our own log, and in the one that somebody reads."""
+        print(f"{name}: {what}", flush=True)
+        traceback.print_exception(e)
+        if self.skip and not self.sample:                   # the real display, and not somebody trying something out
+            ours = [t for t in traceback.extract_tb(e.__traceback__) if t.filename.startswith(HERE)]
+            where = f"{os.path.basename(ours[-1].filename)}:{ours[-1].lineno}" if ours else ""
+            feeds.tell(app=name, name=macui.label(name) or name, where=where, words=f"{type(e).__name__}: {e}"[:300])
+
+    def _mended(self, name):
+        """This one can be made again."""
+        if name in self.broken:
+            self.broken.discard(name)
+            feeds.tell(app=name, works="yes")
 
     def _skips(self, name):
         """Is this one never to come on by itself, or not just now?"""
@@ -399,9 +418,8 @@ class Show:
         if self.looking and self.looking.done():
             try:
                 found = self.looking.result()
-            except Exception:                               # a strange answer mustn't stop the show
-                print("alert: can't look for any", flush=True)
-                traceback.print_exc()
+            except Exception as e:                          # a strange answer mustn't stop the show
+                self._broke("alert", "can't look for any", e)
                 found = []
             self.looking = None
             hushed = {b[0] for b in found if alarms.is_hushed(b, self.hushed, time.time())}
@@ -1107,9 +1125,8 @@ class Show:
         getattr(scene, "hands_on", bool)(by_hand)
         try:
             self.tour, turn = tour.plan(scene, time_, usually(scene), turn)
-        except Exception:                                   # then it's as it always is
-            print(f"{name}: can't make it {time_}", flush=True)
-            traceback.print_exc()
+        except Exception as e:                              # then it's as it always is
+            self._broke(name, f"can't make it {time_}", e)
             self.tour, turn = None, 0
         if not again and time_ == tour.SHORT:
             self.turns[name] = turn
@@ -1150,9 +1167,8 @@ class Show:
         """The next picture, and how many seconds to show it."""
         try:
             return self._tick()
-        except Exception:
-            print(f"{self.scene.name}: stopped working", flush=True)
-            traceback.print_exc()
+        except Exception as e:
+            self._broke(self.scene.name, "stopped working", e)
             self.made.pop(self.scene.name, None)
             self.change, self.start, self.wheel, self.list, self.asking = None, time.time(), None, None, None
             if not self.steps:                              # or we're on our way out already

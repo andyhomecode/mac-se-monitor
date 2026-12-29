@@ -201,8 +201,22 @@ Extras, over HTTP only:
 - `GET /v1/feeds/<name>.json?when=2026-11-27T12:00Z` is another time, for `moon`, `sun`, `countdowns`, `history`, `radar_newyork` and `radar_us`.
   Those that ask a website go back a year at most, and one every 10 seconds; sooner than that, the answer is 429.
 
+- `POST /v1/trouble` puts something in the log: an app on a display crashed (`app`, `name`, `where`, `words`), or it works again (`app`, `works`).
+
 `flying` builds its own history the first time: the start of one of adsb.fi's files for each hour of 60 weeks, about 3 GB in all, one every
 3 seconds or so. It takes about 10 hours, picks up where it left off, and keeps only the counts, in `cache/flying.json`. After that it's one file an hour.
+
+## The log
+
+When something's broken, `report.py` says so on an ntfy.sh topic of its own, `NTFY_LOG` in `settings.env`; subscribe to it in ntfy's app. Without one, it doesn't. It says so when:
+
+- a feed has nothing left to show and has failed for an hour, or has failed for 6 hours even though its last answer is still good. A minute's trouble isn't mentioned;
+- an app on the display crashed: what went wrong, and in which line;
+- the display (`MAC_DISPLAY`) hasn't answered for 10 minutes;
+- this service stopped without being asked to, and is back.
+
+Each is told once, and once more when it works again (an app that crashed while it was on is only forgotten, after a day without another). The same thing isn't told twice in a day, and there are at least 10 minutes
+between messages: whatever comes up meanwhile goes in one. What can't be sent is kept for later. If the whole computer is off, nobody's there to say so. Anyone who knows the topic can read it, so nothing private goes in.
 
 ## Changing the format
 

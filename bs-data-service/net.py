@@ -15,7 +15,7 @@ import zlib
 AGENT = {"User-Agent": "Mozilla/5.0 (compatible)"}
 MOST = 64 << 20                                             # bytes in one answer, squeezed or not. The biggest real one is half that
 LONGEST = 120                                               # seconds for a whole answer, or more if it's one we wait longer for
-SECRETS = "NTFY_TOPIC", "NTFY_FLIGHTS", "NTFY_LOTTERY", "BUSTIME_API_KEY", "AIRFRAMES_API_KEY", "DATA_GOV_KEY"              # settings that must never be printed or served
+SECRETS = "NTFY_TOPIC", "NTFY_FLIGHTS", "NTFY_LOTTERY", "NTFY_LOG", "BUSTIME_API_KEY", "AIRFRAMES_API_KEY", "DATA_GOV_KEY"              # settings that must never be printed or served
 
 
 class Refused(ValueError):

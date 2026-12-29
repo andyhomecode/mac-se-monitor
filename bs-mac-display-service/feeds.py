@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -177,6 +178,16 @@ def again(feed):
     except (OSError, ValueError) as e:
         print(f"{feed}: {e}", flush=True)
         return False
+
+
+def tell(**what):
+    """Have the data service put something in the log: that an app crashed (app, name, where, words), or that it works again (app, works). Doesn't wait."""
+    def work():
+        try:
+            _ask("trouble", 10, None, data=urllib.parse.urlencode(what).encode())
+        except (OSError, ValueError) as e:                  # nobody's there to hear it
+            print(f"trouble: {e}", flush=True)
+    threading.Thread(target=work, daemon=True, name="tell").start()
 
 
 def play(tape):
